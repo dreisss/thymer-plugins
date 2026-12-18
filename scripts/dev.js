@@ -51,6 +51,7 @@ function getPluginPaths(name) {
 		dir,
 		entry: path.join(dir, 'src', 'plugin.js'),
 		outFile: path.join(dir, 'dist', 'plugin.js'),
+		devOutFile: path.join(ROOT, 'cache', `${name}.dev.js`),
 		configFile: path.join(dir, 'plugin.json'),
 		manifestFile: path.join(dir, 'thymer-plugin.json')
 	};
@@ -58,6 +59,7 @@ function getPluginPaths(name) {
 
 function createEsbuildOptions(paths, isProd) {
 	return {
+		absWorkingDir: ROOT,
 		entryPoints: [paths.entry],
 		bundle: true,
 		format: 'iife',
@@ -73,7 +75,7 @@ function createEsbuildOptions(paths, isProd) {
 			'.jpeg': 'dataurl',
 			'.gif': 'dataurl'
 		},
-		outfile: paths.outFile,
+		outfile: isProd ? paths.outFile : paths.devOutFile,
 		write: true
 	};
 }
@@ -196,7 +198,7 @@ if (once) {
 }
 
 /* -------- live dev + Hot Reload -------- */
-fs.mkdirSync(path.dirname(target.outFile), { recursive: true });
+fs.mkdirSync(path.dirname(target.devOutFile), { recursive: true });
 const buildCtx = await esbuild.context(createEsbuildOptions(target, false));
 await buildCtx.rebuild();
 await buildCtx.watch();
@@ -298,7 +300,7 @@ function schedulePush(reason) {
 		pushTimer = null;
 		console.log(`📝 ${reason}`);
 		try {
-			const jsCodeStr = fs.readFileSync(target.outFile, 'utf8');
+			const jsCodeStr = fs.readFileSync(target.devOutFile, 'utf8');
 			const jsonConfStr = fs.readFileSync(target.configFile, 'utf8');
 			push(jsCodeStr, jsonConfStr);
 		} catch (err) {
@@ -309,7 +311,7 @@ function schedulePush(reason) {
 
 schedulePush('Initial sync on startup');
 
-chokidar.watch([target.outFile, target.configFile], { ignoreInitial: true }).on('all', (event, filePath) => {
+chokidar.watch([target.devOutFile, target.configFile], { ignoreInitial: true }).on('all', (event, filePath) => {
 	if (event === 'add' || event === 'change') {
 		schedulePush(`File ${event}: ${path.relative(ROOT, filePath)}`);
 	}

@@ -18,13 +18,13 @@ var plugins = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // thymer-plugins/plugins/equation/src/plugin.js
+  // plugins/equation/src/plugin.js
   var plugin_exports = {};
   __export(plugin_exports, {
     Plugin: () => Plugin
   });
 
-  // thymer-plugins/plugins/equation/src/latex-catalog.js
+  // plugins/equation/src/latex-catalog.js
   var DEFAULT_SETTINGS = {
     showAutocompleteDocs: true,
     showInputHints: true,
@@ -598,7 +598,7 @@ var plugins = (() => {
   }
   __name(highlightLatex, "highlightLatex");
 
-  // thymer-plugins/plugins/equation/src/plugin.js
+  // plugins/equation/src/plugin.js
   var EQ_URL_PREFIX = "https://thymer.eq/#";
   var EQ_NEW_TOKEN = "__new__";
   var EQ_ANCHOR_CHAR = "\u2211";
