@@ -1,0 +1,21 @@
+{
+  "name": "thymer-plugins",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Personal collection of plugins for Thymer.",
+  "author": "dreisss",
+  "license": "MIT",
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "dev:verbose": "node scripts/dev.js --print-code",
+    "build": "node scripts/dev.js --once",
+    "build:all": "node scripts/dev.js --all --once",
+    "new": "node scripts/new-plugin.js"
+  },
+  "devDependencies": {
+    "chokidar": "^4.0.3",
+    "chrome-remote-interface": "^0.33.2",
+    "esbuild": "^0.25.6"
+  }
+}

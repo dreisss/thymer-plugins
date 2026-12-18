@@ -1,0 +1,7 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.swp
+*.log
+.chrome-thymer-debug/
+cache/

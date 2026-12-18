@@ -1,0 +1,259 @@
+/**
+ * Multi-plugin build & Hot Reload runner for Thymer plugins.
+ *
+ * Usage:
+ *   bun run dev [plugin]          # Watch + rebuild + push to Thymer over Chrome CDP
+ *   bun run build [plugin]        # Production build -> plugins/<name>/dist/plugin.js
+ *   bun run build:all             # Production build for every plugin in plugins/
+ *
+ * Options:
+ *   --once                        # Build once without watching
+ *   --all                         # Target all plugins (with --once)
+ *   --print-code                  # Print JS & JSON before pushing
+ *   --port=9222                   # Chrome remote debugging port (default: 9222)
+ */
+import esbuild from 'esbuild';
+import chokidar from 'chokidar';
+import CDP from 'chrome-remote-interface';
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PLUGINS_DIR = path.join(ROOT, 'plugins');
+
+const MAX_TOTAL_BYTES = 5 * 1024 * 1024;  // Thymer installer limit: 5 MiB total
+const MAX_CONFIG_BYTES = 1 * 1024 * 1024; // Thymer installer limit: 1 MiB config
+
+const args = process.argv.slice(2);
+const once = args.includes('--once');
+const buildAll = args.includes('--all');
+const printCode = args.includes('--print-code');
+const portArg = args.find((a) => a.startsWith('--port='));
+const debugPort = portArg ? Number(portArg.slice('--port='.length)) || 9222 : 9222;
+const positional = args.filter((a) => !a.startsWith('--'));
+
+function listPlugins() {
+	if (!fs.existsSync(PLUGINS_DIR)) return [];
+	return fs
+		.readdirSync(PLUGINS_DIR, { withFileTypes: true })
+		.filter((d) => d.isDirectory())
+		.map((d) => d.name)
+		.filter((name) => fs.existsSync(path.join(PLUGINS_DIR, name, 'src', 'plugin.js')))
+		.sort();
+}
+
+function getPluginPaths(name) {
+	const dir = path.join(PLUGINS_DIR, name);
+	return {
+		name,
+		dir,
+		entry: path.join(dir, 'src', 'plugin.js'),
+		outFile: path.join(dir, 'dist', 'plugin.js'),
+		configFile: path.join(dir, 'plugin.json'),
+		manifestFile: path.join(dir, 'thymer-plugin.json')
+	};
+}
+
+function createEsbuildOptions(paths, isProd) {
+	return {
+		entryPoints: [paths.entry],
+		bundle: true,
+		format: 'iife',
+		globalName: 'plugins',
+		keepNames: true,
+		sourcemap: isProd ? false : 'inline',
+		loader: {
+			'.css': 'text',
+			'.png': 'dataurl',
+			'.avif': 'dataurl',
+			'.svg': 'dataurl',
+			'.jpg': 'dataurl',
+			'.jpeg': 'dataurl',
+			'.gif': 'dataurl'
+		},
+		outfile: paths.outFile,
+		write: true
+	};
+}
+
+function formatBytes(bytes) {
+	return `${(bytes / 1024).toFixed(1)} KiB`;
+}
+
+function verifyBundleSize(paths) {
+	const jsSize = fs.existsSync(paths.outFile) ? fs.statSync(paths.outFile).size : 0;
+	const cfgSize = fs.existsSync(paths.configFile) ? fs.statSync(paths.configFile).size : 0;
+	const total = jsSize + cfgSize;
+	console.log(`📦 [${paths.name}] Built dist/plugin.js (${formatBytes(jsSize)}) + plugin.json (${formatBytes(cfgSize)}) = ${formatBytes(total)}`);
+	if (cfgSize > MAX_CONFIG_BYTES) {
+		console.warn(`⚠️  [${paths.name}] plugin.json exceeds Thymer's 1 MiB limit!`);
+	}
+	if (total > MAX_TOTAL_BYTES) {
+		console.warn(`⚠️  [${paths.name}] Combined bundle exceeds Thymer's 5 MiB limit!`);
+	}
+}
+
+async function runBuildOnce(pluginNames) {
+	for (const name of pluginNames) {
+		const paths = getPluginPaths(name);
+		fs.mkdirSync(path.dirname(paths.outFile), { recursive: true });
+		await esbuild.build(createEsbuildOptions(paths, true));
+		verifyBundleSize(paths);
+	}
+}
+
+const available = listPlugins();
+if (available.length === 0) {
+	console.error('❌ No plugins found under plugins/<name>/src/plugin.js');
+	process.exit(1);
+}
+
+if (once && (buildAll || positional.length === 0)) {
+	await runBuildOnce(available);
+	process.exit(0);
+}
+
+let targetName = positional[0];
+if (!targetName) {
+	if (available.length === 1) {
+		targetName = available[0];
+	} else {
+		console.error('❌ Please specify a plugin name. Available plugins:');
+		for (const p of available) console.error(`   - ${p}`);
+		console.error('\nExample: bun run dev equation');
+		process.exit(1);
+	}
+}
+
+if (!available.includes(targetName)) {
+	console.error(`❌ Plugin "${targetName}" not found. Available plugins: ${available.join(', ')}`);
+	process.exit(1);
+}
+
+const target = getPluginPaths(targetName);
+
+if (once) {
+	await runBuildOnce([targetName]);
+	process.exit(0);
+}
+
+/* -------- live dev + Hot Reload -------- */
+fs.mkdirSync(path.dirname(target.outFile), { recursive: true });
+const buildCtx = await esbuild.context(createEsbuildOptions(target, false));
+await buildCtx.rebuild();
+await buildCtx.watch();
+console.log(`🛠  Watching "${target.name}" (${path.relative(ROOT, target.dir)})...`);
+
+let tab;
+try {
+	tab = await CDP({ port: debugPort });
+	console.log(`🪄 Connected to Chrome DevTools (${debugPort})`);
+} catch {
+	console.error(`❌ Cannot connect to Chrome debugger on port ${debugPort}`);
+	console.error(`Make sure Chrome is running with --remote-debugging-port=${debugPort}`);
+	process.exit(1);
+}
+
+try {
+	await tab.Runtime.evaluate({ expression: '1+1' });
+	console.log('✅ Chrome debugger connection verified');
+} catch {
+	console.error('❌ Chrome debugger evaluation failed');
+	process.exit(1);
+}
+
+try {
+	const result = await tab.Runtime.evaluate({
+		expression: 'window.debugPing()',
+		awaitPromise: true
+	});
+
+	if (result.result.type !== 'object' || !result.result.objectId) {
+		console.error('❌ Thymer app not loaded in debugger instance');
+		console.error('Make sure DevTools is closed inside your debug Chrome window.');
+		process.exit(1);
+	}
+
+	const props = await tab.Runtime.getProperties({ objectId: result.result.objectId });
+	const getProp = (k) => props.result.find((p) => p.name === k)?.value?.value;
+
+	if (getProp('answer') !== 'pong') {
+		console.error('❌ Thymer app not loaded in debugger instance');
+		process.exit(1);
+	}
+	console.log('✅ App loaded in debugger instance');
+
+	if (!getProp('hotReloadEnabled')) {
+		console.log('⚠️  Please enable Hot Reload for your plugin in Thymer:');
+		console.log('   1. Open Command Palette → Plugins');
+		console.log('   2. Select your plugin → Edit Code → Developer Tools');
+		console.log('   3. Click "Enable Plugin Hot Reload"');
+		process.exit(1);
+	}
+
+	const pluginType = getProp('isGlobal') ? 'Global Plugin' : 'Collection Plugin';
+	console.log(`✅ Hot Reload enabled for '${getProp('name')}' (${pluginType})`);
+	console.log(`✅ Edit files in plugins/${target.name}/src/ or plugin.json to push changes live`);
+} catch {
+	console.error('❌ Thymer app not loaded in debugger instance');
+	process.exit(1);
+}
+
+function push(jsCodeStr, jsonConfStr) {
+	console.log(`⚡ Pushing "${target.name}" to Thymer...`);
+
+	if (printCode) {
+		console.log('\n📄 JavaScript Code:\n' + '='.repeat(50));
+		console.log(jsCodeStr);
+		console.log('='.repeat(50) + '\n📄 JSON Configuration:\n' + '='.repeat(50));
+		console.log(jsonConfStr);
+		console.log('='.repeat(50) + '\n');
+	}
+
+	const codeWithName = `${jsCodeStr}\n//# sourceURL=thymer-plugin-${target.name}.js`;
+	const expr = `window.refreshPlugin(${JSON.stringify(codeWithName)}, ${JSON.stringify(jsonConfStr)})`;
+
+	tab.Runtime.evaluate({ expression: expr, awaitPromise: true })
+		.then((res) => {
+			if (res.result.type === 'object' && res.result.objectId) {
+				return tab.Runtime.getProperties({ objectId: res.result.objectId });
+			}
+			throw new Error('Unexpected result type from refreshPlugin');
+		})
+		.then((props) => {
+			const success = props.result.find((p) => p.name === 'success')?.value?.value;
+			const errProp = props.result.find((p) => p.name === 'error')?.value;
+			const errMsg = errProp?.value || errProp?.description;
+			if (success) {
+				console.log('✅ Thymer plugin reloaded successfully');
+			} else {
+				console.error('❌ Plugin reload failed:', errMsg || 'Unknown error');
+			}
+		})
+		.catch(console.error);
+}
+
+let pushTimer = null;
+function schedulePush(reason) {
+	if (pushTimer) clearTimeout(pushTimer);
+	pushTimer = setTimeout(() => {
+		pushTimer = null;
+		console.log(`📝 ${reason}`);
+		try {
+			const jsCodeStr = fs.readFileSync(target.outFile, 'utf8');
+			const jsonConfStr = fs.readFileSync(target.configFile, 'utf8');
+			push(jsCodeStr, jsonConfStr);
+		} catch (err) {
+			console.error('❌ Error reading built files:', err);
+		}
+	}, 150);
+}
+
+schedulePush('Initial sync on startup');
+
+chokidar.watch([target.outFile, target.configFile], { ignoreInitial: true }).on('all', (event, filePath) => {
+	if (event === 'add' || event === 'change') {
+		schedulePush(`File ${event}: ${path.relative(ROOT, filePath)}`);
+	}
+});

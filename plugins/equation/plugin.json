@@ -1,0 +1,14 @@
+{
+  "ver": 1,
+  "name": "Equation",
+  "icon": "math-function",
+  "description": "Inline and block LaTeX equations with live KaTeX preview, syntax highlighting, autocomplete with docs, and custom macros, environments, counters, and global preamble.",
+  "custom": {
+    "showAutocompleteDocs": true,
+    "showInputHints": true,
+    "macros": {},
+    "environments": [],
+    "counters": [],
+    "customPreamble": ""
+  }
+}
