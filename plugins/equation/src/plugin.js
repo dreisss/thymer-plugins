@@ -189,7 +189,7 @@ function replaceEqLinksInPlain(text, fallbackLatexList = null) {
 		});
 	}
 
-	return out;
+	return out.replace(/\u200b/g, '');
 }
 
 function extractEqLatexFromHtml(html) {
@@ -463,7 +463,7 @@ function buildCSS() {
 
 		/* Transição sincronizada de altura e deslocamento vertical do cursor ao entrar/sair de blocos maiores */
 		div.listview-caret-self {
-			transition: left 90ms cubic-bezier(0.2, 0.9, 0.3, 1), top 90ms cubic-bezier(0.2, 0.9, 0.3, 1), transform 90ms cubic-bezier(0.2, 0.9, 0.3, 1), height 90ms cubic-bezier(0.2, 0.9, 0.3, 1), margin-top 90ms cubic-bezier(0.2, 0.9, 0.3, 1) !important;
+			transition: rotate 0.1s ease-in-out, height 90ms cubic-bezier(0.2, 0.9, 0.3, 1), margin-top 90ms cubic-bezier(0.2, 0.9, 0.3, 1) !important;
 		}
 
 		/* ====== Equação Inline/Bloco (inline-block único de 1 linha com limite da página + scroll horizontal quando longa) ====== */
@@ -592,6 +592,15 @@ function buildCSS() {
 		.teq-inline.teq-scroll.teq-fade-left.teq-fade-right {
 			-webkit-mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
 			mask-image: linear-gradient(to right, transparent 0, #000 28px, #000 calc(100% - 28px), transparent 100%);
+		}
+
+		.teq-anchor {
+			display: inline !important;
+			font-family: inherit !important;
+			font-size: 1em !important;
+			line-height: inherit !important;
+			vertical-align: baseline !important;
+			pointer-events: none !important;
 		}
 
 		.teq-icon {
@@ -1408,6 +1417,7 @@ export class Plugin extends AppPlugin {
 		try { this.closeSettingsModal(); } catch {}
 
 		try {
+			if (this.caretResyncTimer) { clearTimeout(this.caretResyncTimer); this.caretResyncTimer = null; }
 			if (this.domObserver) { this.domObserver.disconnect(); this.domObserver = null; }
 			for (const obs of this.caretObservers || []) { try { obs.disconnect(); } catch {} }
 			this.caretObservers = [];
@@ -1590,6 +1600,7 @@ export class Plugin extends AppPlugin {
 			const expr = displayMode ? `\\displaystyle ${processed}` : processed;
 			const html = this.katex.renderToString(expr, {
 				displayMode: false,
+				output: 'html',
 				throwOnError: true,
 				strict: 'ignore',
 				macros: { ...this.compiled.macros }
@@ -2137,7 +2148,9 @@ export class Plugin extends AppPlugin {
 			}
 
 			if (!this.activeSession) {
-				if ((e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) || e.key === 'Backspace' || e.key === 'Delete') {
+				if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+					this.lastTypingAt = 0;
+				} else if ((e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) || e.key === 'Backspace' || e.key === 'Delete') {
 					this.lastTypingAt = Date.now();
 				}
 				const prevDollarGuid = this.dollarEditingLineGuid;
@@ -2443,9 +2456,57 @@ export class Plugin extends AppPlugin {
 	}
 
 	/**
-	 * Ajusta suavemente a altura e o alinhamento vertical do cursor nativo do Thymer
-	 * quando ele está sobre um bloco LaTeX mais alto que o texto normal (como frações,
-	 * \displaystyle ou modo bloco), transicionando de volta ao sair — igual aos títulos.
+	 * Mede a altura e o `top` reais de um caractere de texto normal na linha (fora de `.teq-inline`),
+	 * na mesma faixa vertical `refY` quando disponível, para nunca deixar o cursor encolher ou desalinhar.
+	 */
+	measureLineTextBaseline(lineEl, refY = null) {
+		if (!lineEl?.isConnected) return null;
+		const textHost = /** @type {HTMLElement|null} */ (lineEl.querySelector('.lineitem-text') || lineEl);
+		const fs = parseFloat(window.getComputedStyle(textHost).fontSize) || 16;
+		const fallbackH = Math.round(fs * 1.2 * 10) / 10;
+
+		const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT, {
+			acceptNode: (n) => {
+				if (!n.nodeValue || !n.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+				const p = n.parentElement;
+				if (!p || p.closest('.teq-inline, .listview-caret-self')) return NodeFilter.FILTER_REJECT;
+				return NodeFilter.FILTER_ACCEPT;
+			}
+		});
+		const range = document.createRange();
+		let best = null;
+		let bestDist = Infinity;
+		let tn;
+		while ((tn = walker.nextNode())) {
+			const txt = tn.nodeValue || '';
+			for (let i = 0; i < txt.length; i++) {
+				if (txt[i] === ' ' || txt[i] === '\n' || txt[i] === '\u200b') continue;
+				range.setStart(tn, i);
+				range.setEnd(tn, i + 1);
+				const tr = range.getBoundingClientRect();
+				if (tr.width <= 0 || tr.height <= 4) continue;
+				if (refY === null) {
+					return { top: tr.top, height: tr.height, fallbackH };
+				}
+				const dist = Math.abs((tr.top + tr.bottom) / 2 - refY);
+				if (dist < bestDist) {
+					bestDist = dist;
+					best = tr;
+					if (dist <= 6) return { top: tr.top, height: tr.height, fallbackH };
+				}
+			}
+		}
+		if (best && (refY === null || bestDist <= 28)) {
+			return { top: best.top, height: best.height, fallbackH };
+		}
+		return { top: null, height: fallbackH, fallbackH };
+	}
+
+	/**
+	 * Ajusta suavemente a altura e o alinhamento vertical do cursor nativo do Thymer:
+	 * - Em blocos LaTeX altos (\displaystyle, frações grandes, matrizes): expande suavemente igual aos títulos.
+	 * - Em equações inline normais ou texto ao redor: garante que o cursor NUNCA encolha nem desalinhe
+	 *   (ex: quando o range nativo do Thymer toca sub-elementos KaTeX menores ou deslocados).
 	 */
 	syncCaretScale(specificCaret = null) {
 		if (this.unloaded || !this.caretStyleEl) return;
@@ -2453,16 +2514,25 @@ export class Plugin extends AppPlugin {
 		const caret = specificCaret || this.getVisibleCaret(panelEl);
 		if (!caret || !caret.isConnected) return;
 
-		if (this.activeSession || Date.now() - this.lastTypingAt < 180) {
-			if (caret.classList.contains('teq-caret-tall')) caret.classList.remove('teq-caret-tall');
+		if (this.activeSession) {
+			document.querySelectorAll('.listview-caret-self.teq-caret-tall').forEach((c) => c.classList.remove('teq-caret-tall'));
 			return;
 		}
 
 		const cr = caret.getBoundingClientRect();
 		if (cr.width === 0 && cr.height === 0) return;
 
+		const isTyping = Date.now() - this.lastTypingAt < 180;
+		if (isTyping) {
+			if (this.caretResyncTimer) clearTimeout(this.caretResyncTimer);
+			this.caretResyncTimer = setTimeout(() => {
+				this.caretResyncTimer = null;
+				if (!this.unloaded && !this.activeSession) this.syncCaretScale();
+			}, 190);
+		}
+
 		// Usa as coordenadas de DESTINO imediatas (`style.left` / `style.top`) quando disponíveis,
-		// evitando ler posições intermediárias de transição CSS que causavam desalinhamento inicial + salto para cima.
+		// evitando ler posições intermediárias de transição CSS que causavam desalinhamento inicial + salto.
 		const cs = window.getComputedStyle(caret);
 		const currentMarginTop = parseFloat(cs.marginTop) || 0;
 		const styleTop = parseFloat(caret.style.top);
@@ -2490,29 +2560,61 @@ export class Plugin extends AppPlugin {
 		}
 
 		const inlineH = parseFloat(caret.style.height);
-		// Evita que uma altura esticada pelo Thymer sobre um bloco multilinha (> 36px) contamine `baseCaretHeight`
-		if (inlineH > 8 && inlineH <= 36) {
+		const provisionalH = inlineH > 0 ? inlineH : (this.baseCaretHeight || 19.2);
+		const nativeCy = nativeTop + provisionalH / 2;
+
+		// Localiza a linha real sob o cursor pelas coordenadas nativas (sem margin-top residual)
+		const lineEl = this.findLineAtPoint(panelEl, caretLeft, nativeCy);
+		const lineMetrics = lineEl ? this.measureLineTextBaseline(lineEl, nativeCy) : null;
+		const expectedTextH = lineMetrics?.height || this.baseCaretHeight || 19.2;
+
+		// Só atualiza `baseCaretHeight` com alturas saudáveis (nunca contaminada por sub-glifo KaTeX encolhido)
+		if (inlineH >= expectedTextH - 1.5 && inlineH <= 36) {
 			this.baseCaretHeight = inlineH;
-		} else if (!caret.classList.contains('teq-caret-tall') && cr.height > 8 && cr.height <= 36) {
+		} else if (!caret.classList.contains('teq-caret-tall') && cr.height >= expectedTextH - 1.5 && cr.height <= 36) {
 			this.baseCaretHeight = cr.height;
 		}
-		const baseH = this.baseCaretHeight || 20;
-		const nativeH = inlineH > 0 ? inlineH : baseH;
-		const nativeCy = nativeTop + nativeH / 2;
+		const nativeH = inlineH > 0 ? inlineH : expectedTextH;
 
+		const eqScope = lineEl || panelEl || document;
+		const eqs = eqScope.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`);
 		let matchedRuleRect = null;
-		for (const w of (panelEl || document).querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
+		let onAnyEquation = false;
+
+		for (const w of eqs) {
 			const el = /** @type {HTMLElement} */ (w);
 			const r = el.getBoundingClientRect();
 			if (r.width <= 0.5 || r.height <= 0.5) continue;
-			if (r.height <= baseH + 4) continue;
-			if (nativeCy < r.top - 8 || nativeCy > r.bottom + 8) continue;
+			if (nativeCy < r.top - 10 || nativeCy > r.bottom + 10) continue;
 
-			// Escala suavemente apenas quando o cursor está SOBRE o bloco (ex: fração \displaystyle, somatório, matriz)
-			const onBlock = caretLeft >= r.left - 3.5 && caretLeft <= r.right - 2;
-			if (onBlock) {
-				matchedRuleRect = { top: r.top, height: r.height };
-				break;
+			const onBlock = caretLeft >= r.left - 1.5 && caretLeft <= r.right - 1.5;
+			if (!onBlock) continue;
+			onAnyEquation = true;
+
+			if (r.height > expectedTextH + 3.5) {
+				if (!isTyping) {
+					matchedRuleRect = { top: r.top, height: r.height };
+				}
+			} else {
+				const sib = this.getSiblingTextRect(el);
+				const targetH = sib ? sib.height : expectedTextH;
+				const targetTop = sib ? sib.top : (r.top + (r.height - targetH) / 2);
+				if (Math.abs(nativeH - targetH) > 1.5 || Math.abs(nativeTop - targetTop) > 1.5) {
+					matchedRuleRect = { top: targetTop, height: targetH };
+				}
+			}
+			break;
+		}
+
+		// Se está no texto ao redor de uma equação e o Thymer encolheu ou desalinhou o cursor, restaura à linha base normal
+		if (!onAnyEquation && eqs.length > 0 && lineMetrics) {
+			const shrunk = inlineH > 0 && inlineH < expectedTextH - 2;
+			const misaligned = lineMetrics.top !== null && Math.abs(nativeTop - lineMetrics.top) > 3.5;
+			if (shrunk || misaligned) {
+				matchedRuleRect = {
+					top: lineMetrics.top !== null ? lineMetrics.top : nativeTop,
+					height: expectedTextH
+				};
 			}
 		}
 
@@ -2532,6 +2634,26 @@ export class Plugin extends AppPlugin {
 				caret.classList.add('teq-caret-tall');
 			}
 		}
+	}
+
+	/** Encontra a `.line-div` / `.listitem` que contém o ponto `(px, py)` no painel */
+	findLineAtPoint(panelEl, px, py) {
+		const root = panelEl || document;
+		if (document.elementsFromPoint) {
+			for (const node of document.elementsFromPoint(px, py)) {
+				const el = /** @type {HTMLElement} */ (node);
+				if (el.closest?.('.teq-popover, .teq-ac-container, .listview-caret-self')) continue;
+				const line = el.closest?.('.line-div, .listitem, .line-item, .ed-line');
+				if (line && root.contains(line)) return /** @type {HTMLElement} */ (line);
+			}
+		}
+		for (const el of root.querySelectorAll('.line-div, .listitem, .line-item, .ed-line')) {
+			const r = el.getBoundingClientRect();
+			if (r.height > 0 && py >= r.top - 2 && py <= r.bottom + 2) {
+				return /** @type {HTMLElement} */ (el);
+			}
+		}
+		return null;
 	}
 
 	startObserver() {
@@ -3071,7 +3193,9 @@ export class Plugin extends AppPlugin {
 		if (res.ok) {
 			if (isBlock) el.classList.add('teq-block');
 			if (isEditing) el.classList.add('teq-editing');
-			el.innerHTML = res.html || '';
+			// Âncoras de largura zero na linha-base normal evitam que o medidor nativo do Thymer
+			// caia em sub-glifos KaTeX menores (ex: numerador/denominador 0.7em) e encolha/desalinhe o cursor
+			el.innerHTML = `<span class="teq-anchor" aria-hidden="true">\u200b</span>${res.html || ''}<span class="teq-anchor" aria-hidden="true">\u200b</span>`;
 			// Ativa scroll horizontal discreto + fade lateral apenas se exceder o limite da página
 			this.updateScrollFade(el);
 			requestAnimationFrame(() => this.updateScrollFade(el));
@@ -3203,6 +3327,7 @@ export class Plugin extends AppPlugin {
 		};
 
 		document.body.classList.add('teq-editing-active');
+		document.querySelectorAll('.listview-caret-self.teq-caret-tall').forEach((c) => c.classList.remove('teq-caret-tall'));
 
 		const resize = () => {
 			textarea.style.height = 'auto';
@@ -3776,6 +3901,7 @@ export class Plugin extends AppPlugin {
 
 		// Limpeza visual e de foco SÍNCRONA antes de qualquer await
 		document.body.classList.remove('teq-editing-active');
+		document.querySelectorAll('.listview-caret-self.teq-caret-tall').forEach((c) => c.classList.remove('teq-caret-tall'));
 		try { s.textareaEl?.setSelectionRange?.(0, 0); } catch {}
 		try { s.textareaEl?.blur(); } catch {}
 		if (s.entryMode === 'click') {
