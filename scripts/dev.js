@@ -24,6 +24,7 @@ const PLUGINS_DIR = path.join(ROOT, 'plugins');
 
 const MAX_TOTAL_BYTES = 5 * 1024 * 1024;  // Thymer installer limit: 5 MiB total
 const MAX_CONFIG_BYTES = 1 * 1024 * 1024; // Thymer installer limit: 1 MiB config
+const MAX_MANIFEST_BYTES = 256 * 1024;    // Thymer installer limit: 256 KiB manifest
 
 const args = process.argv.slice(2);
 const once = args.includes('--once');
@@ -94,12 +95,68 @@ function verifyBundleSize(paths) {
 	}
 }
 
+function verifyManifest(paths) {
+	const errors = [];
+	if (!fs.existsSync(paths.manifestFile)) {
+		errors.push('Missing thymer-plugin.json');
+	} else {
+		const raw = fs.readFileSync(paths.manifestFile, 'utf8');
+		if (Buffer.byteLength(raw, 'utf8') > MAX_MANIFEST_BYTES) {
+			errors.push('thymer-plugin.json exceeds Thymer\'s 256 KiB limit');
+		}
+		try {
+			const m = JSON.parse(raw);
+			if (!m.id || !/^[a-z0-9._-]+$/.test(m.id)) errors.push('Invalid or missing manifest "id" (use lowercase letters, numbers, dots, hyphens, underscores)');
+			if (!m.name) errors.push('Missing manifest "name"');
+			if (!m.author) errors.push('Missing manifest "author"');
+			if (!m.version || !/^\d+\.\d+\.\d+$/.test(m.version)) errors.push('Invalid manifest "version" (must be 3-part semver like 1.0.0)');
+			if (m.type !== 'global' && m.type !== 'collection') errors.push('Manifest "type" must be "global" or "collection"');
+			if (!m.files || !m.files.config) {
+				errors.push('Manifest "files.config" is required');
+			} else {
+				for (const key of ['config', 'js', 'css']) {
+					const ref = m.files[key];
+					if (ref && !/^https?:\/\//i.test(ref) && !fs.existsSync(path.join(paths.dir, ref))) {
+						errors.push(`Manifest files.${key} target not found: ${ref}`);
+					}
+				}
+			}
+			if (m.screenshot && !/^https?:\/\//i.test(m.screenshot) && !fs.existsSync(path.join(paths.dir, m.screenshot))) {
+				errors.push(`Manifest screenshot target not found: ${m.screenshot}`);
+			}
+		} catch (err) {
+			errors.push(`Invalid JSON in thymer-plugin.json: ${err.message}`);
+		}
+	}
+
+	if (fs.existsSync(paths.configFile)) {
+		try {
+			const cfg = JSON.parse(fs.readFileSync(paths.configFile, 'utf8'));
+			if (cfg.custom !== undefined && (cfg.custom === null || typeof cfg.custom !== 'object' || Array.isArray(cfg.custom))) {
+				errors.push('plugin.json "custom" must be a plain object');
+			}
+		} catch (err) {
+			errors.push(`Invalid JSON in plugin.json: ${err.message}`);
+		}
+	}
+
+	if (errors.length > 0) {
+		console.error(`❌ [${paths.name}] Manifest validation failed:`);
+		for (const e of errors) console.error(`   - ${e}`);
+		process.exitCode = 1;
+		return false;
+	}
+	console.log(`✅ [${paths.name}] Manifest & package verified for Thymer URL install`);
+	return true;
+}
+
 async function runBuildOnce(pluginNames) {
 	for (const name of pluginNames) {
 		const paths = getPluginPaths(name);
 		fs.mkdirSync(path.dirname(paths.outFile), { recursive: true });
 		await esbuild.build(createEsbuildOptions(paths, true));
 		verifyBundleSize(paths);
+		verifyManifest(paths);
 	}
 }
 
@@ -111,7 +168,7 @@ if (available.length === 0) {
 
 if (once && (buildAll || positional.length === 0)) {
 	await runBuildOnce(available);
-	process.exit(0);
+	process.exit(process.exitCode || 0);
 }
 
 let targetName = positional[0];
@@ -135,7 +192,7 @@ const target = getPluginPaths(targetName);
 
 if (once) {
 	await runBuildOnce([targetName]);
-	process.exit(0);
+	process.exit(process.exitCode || 0);
 }
 
 /* -------- live dev + Hot Reload -------- */

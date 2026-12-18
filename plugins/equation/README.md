@@ -2,6 +2,8 @@
 
 Native-feeling inline and block LaTeX equations for [Thymer](https://thymer.com), powered by [KaTeX](https://katex.org).
 
+![Equation plugin for Thymer](screenshot.png)
+
 ## Features
 
 - **Inline & block rendering:** Equations render inline matching your active Thymer font and theme; equations alone on a line automatically enable `\displaystyle` while keeping the same comfortable font size.
@@ -27,6 +29,8 @@ Native-feeling inline and block LaTeX equations for [Thymer](https://thymer.com)
    ```
 
 4. Click **Load Plugin**, review the details, and click **Install**.
+
+To receive future updates, open **Plugins → Check for updates** in Thymer.
 
 ### Manual install
 
