@@ -417,21 +417,22 @@ var plugins = (() => {
       if (contentType && !contentType.startsWith("image/")) return null;
       const blob = await res.blob();
       if (!blob || blob.size === 0) return null;
+      let bitmap = null;
       let width = 0;
       let height = 0;
       if (typeof createImageBitmap === "function") {
         try {
-          const bitmap = await createImageBitmap(blob);
+          bitmap = await createImageBitmap(blob);
           width = bitmap.width;
           height = bitmap.height;
-          bitmap.close();
         } catch {
         }
       }
       if (rejectTinyPlaceholder && width > 0 && width < YOUTUBE_MIN_VALID_WIDTH) {
+        bitmap?.close();
         return null;
       }
-      return { blob, width, height };
+      return { blob, bitmap, width, height };
     } catch {
       return null;
     } finally {
@@ -439,17 +440,22 @@ var plugins = (() => {
     }
   }
   __name(fetchImageBlob, "fetchImageBlob");
-  async function optimizeImageBlob(blob, options) {
+  async function optimizeImageBlob(blob, existingBitmap, options) {
     const wantsWebp = (options.bannerFormat || "webp").toLowerCase() === "webp";
     const quality = typeof options.bannerQuality === "number" ? Math.min(1, Math.max(0.1, options.bannerQuality)) : 0.8;
     const maxWidth = typeof options.bannerMaxWidth === "number" && options.bannerMaxWidth > 0 ? options.bannerMaxWidth : 1280;
     const origMime = blob.type || "image/jpeg";
     const origExt = origMime.includes("png") ? "png" : origMime.includes("webp") ? "webp" : "jpg";
-    if (!wantsWebp || typeof createImageBitmap !== "function" || typeof document === "undefined") {
+    if (!wantsWebp || typeof document === "undefined" || !existingBitmap && typeof createImageBitmap !== "function") {
       return { blob, ext: origExt, mime: origMime };
     }
+    let ownedBitmap = false;
+    let bitmap = existingBitmap;
     try {
-      const bitmap = await createImageBitmap(blob);
+      if (!bitmap) {
+        bitmap = await createImageBitmap(blob);
+        ownedBitmap = true;
+      }
       const scale = bitmap.width > maxWidth ? maxWidth / bitmap.width : 1;
       const targetW = Math.round(bitmap.width * scale);
       const targetH = Math.round(bitmap.height * scale);
@@ -458,11 +464,9 @@ var plugins = (() => {
       canvas.height = targetH;
       const ctx = canvas.getContext("2d");
       if (!ctx) {
-        bitmap.close();
         return { blob, ext: origExt, mime: origMime };
       }
       ctx.drawImage(bitmap, 0, 0, targetW, targetH);
-      bitmap.close();
       const encoded = await new Promise((resolve) => {
         canvas.toBlob((out) => resolve(out), "image/webp", quality);
       });
@@ -470,6 +474,8 @@ var plugins = (() => {
         return { blob: encoded, ext: "webp", mime: "image/webp" };
       }
     } catch {
+    } finally {
+      if (ownedBitmap) bitmap?.close();
     }
     return { blob, ext: origExt, mime: origMime };
   }
@@ -494,7 +500,7 @@ var plugins = (() => {
     }
     if (shouldUpload && fetched && typeof data?.uploadBlob === "function") {
       try {
-        const optimized = await optimizeImageBlob(fetched.blob, config);
+        const optimized = await optimizeImageBlob(fetched.blob, fetched.bitmap, config);
         const baseName = parsed.videoId ? `${parsed.provider}-${parsed.videoId}` : "video-thumbnail";
         const fileName = `${baseName}.${optimized.ext}`;
         const file = new File([optimized.blob], fileName, { type: optimized.mime });
@@ -503,7 +509,11 @@ var plugins = (() => {
           return { mode: "blob", url: chosenUrl };
         }
       } catch {
+      } finally {
+        fetched.bitmap?.close();
       }
+    } else {
+      fetched?.bitmap?.close();
     }
     if (typeof record.setBanner === "function") {
       const fileName = parsed.videoId ? `${parsed.provider}-${parsed.videoId}.jpg` : "video-thumbnail.jpg";
@@ -593,6 +603,16 @@ var plugins = (() => {
     const collection = await findHumanCollection(dataApi, collectionName);
     if (!collection) return { collection: null, record: null };
     const records = await collection.getAllRecords();
+    const targetName = normalizeAuthorKey(author?.authorName);
+    if (targetName) {
+      const exact = records.find((rec) => normalizeAuthorKey(rec.getName?.() || "") === targetName);
+      if (exact) {
+        return {
+          collection,
+          record: { guid: exact.guid, name: exact.getName?.() || "" }
+        };
+      }
+    }
     const candidates = records.map((rec) => {
       const texts = [];
       try {
@@ -620,26 +640,32 @@ var plugins = (() => {
 
   // plugins/videos/src/enricher.js
   var DISMISSED_AUTHORS_KEY = "thymer.videos.dismissedAuthors.v1";
+  var dismissedAuthorsCache = null;
   function loadDismissedAuthors() {
+    if (dismissedAuthorsCache) return dismissedAuthorsCache;
     try {
-      if (typeof localStorage === "undefined") return /* @__PURE__ */ new Set();
+      if (typeof localStorage === "undefined") {
+        dismissedAuthorsCache = /* @__PURE__ */ new Set();
+        return dismissedAuthorsCache;
+      }
       const raw = localStorage.getItem(DISMISSED_AUTHORS_KEY);
-      if (!raw) return /* @__PURE__ */ new Set();
-      const parsed = JSON.parse(raw);
-      return new Set(Array.isArray(parsed) ? parsed : []);
+      const parsed = raw ? JSON.parse(raw) : [];
+      dismissedAuthorsCache = new Set(Array.isArray(parsed) ? parsed : []);
     } catch {
-      return /* @__PURE__ */ new Set();
+      dismissedAuthorsCache = /* @__PURE__ */ new Set();
     }
+    return dismissedAuthorsCache;
   }
   __name(loadDismissedAuthors, "loadDismissedAuthors");
   function rememberDismissedAuthor(authorName) {
     const key = normalizeAuthorKey(authorName);
     if (!key) return;
+    const set = loadDismissedAuthors();
+    set.add(key);
     try {
-      if (typeof localStorage === "undefined") return;
-      const set = loadDismissedAuthors();
-      set.add(key);
-      localStorage.setItem(DISMISSED_AUTHORS_KEY, JSON.stringify([...set]));
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(DISMISSED_AUTHORS_KEY, JSON.stringify([...set]));
+      }
     } catch {
     }
   }
@@ -717,7 +743,7 @@ var plugins = (() => {
     });
   }
   __name(suggestCreateHuman, "suggestCreateHuman");
-  async function enrichVideoRecord({ data, ui, record, rawUrl, config, updateTitle = false }) {
+  async function enrichVideoRecord({ data, ui, record, rawUrl, config, updateTitle = false, prefetchedMetadata = null }) {
     const parsed = parseVideoUrl(rawUrl);
     if (!parsed || !record) return { ok: false };
     const statusProp = findProperty(record, config.fields.status);
@@ -729,28 +755,31 @@ var plugins = (() => {
     if (statusProp && !statusProp.choice?.() && config.defaultStatus) {
       statusProp.setChoice?.(config.defaultStatus);
     }
-    const metadata = await fetchVideoMetadata(parsed);
+    const metadata = prefetchedMetadata || await fetchVideoMetadata(parsed);
     if (updateTitle && metadata.title) {
       const titleProp = findProperty(record, "Title") || record.prop?.("title");
       if (titleProp && titleProp.text?.() !== metadata.title) {
         titleProp.set?.(metadata.title);
       }
     }
-    const banner = await applyBestBanner({
-      data,
-      record,
-      parsed,
-      metadata,
-      config
-    });
+    const shouldMatchAuthor = Boolean(authorProp && metadata.authorName);
+    const [banner, authorResult] = await Promise.all([
+      applyBestBanner({
+        data,
+        record,
+        parsed,
+        metadata,
+        config
+      }),
+      shouldMatchAuthor ? findMatchingHuman(data, config.humanCollectionName, {
+        authorName: metadata.authorName,
+        authorUrl: metadata.authorUrl
+      }) : Promise.resolve({ collection: null, record: null })
+    ]);
     let authorLinked = null;
     let authorMissing = null;
-    if (authorProp && metadata.authorName) {
-      const { collection: humanCol, record: matchedHuman } = await findMatchingHuman(
-        data,
-        config.humanCollectionName,
-        { authorName: metadata.authorName, authorUrl: metadata.authorUrl }
-      );
+    if (shouldMatchAuthor) {
+      const { collection: humanCol, record: matchedHuman } = authorResult;
       if (matchedHuman) {
         if (linkAuthorGuid(authorProp, matchedHuman.guid)) {
           authorLinked = matchedHuman.name;
@@ -881,12 +910,17 @@ var plugins = (() => {
       this._processingRecords = /* @__PURE__ */ new Set();
       this._lastProcessedUrl = /* @__PURE__ */ new Map();
       this._lastCursorSnapshot = null;
+      this._cursorRafId = null;
       this._config = this._loadConfig();
       this._bindCursorTracker();
       this._registerCommands();
       this._registerEventHandlers();
     }
     onUnload() {
+      if (this._cursorRafId !== null && typeof cancelAnimationFrame === "function") {
+        cancelAnimationFrame(this._cursorRafId);
+        this._cursorRafId = null;
+      }
       if (this._onSelectionChange && typeof document !== "undefined") {
         document.removeEventListener("selectionchange", this._onSelectionChange);
         this._onSelectionChange = null;
@@ -908,8 +942,12 @@ var plugins = (() => {
     _bindCursorTracker() {
       if (typeof document === "undefined") return;
       this._onSelectionChange = () => {
-        const snap = captureCursorSnapshot();
-        if (snap) this._lastCursorSnapshot = snap;
+        if (this._cursorRafId !== null) return;
+        this._cursorRafId = requestAnimationFrame(() => {
+          this._cursorRafId = null;
+          const snap = captureCursorSnapshot();
+          if (snap) this._lastCursorSnapshot = snap;
+        });
       };
       document.addEventListener("selectionchange", this._onSelectionChange);
     }
@@ -995,7 +1033,7 @@ var plugins = (() => {
       }
       const record = this.data.getRecord(newGuid);
       if (record) {
-        await this._runEnrichment(record, parsed.normalizedUrl, true);
+        await this._runEnrichment(record, parsed.normalizedUrl, true, false, metadata);
       }
       const panel = this.ui.getActivePanel();
       if (panel) {
@@ -1071,7 +1109,7 @@ var plugins = (() => {
       if (lastUrl === parsed.normalizedUrl) return;
       this._runEnrichment(record, parsed.normalizedUrl, false);
     }
-    async _runEnrichment(record, rawUrl, notifyOnError, updateTitle = false) {
+    async _runEnrichment(record, rawUrl, notifyOnError, updateTitle = false, prefetchedMetadata = null) {
       const guid = record.guid;
       if (this._processingRecords.has(guid)) return null;
       const parsed = parseVideoUrl(rawUrl);
@@ -1085,7 +1123,8 @@ var plugins = (() => {
           record,
           rawUrl: parsed.normalizedUrl,
           config: this._config,
-          updateTitle
+          updateTitle,
+          prefetchedMetadata
         });
       } catch (err) {
         this._lastProcessedUrl.delete(guid);

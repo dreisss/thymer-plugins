@@ -34,9 +34,10 @@ export function getThumbnailCandidates(parsed, metadata = {}) {
 
 /**
  * Download an image URL and verify it's a real image (not YouTube's 120x90 placeholder).
+ * Returns the decoded ImageBitmap so optimizeImageBlob can reuse it without decoding twice.
  * @param {string} url
  * @param {boolean} rejectTinyPlaceholder
- * @returns {Promise<{blob: Blob, width: number, height: number} | null>}
+ * @returns {Promise<{blob: Blob, bitmap: ImageBitmap|null, width: number, height: number} | null>}
  */
 async function fetchImageBlob(url, rejectTinyPlaceholder) {
 	const controller = new AbortController();
@@ -51,24 +52,25 @@ async function fetchImageBlob(url, rejectTinyPlaceholder) {
 		const blob = await res.blob();
 		if (!blob || blob.size === 0) return null;
 
+		let bitmap = null;
 		let width = 0;
 		let height = 0;
 		if (typeof createImageBitmap === 'function') {
 			try {
-				const bitmap = await createImageBitmap(blob);
+				bitmap = await createImageBitmap(blob);
 				width = bitmap.width;
 				height = bitmap.height;
-				bitmap.close();
 			} catch {
 				// Ignore decode check error if browser cannot decode
 			}
 		}
 
 		if (rejectTinyPlaceholder && width > 0 && width < YOUTUBE_MIN_VALID_WIDTH) {
+			bitmap?.close();
 			return null;
 		}
 
-		return { blob, width, height };
+		return { blob, bitmap, width, height };
 	} catch {
 		return null;
 	} finally {
@@ -78,11 +80,13 @@ async function fetchImageBlob(url, rejectTinyPlaceholder) {
 
 /**
  * Optionally resize & re-encode an image blob to WebP (keeps original if unsupported or larger).
+ * Reuses an already-decoded ImageBitmap when provided to avoid double-decoding.
  * @param {Blob} blob
+ * @param {ImageBitmap|null} existingBitmap
  * @param {{bannerFormat?: string, bannerQuality?: number, bannerMaxWidth?: number}} options
  * @returns {Promise<{blob: Blob, ext: string, mime: string}>}
  */
-async function optimizeImageBlob(blob, options) {
+async function optimizeImageBlob(blob, existingBitmap, options) {
 	const wantsWebp = (options.bannerFormat || 'webp').toLowerCase() === 'webp';
 	const quality = typeof options.bannerQuality === 'number' ? Math.min(1, Math.max(0.1, options.bannerQuality)) : 0.8;
 	const maxWidth = typeof options.bannerMaxWidth === 'number' && options.bannerMaxWidth > 0 ? options.bannerMaxWidth : 1280;
@@ -90,12 +94,17 @@ async function optimizeImageBlob(blob, options) {
 	const origMime = blob.type || 'image/jpeg';
 	const origExt = origMime.includes('png') ? 'png' : origMime.includes('webp') ? 'webp' : 'jpg';
 
-	if (!wantsWebp || typeof createImageBitmap !== 'function' || typeof document === 'undefined') {
+	if (!wantsWebp || typeof document === 'undefined' || (!existingBitmap && typeof createImageBitmap !== 'function')) {
 		return { blob, ext: origExt, mime: origMime };
 	}
 
+	let ownedBitmap = false;
+	let bitmap = existingBitmap;
 	try {
-		const bitmap = await createImageBitmap(blob);
+		if (!bitmap) {
+			bitmap = await createImageBitmap(blob);
+			ownedBitmap = true;
+		}
 		const scale = bitmap.width > maxWidth ? maxWidth / bitmap.width : 1;
 		const targetW = Math.round(bitmap.width * scale);
 		const targetH = Math.round(bitmap.height * scale);
@@ -105,12 +114,10 @@ async function optimizeImageBlob(blob, options) {
 		canvas.height = targetH;
 		const ctx = canvas.getContext('2d');
 		if (!ctx) {
-			bitmap.close();
 			return { blob, ext: origExt, mime: origMime };
 		}
 
 		ctx.drawImage(bitmap, 0, 0, targetW, targetH);
-		bitmap.close();
 
 		const encoded = await new Promise((resolve) => {
 			canvas.toBlob((out) => resolve(out), 'image/webp', quality);
@@ -121,6 +128,8 @@ async function optimizeImageBlob(blob, options) {
 		}
 	} catch {
 		// Fall back to original blob
+	} finally {
+		if (ownedBitmap) bitmap?.close();
 	}
 
 	return { blob, ext: origExt, mime: origMime };
@@ -164,7 +173,7 @@ export async function applyBestBanner({ data, record, parsed, metadata, config }
 
 	if (shouldUpload && fetched && typeof data?.uploadBlob === 'function') {
 		try {
-			const optimized = await optimizeImageBlob(fetched.blob, config);
+			const optimized = await optimizeImageBlob(fetched.blob, fetched.bitmap, config);
 			const baseName = parsed.videoId ? `${parsed.provider}-${parsed.videoId}` : 'video-thumbnail';
 			const fileName = `${baseName}.${optimized.ext}`;
 			const file = new File([optimized.blob], fileName, { type: optimized.mime });
@@ -174,7 +183,11 @@ export async function applyBestBanner({ data, record, parsed, metadata, config }
 			}
 		} catch {
 			// Fall back to imgUrl below
+		} finally {
+			fetched.bitmap?.close();
 		}
+	} else {
+		fetched?.bitmap?.close();
 	}
 
 	if (typeof record.setBanner === 'function') {

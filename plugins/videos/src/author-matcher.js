@@ -124,6 +124,20 @@ export async function findMatchingHuman(dataApi, collectionName, author) {
 	if (!collection) return { collection: null, record: null };
 
 	const records = await collection.getAllRecords();
+	const targetName = normalizeAuthorKey(author?.authorName);
+
+	// Fast path: exact normalized match on record name without reading all properties
+	if (targetName) {
+		const exact = records.find((rec) => normalizeAuthorKey(rec.getName?.() || '') === targetName);
+		if (exact) {
+			return {
+				collection,
+				record: { guid: exact.guid, name: exact.getName?.() || '' }
+			};
+		}
+	}
+
+	// Slow path: inspect auxiliary URL/text properties only when name didn't match
 	const candidates = records.map((rec) => {
 		const texts = [];
 		try {

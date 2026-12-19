@@ -9,21 +9,27 @@ import { applyBestBanner } from './thumbnail.js';
 import { normalizeAuthorKey, findMatchingHuman } from './author-matcher.js';
 
 const DISMISSED_AUTHORS_KEY = 'thymer.videos.dismissedAuthors.v1';
+let dismissedAuthorsCache = null;
 
 /**
  * Load normalized author keys that the user explicitly declined to create in Humans.
+ * Cached in memory after first read to avoid repeated localStorage/JSON parsing.
  * @returns {Set<string>}
  */
 function loadDismissedAuthors() {
+	if (dismissedAuthorsCache) return dismissedAuthorsCache;
 	try {
-		if (typeof localStorage === 'undefined') return new Set();
+		if (typeof localStorage === 'undefined') {
+			dismissedAuthorsCache = new Set();
+			return dismissedAuthorsCache;
+		}
 		const raw = localStorage.getItem(DISMISSED_AUTHORS_KEY);
-		if (!raw) return new Set();
-		const parsed = JSON.parse(raw);
-		return new Set(Array.isArray(parsed) ? parsed : []);
+		const parsed = raw ? JSON.parse(raw) : [];
+		dismissedAuthorsCache = new Set(Array.isArray(parsed) ? parsed : []);
 	} catch {
-		return new Set();
+		dismissedAuthorsCache = new Set();
 	}
+	return dismissedAuthorsCache;
 }
 
 /**
@@ -33,11 +39,12 @@ function loadDismissedAuthors() {
 export function rememberDismissedAuthor(authorName) {
 	const key = normalizeAuthorKey(authorName);
 	if (!key) return;
+	const set = loadDismissedAuthors();
+	set.add(key);
 	try {
-		if (typeof localStorage === 'undefined') return;
-		const set = loadDismissedAuthors();
-		set.add(key);
-		localStorage.setItem(DISMISSED_AUTHORS_KEY, JSON.stringify([...set]));
+		if (typeof localStorage !== 'undefined') {
+			localStorage.setItem(DISMISSED_AUTHORS_KEY, JSON.stringify([...set]));
+		}
 	} catch {
 		// Ignore storage quota/availability errors
 	}
@@ -157,7 +164,8 @@ function suggestCreateHuman({ ui, authorName, humanCollection, authorProp }) {
  *   record: any,
  *   rawUrl: string,
  *   config: any,
- *   updateTitle?: boolean
+ *   updateTitle?: boolean,
+ *   prefetchedMetadata?: {title?: string|null, authorName?: string|null, authorUrl?: string|null, thumbnailUrl?: string|null, providerName?: string|null} | null
  * }} ctx
  * @returns {Promise<{
  *   ok: boolean,
@@ -168,7 +176,7 @@ function suggestCreateHuman({ ui, authorName, humanCollection, authorProp }) {
  *   authorMissing?: string | null
  * }>}
  */
-export async function enrichVideoRecord({ data, ui, record, rawUrl, config, updateTitle = false }) {
+export async function enrichVideoRecord({ data, ui, record, rawUrl, config, updateTitle = false, prefetchedMetadata = null }) {
 	const parsed = parseVideoUrl(rawUrl);
 	if (!parsed || !record) return { ok: false };
 
@@ -186,8 +194,8 @@ export async function enrichVideoRecord({ data, ui, record, rawUrl, config, upda
 		statusProp.setChoice?.(config.defaultStatus);
 	}
 
-	// Fetch metadata (no API key needed)
-	const metadata = await fetchVideoMetadata(parsed);
+	// Reuse prefetched metadata when available to avoid duplicate oEmbed requests
+	const metadata = prefetchedMetadata || await fetchVideoMetadata(parsed);
 
 	// Update record title when requested (e.g. "Update Current Video")
 	if (updateTitle && metadata.title) {
@@ -197,25 +205,28 @@ export async function enrichVideoRecord({ data, ui, record, rawUrl, config, upda
 		}
 	}
 
-	// Apply highest-resolution thumbnail banner (offline-first Blob with imgUrl fallback)
-	const banner = await applyBestBanner({
-		data,
-		record,
-		parsed,
-		metadata,
-		config
-	});
+	// Run banner upload and Humans author matching concurrently
+	const shouldMatchAuthor = Boolean(authorProp && metadata.authorName);
+	const [banner, authorResult] = await Promise.all([
+		applyBestBanner({
+			data,
+			record,
+			parsed,
+			metadata,
+			config
+		}),
+		shouldMatchAuthor
+			? findMatchingHuman(data, config.humanCollectionName, {
+				authorName: metadata.authorName,
+				authorUrl: metadata.authorUrl
+			})
+			: Promise.resolve({ collection: null, record: null })
+	]);
 
-	// Match Author in Humans collection (or suggest creating one, unless previously declined)
 	let authorLinked = null;
 	let authorMissing = null;
-	if (authorProp && metadata.authorName) {
-		const { collection: humanCol, record: matchedHuman } = await findMatchingHuman(
-			data,
-			config.humanCollectionName,
-			{ authorName: metadata.authorName, authorUrl: metadata.authorUrl }
-		);
-
+	if (shouldMatchAuthor) {
+		const { collection: humanCol, record: matchedHuman } = authorResult;
 		if (matchedHuman) {
 			if (linkAuthorGuid(authorProp, matchedHuman.guid)) {
 				authorLinked = matchedHuman.name;

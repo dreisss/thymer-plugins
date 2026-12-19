@@ -136,6 +136,7 @@ export class Plugin extends CollectionPlugin {
 		this._processingRecords = new Set();
 		this._lastProcessedUrl = new Map();
 		this._lastCursorSnapshot = null;
+		this._cursorRafId = null;
 
 		this._config = this._loadConfig();
 		this._bindCursorTracker();
@@ -144,6 +145,10 @@ export class Plugin extends CollectionPlugin {
 	}
 
 	onUnload() {
+		if (this._cursorRafId !== null && typeof cancelAnimationFrame === 'function') {
+			cancelAnimationFrame(this._cursorRafId);
+			this._cursorRafId = null;
+		}
 		if (this._onSelectionChange && typeof document !== 'undefined') {
 			document.removeEventListener('selectionchange', this._onSelectionChange);
 			this._onSelectionChange = null;
@@ -166,8 +171,12 @@ export class Plugin extends CollectionPlugin {
 	_bindCursorTracker() {
 		if (typeof document === 'undefined') return;
 		this._onSelectionChange = () => {
-			const snap = captureCursorSnapshot();
-			if (snap) this._lastCursorSnapshot = snap;
+			if (this._cursorRafId !== null) return;
+			this._cursorRafId = requestAnimationFrame(() => {
+				this._cursorRafId = null;
+				const snap = captureCursorSnapshot();
+				if (snap) this._lastCursorSnapshot = snap;
+			});
 		};
 		document.addEventListener('selectionchange', this._onSelectionChange);
 	}
@@ -269,7 +278,7 @@ export class Plugin extends CollectionPlugin {
 
 		const record = this.data.getRecord(newGuid);
 		if (record) {
-			await this._runEnrichment(record, parsed.normalizedUrl, true);
+			await this._runEnrichment(record, parsed.normalizedUrl, true, false, metadata);
 		}
 
 		// Navigate active panel to the newly created video record
@@ -366,7 +375,7 @@ export class Plugin extends CollectionPlugin {
 		this._runEnrichment(record, parsed.normalizedUrl, false);
 	}
 
-	async _runEnrichment(record, rawUrl, notifyOnError, updateTitle = false) {
+	async _runEnrichment(record, rawUrl, notifyOnError, updateTitle = false, prefetchedMetadata = null) {
 		const guid = record.guid;
 		if (this._processingRecords.has(guid)) return null;
 
@@ -383,7 +392,8 @@ export class Plugin extends CollectionPlugin {
 				record,
 				rawUrl: parsed.normalizedUrl,
 				config: this._config,
-				updateTitle
+				updateTitle,
+				prefetchedMetadata
 			});
 		} catch (err) {
 			this._lastProcessedUrl.delete(guid);
