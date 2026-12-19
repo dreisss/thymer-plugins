@@ -11,8 +11,6 @@ Each plugin lives in its own folder under `plugins/` with a `thymer-plugin.json`
 | [Equation](plugins/equation/) | Global | `1.0.3` | [Manifest](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, live popover editor, autocomplete with docs, Markdown `$...$`/`$$...$$` support, and custom macros/environments/counters. |
 | [Videos](plugins/videos/) | Collection | `0.1.0` | [Manifest](plugins/videos/thymer-plugin.json) | **Personal / workspace-specific** plugin for my `Videos` collection: offline-first WebP thumbnails, `Humans` author matching (with declined-author memory), short `youtu.be` links, default status, cursor ref-link insert, and redirect on create. |
 
-![Equation plugin for Thymer](plugins/equation/screenshot.png)
-
 ## Installing a plugin in Thymer
 
 1. Copy the GitHub URL of any plugin folder (for example, `https://github.com/dreisss/thymer-plugins/tree/main/plugins/equation`) or open its **Manifest** link above and copy the URL from the address bar.
