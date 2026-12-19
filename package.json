@@ -11,7 +11,8 @@
     "dev:verbose": "node scripts/dev.js --print-code",
     "build": "node scripts/dev.js --once",
     "build:all": "node scripts/dev.js --all --once",
-    "new": "node scripts/new-plugin.js"
+    "new": "node scripts/new-plugin.js",
+    "test": "node --test plugins/equation/test/*.test.js"
   },
   "devDependencies": {
     "chokidar": "^4.0.3",

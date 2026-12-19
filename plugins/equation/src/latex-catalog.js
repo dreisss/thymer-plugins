@@ -491,25 +491,53 @@ export function compileLatexConfig(settings) {
 		rawPrefix = leftovers.join('').trim();
 	}
 
+	// Pre-compile environment regexes once at config compile time
+	const compiledEnvs = environments.map((env) => {
+		const escName = env.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+		return {
+			...env,
+			re: new RegExp(`\\\\begin\\{${escName}\\}([\\s\\S]*?)\\\\end\\{${escName}\\}`, 'g')
+		};
+	});
+
+	const hasDefaultCounters = Object.keys(counterDefaults).length > 0;
+	/** @type {Map<string, RegExp>} */
+	const theCounterRegexCache = new Map();
+	const getTheCounterRe = (name) => {
+		let re = theCounterRegexCache.get(name);
+		if (!re) {
+			re = new RegExp(`\\\\the${name}\\b`, 'g');
+			theCounterRegexCache.set(name, re);
+		}
+		return re;
+	};
+	const COUNTER_CMD_RE = /\\(?:(?:ref)?stepcounter|setcounter|addtocounter|arabic|roman|Roman|alph|Alph|the[a-zA-Z0-9_]+)\b/;
+
 	const preprocess = (latex, counterState) => {
 		let out = rawPrefix ? `${rawPrefix} ${latex}` : latex;
 
-		for (const env of environments) {
-			const escName = env.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-			const envRe = new RegExp(`\\\\begin\\{${escName}\\}([\\s\\S]*?)\\\\end\\{${escName}\\}`, 'g');
-			out = out.replace(envRe, (_, body) => {
-				let inner = body;
-				const capturedArgs = [];
-				for (let a = 0; a < env.args; a++) {
-					inner = inner.trimStart();
-					const grp = readBalancedBraces(inner, 0);
-					if (!grp) break;
-					capturedArgs.push(grp.content);
-					inner = inner.slice(grp.end);
-				}
-				const sub = (tpl) => tpl.replace(/#(\d)/g, (__, idx) => capturedArgs[Number(idx) - 1] ?? '');
-				return `${sub(env.before)}${inner}${sub(env.after)}`;
-			});
+		if (compiledEnvs.length > 0 && out.includes('\\begin{')) {
+			for (const env of compiledEnvs) {
+				env.re.lastIndex = 0;
+				out = out.replace(env.re, (_, body) => {
+					let inner = body;
+					const capturedArgs = [];
+					for (let a = 0; a < env.args; a++) {
+						inner = inner.trimStart();
+						const grp = readBalancedBraces(inner, 0);
+						if (!grp) break;
+						capturedArgs.push(grp.content);
+						inner = inner.slice(grp.end);
+					}
+					const sub = (tpl) => tpl.replace(/#(\d)/g, (__, idx) => capturedArgs[Number(idx) - 1] ?? '');
+					return `${sub(env.before)}${inner}${sub(env.after)}`;
+				});
+			}
+		}
+
+		// Fast path: skip all counter regex passes when no counter command is present
+		if (!COUNTER_CMD_RE.test(out)) {
+			return out;
 		}
 
 		const state = counterState || { ...counterDefaults };
@@ -536,9 +564,24 @@ export function compileLatexConfig(settings) {
 		out = out.replace(/\\alph\{([a-zA-Z0-9_]+)\}/g, (_, name) => toAlph(ensure(name)));
 		out = out.replace(/\\Alph\{([a-zA-Z0-9_]+)\}/g, (_, name) => toAlph(ensure(name)).toUpperCase());
 
-		for (const name of Object.keys({ ...counterDefaults, ...state })) {
-			const theRe = new RegExp(`\\\\the${name}\\b`, 'g');
-			out = out.replace(theRe, () => String(ensure(name)));
+		if (hasDefaultCounters || out.includes('\\the')) {
+			const seen = new Set();
+			for (const name of Object.keys(counterDefaults)) {
+				seen.add(name);
+				if (out.includes(`\\the${name}`)) {
+					const theRe = getTheCounterRe(name);
+					theRe.lastIndex = 0;
+					out = out.replace(theRe, () => String(ensure(name)));
+				}
+			}
+			for (const name of Object.keys(state)) {
+				if (seen.has(name)) continue;
+				if (out.includes(`\\the${name}`)) {
+					const theRe = getTheCounterRe(name);
+					theRe.lastIndex = 0;
+					out = out.replace(theRe, () => String(ensure(name)));
+				}
+			}
 		}
 
 		return out;
@@ -600,7 +643,10 @@ export function buildAutocompleteList(compiled) {
 		existing.add(cmd);
 	}
 
-	return list;
+	return list.map((item) => ({
+		...item,
+		cmdLower: item.cmd.toLowerCase()
+	}));
 }
 
 export function highlightLatex(src) {

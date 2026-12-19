@@ -21,6 +21,8 @@ const EQ_NEW_TOKEN = '__new__';
 const EQ_ANCHOR_CHAR = '∑';
 const EQ_SELECTOR = 'a[href^="https://thymer.eq/#"], [data-teq-href^="https://thymer.eq/#"], [data-href^="https://thymer.eq/#"], [data-url^="https://thymer.eq/#"], [data-link^="https://thymer.eq/#"]';
 const SETTINGS_STORAGE_KEY = 'thymer.equation.settings.v1';
+const KATEX_CACHE_MAX = 400;
+const DIM_CACHE_MAX = 250;
 
 const KATEX_CDNS = [
 	{
@@ -1341,6 +1343,15 @@ export class Plugin extends AppPlugin {
 		this.eventIds = [];
 		this.commands = [];
 		this.domObserver = null;
+		this.hydrateRafId = null;
+		this.caretScaleRafId = null;
+		this.pendingCaretEl = null;
+		this.caretSnapshotTimer = null;
+		this.resizeRafId = null;
+		this.scrollFadeRafId = null;
+		this.pendingScrollFadeEls = new Set();
+		this.hasEquationsInView = false;
+		this.moveListenersAttached = false;
 
 		this.activeSession = null;
 		this.settingsModalEl = null;
@@ -1418,6 +1429,14 @@ export class Plugin extends AppPlugin {
 
 		try {
 			if (this.caretResyncTimer) { clearTimeout(this.caretResyncTimer); this.caretResyncTimer = null; }
+			if (this.caretSnapshotTimer) { clearTimeout(this.caretSnapshotTimer); this.caretSnapshotTimer = null; }
+			if (this.hydrateRafId !== null) { cancelAnimationFrame(this.hydrateRafId); this.hydrateRafId = null; }
+			if (this.caretScaleRafId !== null) { cancelAnimationFrame(this.caretScaleRafId); this.caretScaleRafId = null; }
+			if (this.resizeRafId !== null) { cancelAnimationFrame(this.resizeRafId); this.resizeRafId = null; }
+			if (this.scrollFadeRafId !== null) { cancelAnimationFrame(this.scrollFadeRafId); this.scrollFadeRafId = null; }
+			this.pendingScrollFadeEls?.clear();
+			this.pendingCaretEl = null;
+			this.setEqClickPending?.(null);
 			if (this.domObserver) { this.domObserver.disconnect(); this.domObserver = null; }
 			for (const obs of this.caretObservers || []) { try { obs.disconnect(); } catch {} }
 			this.caretObservers = [];
@@ -1455,7 +1474,7 @@ export class Plugin extends AppPlugin {
 			}
 			if (this.onWindowBlur) window.removeEventListener('blur', this.onWindowBlur);
 			if (this.onReposition) {
-				window.removeEventListener('scroll', this.onReposition, true);
+				window.removeEventListener('scroll', this.onReposition, { capture: true });
 				window.removeEventListener('resize', this.onReposition);
 			}
 			for (const id of this.eventIds || []) this.events.off(id);
@@ -1531,10 +1550,23 @@ export class Plugin extends AppPlugin {
 				resolve(globalThis.katex);
 				return;
 			}
+			const waitForKatex = (intervalMs, maxAttempts = 200) => {
+				let attempts = 0;
+				const poll = () => {
+					if (this.unloaded) return reject(new Error('Plugin unloaded'));
+					if (globalThis.katex && typeof globalThis.katex.renderToString === 'function') {
+						return resolve(globalThis.katex);
+					}
+					if (++attempts >= maxAttempts) {
+						return reject(new Error(`Timed out waiting for KaTeX from ${src}`));
+					}
+					setTimeout(poll, intervalMs);
+				};
+				poll();
+			};
 			const existing = document.querySelector(`script[data-teq-src="${src}"]`);
 			if (existing) {
-				const poll = () => (globalThis.katex ? resolve(globalThis.katex) : setTimeout(poll, 20));
-				poll();
+				waitForKatex(20);
 				return;
 			}
 			const script = document.createElement('script');
@@ -1543,10 +1575,7 @@ export class Plugin extends AppPlugin {
 			script.crossOrigin = 'anonymous';
 			script.setAttribute('data-teq-src', src);
 			script.onerror = () => reject(new Error(`Failed to load ${src}`));
-			script.onload = () => {
-				const check = () => (globalThis.katex ? resolve(globalThis.katex) : setTimeout(check, 15));
-				check();
-			};
+			script.onload = () => waitForKatex(15);
 			document.head.appendChild(script);
 		});
 	}
@@ -1582,17 +1611,18 @@ export class Plugin extends AppPlugin {
 		return this.katexPromise;
 	}
 
-	renderKaTeX(latex, counterState = null, displayMode = false) {
+	renderKaTeX(latex, counterState = null, displayMode = false, precomputedProcessed = null) {
 		const trimmed = (latex || '').trim();
-		if (!trimmed) return { ok: true, html: '' };
+		if (!trimmed) return { ok: true, html: '', processed: '' };
 		if (!this.katex) return { ok: false, error: 'KaTeX is still loading...' };
 
-		const processed = this.compiled.preprocess(trimmed, counterState);
-		const useCache = !counterState;
+		const processed = precomputedProcessed !== null
+			? precomputedProcessed
+			: this.compiled.preprocess(trimmed, counterState);
 		const cacheKey = `${displayMode ? 'D:' : 'I:'}${processed}`;
-		if (useCache) {
-			const cached = this.katexCache.get(cacheKey);
-			if (cached) return { ok: true, html: cached };
+		const cached = this.katexCache.get(cacheKey);
+		if (cached !== undefined) {
+			return { ok: true, html: cached, processed };
 		}
 
 		try {
@@ -1605,11 +1635,15 @@ export class Plugin extends AppPlugin {
 				strict: 'ignore',
 				macros: { ...this.compiled.macros }
 			});
-			if (useCache) this.katexCache.set(cacheKey, html);
-			return { ok: true, html };
+			if (this.katexCache.size >= KATEX_CACHE_MAX) {
+				const oldestKey = this.katexCache.keys().next().value;
+				if (oldestKey !== undefined) this.katexCache.delete(oldestKey);
+			}
+			this.katexCache.set(cacheKey, html);
+			return { ok: true, html, processed };
 		} catch (err) {
 			const msg = err && err.message ? String(err.message).replace(/^KaTeX parse error:\s*/i, '') : 'Syntax error';
-			return { ok: false, error: msg };
+			return { ok: false, error: msg, processed };
 		}
 	}
 
@@ -1630,21 +1664,40 @@ export class Plugin extends AppPlugin {
 			this.events.on('lineitem.created', (ev) => {
 				if (ev.recordGuid !== this.activeRecordGuid) return;
 				if (ev.source?.isLocal && ev.lineItemGuid) this.lastEditedLineGuid = ev.lineItemGuid;
-				this.refreshRecordItems().then(() => {
-					if (Date.now() < this.pendingPasteUpgradeUntil) {
-						this.upgradePastedDollarsInActiveRecord();
-					} else {
-						this.hydrateAll();
-					}
-				});
+				if (Date.now() < this.pendingPasteUpgradeUntil) {
+					this.refreshRecordItems().then(() => this.upgradePastedDollarsInActiveRecord());
+					return;
+				}
+				if (ev.lineItemGuid) {
+					this.data.getLineItem(ev.lineItemGuid).then((item) => {
+						if (this.unloaded || ev.recordGuid !== this.activeRecordGuid) return;
+						if (item) {
+							if (!this.lineItemsByGuid.has(item.guid)) {
+								this.lineItemsList.push(item);
+							}
+							this.lineItemsByGuid.set(item.guid, item);
+							if ((item.segments || []).some(isEquationSegment)) {
+								this.hasEquationsInView = true;
+							}
+						}
+						if (this.hasEquationsInView || (item?.segments || []).some(isEquationSegment)) {
+							this.scheduleHydrate();
+						}
+					}).catch(() => {});
+					return;
+				}
+				this.refreshRecordItems().then(() => this.scheduleHydrate());
 			}),
 			this.events.on('lineitem.updated', (ev) => {
 				if (ev.recordGuid !== this.activeRecordGuid) return;
+				let hasEqSeg = false;
 				if (ev.lineItemGuid && ev.hasSegments()) {
 					const segs = ev.getSegments();
 					if (segs) {
 						const existing = this.lineItemsByGuid.get(ev.lineItemGuid);
 						if (existing) existing.segments = segs;
+						hasEqSeg = segs.some(isEquationSegment);
+						if (hasEqSeg) this.hasEquationsInView = true;
 						if (ev.source?.isLocal) {
 							this.lastEditedLineGuid = ev.lineItemGuid;
 							const hasDollar = segs.some((s) => s.type === 'text' && typeof s.text === 'string' && s.text.includes('$'));
@@ -1660,18 +1713,25 @@ export class Plugin extends AppPlugin {
 								}
 							} else {
 								if (this.dollarEditingLineGuid === ev.lineItemGuid) this.dollarEditingLineGuid = null;
-								requestAnimationFrame(() => this.captureCaretSnapshot());
+								this.scheduleCaretSnapshot(120);
 							}
 						}
 					}
 				}
-				this.hydrateAll();
-				requestAnimationFrame(() => this.hydrateAll());
+				if (this.hasEquationsInView || hasEqSeg) {
+					this.scheduleHydrate();
+				}
 			}),
 			this.events.on('lineitem.deleted', (ev) => {
 				if (ev.recordGuid !== this.activeRecordGuid) return;
-				if (ev.lineItemGuid) this.lineItemsByGuid.delete(ev.lineItemGuid);
-				this.hydrateAll();
+				if (ev.lineItemGuid) {
+					this.lineItemsByGuid.delete(ev.lineItemGuid);
+					const idx = this.lineItemsList.findIndex((it) => it?.guid === ev.lineItemGuid);
+					if (idx !== -1) this.lineItemsList.splice(idx, 1);
+				}
+				if (this.hasEquationsInView) {
+					this.scheduleHydrate();
+				}
 			})
 		);
 	}
@@ -1956,20 +2016,70 @@ export class Plugin extends AppPlugin {
 
 			if (node.nodeType === 3) {
 				const txt = node.nodeValue || '';
-				for (let i = 0; i < txt.length; i++) {
-					range.setStart(node, i);
-					range.setEnd(node, i + 1);
+				const len = txt.length;
+				if (len === 0) return false;
+
+				// Fast-path: checa o retângulo do TextNode inteiro antes de medir caracteres individuais
+				if (len > 4) {
+					range.selectNodeContents(node);
+					const nr = range.getBoundingClientRect();
+					if (nr.width > 0 || nr.height > 0) {
+						if (cy < nr.top - 4) return true;
+						if (cy > nr.bottom + 6) {
+							offset += len;
+							return false;
+						}
+						// Linha visual única e cursor à direita de todo o texto
+						if (nr.height <= 36 && caretX > nr.right + 2) {
+							offset += len;
+							return false;
+						}
+					}
+				}
+
+				const isAtOrAfter = (idx) => {
+					range.setStart(node, idx);
+					range.setEnd(node, idx + 1);
 					const r = range.getBoundingClientRect();
-					if (r.width === 0 && r.height === 0) {
-						offset += 1;
-						continue;
-					}
-					// Se o cursor está em uma linha visual acima deste caractere, chegamos ao ponto
+					if (r.width === 0 && r.height === 0) return null;
 					if (cy < r.top - 4) return true;
-					// Na mesma linha visual: se caretRect.left está antes do centro do caractere, insere ANTES dele
-					if (cy <= r.bottom + 6 && caretX <= r.left + r.width * 0.5) {
-						return true;
+					if (cy <= r.bottom + 6 && caretX <= r.left + r.width * 0.5) return true;
+					return false;
+				};
+
+				// Busca binária O(log N) para textos longos; varredura linear para trechos curtos
+				let lo = 0;
+				let hi = len;
+				while (hi - lo > 8) {
+					const mid = (lo + hi) >> 1;
+					let probe = mid;
+					let cmp = isAtOrAfter(probe);
+					// Se cair em caractere invisível/largura zero, procura vizinho próximo
+					if (cmp === null) {
+						let found = false;
+						for (let step = 1; step <= 4 && !found; step++) {
+							if (mid + step < hi) {
+								const c2 = isAtOrAfter(mid + step);
+								if (c2 !== null) { probe = mid + step; cmp = c2; found = true; break; }
+							}
+							if (mid - step >= lo) {
+								const c2 = isAtOrAfter(mid - step);
+								if (c2 !== null) { probe = mid - step; cmp = c2; found = true; break; }
+							}
+						}
+						if (!found) break;
 					}
+					if (cmp) {
+						hi = probe;
+					} else {
+						lo = probe + 1;
+					}
+				}
+
+				offset += lo;
+				for (let i = lo; i < len; i++) {
+					const cmp = isAtOrAfter(i);
+					if (cmp === true) return true;
 					offset += 1;
 				}
 			}
@@ -1980,13 +2090,28 @@ export class Plugin extends AppPlugin {
 		return offset;
 	}
 
+	scheduleCaretSnapshot(delayMs = 120) {
+		if (this.unloaded || this.activeSession) return;
+		if (this.caretSnapshotTimer) clearTimeout(this.caretSnapshotTimer);
+		this.caretSnapshotTimer = setTimeout(() => {
+			this.caretSnapshotTimer = null;
+			if (!this.unloaded && !this.activeSession) {
+				this.captureCaretSnapshot();
+			}
+		}, delayMs);
+	}
+
 	captureCaretSnapshot() {
 		if (this.activeSession) return;
+		if (this.caretSnapshotTimer) {
+			clearTimeout(this.caretSnapshotTimer);
+			this.caretSnapshotTimer = null;
+		}
 		const panelEl = this.ui.getActivePanel()?.getElement() || null;
 		const caretEl = this.getVisibleCaret(panelEl);
 		if (!caretEl) return;
 		this.attachCaretObserver(caretEl);
-		this.syncCaretScale(caretEl);
+		if (this.hasEquationsInView) this.scheduleSyncCaretScale(caretEl);
 		const cr = caretEl.getBoundingClientRect();
 		const lineEl = this.findLineUnderCaret(panelEl, caretEl);
 		const lineGuid = this.extractGuid(lineEl);
@@ -2073,6 +2198,11 @@ export class Plugin extends AppPlugin {
 			const t = /** @type {HTMLElement|null} */ (e.target);
 			const direct = t?.closest?.(`${EQ_SELECTOR}, .teq-inline`);
 			if (direct) return isOnEquationScrollbar(direct, e) ? null : /** @type {HTMLElement} */ (direct);
+			if (!this.hasEquationsInView) return null;
+			if (t?.closest?.('.teq-popover, .teq-ac-container, .teq-modal-backdrop')) return null;
+			// Evita elementsFromPoint() (layout + hit-test síncrono) ao tocar em linhas sem equações
+			const line = t?.closest?.('.line-div, .listitem, .line-item, .ed-line');
+			if (line && !line.querySelector('.teq-inline, a[href^="https://thymer.eq/#"]')) return null;
 			if (typeof e.clientX === 'number' && typeof e.clientY === 'number' && document.elementsFromPoint) {
 				for (const node of document.elementsFromPoint(e.clientX, e.clientY)) {
 					const eq = /** @type {HTMLElement} */ (node)?.closest?.(`${EQ_SELECTOR}, .teq-inline`);
@@ -2080,6 +2210,20 @@ export class Plugin extends AppPlugin {
 				}
 			}
 			return null;
+		};
+
+		this.setEqClickPending = (eq) => {
+			const prev = this.eqClickPending;
+			this.eqClickPending = eq || null;
+			if (this.eqClickPending && !this.moveListenersAttached) {
+				window.addEventListener('pointermove', this.onPointermove, true);
+				window.addEventListener('mousemove', this.onMousemove, true);
+				this.moveListenersAttached = true;
+			} else if (!this.eqClickPending && this.moveListenersAttached && prev) {
+				window.removeEventListener('pointermove', this.onPointermove, true);
+				window.removeEventListener('mousemove', this.onMousemove, true);
+				this.moveListenersAttached = false;
+			}
 		};
 
 		const swallow = (e) => {
@@ -2155,12 +2299,14 @@ export class Plugin extends AppPlugin {
 				}
 				const prevDollarGuid = this.dollarEditingLineGuid;
 				const forceLeave = e.key === 'Enter' || e.key === 'Escape';
-				requestAnimationFrame(() => {
-					this.captureCaretSnapshot();
-					if (prevDollarGuid) {
+				if (prevDollarGuid) {
+					requestAnimationFrame(() => {
+						this.captureCaretSnapshot();
 						this.checkAndConvertDollarTokens(prevDollarGuid, forceLeave);
-					}
-				});
+					});
+				} else {
+					this.scheduleCaretSnapshot(120);
+				}
 			}
 			if (this.lastClosedEq && e.key.length === 1) this.lastClosedEq = null;
 		};
@@ -2184,7 +2330,7 @@ export class Plugin extends AppPlugin {
 					}
 					try { active.blur(); } catch {}
 				}
-				this.eqClickPending = eq;
+				this.setEqClickPending(eq);
 				return;
 			}
 
@@ -2243,7 +2389,7 @@ export class Plugin extends AppPlugin {
 			if (this.unloaded || this.isSyntheticPlacement) return;
 			const eq = this.eqClickPending;
 			if (!eq) return;
-			this.eqClickPending = null;
+			this.setEqClickPending(null);
 			swallow(e);
 			try { window.getSelection()?.removeAllRanges(); } catch {}
 
@@ -2286,7 +2432,7 @@ export class Plugin extends AppPlugin {
 
 		// Impede qualquer tooltip de link do Thymer ao passar o mouse sobre a equação
 		this.onMouseover = (e) => {
-			if (this.unloaded) return;
+			if (this.unloaded || !this.hasEquationsInView) return;
 			const t = /** @type {HTMLElement|null} */ (e.target);
 			if (t?.closest?.('.teq-inline')) {
 				e.stopPropagation();
@@ -2401,30 +2547,39 @@ export class Plugin extends AppPlugin {
 		};
 
 		this.onWindowBlur = () => {
-			this.eqClickPending = null;
+			this.setEqClickPending(null);
 		};
 
 		this.onReposition = (e) => {
 			if (this.isInternalResize) return;
-			if (e?.type === 'scroll' && e.target?.classList?.contains?.('teq-inline')) {
-				this.updateScrollFade(/** @type {HTMLElement} */ (e.target));
+			if (e?.type === 'scroll') {
+				if (e.target?.classList?.contains?.('teq-inline')) {
+					this.updateScrollFade(/** @type {HTMLElement} */ (e.target));
+					return;
+				}
+				if (this.activeSession) this.positionPopover();
 				return;
 			}
 			if (e?.type === 'resize') {
-				document.querySelectorAll('.teq-inline').forEach((el) => {
-					this.updateScrollFade(/** @type {HTMLElement} */ (el));
+				if (this.activeSession) this.positionPopover();
+				if (!this.hasEquationsInView || this.resizeRafId !== null) return;
+				this.resizeRafId = requestAnimationFrame(() => {
+					this.resizeRafId = null;
+					if (this.unloaded || !this.hasEquationsInView) return;
+					document.querySelectorAll('.teq-inline').forEach((el) => {
+						this.updateScrollFade(/** @type {HTMLElement} */ (el));
+					});
 				});
+				return;
 			}
 			if (this.activeSession) this.positionPopover();
 		};
 
 		window.addEventListener('keydown', this.onKeydown, true);
 		window.addEventListener('pointerdown', this.onPointerdown, true);
-		window.addEventListener('pointermove', this.onPointermove, true);
 		window.addEventListener('pointerup', this.onPointerup, true);
 		window.addEventListener('pointercancel', this.onPointerup, true);
 		window.addEventListener('mousedown', this.onMousedown, true);
-		window.addEventListener('mousemove', this.onMousemove, true);
 		window.addEventListener('mouseup', this.onMouseup, true);
 		window.addEventListener('click', this.onClick, true);
 		window.addEventListener('selectstart', this.onSelectstart, true);
@@ -2436,23 +2591,61 @@ export class Plugin extends AppPlugin {
 		window.addEventListener('cut', this.onCopyBubble, false);
 		window.addEventListener('paste', this.onPaste, true);
 		window.addEventListener('blur', this.onWindowBlur);
-		window.addEventListener('scroll', this.onReposition, true);
-		window.addEventListener('resize', this.onReposition);
+		window.addEventListener('scroll', this.onReposition, { capture: true, passive: true });
+		window.addEventListener('resize', this.onReposition, { passive: true });
 	}
 
 	// =========================================================================
 	// 5. HIDRATAÇÃO ATÔMICA (SEM HREF VISÍVEL, SEM TOOLTIP, COM COUNTERS)
 	// =========================================================================
 
+	scheduleHydrate() {
+		if (this.unloaded || this.hydrateRafId !== null) return;
+		this.hydrateRafId = requestAnimationFrame(() => {
+			this.hydrateRafId = null;
+			if (!this.unloaded) this.hydrateAll();
+		});
+	}
+
+	scheduleSyncCaretScale(specificCaret = null) {
+		if (this.unloaded) return;
+		if (specificCaret) this.pendingCaretEl = specificCaret;
+		if (this.caretScaleRafId !== null) return;
+		this.caretScaleRafId = requestAnimationFrame(() => {
+			this.caretScaleRafId = null;
+			const target = this.pendingCaretEl;
+			this.pendingCaretEl = null;
+			if (!this.unloaded) this.syncCaretScale(target?.isConnected ? target : null);
+		});
+	}
+
+	scheduleScrollFade(el) {
+		if (this.unloaded || !el) return;
+		this.pendingScrollFadeEls.add(el);
+		if (this.scrollFadeRafId !== null) return;
+		this.scrollFadeRafId = requestAnimationFrame(() => {
+			this.scrollFadeRafId = null;
+			if (this.unloaded) {
+				this.pendingScrollFadeEls.clear();
+				return;
+			}
+			const batch = Array.from(this.pendingScrollFadeEls);
+			this.pendingScrollFadeEls.clear();
+			for (const node of batch) {
+				if (node?.isConnected) this.updateScrollFade(node);
+			}
+		});
+	}
+
 	attachCaretObserver(caretEl) {
 		if (!caretEl || this.observedCarets.has(caretEl)) return;
 		this.observedCarets.add(caretEl);
 		const obs = new MutationObserver(() => {
-			if (!this.unloaded) this.syncCaretScale(caretEl);
+			if (!this.unloaded && this.hasEquationsInView) this.scheduleSyncCaretScale(caretEl);
 		});
 		obs.observe(caretEl, { attributes: true, attributeFilter: ['data-x', 'data-y', 'style'] });
 		this.caretObservers.push(obs);
-		this.syncCaretScale(caretEl);
+		if (this.hasEquationsInView) this.scheduleSyncCaretScale(caretEl);
 	}
 
 	/**
@@ -2479,6 +2672,31 @@ export class Plugin extends AppPlugin {
 		let tn;
 		while ((tn = walker.nextNode())) {
 			const txt = tn.nodeValue || '';
+			if (refY !== null && txt.length > 4) {
+				range.selectNodeContents(tn);
+				const nr = range.getBoundingClientRect();
+				if (nr.height > 0) {
+					if (refY < nr.top - 28 || refY > nr.bottom + 28) continue;
+					// TextNode em uma única linha visual: basta medir o primeiro caractere visível
+					if (nr.height <= fs * 2) {
+						for (let i = 0; i < txt.length; i++) {
+							if (txt[i] === ' ' || txt[i] === '\n' || txt[i] === '\u200b') continue;
+							range.setStart(tn, i);
+							range.setEnd(tn, i + 1);
+							const tr = range.getBoundingClientRect();
+							if (tr.width <= 0 || tr.height <= 4) continue;
+							const dist = Math.abs((tr.top + tr.bottom) / 2 - refY);
+							if (dist < bestDist) {
+								bestDist = dist;
+								best = tr;
+								if (dist <= 6) return { top: tr.top, height: tr.height, fallbackH };
+							}
+							break;
+						}
+						continue;
+					}
+				}
+			}
 			for (let i = 0; i < txt.length; i++) {
 				if (txt[i] === ' ' || txt[i] === '\n' || txt[i] === '\u200b') continue;
 				range.setStart(tn, i);
@@ -2510,14 +2728,15 @@ export class Plugin extends AppPlugin {
 	 */
 	syncCaretScale(specificCaret = null) {
 		if (this.unloaded || !this.caretStyleEl) return;
-		const panelEl = this.ui.getActivePanel()?.getElement() || null;
-		const caret = specificCaret || this.getVisibleCaret(panelEl);
-		if (!caret || !caret.isConnected) return;
 
-		if (this.activeSession) {
+		if (this.activeSession || !this.hasEquationsInView) {
 			document.querySelectorAll('.listview-caret-self.teq-caret-tall').forEach((c) => c.classList.remove('teq-caret-tall'));
 			return;
 		}
+
+		const panelEl = this.ui.getActivePanel()?.getElement() || null;
+		const caret = specificCaret || this.getVisibleCaret(panelEl);
+		if (!caret || !caret.isConnected) return;
 
 		const cr = caret.getBoundingClientRect();
 		if (cr.width === 0 && cr.height === 0) return;
@@ -2527,7 +2746,7 @@ export class Plugin extends AppPlugin {
 			if (this.caretResyncTimer) clearTimeout(this.caretResyncTimer);
 			this.caretResyncTimer = setTimeout(() => {
 				this.caretResyncTimer = null;
-				if (!this.unloaded && !this.activeSession) this.syncCaretScale();
+				if (!this.unloaded && !this.activeSession && this.hasEquationsInView) this.syncCaretScale();
 			}, 190);
 		}
 
@@ -2565,6 +2784,22 @@ export class Plugin extends AppPlugin {
 
 		// Localiza a linha real sob o cursor pelas coordenadas nativas (sem margin-top residual)
 		const lineEl = this.findLineAtPoint(panelEl, caretLeft, nativeCy);
+		const eqScope = lineEl || panelEl || document;
+		const eqs = eqScope.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`);
+
+		// Fast-path: se a linha sob o cursor não contém nenhuma equação, evita measureLineTextBaseline()
+		if (lineEl && eqs.length === 0) {
+			if (inlineH >= 12 && inlineH <= 36) {
+				this.baseCaretHeight = inlineH;
+			} else if (!caret.classList.contains('teq-caret-tall') && cr.height >= 12 && cr.height <= 36) {
+				this.baseCaretHeight = cr.height;
+			}
+			if (caret.classList.contains('teq-caret-tall')) {
+				caret.classList.remove('teq-caret-tall');
+			}
+			return;
+		}
+
 		const lineMetrics = lineEl ? this.measureLineTextBaseline(lineEl, nativeCy) : null;
 		const expectedTextH = lineMetrics?.height || this.baseCaretHeight || 19.2;
 
@@ -2576,8 +2811,6 @@ export class Plugin extends AppPlugin {
 		}
 		const nativeH = inlineH > 0 ? inlineH : expectedTextH;
 
-		const eqScope = lineEl || panelEl || document;
-		const eqs = eqScope.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`);
 		let matchedRuleRect = null;
 		let onAnyEquation = false;
 
@@ -2663,24 +2896,34 @@ export class Plugin extends AppPlugin {
 			if (this.unloaded || this.isHydrating) return;
 			let relevant = false;
 			for (const m of mutations) {
+				const t = /** @type {HTMLElement|null} */ (m.target);
+				const tEl = t?.nodeType === 1 ? t : t?.parentElement;
+				if (tEl && tEl.closest?.('.teq-popover, .teq-ac-container, .teq-modal-backdrop, .listview-caret-self, #teq-dim-cache, #teq-caret-scale')) {
+					continue;
+				}
+				if (m.type === 'characterData') {
+					if (this.hasEquationsInView) relevant = true;
+					continue;
+				}
 				for (const node of m.addedNodes) {
 					if (node.nodeType !== 1) continue;
 					const el = /** @type {HTMLElement} */ (node);
 					if (el.classList?.contains('listview-caret-self')) {
 						this.attachCaretObserver(el);
-					} else if (el.querySelectorAll) {
+						continue;
+					}
+					if (el.childElementCount > 0 && !el.classList?.contains('teq-inline') && el.querySelectorAll) {
 						el.querySelectorAll('.listview-caret-self').forEach((c) => this.attachCaretObserver(c));
 					}
+					relevant = true;
 				}
-				const t = /** @type {HTMLElement|null} */ (m.target);
-				if (t?.nodeType === 1 && t.closest?.('.teq-popover, .teq-ac-container, .teq-modal-backdrop, .listview-caret-self, #teq-dim-cache, #teq-caret-scale')) {
-					continue;
+				if (!relevant && m.removedNodes.length > 0 && this.hasEquationsInView) {
+					relevant = true;
 				}
-				relevant = true;
 			}
 			if (!relevant) return;
-			this.hydrateAll();
-			this.syncCaretScale();
+			this.scheduleHydrate();
+			if (this.hasEquationsInView) this.scheduleSyncCaretScale();
 		});
 		this.domObserver.observe(document.body, { childList: true, subtree: true, characterData: true });
 	}
@@ -2758,11 +3001,11 @@ export class Plugin extends AppPlugin {
 		requestAnimationFrame(dispatch);
 	}
 
-	recordEquationDimensions(el, href) {
-		if (!el?.isConnected || !href || href.endsWith(EQ_NEW_TOKEN) || !this.dimStyleEl) return;
+	recordEquationDimensions(el, href, deferRebuild = false) {
+		if (!el?.isConnected || !href || href.endsWith(EQ_NEW_TOKEN) || !this.dimStyleEl) return false;
 
 		const r = el.getBoundingClientRect();
-		if (r.width < 2 || r.height < 2) return;
+		if (r.width < 2 || r.height < 2) return false;
 
 		const isScroll = el.classList.contains('teq-scroll');
 		let vAlign = 0;
@@ -2786,10 +3029,15 @@ export class Plugin extends AppPlugin {
 			Math.abs(prev.h - r.height) < 0.6 &&
 			Math.abs(prev.va - vAlign) < 0.8
 		) {
-			return;
+			return false;
+		}
+		if (!this.dimCache.has(href) && this.dimCache.size >= DIM_CACHE_MAX) {
+			const oldestKey = this.dimCache.keys().next().value;
+			if (oldestKey !== undefined) this.dimCache.delete(oldestKey);
 		}
 		this.dimCache.set(href, { w: r.width, h: r.height, va: vAlign, scroll: isScroll });
-		this.rebuildDimCacheCSS();
+		if (!deferRebuild) this.rebuildDimCacheCSS();
+		return true;
 	}
 
 	rebuildDimCacheCSS() {
@@ -2821,9 +3069,11 @@ export class Plugin extends AppPlugin {
 				document.querySelectorAll('.panel').forEach((el) => roots.add(el));
 			}
 
+			let totalLinks = 0;
 			for (const root of roots) {
-				this.hydrateEquationLinks(/** @type {HTMLElement} */ (root));
+				totalLinks += this.hydrateEquationLinks(/** @type {HTMLElement} */ (root));
 			}
+			this.hasEquationsInView = totalLinks > 0;
 		} finally {
 			try { this.domObserver?.takeRecords(); } catch {}
 			this.isHydrating = false;
@@ -2884,6 +3134,8 @@ export class Plugin extends AppPlugin {
 			}
 		}
 
+		if (links.length === 0) return 0;
+
 		const hasCounters = Object.keys(this.compiled.counterDefaults).length > 0 ||
 			links.some((el) => /\\(?:ref)?stepcounter|\\setcounter|\\addtocounter/.test(decodeEquationUrl(getEquationHref(el)) || ''));
 		const counterState = hasCounters ? { ...this.compiled.counterDefaults } : null;
@@ -2892,6 +3144,8 @@ export class Plugin extends AppPlugin {
 		let autoOpen = null;
 		let layoutDeltaDetected = false;
 		let fullWidthCandidate = null;
+		/** @type {Array<{el: HTMLElement, href: string, lineEl: HTMLElement|null, isBlock: boolean, beforeW: number, beforeH: number}>} */
+		const pendingMeasures = [];
 
 		for (const node of links) {
 			const el = /** @type {HTMLElement} */ (node);
@@ -2906,13 +3160,15 @@ export class Plugin extends AppPlugin {
 			const isNew = decoded === EQ_NEW_TOKEN;
 			const latex = isNew ? '' : decoded;
 			const isBlock = this.isStandaloneEquationOnLine(el, lineEl);
+			const displayFlag = isBlock ? '1' : '0';
+			const occStr = String(occ);
 
-			el.dataset.teqHref = href;
-			el.removeAttribute('href');
-			el.removeAttribute('title');
-			el.removeAttribute('data-tooltip');
-			el.classList.add('teq-inline');
-			el.dataset.teqIndex = String(occ);
+			if (el.dataset.teqHref !== href) el.dataset.teqHref = href;
+			if (el.hasAttribute('href')) el.removeAttribute('href');
+			if (el.hasAttribute('title')) el.removeAttribute('title');
+			if (el.hasAttribute('data-tooltip')) el.removeAttribute('data-tooltip');
+			if (!el.classList.contains('teq-inline')) el.classList.add('teq-inline');
+			if (el.dataset.teqIndex !== occStr) el.dataset.teqIndex = occStr;
 
 			if (
 				this.activeSession &&
@@ -2931,7 +3187,7 @@ export class Plugin extends AppPlugin {
 					sess.lineEl = lineEl;
 					if (elGuid) sess.lineGuid = elGuid;
 					el.dataset.teqLatex = latex;
-					el.dataset.teqDisplay = isBlock ? '1' : '0';
+					el.dataset.teqDisplay = displayFlag;
 					el.dataset.teqRendered = '1';
 					this.updateWidgetVisual(el, sess.textareaEl?.value || latex, true, counterState, isBlock);
 					continue;
@@ -2940,34 +3196,64 @@ export class Plugin extends AppPlugin {
 
 			if (this.activeSession && this.activeSession.widgetEl === el) continue;
 
+			// Pré-processa counters uma única vez para permitir cache e early-skip mesmo com counters ativos
+			const precomputedProcessed = hasCounters && !isNew && latex
+				? this.compiled.preprocess(latex.trim(), counterState)
+				: null;
+
 			if (
-				!hasCounters &&
 				el.dataset.teqRendered === '1' &&
 				el.dataset.teqLatex === latex &&
-				el.dataset.teqDisplay === (isBlock ? '1' : '0') &&
+				el.dataset.teqDisplay === displayFlag &&
+				(!hasCounters || el.dataset.teqProcessed === (precomputedProcessed ?? '')) &&
+				el.firstElementChild &&
 				el.querySelector('.katex, .teq-icon')
 			) {
 				continue;
 			}
 
-			const beforeBox = el.getBoundingClientRect();
+			const beforeBox = (!isNew && latex) ? el.getBoundingClientRect() : null;
 			el.dataset.teqLatex = latex;
-			el.dataset.teqDisplay = isBlock ? '1' : '0';
+			el.dataset.teqDisplay = displayFlag;
+			if (precomputedProcessed !== null) el.dataset.teqProcessed = precomputedProcessed;
 			el.dataset.teqRendered = '1';
-			this.updateWidgetVisual(el, latex, isNew, counterState, isBlock);
+			// Fase 1 (escrita): evita forçar layout durante o loop de escrita
+			this.updateWidgetVisual(el, latex, isNew, counterState, isBlock, true, precomputedProcessed);
 			if (!isNew && latex) {
-				this.recordEquationDimensions(el, href);
-				const afterBox = el.getBoundingClientRect();
-				if (Math.abs(afterBox.width - beforeBox.width) > 1.5 || Math.abs(afterBox.height - beforeBox.height) > 1.5) {
-					layoutDeltaDetected = true;
-				}
-				if (!isBlock && !fullWidthCandidate && this.isEquationFullLineWidth(el, lineEl)) {
-					fullWidthCandidate = el;
-				}
+				pendingMeasures.push({
+					el,
+					href,
+					lineEl,
+					isBlock,
+					beforeW: beforeBox ? beforeBox.width : 0,
+					beforeH: beforeBox ? beforeBox.height : 0
+				});
 			}
 
 			if (isNew && !this.activeSession) {
 				autoOpen = { widgetEl: el, occ, lineEl };
+			}
+		}
+
+		// Fase 2 (leitura em lote + única reconstrução de CSS de dimensões)
+		if (pendingMeasures.length > 0) {
+			let dimCacheChanged = false;
+			for (const m of pendingMeasures) {
+				this.updateScrollFade(m.el);
+				this.scheduleScrollFade(m.el);
+				if (this.recordEquationDimensions(m.el, m.href, true)) {
+					dimCacheChanged = true;
+				}
+				const afterBox = m.el.getBoundingClientRect();
+				if (Math.abs(afterBox.width - m.beforeW) > 1.5 || Math.abs(afterBox.height - m.beforeH) > 1.5) {
+					layoutDeltaDetected = true;
+				}
+				if (!m.isBlock && !fullWidthCandidate && this.isEquationFullLineWidth(m.el, m.lineEl)) {
+					fullWidthCandidate = m.el;
+				}
+			}
+			if (dimCacheChanged) {
+				this.rebuildDimCacheCSS();
 			}
 		}
 
@@ -2993,6 +3279,8 @@ export class Plugin extends AppPlugin {
 				lineEl: autoOpen.lineEl
 			});
 		}
+
+		return links.length;
 	}
 
 	/** Verifica se a equação já ocupa praticamente toda a largura disponível da linha (100% ou em overflow) */
@@ -3174,7 +3462,7 @@ export class Plugin extends AppPlugin {
 		el.classList.toggle('teq-fade-right', canRight);
 	}
 
-	updateWidgetVisual(el, latex, isEditing, counterState = null, displayMode = null) {
+	updateWidgetVisual(el, latex, isEditing, counterState = null, displayMode = null, skipScrollFade = false, precomputedProcessed = null) {
 		const trimmed = (latex || '').trim();
 		const isBlock = displayMode === null ? this.isStandaloneEquationOnLine(el) : Boolean(displayMode);
 		el.classList.remove('teq-editing', 'teq-empty', 'teq-invalid', 'teq-block', 'teq-scroll', 'teq-fade-left', 'teq-fade-right');
@@ -3189,7 +3477,7 @@ export class Plugin extends AppPlugin {
 			return { ok: true };
 		}
 
-		const res = this.renderKaTeX(trimmed, counterState, isBlock);
+		const res = this.renderKaTeX(trimmed, counterState, isBlock, precomputedProcessed);
 		if (res.ok) {
 			if (isBlock) el.classList.add('teq-block');
 			if (isEditing) el.classList.add('teq-editing');
@@ -3197,8 +3485,10 @@ export class Plugin extends AppPlugin {
 			// caia em sub-glifos KaTeX menores (ex: numerador/denominador 0.7em) e encolha/desalinhe o cursor
 			el.innerHTML = `<span class="teq-anchor" aria-hidden="true">\u200b</span>${res.html || ''}<span class="teq-anchor" aria-hidden="true">\u200b</span>`;
 			// Ativa scroll horizontal discreto + fade lateral apenas se exceder o limite da página
-			this.updateScrollFade(el);
-			requestAnimationFrame(() => this.updateScrollFade(el));
+			if (!skipScrollFade) {
+				this.updateScrollFade(el);
+				this.scheduleScrollFade(el);
+			}
 			return { ok: true };
 		}
 
@@ -3342,6 +3632,8 @@ export class Plugin extends AppPlugin {
 			if (!this.activeSession) return;
 			this.activeSession.acContainerEl?.remove();
 			this.activeSession.acContainerEl = null;
+			this.activeSession.acDocEl = null;
+			this.activeSession.acButtons = [];
 			this.activeSession.acItems = [];
 			this.activeSession.acIndex = 0;
 		};
@@ -3415,6 +3707,7 @@ export class Plugin extends AppPlugin {
 			}
 
 			const showHints = this.settings.showInputHints !== false;
+			const buttons = [];
 
 			items.forEach((item, i) => {
 				const b = document.createElement('button');
@@ -3431,13 +3724,33 @@ export class Plugin extends AppPlugin {
 					applyAC(item);
 				});
 				menu.appendChild(b);
+				buttons.push(b);
 			});
+
+			this.activeSession.acDocEl = docEl;
+			this.activeSession.acButtons = buttons;
 
 			cont.appendChild(menu);
 			if (docEl) cont.appendChild(docEl);
 
 			posAC();
-			menu.querySelector('.teq-ac-selected')?.scrollIntoView?.({ block: 'nearest' });
+			buttons[this.activeSession.acIndex]?.scrollIntoView?.({ block: 'nearest' });
+		};
+
+		const updateACSelection = (prevIdx, nextIdx) => {
+			if (!this.activeSession) return;
+			const buttons = this.activeSession.acButtons || [];
+			if (!buttons.length) { renderAC(); return; }
+			buttons[prevIdx]?.classList.remove('teq-ac-selected');
+			const nextBtn = buttons[nextIdx];
+			if (nextBtn) {
+				nextBtn.classList.add('teq-ac-selected');
+				nextBtn.scrollIntoView?.({ block: 'nearest' });
+			}
+			const item = this.activeSession.acItems[nextIdx];
+			if (this.activeSession.acDocEl && item) {
+				renderDocPanel(this.activeSession.acDocEl, item);
+			}
 		};
 
 		const updateAC = () => {
@@ -3445,8 +3758,16 @@ export class Plugin extends AppPlugin {
 			const m = textarea.value.slice(0, textarea.selectionStart).match(/(\\[a-zA-Z]*(?:\{[a-zA-Z0-9_*]*)?)$/);
 			if (!m) { closeAC(); return; }
 			const q = m[1].toLowerCase();
-			const matches = this.autocompleteList.filter((c) => c.cmd.toLowerCase().startsWith(q)).slice(0, 12);
-			if (!matches.length || (matches.length === 1 && matches[0].cmd.toLowerCase() === q && matches[0].insert === matches[0].cmd)) {
+			const matches = [];
+			for (let i = 0; i < this.autocompleteList.length; i++) {
+				const c = this.autocompleteList[i];
+				const lower = c.cmdLower || c.cmd.toLowerCase();
+				if (lower.startsWith(q)) {
+					matches.push(c);
+					if (matches.length >= 12) break;
+				}
+			}
+			if (!matches.length || (matches.length === 1 && (matches[0].cmdLower || matches[0].cmd.toLowerCase()) === q && matches[0].insert === matches[0].cmd)) {
 				closeAC();
 				return;
 			}
@@ -3492,15 +3813,19 @@ export class Plugin extends AppPlugin {
 			if (this.activeSession?.acItems?.length > 0) {
 				if (e.key === 'ArrowDown') {
 					e.preventDefault();
-					this.activeSession.acIndex = (this.activeSession.acIndex + 1) % this.activeSession.acItems.length;
-					renderAC();
+					const prev = this.activeSession.acIndex;
+					const next = (prev + 1) % this.activeSession.acItems.length;
+					this.activeSession.acIndex = next;
+					updateACSelection(prev, next);
 					return;
 				}
 				if (e.key === 'ArrowUp') {
 					e.preventDefault();
 					const n = this.activeSession.acItems.length;
-					this.activeSession.acIndex = (this.activeSession.acIndex - 1 + n) % n;
-					renderAC();
+					const prev = this.activeSession.acIndex;
+					const next = (prev - 1 + n) % n;
+					this.activeSession.acIndex = next;
+					updateACSelection(prev, next);
 					return;
 				}
 				if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
@@ -4586,9 +4911,15 @@ export class Plugin extends AppPlugin {
 	extractGuid(el) {
 		let cur = el;
 		for (let d = 0; cur && cur.nodeType === 1 && d < 12; d++, cur = cur.parentElement) {
-			if (!cur.attributes) continue;
-			for (const a of Array.from(cur.attributes)) {
-				const v = a.value;
+			const ds = cur.dataset;
+			if (ds) {
+				const fast = ds.guid || ds.itemGuid || ds.lineGuid;
+				if (fast && this.lineItemsByGuid.has(fast)) return fast;
+			}
+			const attrs = cur.attributes;
+			if (!attrs) continue;
+			for (let i = 0; i < attrs.length; i++) {
+				const v = attrs[i].value;
 				if (!v || v.length < 6) continue;
 				if (this.lineItemsByGuid.has(v)) return v;
 				const idx = v.indexOf('-');
@@ -4602,9 +4933,16 @@ export class Plugin extends AppPlugin {
 		if (!el) return null;
 		let cur = el;
 		for (let d = 0; cur && cur.nodeType === 1 && d < 10; d++, cur = cur.parentElement) {
-			if (cur.attributes) {
-				for (const a of Array.from(cur.attributes)) {
-					if (a.value && this.lineItemsByGuid.has(a.value)) return cur;
+			const ds = cur.dataset;
+			if (ds) {
+				const fast = ds.guid || ds.itemGuid || ds.lineGuid;
+				if (fast && this.lineItemsByGuid.has(fast)) return cur;
+			}
+			const attrs = cur.attributes;
+			if (attrs) {
+				for (let i = 0; i < attrs.length; i++) {
+					const v = attrs[i].value;
+					if (v && this.lineItemsByGuid.has(v)) return cur;
 				}
 			}
 		}
