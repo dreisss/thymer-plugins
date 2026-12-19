@@ -1,8 +1,17 @@
 # Videos
 
-> **Note:** This is a **personal-use plugin** built specifically for my own Thymer workspace setup (matching my existing `Videos` and `Humans` collections, property IDs, views, and workflow). It is not intended to be a generic drop-in plugin for arbitrary schemas.
+> **Collection Plugin (Personal Setup):** This is a **collection plugin** built specifically for my `Videos` and `Humans` collections — **do not install it as a Global Plugin**.
 
 Collection plugin for [Thymer](https://thymer.com) that enriches records in my existing `Videos` collection.
+
+## How to install (Collection Plugin)
+
+1. **Create or open the `Videos` collection** in Thymer (and ensure a `Humans` collection exists if you want author matching).
+2. **Configure properties safely:**
+   - For a **brand-new** collection: paste the full `plugins/videos/plugin.json` into **Edit Code → Configuration** (includes fields, choices, and `Not Finished` / `Finished` gallery views).
+   - For an **existing** collection with your own fields: keep your existing fields and only copy the `"custom"` block from `plugins/videos/plugin.json` (plus ensure `Link`, `Status`, and `Author` fields exist).
+3. Open **Edit Code → Custom Code** inside the `Videos` collection and paste `plugins/videos/dist/plugin.js`.
+4. Reload Thymer and run **Command Palette → `Videos: Add Video from URL`** to test.
 
 ## What it does
 

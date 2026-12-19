@@ -5,3 +5,5 @@ Thumbs.db
 *.log
 .chrome-thymer-debug/
 cache/
+anytype/
+reference/

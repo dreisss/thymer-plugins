@@ -1,46 +1,78 @@
 # thymer-plugins
 
-My personal collection of plugins for [Thymer](https://thymer.com).
+My personal collection of plugins and workspace customizations for [Thymer](https://thymer.com).
 
-Each plugin lives in its own folder under `plugins/` with a `thymer-plugin.json` manifest and a prebuilt `dist/plugin.js` bundle, so it can be installed directly in Thymer from a GitHub URL and updated through **Check for updates**.
+This repository separates **Global Plugins** from **Collection Plugins & Customizations** so new users don't accidentally install collection-specific code as a global plugin:
 
-## Plugins
+- **Global Plugins** (`plugins/<name>/` with `"type": "global"`) — drop-in plugins installed workspace-wide via **Install from URL**.
+- **Collection Plugins & Customizations** (`plugins/videos/`, `customizations/`) — tied to specific collections (`Videos`, `BuJo` / Journal) and installed inside the target collection's **Edit Code** slot.
 
-| Plugin | Type | Version | Install URL / Manifest | Summary |
-| --- | --- | --- | --- | --- |
-| [Equation](plugins/equation/) | Global | `1.0.3` | [Manifest](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, live popover editor, autocomplete with docs, Markdown `$...$`/`$$...$$` support, and custom macros/environments/counters. |
-| [Videos](plugins/videos/) | Collection | `0.1.0` | [Manifest](plugins/videos/thymer-plugin.json) | **Personal / workspace-specific** plugin for my `Videos` collection: offline-first WebP thumbnails, `Humans` author matching (with declined-author memory), short `youtu.be` links, default status, cursor ref-link insert, and redirect on create. |
+---
 
-## Installing a plugin in Thymer
+## 1. Global Plugins
 
-1. Copy the GitHub URL of any plugin folder (for example, `https://github.com/dreisss/thymer-plugins/tree/main/plugins/equation`) or open its **Manifest** link above and copy the URL from the address bar.
+Easy one-click install for any Thymer workspace:
+
+| Plugin | Version | Install URL / Manifest | Summary |
+| --- | --- | --- | --- |
+| [Equation](plugins/equation/) | `1.0.3` | [Manifest](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, live popover editor, autocomplete with docs, Markdown `$...$`/`$$...$$` support, and custom macros/environments/counters. |
+
+### Installing a Global Plugin
+
+1. Copy the GitHub URL of the plugin folder (e.g. `https://github.com/dreisss/thymer-plugins/tree/main/plugins/equation`) or open its **Manifest** link above and copy the URL from the address bar.
 2. In Thymer (as a workspace admin), open the Command Palette (`Ctrl+P` / `Cmd+P`) and go to **Plugins → Add plugin → Install from URL**.
 3. Paste the URL, click **Load Plugin**, review the details, and click **Install**.
+4. To receive updates later, open **Plugins → Check for updates**.
 
-To get future releases, open **Plugins → Check for updates**.
+---
 
-> Manual install is also possible by pasting `plugins/<name>/dist/plugin.js` into **Custom Code** and `plugins/<name>/plugin.json` into **Configuration**, though manual copies do not receive automatic update checks.
+## 2. Collection Plugins & Workspace Customizations
+
+Personal plugins and code modifications tied to specific collections. **Do not** install these as Global Plugins:
+
+| Name | Kind | Target Collection | Entry / Docs | Summary |
+| --- | --- | --- | --- | --- |
+| [Videos](plugins/videos/) | Collection Plugin (`0.1.0`) | `Videos` | [Manifest](plugins/videos/thymer-plugin.json) · [README](plugins/videos/README.md) | Offline-first WebP thumbnails, `Humans` author matching (with declined-author memory), short `youtu.be` links, default status, cursor ref-link insert, and redirect on create. |
+| [BuJo Upcoming](customizations/bujo-upcoming/) | Journal Code Modification | `BuJo` / `Journal` | [custom-code.js](customizations/bujo-upcoming/custom-code.js) · [README](customizations/bujo-upcoming/README.md) | Makes the built-in `Upcoming` section collapsible (`▾`/`▸`) with persisted state and a subtle task count badge. |
+
+### Installing a Collection Plugin
+
+1. **Create or open the target collection** in Thymer (for example, `Videos`).
+2. **Configure properties safely:**
+   - For a **brand-new** collection, paste `plugins/<name>/plugin.json` into **Edit Code → Configuration**.
+   - For an **existing** collection with data, keep your existing fields and only merge the `"custom"` block from `plugins/<name>/plugin.json`.
+3. Open **Edit Code → Custom Code** inside that collection and paste `plugins/<name>/dist/plugin.js`.
+4. Click **Save** and reload Thymer if needed.
+
+### Installing a Journal / Collection Code Modification (`customizations/`)
+
+1. Open **Plugins → Collections**, open the menu (`⋯`) on the target collection (e.g. `BuJo`) → **Edit code → Custom Code**.
+2. Paste the contents of `customizations/<name>/custom-code.js` and click **Save**.
+
+---
 
 ## Repository layout
 
 ```text
 thymer-plugins/
 ├─ plugins/
-│  └─ <plugin-name>/
-│     ├─ thymer-plugin.json   # Package manifest (name, id, version, files)
-│     ├─ plugin.json          # Runtime configuration & defaults
-│     ├─ screenshot.png       # Optional preview screenshot for installer & README
-│     ├─ README.md            # Plugin-specific documentation
+│  ├─ equation/                 # Global plugin (URL install)
+│  └─ videos/                   # Collection plugin (personal Videos collection)
+│     ├─ thymer-plugin.json     # Package manifest (name, id, type, version, files)
+│     ├─ plugin.json            # Runtime configuration & defaults
+│     ├─ README.md              # Plugin-specific docs & install notes
 │     ├─ src/
-│     │  └─ plugin.js         # Entry point (and supporting modules)
+│     │  └─ plugin.js           # Entry point (and supporting modules)
 │     └─ dist/
-│        └─ plugin.js         # Production bundle committed for URL installs
+│        └─ plugin.js           # Production bundle committed for installs
+├─ customizations/
+│  └─ bujo-upcoming/            # Lightweight Journal custom code snippet + docs
 ├─ scripts/
-│  ├─ dev.js                  # Build + Hot Reload runner for any plugin
-│  └─ new-plugin.js           # Scaffolds a new plugin under plugins/
+│  ├─ dev.js                    # Build + Hot Reload runner for any plugin
+│  └─ new-plugin.js             # Scaffolds a new plugin under plugins/
 ├─ types/
-│  └─ thymer.d.ts             # Official Thymer Plugin SDK type definitions
-├─ jsconfig.json              # Editor IntelliSense config
+│  └─ thymer.d.ts               # Official Thymer Plugin SDK type definitions
+├─ jsconfig.json                # Editor IntelliSense config
 └─ package.json
 ```
 
@@ -77,7 +109,7 @@ bun install
    bun run dev equation
    ```
 
-   If there is only one plugin in `plugins/`, `bun run dev` selects it automatically. Saving any file under `plugins/<name>/src/` or `plugins/<name>/plugin.json` rebuilds and reloads the plugin in Thymer.
+   Saving any file under `plugins/<name>/src/` or `plugins/<name>/plugin.json` rebuilds and reloads the plugin in Thymer.
 
 ### Building for release
 
@@ -106,8 +138,6 @@ bun run new my-plugin
 # Collection plugin
 bun run new my-collection --collection
 ```
-
-This creates `plugins/<slug>/` with `thymer-plugin.json`, `plugin.json`, `src/plugin.js`, and a starter `README.md`.
 
 ## License
 
