@@ -1867,6 +1867,72 @@ var plugins = (() => {
 			padding: 12px 24px 16px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
+
+		/* ====== Responsividade Mobile (<= 640px) ====== */
+		@media (max-width: 640px) {
+			.teq-ac-container {
+				flex-direction: column;
+				max-width: calc(100vw - 20px);
+			}
+			.teq-ac-menu {
+				width: min(280px, calc(100vw - 20px));
+				max-height: 180px;
+			}
+			.teq-ac-doc {
+				width: min(280px, calc(100vw - 20px));
+				max-height: 160px;
+				overflow-y: auto;
+			}
+			.teq-modal-backdrop {
+				padding: 12px;
+			}
+			.teq-settings-shell {
+				flex-direction: column;
+				width: 100%;
+				max-width: 100%;
+				height: 86vh;
+				max-height: 86vh;
+			}
+			.teq-settings-nav {
+				width: 100%;
+				border-right: none;
+				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
+				padding: 12px 12px 8px;
+				max-height: 36%;
+			}
+			.teq-settings-brand {
+				padding: 0 4px 8px;
+			}
+			.teq-settings-search {
+				margin-bottom: 8px;
+			}
+			.teq-nav-list {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 4px;
+			}
+			.teq-nav-group {
+				display: none;
+			}
+			.teq-nav-btn {
+				width: auto;
+				margin-bottom: 0;
+				padding: 5px 9px;
+				font-size: 12px;
+			}
+			.teq-settings-scroll {
+				padding: 16px 16px 14px;
+			}
+			.teq-option-grid {
+				grid-template-columns: 1fr;
+			}
+			.teq-kv-row {
+				flex-wrap: wrap;
+			}
+			.teq-settings-foot {
+				padding: 10px 16px 12px;
+			}
+		}
 	`
     );
   }
@@ -1910,6 +1976,7 @@ var plugins = (() => {
       this.pendingCaretEl = null;
       this.caretSnapshotTimer = null;
       this.resizeRafId = null;
+      this.relayoutRafId = null;
       this.scrollFadeRafId = null;
       this.pendingScrollFadeEls = /* @__PURE__ */ new Set();
       this.hasEquationsInView = false;
@@ -2002,6 +2069,10 @@ var plugins = (() => {
         if (this.resizeRafId !== null) {
           cancelAnimationFrame(this.resizeRafId);
           this.resizeRafId = null;
+        }
+        if (this.relayoutRafId !== null) {
+          cancelAnimationFrame(this.relayoutRafId);
+          this.relayoutRafId = null;
         }
         if (this.scrollFadeRafId !== null) {
           cancelAnimationFrame(this.scrollFadeRafId);
@@ -2892,6 +2963,7 @@ var plugins = (() => {
           pe.target
         );
         if (this.activeSession && target && !target.closest?.(".teq-popover, .teq-ac-container") && !this.activeSession.widgetEl?.contains(target)) {
+          this.activeSession.flushPreview?.();
           this.closePopover(this.activeSession.isValid !== false, "click", {
             x: pe.clientX,
             y: pe.clientY,
@@ -2922,6 +2994,7 @@ var plugins = (() => {
         }
         if (!this.activeSession || !target) return;
         if (target.closest?.(".teq-popover, .teq-ac-container") || this.activeSession.widgetEl?.contains(target)) return;
+        this.activeSession.flushPreview?.();
         this.closePopover(this.activeSession.isValid !== false, "click", {
           x: e.clientX,
           y: e.clientY,
@@ -3544,8 +3617,9 @@ var plugins = (() => {
      * muda de geometria na linha ativa (ex: transição modo bloco \displaystyle ↔ modo inline ao digitar).
      */
     requestThymerCaretRelayout() {
-      if (this.unloaded || this.activeSession) return;
-      const dispatch = /* @__PURE__ */ __name(() => {
+      if (this.unloaded || this.activeSession || this.relayoutRafId !== null) return;
+      this.relayoutRafId = requestAnimationFrame(() => {
+        this.relayoutRafId = null;
         if (this.unloaded || this.activeSession) return;
         this.isInternalResize = true;
         try {
@@ -3556,9 +3630,7 @@ var plugins = (() => {
           this.isInternalResize = false;
         }
         this.syncCaretScale();
-      }, "dispatch");
-      dispatch();
-      requestAnimationFrame(dispatch);
+      });
     }
     recordEquationDimensions(el, href, deferRebuild = false) {
       if (!el?.isConnected || !href || href.endsWith(EQ_NEW_TOKEN) || !this.dimStyleEl) return false;
@@ -4254,10 +4326,9 @@ var plugins = (() => {
         this.activeSession.acStart = textarea.selectionStart - m[1].length;
         renderAC();
       }, "updateAC");
-      const syncPreview = /* @__PURE__ */ __name(() => {
+      let previewTimer = null;
+      const renderPreviewVisual = /* @__PURE__ */ __name(() => {
         if (!this.activeSession || this.activeSession.textareaEl !== textarea) return;
-        backdrop.innerHTML = highlightLatex(textarea.value);
-        resize();
         const w = this.activeSession.widgetEl;
         const isBlock = w?.isConnected ? this.isStandaloneEquationOnLine(w, this.activeSession.lineEl) : false;
         const res = w?.isConnected ? this.updateWidgetVisual(w, textarea.value, true, null, isBlock) : this.renderKaTeX(textarea.value, null, isBlock);
@@ -4273,9 +4344,39 @@ var plugins = (() => {
         }
         this.positionPopover();
         posAC();
+      }, "renderPreviewVisual");
+      const flushPreview = /* @__PURE__ */ __name(() => {
+        if (previewTimer !== null) {
+          clearTimeout(previewTimer);
+          previewTimer = null;
+          renderPreviewVisual();
+        }
+      }, "flushPreview");
+      const cancelPreview = /* @__PURE__ */ __name(() => {
+        if (previewTimer !== null) {
+          clearTimeout(previewTimer);
+          previewTimer = null;
+        }
+      }, "cancelPreview");
+      this.activeSession.flushPreview = flushPreview;
+      this.activeSession.cancelPreview = cancelPreview;
+      const syncPreview = /* @__PURE__ */ __name((immediate = true) => {
+        if (!this.activeSession || this.activeSession.textareaEl !== textarea) return;
+        backdrop.innerHTML = highlightLatex(textarea.value);
+        resize();
+        if (immediate || textarea.value.length <= 40) {
+          cancelPreview();
+          renderPreviewVisual();
+          return;
+        }
+        cancelPreview();
+        previewTimer = setTimeout(() => {
+          previewTimer = null;
+          renderPreviewVisual();
+        }, 32);
       }, "syncPreview");
       textarea.addEventListener("input", () => {
-        syncPreview();
+        syncPreview(false);
         updateAC();
       });
       textarea.addEventListener("scroll", () => {
@@ -4315,32 +4416,38 @@ var plugins = (() => {
         }
         if (e.key === "Enter" && !e.shiftKey) {
           e.preventDefault();
+          flushPreview();
           if (this.activeSession?.isValid) this.closePopover(true, "after");
           return;
         }
         if (e.key === "Escape") {
           e.preventDefault();
+          flushPreview();
           this.closePopover(Boolean(this.activeSession?.isValid && textarea.value.trim().length > 0), "after");
           return;
         }
         if (e.key === "ArrowLeft" && !e.shiftKey && !e.ctrlKey && !e.metaKey && textarea.selectionStart === 0 && textarea.selectionEnd === 0) {
           e.preventDefault();
+          flushPreview();
           this.closePopover(Boolean(this.activeSession?.isValid), "before");
           return;
         }
         if (e.key === "ArrowRight" && !e.shiftKey && !e.ctrlKey && !e.metaKey && textarea.selectionStart === textarea.value.length && textarea.selectionEnd === textarea.value.length) {
           e.preventDefault();
+          flushPreview();
           this.closePopover(Boolean(this.activeSession?.isValid), "after");
           return;
         }
         if (e.key === "Backspace" && textarea.value.length === 0) {
           e.preventDefault();
+          cancelPreview();
           this.closePopover(true, "before");
         }
       });
       doneBtn.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
+        flushPreview();
         if (this.activeSession?.isValid) this.closePopover(true, "after");
       });
       syncPreview();
@@ -4632,6 +4739,8 @@ var plugins = (() => {
     async closePopover(commit = true, exitSide = "after", clickPoint = null) {
       const s = this.activeSession;
       if (!s || s.closing) return;
+      if (commit) s.flushPreview?.();
+      else s.cancelPreview?.();
       s.closing = true;
       this.activeSession = null;
       const finalLatex = (s.textareaEl?.value || "").trim();
@@ -4847,6 +4956,7 @@ var plugins = (() => {
       searchInput.type = "text";
       searchInput.placeholder = "Search settings...";
       const navList = document.createElement("div");
+      navList.className = "teq-nav-list";
       navCol.append(brand, searchInput, navList);
       const mainCol = document.createElement("div");
       mainCol.className = "teq-settings-main";

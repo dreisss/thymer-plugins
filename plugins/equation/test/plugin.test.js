@@ -45,6 +45,23 @@ function createMockElement(tag = 'div', opts = {}) {
 		parentElement: null,
 		isConnected: opts.isConnected ?? true,
 		childNodes: children,
+		_listeners: new Map(),
+		addEventListener(type, fn) {
+			if (!this._listeners.has(type)) this._listeners.set(type, []);
+			this._listeners.get(type).push(fn);
+		},
+		dispatchEvent(ev) {
+			for (const fn of (this._listeners.get(ev.type) || [])) fn(ev);
+			return true;
+		},
+		focus() {},
+		blur() {},
+		setSelectionRange() {},
+		get className() { return classList.toArray().join(' '); },
+		set className(v) {
+			classList.toArray().forEach((c) => classList.remove(c));
+			String(v || '').split(/\s+/).filter(Boolean).forEach((c) => classList.add(c));
+		},
 		get childElementCount() { return children.filter((c) => c.nodeType === 1).length; },
 		get firstElementChild() { return children.find((c) => c.nodeType === 1) || null; },
 		scrollWidth: opts.scrollWidth ?? 50,
@@ -174,6 +191,8 @@ function installBrowserEnv() {
 	const observerInstances = [];
 	let elementsFromPointCalls = 0;
 	let getComputedStyleCalls = 0;
+	let injectedCSS = '';
+	let windowResizeEvents = 0;
 
 	class MockMutationObserver {
 		constructor(cb) {
@@ -256,7 +275,10 @@ function installBrowserEnv() {
 			return { fontSize: '16px', marginTop: '0px', display: 'block', visibility: 'visible', opacity: '1', borderTopWidth: '0px', borderLeftWidth: '0px', paddingLeft: '0px', paddingRight: '0px' };
 		},
 		getSelection() { return { rangeCount: 0, isCollapsed: true, removeAllRanges() {} }; },
-		dispatchEvent() { return true; }
+		dispatchEvent(ev) {
+			if (ev?.type === 'resize') windowResizeEvents++;
+			return true;
+		}
 	};
 
 	globalThis.window = mockWindow;
@@ -273,11 +295,12 @@ function installBrowserEnv() {
 		const item = rafQueue.find((r) => r.id === id);
 		if (item) item.cancelled = true;
 	};
+	globalThis.__mockInjectCSS = (css) => { injectedCSS += css; };
 	globalThis.AppPlugin = class AppPlugin {
 		constructor() {
 			this._events = new Map();
 			this.ui = {
-				injectCSS() {},
+				injectCSS(css) { globalThis.__mockInjectCSS?.(css); },
 				addCommandPaletteCommand(cmd) { return { ...cmd, remove() {} }; },
 				getPanels: () => [],
 				getActivePanel: () => null,
@@ -319,7 +342,10 @@ function installBrowserEnv() {
 		getElementsFromPointCalls: () => elementsFromPointCalls,
 		resetElementsFromPointCalls: () => { elementsFromPointCalls = 0; },
 		getComputedStyleCalls: () => getComputedStyleCalls,
-		resetComputedStyleCalls: () => { getComputedStyleCalls = 0; }
+		resetComputedStyleCalls: () => { getComputedStyleCalls = 0; },
+		getInjectedCSS: () => injectedCSS,
+		getWindowResizeEvents: () => windowResizeEvents,
+		resetWindowResizeEvents: () => { windowResizeEvents = 0; }
 	};
 }
 
@@ -685,5 +711,66 @@ describe('Plugin performance & behavior regression tests', () => {
 		const child = createMockElement('span');
 		fallbackParent.appendChild(child);
 		assert.equal(plugin.extractGuid(child), 'xyz98765');
+	});
+
+	it('coalesces multiple requestThymerCaretRelayout calls into a single rAF resize event', () => {
+		env.resetWindowResizeEvents();
+		plugin.requestThymerCaretRelayout();
+		plugin.requestThymerCaretRelayout();
+		plugin.requestThymerCaretRelayout();
+		assert.equal(env.getWindowResizeEvents(), 0, 'should not dispatch synchronously');
+		env.flushRaf();
+		assert.equal(env.getWindowResizeEvents(), 1, 'should coalesce into a single resize dispatch');
+	});
+
+	it('includes mobile responsive CSS rules for settings modal and autocomplete', () => {
+		const css = env.getInjectedCSS();
+		assert.ok(css.includes('@media (max-width: 640px)'));
+		assert.ok(css.includes('.teq-settings-shell'));
+		assert.ok(css.includes('.teq-nav-list'));
+		assert.ok(css.includes('.teq-ac-container'));
+		assert.ok(css.includes('.teq-ac-doc'));
+	});
+
+	it('debounces long KaTeX preview on rapid input and flushes synchronously on Enter', async () => {
+		const lineEl = createMockElement('div', { classes: ['line-div'] });
+		const widgetEl = createMockElement('a', { classes: ['teq-inline'], dataset: { teqLatex: 'x' } });
+		lineEl.appendChild(widgetEl);
+		env.body.appendChild(lineEl);
+
+		await plugin.openPopover({ widgetEl, latex: 'x', isNew: false, occIndex: 0, lineEl });
+		const ta = plugin.activeSession.textareaEl;
+		globalThis.katex.renderCount = 0;
+
+		// Short equation renders synchronously on input
+		ta.value = 'x^2 + y^2';
+		ta.selectionStart = ta.value.length;
+		ta.selectionEnd = ta.value.length;
+		ta.dispatchEvent({ type: 'input' });
+		assert.equal(globalThis.katex.renderCount, 1);
+
+		// Long equation (> 40 chars) debounces KaTeX on rapid input, then flushes synchronously on Enter
+		const long1 = '\\frac{a_1 + a_2 + a_3 + a_4 + a_5}{b_1 + b_2 + b_3 + b_4}';
+		const long2 = '\\frac{a_1 + a_2 + a_3 + a_4 + a_5}{b_1 + b_2 + b_3 + b_4 + b_5}';
+		ta.value = long1;
+		ta.selectionStart = ta.value.length;
+		ta.selectionEnd = ta.value.length;
+		ta.dispatchEvent({ type: 'input' });
+		ta.value = long2;
+		ta.selectionStart = ta.value.length;
+		ta.selectionEnd = ta.value.length;
+		ta.dispatchEvent({ type: 'input' });
+		assert.equal(globalThis.katex.renderCount, 1, 'long rapid input should debounce KaTeX');
+
+		// Pressing Enter immediately flushes preview synchronously before closing
+		ta.dispatchEvent({
+			type: 'keydown',
+			key: 'Enter',
+			shiftKey: false,
+			preventDefault() {},
+			stopPropagation() {}
+		});
+		assert.equal(globalThis.katex.renderCount, 2, 'Enter must flush pending preview synchronously');
+		assert.equal(plugin.activeSession, null);
 	});
 });

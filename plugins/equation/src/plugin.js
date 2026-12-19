@@ -1301,6 +1301,72 @@ function buildCSS() {
 			padding: 12px 24px 16px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
+
+		/* ====== Responsividade Mobile (<= 640px) ====== */
+		@media (max-width: 640px) {
+			.teq-ac-container {
+				flex-direction: column;
+				max-width: calc(100vw - 20px);
+			}
+			.teq-ac-menu {
+				width: min(280px, calc(100vw - 20px));
+				max-height: 180px;
+			}
+			.teq-ac-doc {
+				width: min(280px, calc(100vw - 20px));
+				max-height: 160px;
+				overflow-y: auto;
+			}
+			.teq-modal-backdrop {
+				padding: 12px;
+			}
+			.teq-settings-shell {
+				flex-direction: column;
+				width: 100%;
+				max-width: 100%;
+				height: 86vh;
+				max-height: 86vh;
+			}
+			.teq-settings-nav {
+				width: 100%;
+				border-right: none;
+				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
+				padding: 12px 12px 8px;
+				max-height: 36%;
+			}
+			.teq-settings-brand {
+				padding: 0 4px 8px;
+			}
+			.teq-settings-search {
+				margin-bottom: 8px;
+			}
+			.teq-nav-list {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 4px;
+			}
+			.teq-nav-group {
+				display: none;
+			}
+			.teq-nav-btn {
+				width: auto;
+				margin-bottom: 0;
+				padding: 5px 9px;
+				font-size: 12px;
+			}
+			.teq-settings-scroll {
+				padding: 16px 16px 14px;
+			}
+			.teq-option-grid {
+				grid-template-columns: 1fr;
+			}
+			.teq-kv-row {
+				flex-wrap: wrap;
+			}
+			.teq-settings-foot {
+				padding: 10px 16px 12px;
+			}
+		}
 	`;
 }
 
@@ -1348,6 +1414,7 @@ export class Plugin extends AppPlugin {
 		this.pendingCaretEl = null;
 		this.caretSnapshotTimer = null;
 		this.resizeRafId = null;
+		this.relayoutRafId = null;
 		this.scrollFadeRafId = null;
 		this.pendingScrollFadeEls = new Set();
 		this.hasEquationsInView = false;
@@ -1433,6 +1500,7 @@ export class Plugin extends AppPlugin {
 			if (this.hydrateRafId !== null) { cancelAnimationFrame(this.hydrateRafId); this.hydrateRafId = null; }
 			if (this.caretScaleRafId !== null) { cancelAnimationFrame(this.caretScaleRafId); this.caretScaleRafId = null; }
 			if (this.resizeRafId !== null) { cancelAnimationFrame(this.resizeRafId); this.resizeRafId = null; }
+			if (this.relayoutRafId !== null) { cancelAnimationFrame(this.relayoutRafId); this.relayoutRafId = null; }
 			if (this.scrollFadeRafId !== null) { cancelAnimationFrame(this.scrollFadeRafId); this.scrollFadeRafId = null; }
 			this.pendingScrollFadeEls?.clear();
 			this.pendingCaretEl = null;
@@ -2338,6 +2406,7 @@ export class Plugin extends AppPlugin {
 
 			// Clique fora do popover: fecha síncronamente ANTES do Thymer processar o clique
 			if (this.activeSession && target && !target.closest?.('.teq-popover, .teq-ac-container') && !this.activeSession.widgetEl?.contains(target)) {
+				this.activeSession.flushPreview?.();
 				this.closePopover(this.activeSession.isValid !== false, 'click', {
 					x: pe.clientX,
 					y: pe.clientY,
@@ -2365,6 +2434,7 @@ export class Plugin extends AppPlugin {
 			if (!this.activeSession || !target) return;
 			if (target.closest?.('.teq-popover, .teq-ac-container') || this.activeSession.widgetEl?.contains(target)) return;
 
+			this.activeSession.flushPreview?.();
 			this.closePopover(this.activeSession.isValid !== false, 'click', {
 				x: e.clientX,
 				y: e.clientY,
@@ -2985,8 +3055,9 @@ export class Plugin extends AppPlugin {
 	 * muda de geometria na linha ativa (ex: transição modo bloco \displaystyle ↔ modo inline ao digitar).
 	 */
 	requestThymerCaretRelayout() {
-		if (this.unloaded || this.activeSession) return;
-		const dispatch = () => {
+		if (this.unloaded || this.activeSession || this.relayoutRafId !== null) return;
+		this.relayoutRafId = requestAnimationFrame(() => {
+			this.relayoutRafId = null;
 			if (this.unloaded || this.activeSession) return;
 			this.isInternalResize = true;
 			try {
@@ -2996,9 +3067,7 @@ export class Plugin extends AppPlugin {
 				this.isInternalResize = false;
 			}
 			this.syncCaretScale();
-		};
-		dispatch();
-		requestAnimationFrame(dispatch);
+		});
 	}
 
 	recordEquationDimensions(el, href, deferRebuild = false) {
@@ -3777,10 +3846,10 @@ export class Plugin extends AppPlugin {
 			renderAC();
 		};
 
-		const syncPreview = () => {
+		let previewTimer = null;
+
+		const renderPreviewVisual = () => {
 			if (!this.activeSession || this.activeSession.textareaEl !== textarea) return;
-			backdrop.innerHTML = highlightLatex(textarea.value);
-			resize();
 			const w = this.activeSession.widgetEl;
 			const isBlock = w?.isConnected ? this.isStandaloneEquationOnLine(w, this.activeSession.lineEl) : false;
 			const res = w?.isConnected
@@ -3801,7 +3870,43 @@ export class Plugin extends AppPlugin {
 			posAC();
 		};
 
-		textarea.addEventListener('input', () => { syncPreview(); updateAC(); });
+		const flushPreview = () => {
+			if (previewTimer !== null) {
+				clearTimeout(previewTimer);
+				previewTimer = null;
+				renderPreviewVisual();
+			}
+		};
+
+		const cancelPreview = () => {
+			if (previewTimer !== null) {
+				clearTimeout(previewTimer);
+				previewTimer = null;
+			}
+		};
+
+		this.activeSession.flushPreview = flushPreview;
+		this.activeSession.cancelPreview = cancelPreview;
+
+		const syncPreview = (immediate = true) => {
+			if (!this.activeSession || this.activeSession.textareaEl !== textarea) return;
+			backdrop.innerHTML = highlightLatex(textarea.value);
+			resize();
+			// Equações curtas ou chamadas explícitas renderizam sincronamente;
+			// equações longas durante digitação rápida usam debounce leve (32ms) para manter 60fps no mobile
+			if (immediate || textarea.value.length <= 40) {
+				cancelPreview();
+				renderPreviewVisual();
+				return;
+			}
+			cancelPreview();
+			previewTimer = setTimeout(() => {
+				previewTimer = null;
+				renderPreviewVisual();
+			}, 32);
+		};
+
+		textarea.addEventListener('input', () => { syncPreview(false); updateAC(); });
 		textarea.addEventListener('scroll', () => {
 			backdrop.scrollTop = textarea.scrollTop;
 			backdrop.scrollLeft = textarea.scrollLeft;
@@ -3842,6 +3947,7 @@ export class Plugin extends AppPlugin {
 
 			if (e.key === 'Enter' && !e.shiftKey) {
 				e.preventDefault();
+				flushPreview();
 				if (this.activeSession?.isValid) this.closePopover(true, 'after');
 				return;
 			}
@@ -3849,6 +3955,7 @@ export class Plugin extends AppPlugin {
 			// Esc sai e devolve o cursor para DEPOIS (ao final) do bloco de equação, igual à seta direita
 			if (e.key === 'Escape') {
 				e.preventDefault();
+				flushPreview();
 				this.closePopover(Boolean(this.activeSession?.isValid && textarea.value.trim().length > 0), 'after');
 				return;
 			}
@@ -3856,6 +3963,7 @@ export class Plugin extends AppPlugin {
 			// ← no início absoluto sai para ANTES do bloco
 			if (e.key === 'ArrowLeft' && !e.shiftKey && !e.ctrlKey && !e.metaKey && textarea.selectionStart === 0 && textarea.selectionEnd === 0) {
 				e.preventDefault();
+				flushPreview();
 				this.closePopover(Boolean(this.activeSession?.isValid), 'before');
 				return;
 			}
@@ -3863,12 +3971,14 @@ export class Plugin extends AppPlugin {
 			// → no final absoluto sai para DEPOIS do bloco
 			if (e.key === 'ArrowRight' && !e.shiftKey && !e.ctrlKey && !e.metaKey && textarea.selectionStart === textarea.value.length && textarea.selectionEnd === textarea.value.length) {
 				e.preventDefault();
+				flushPreview();
 				this.closePopover(Boolean(this.activeSession?.isValid), 'after');
 				return;
 			}
 
 			if (e.key === 'Backspace' && textarea.value.length === 0) {
 				e.preventDefault();
+				cancelPreview();
 				this.closePopover(true, 'before');
 			}
 		});
@@ -3876,6 +3986,7 @@ export class Plugin extends AppPlugin {
 		doneBtn.addEventListener('click', (e) => {
 			e.preventDefault();
 			e.stopPropagation();
+			flushPreview();
 			if (this.activeSession?.isValid) this.closePopover(true, 'after');
 		});
 
@@ -4207,6 +4318,8 @@ export class Plugin extends AppPlugin {
 	async closePopover(commit = true, exitSide = 'after', clickPoint = null) {
 		const s = this.activeSession;
 		if (!s || s.closing) return;
+		if (commit) s.flushPreview?.();
+		else s.cancelPreview?.();
 		s.closing = true;
 		this.activeSession = null;
 
@@ -4433,6 +4546,7 @@ export class Plugin extends AppPlugin {
 		searchInput.placeholder = 'Search settings...';
 
 		const navList = document.createElement('div');
+		navList.className = 'teq-nav-list';
 		navCol.append(brand, searchInput, navList);
 
 		// Painel direito
