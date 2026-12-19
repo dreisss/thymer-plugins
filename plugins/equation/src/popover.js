@@ -1,0 +1,949 @@
+import { highlightLatex } from './latex-catalog.js';
+import { EQ_NEW_TOKEN, EQ_SELECTOR } from './constants.js';
+import {
+	escapeHtml,
+	getEquationHref,
+	encodeEquationUrl,
+	decodeEquationUrl
+} from './segments.js';
+
+export const popoverMethods = {
+	// =========================================================================
+	// 6. POPOVER NATIVO + SYNTAX HIGHLIGHTING + AUTOCOMPLETE COM DOCUMENTAÇÃO
+	// =========================================================================
+
+	openEquationByElement(widgetEl, entryMode = 'click') {
+		const lineEl = this.findLineElement(widgetEl);
+		const href = getEquationHref(widgetEl);
+		const fromHref = decodeEquationUrl(href);
+		const latex = fromHref !== null
+			? (fromHref === EQ_NEW_TOKEN ? '' : fromHref)
+			: (widgetEl.dataset.teqLatex || '');
+
+		this.openPopover({
+			widgetEl,
+			latex,
+			isNew: fromHref === EQ_NEW_TOKEN,
+			occIndex: Number(widgetEl.dataset.teqIndex) || 0,
+			lineEl,
+			entryMode: fromHref === EQ_NEW_TOKEN ? 'new' : entryMode
+		});
+	},
+
+	async openPopover({ widgetEl, latex, isNew, occIndex, lineEl, entryMode = 'click' }) {
+		if (!this.katex) await this.ensureKaTeX();
+		if (this.unloaded) return;
+		if (this.activeSession) await this.closePopover(true, 'none');
+
+		// Salva o elemento de foco real do editor do Thymer antes de focar o popover
+		const prevFocus = /** @type {HTMLElement|null} */ (document.activeElement);
+		const savedEditorFocus =
+			prevFocus &&
+			prevFocus !== document.body &&
+			prevFocus !== document.documentElement &&
+			!prevFocus.closest?.('.teq-popover, .teq-modal-backdrop')
+				? prevFocus
+				: this.lastThymerFocusEl;
+		if (savedEditorFocus) this.lastThymerFocusEl = savedEditorFocus;
+
+		// Ao entrar por clique do mouse, limpa seleção para evitar drag-selection ao redor;
+		// ao entrar por teclado (← / →), preserva o estado interno de cursor do Thymer para sair nativamente!
+		if (entryMode === 'click') {
+			try { window.getSelection()?.removeAllRanges(); } catch {}
+		}
+		if (prevFocus && prevFocus !== document.body && prevFocus !== document.documentElement) {
+			try { prevFocus.blur(); } catch {}
+		}
+
+		const panel = this.ui.getActivePanel();
+		const record = panel?.getActiveRecord() || null;
+
+		const popover = document.createElement('div');
+		popover.className = 'teq-popover';
+
+		const row = document.createElement('div');
+		row.className = 'teq-popover-row';
+
+		const wrap = document.createElement('div');
+		wrap.className = 'teq-editor-wrap';
+
+		const backdrop = document.createElement('pre');
+		backdrop.className = 'teq-hl-backdrop';
+		backdrop.setAttribute('aria-hidden', 'true');
+
+		const textarea = document.createElement('textarea');
+		textarea.className = 'teq-textarea';
+		textarea.rows = 1;
+		textarea.placeholder = 'E = mc^2';
+		textarea.spellcheck = false;
+		textarea.autocomplete = 'off';
+		textarea.value = latex || '';
+
+		wrap.appendChild(backdrop);
+		wrap.appendChild(textarea);
+
+		const doneBtn = document.createElement('button');
+		doneBtn.type = 'button';
+		doneBtn.className = 'teq-done-btn';
+		doneBtn.innerHTML = '<span>Done</span><span>↵</span>';
+
+		row.appendChild(wrap);
+		row.appendChild(doneBtn);
+		popover.appendChild(row);
+
+		const errorBox = document.createElement('div');
+		errorBox.className = 'teq-error-box';
+		errorBox.style.display = 'none';
+		popover.appendChild(errorBox);
+
+		document.body.appendChild(popover);
+
+		const initialRect = widgetEl?.isConnected ? widgetEl.getBoundingClientRect() : null;
+		const resolvedLineEl = lineEl || this.findLineElement(widgetEl);
+		const resolvedLineGuid = this.extractGuid(resolvedLineEl);
+
+		this.activeSession = {
+			panel,
+			record,
+			widgetEl,
+			popoverEl: popover,
+			backdropEl: backdrop,
+			textareaEl: textarea,
+			doneBtnEl: doneBtn,
+			errorBoxEl: errorBox,
+			acContainerEl: null,
+			acItems: [],
+			acIndex: 0,
+			acStart: 0,
+			initialLatex: isNew ? EQ_NEW_TOKEN : latex,
+			prevValidLatex: isNew ? '' : latex,
+			isValid: true,
+			occIndex,
+			lineEl: resolvedLineEl,
+			lineGuid: resolvedLineGuid,
+			anchorRect: initialRect ? { left: initialRect.left, top: initialRect.top, right: initialRect.right, bottom: initialRect.bottom } : null,
+			entryMode: isNew ? 'new' : entryMode,
+			prevFocus: savedEditorFocus || null,
+			closing: false
+		};
+
+		document.body.classList.add('teq-editing-active');
+		this.clearTallCaret();
+
+		const resize = () => {
+			textarea.style.height = 'auto';
+			const h = Math.min(180, Math.max(28, textarea.scrollHeight));
+			textarea.style.height = `${h}px`;
+			backdrop.style.height = `${h}px`;
+			backdrop.scrollTop = textarea.scrollTop;
+			backdrop.scrollLeft = textarea.scrollLeft;
+		};
+
+		const closeAC = () => {
+			if (!this.activeSession) return;
+			this.activeSession.acContainerEl?.remove();
+			this.activeSession.acContainerEl = null;
+			this.activeSession.acDocEl = null;
+			this.activeSession.acButtons = [];
+			this.activeSession.acItems = [];
+			this.activeSession.acIndex = 0;
+		};
+
+		const posAC = () => {
+			const cont = this.activeSession?.acContainerEl;
+			if (!cont || !popover.isConnected) return;
+			const pr = popover.getBoundingClientRect();
+			const cr = cont.getBoundingClientRect();
+			let top = pr.bottom + 5;
+			if (top + cr.height > window.innerHeight - 10) top = Math.max(10, pr.top - cr.height - 5);
+			const left = Math.max(10, Math.min(window.innerWidth - cr.width - 10, pr.left));
+			cont.style.top = `${Math.round(top)}px`;
+			cont.style.left = `${Math.round(left)}px`;
+		};
+
+		const applyAC = (item) => {
+			if (!this.activeSession || !item) return;
+			const s = this.activeSession.acStart;
+			const e = textarea.selectionStart;
+			textarea.value = textarea.value.slice(0, s) + item.insert + textarea.value.slice(e);
+			const pos = s + item.cursor;
+			textarea.setSelectionRange(pos, pos);
+			closeAC();
+			syncPreview();
+			textarea.focus({ preventScroll: true });
+		};
+
+		const renderDocPanel = (docEl, item) => {
+			if (!docEl || !item) return;
+			const previewRes = this.renderKaTeX(item.ex || item.cmd);
+			const previewHtml = previewRes.ok ? (previewRes.html || '') : escapeHtml(item.ex || item.cmd);
+			docEl.innerHTML = `
+				<div class="teq-doc-header">
+					<span class="teq-doc-sig">${escapeHtml(item.cmd)}${escapeHtml(item.args || '')}</span>
+					<span class="teq-doc-badge">${escapeHtml(item.cat)}</span>
+				</div>
+				<div class="teq-doc-desc">${escapeHtml(item.doc || '')}</div>
+				<div class="teq-doc-preview">${previewHtml}</div>
+				<div class="teq-doc-code">${escapeHtml(item.ex || item.insert)}</div>
+			`;
+		};
+
+		const renderAC = () => {
+			if (!this.activeSession) return;
+			const items = this.activeSession.acItems;
+			if (!items.length) { closeAC(); return; }
+
+			let cont = this.activeSession.acContainerEl;
+			if (!cont) {
+				cont = document.createElement('div');
+				cont.className = 'teq-ac-container';
+				document.body.appendChild(cont);
+				this.activeSession.acContainerEl = cont;
+			}
+			cont.innerHTML = '';
+
+			const menu = document.createElement('div');
+			menu.className = 'teq-ac-menu';
+
+			const head = document.createElement('div');
+			head.className = 'teq-ac-head';
+			head.innerHTML = '<span>Suggestions</span><span>Tab / ↵</span>';
+			menu.appendChild(head);
+
+			let docEl = null;
+			if (this.settings.showAutocompleteDocs !== false) {
+				docEl = document.createElement('div');
+				docEl.className = 'teq-ac-doc';
+				renderDocPanel(docEl, items[this.activeSession.acIndex] || items[0]);
+			}
+
+			const showHints = this.settings.showInputHints !== false;
+			const buttons = [];
+
+			items.forEach((item, i) => {
+				const b = document.createElement('button');
+				b.type = 'button';
+				b.className = `teq-ac-item${i === this.activeSession.acIndex ? ' teq-ac-selected' : ''}`;
+				const hintHtml = (showHints && item.args) ? `<span class="teq-ac-args">${escapeHtml(item.args)}</span>` : '';
+				b.innerHTML = `<span class="teq-ac-left"><span class="teq-ac-cmd">${escapeHtml(item.cmd)}</span>${hintHtml}</span><span class="teq-ac-cat">${escapeHtml(item.cat)}</span>`;
+				b.addEventListener('mouseenter', () => {
+					if (docEl) renderDocPanel(docEl, item);
+				});
+				b.addEventListener('pointerdown', (ev) => {
+					ev.preventDefault();
+					ev.stopPropagation();
+					applyAC(item);
+				});
+				menu.appendChild(b);
+				buttons.push(b);
+			});
+
+			this.activeSession.acDocEl = docEl;
+			this.activeSession.acButtons = buttons;
+
+			cont.appendChild(menu);
+			if (docEl) cont.appendChild(docEl);
+
+			posAC();
+			buttons[this.activeSession.acIndex]?.scrollIntoView?.({ block: 'nearest' });
+		};
+
+		const updateACSelection = (prevIdx, nextIdx) => {
+			if (!this.activeSession) return;
+			const buttons = this.activeSession.acButtons || [];
+			if (!buttons.length) { renderAC(); return; }
+			buttons[prevIdx]?.classList.remove('teq-ac-selected');
+			const nextBtn = buttons[nextIdx];
+			if (nextBtn) {
+				nextBtn.classList.add('teq-ac-selected');
+				nextBtn.scrollIntoView?.({ block: 'nearest' });
+			}
+			const item = this.activeSession.acItems[nextIdx];
+			if (this.activeSession.acDocEl && item) {
+				renderDocPanel(this.activeSession.acDocEl, item);
+			}
+		};
+
+		const updateAC = () => {
+			if (!this.activeSession || textarea.selectionStart !== textarea.selectionEnd) { closeAC(); return; }
+			const m = textarea.value.slice(0, textarea.selectionStart).match(/(\\[a-zA-Z]*(?:\{[a-zA-Z0-9_*]*)?)$/);
+			if (!m) { closeAC(); return; }
+			const q = m[1].toLowerCase();
+			const matches = [];
+			for (let i = 0; i < this.autocompleteList.length; i++) {
+				const c = this.autocompleteList[i];
+				const lower = c.cmdLower || c.cmd.toLowerCase();
+				if (lower.startsWith(q)) {
+					matches.push(c);
+					if (matches.length >= 12) break;
+				}
+			}
+			if (!matches.length || (matches.length === 1 && (matches[0].cmdLower || matches[0].cmd.toLowerCase()) === q && matches[0].insert === matches[0].cmd)) {
+				closeAC();
+				return;
+			}
+			this.activeSession.acItems = matches;
+			this.activeSession.acIndex = Math.min(this.activeSession.acIndex, matches.length - 1);
+			this.activeSession.acStart = textarea.selectionStart - m[1].length;
+			renderAC();
+		};
+
+		let previewTimer = null;
+
+		const renderPreviewVisual = () => {
+			if (!this.activeSession || this.activeSession.textareaEl !== textarea) return;
+			const w = this.activeSession.widgetEl;
+			const isBlock = w?.isConnected ? this.isStandaloneEquationOnLine(w, this.activeSession.lineEl) : false;
+			const res = w?.isConnected
+				? this.updateWidgetVisual(w, textarea.value, true, null, isBlock)
+				: this.renderKaTeX(textarea.value, null, isBlock);
+			this.activeSession.isValid = res.ok;
+
+			if (res.ok) {
+				errorBox.style.display = 'none';
+				errorBox.innerHTML = '';
+				doneBtn.disabled = false;
+			} else {
+				errorBox.style.display = 'block';
+				errorBox.innerHTML = `<strong>Invalid equation:</strong> ${escapeHtml(res.error || 'Syntax error')} <a class="teq-error-link" href="https://katex.org/docs/supported.html" target="_blank" rel="noopener noreferrer">Learn more</a>`;
+				doneBtn.disabled = true;
+			}
+			this.positionPopover();
+			posAC();
+		};
+
+		const flushPreview = () => {
+			if (previewTimer !== null) {
+				clearTimeout(previewTimer);
+				previewTimer = null;
+				renderPreviewVisual();
+			}
+		};
+
+		const cancelPreview = () => {
+			if (previewTimer !== null) {
+				clearTimeout(previewTimer);
+				previewTimer = null;
+			}
+		};
+
+		this.activeSession.flushPreview = flushPreview;
+		this.activeSession.cancelPreview = cancelPreview;
+
+		const syncPreview = (immediate = true) => {
+			if (!this.activeSession || this.activeSession.textareaEl !== textarea) return;
+			backdrop.innerHTML = highlightLatex(textarea.value);
+			resize();
+			// Equações curtas ou chamadas explícitas renderizam sincronamente;
+			// equações longas durante digitação rápida usam debounce leve (32ms) para manter 60fps no mobile
+			if (immediate || textarea.value.length <= 40) {
+				cancelPreview();
+				renderPreviewVisual();
+				return;
+			}
+			cancelPreview();
+			previewTimer = setTimeout(() => {
+				previewTimer = null;
+				renderPreviewVisual();
+			}, 32);
+		};
+
+		textarea.addEventListener('input', () => { syncPreview(false); updateAC(); });
+		textarea.addEventListener('scroll', () => {
+			backdrop.scrollTop = textarea.scrollTop;
+			backdrop.scrollLeft = textarea.scrollLeft;
+		});
+
+		textarea.addEventListener('keydown', (e) => {
+			e.stopPropagation();
+
+			if (this.activeSession?.acItems?.length > 0) {
+				if (e.key === 'ArrowDown') {
+					e.preventDefault();
+					const prev = this.activeSession.acIndex;
+					const next = (prev + 1) % this.activeSession.acItems.length;
+					this.activeSession.acIndex = next;
+					updateACSelection(prev, next);
+					return;
+				}
+				if (e.key === 'ArrowUp') {
+					e.preventDefault();
+					const n = this.activeSession.acItems.length;
+					const prev = this.activeSession.acIndex;
+					const next = (prev - 1 + n) % n;
+					this.activeSession.acIndex = next;
+					updateACSelection(prev, next);
+					return;
+				}
+				if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
+					e.preventDefault();
+					applyAC(this.activeSession.acItems[this.activeSession.acIndex]);
+					return;
+				}
+				if (e.key === 'Escape') {
+					e.preventDefault();
+					closeAC();
+					return;
+				}
+			}
+
+			if (e.key === 'Enter' && !e.shiftKey) {
+				e.preventDefault();
+				flushPreview();
+				if (this.activeSession?.isValid) this.closePopover(true, 'after');
+				return;
+			}
+
+			// Esc sai e devolve o cursor para DEPOIS (ao final) do bloco de equação, igual à seta direita
+			if (e.key === 'Escape') {
+				e.preventDefault();
+				flushPreview();
+				this.closePopover(Boolean(this.activeSession?.isValid && textarea.value.trim().length > 0), 'after');
+				return;
+			}
+
+			// ← no início absoluto sai para ANTES do bloco
+			if (e.key === 'ArrowLeft' && !e.shiftKey && !e.ctrlKey && !e.metaKey && textarea.selectionStart === 0 && textarea.selectionEnd === 0) {
+				e.preventDefault();
+				flushPreview();
+				this.closePopover(Boolean(this.activeSession?.isValid), 'before');
+				return;
+			}
+
+			// → no final absoluto sai para DEPOIS do bloco
+			if (e.key === 'ArrowRight' && !e.shiftKey && !e.ctrlKey && !e.metaKey && textarea.selectionStart === textarea.value.length && textarea.selectionEnd === textarea.value.length) {
+				e.preventDefault();
+				flushPreview();
+				this.closePopover(Boolean(this.activeSession?.isValid), 'after');
+				return;
+			}
+
+			if (e.key === 'Backspace' && textarea.value.length === 0) {
+				e.preventDefault();
+				cancelPreview();
+				this.closePopover(true, 'before');
+			}
+		});
+
+		doneBtn.addEventListener('click', (e) => {
+			e.preventDefault();
+			e.stopPropagation();
+			flushPreview();
+			if (this.activeSession?.isValid) this.closePopover(true, 'after');
+		});
+
+		syncPreview();
+		this.positionPopover();
+
+		// 2º move o foco exclusivamente para o textarea e só então seleciona o conteúdo interno
+		const focusInput = () => {
+			if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
+			try { window.getSelection()?.removeAllRanges(); } catch {}
+			textarea.focus({ preventScroll: true });
+			if (!isNew && textarea.value.length > 0) {
+				textarea.setSelectionRange(0, textarea.value.length);
+			} else {
+				textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+			}
+			this.positionPopover();
+		};
+
+		requestAnimationFrame(focusInput);
+		if (isNew) {
+			setTimeout(() => {
+				if (this.activeSession?.textareaEl === textarea && !this.activeSession.closing && document.activeElement !== textarea) {
+					focusInput();
+				}
+			}, 75);
+		}
+	},
+
+	positionPopover() {
+		if (!this.activeSession) return;
+		const { widgetEl, popoverEl } = this.activeSession;
+		if (!widgetEl?.isConnected || !popoverEl) return;
+
+		const rect = widgetEl.getBoundingClientRect();
+		const pop = popoverEl.getBoundingClientRect();
+		let top = rect.bottom + 5;
+		if (top + pop.height > window.innerHeight - 12 && rect.top - pop.height - 5 > 12) {
+			top = rect.top - pop.height - 5;
+		}
+		const left = Math.max(12, Math.min(window.innerWidth - pop.width - 12, rect.left));
+		popoverEl.style.top = `${Math.round(top)}px`;
+		popoverEl.style.left = `${Math.round(left)}px`;
+	},
+
+	/**
+	 * Dispara estritamente UM único clique sintético (nunca `pointerdown` + `mousedown` duplicados):
+	 * em navegadores reais, se o app chama `preventDefault()` em `pointerdown` (ou já move o caret),
+	 * o `mousedown` é suprimido. Disparar ambos incondicionalmente fazia o Thymer receber 2 cliques em 0ms
+	 * (double-click), selecionando toda a palavra colada ao bloco!
+	 */
+	dispatchSingleSyntheticClick(container, px, py) {
+		if (!container?.isConnected) return;
+		const panelEl = this.ui.getActivePanel()?.getElement() || null;
+		const beforeCaret = this.getVisibleCaret(panelEl);
+		const beforeRect = beforeCaret ? beforeCaret.getBoundingClientRect() : null;
+
+		try { window.getSelection()?.removeAllRanges(); } catch {}
+		this.isSyntheticPlacement = true;
+		try {
+			const mouseInit = { bubbles: true, cancelable: true, clientX: px, clientY: py, button: 0, buttons: 1, detail: 1 };
+			const ptrInit = { ...mouseInit, pointerId: 1, pointerType: 'mouse', isPrimary: true };
+
+			const pdNotPrevented = container.dispatchEvent(new PointerEvent('pointerdown', ptrInit));
+			container.dispatchEvent(new PointerEvent('pointerup', { ...ptrInit, buttons: 0 }));
+
+			const afterCaret = this.getVisibleCaret(panelEl);
+			const afterRect = afterCaret ? afterCaret.getBoundingClientRect() : null;
+			const caretChanged = Boolean(
+				(!beforeRect && afterRect) ||
+				(beforeRect && afterRect && (Math.abs(beforeRect.left - afterRect.left) > 1 || Math.abs(beforeRect.top - afterRect.top) > 1))
+			);
+			const caretAtTarget = Boolean(
+				afterRect &&
+				Math.abs(afterRect.left - px) <= 28 &&
+				Math.abs((afterRect.top + afterRect.height / 2) - py) <= 28
+			);
+
+			if (pdNotPrevented && !caretChanged && !caretAtTarget) {
+				container.dispatchEvent(new MouseEvent('mousedown', mouseInit));
+				container.dispatchEvent(new MouseEvent('mouseup', { ...mouseInit, buttons: 0 }));
+			}
+		} catch {} finally {
+			this.isSyntheticPlacement = false;
+		}
+	},
+
+	placeThymerCaretAtPoint(x, y, fallbackContainer = null) {
+		let target = document.elementFromPoint(x, y);
+		if (target?.closest?.('.teq-popover, .teq-ac-container, button, input, textarea, select')) return;
+
+		// Quando há dois blocos LaTeX encostados ([eq1][eq2]), o ponto logo após eq1 (ou antes de eq2)
+		// cai em cima do bloco vizinho (.teq-inline / <a>). Despachamos no container da linha (pai)
+		// mantendo exatamente as coordenadas (x, y) para o Thymer posicionar o caret visível entre os dois.
+		if (!target || target.closest?.('.teq-inline, a')) {
+			if (!fallbackContainer || !fallbackContainer.isConnected) return;
+			target = fallbackContainer;
+		}
+
+		this.dispatchSingleSyntheticClick(target, x, y);
+	},
+
+	/**
+	 * Mede o retângulo do primeiro caractere imediatamente após `widgetEl` na mesma linha.
+	 * Para imediatamente se encontrar outro bloco `.teq-inline` antes de qualquer texto (preservando `[eq1][eq2]`).
+	 */
+	getNextSiblingStartRect(widgetEl) {
+		const lineEl = this.findLineElement(widgetEl);
+		if (!lineEl || !widgetEl?.isConnected) return null;
+
+		const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+			acceptNode: (n) => {
+				if (n.nodeType === 1) {
+					const el = /** @type {HTMLElement} */ (n);
+					if (el === widgetEl) return NodeFilter.FILTER_SKIP;
+					if (el.classList?.contains('teq-inline')) return NodeFilter.FILTER_ACCEPT;
+					if (el.classList?.contains('listview-caret-self')) return NodeFilter.FILTER_REJECT;
+					return NodeFilter.FILTER_SKIP;
+				}
+				if (!n.nodeValue || n.nodeValue.length === 0) return NodeFilter.FILTER_REJECT;
+				const p = n.parentElement;
+				if (!p || p.closest('.teq-inline, .listview-caret-self')) return NodeFilter.FILTER_REJECT;
+				return NodeFilter.FILTER_ACCEPT;
+			}
+		});
+		const range = document.createRange();
+		let node;
+		while ((node = walker.nextNode())) {
+			const pos = widgetEl.compareDocumentPosition(node);
+			if (!(pos & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+			if (node.nodeType === 1) return null; // Outro bloco LaTeX está imediatamente à direita
+			range.setStart(node, 0);
+			range.setEnd(node, 1);
+			const nr = range.getBoundingClientRect();
+			if (nr.height > 0) return nr;
+		}
+		return null;
+	},
+
+	/**
+	 * Mede o retângulo do último caractere imediatamente ANTES de `widgetEl` na mesma linha.
+	 * Reseta se houver outro bloco `.teq-inline` entre o texto e `widgetEl` (preservando `[eq1][eq2]`).
+	 */
+	getPrevSiblingEndRect(widgetEl) {
+		const lineEl = this.findLineElement(widgetEl);
+		if (!lineEl || !widgetEl?.isConnected) return null;
+
+		const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+			acceptNode: (n) => {
+				if (n.nodeType === 1) {
+					const el = /** @type {HTMLElement} */ (n);
+					if (el === widgetEl) return NodeFilter.FILTER_SKIP;
+					if (el.classList?.contains('teq-inline')) return NodeFilter.FILTER_ACCEPT;
+					if (el.classList?.contains('listview-caret-self')) return NodeFilter.FILTER_REJECT;
+					return NodeFilter.FILTER_SKIP;
+				}
+				if (!n.nodeValue || n.nodeValue.length === 0) return NodeFilter.FILTER_REJECT;
+				const p = n.parentElement;
+				if (!p || p.closest('.teq-inline, .listview-caret-self')) return NodeFilter.FILTER_REJECT;
+				return NodeFilter.FILTER_ACCEPT;
+			}
+		});
+		const range = document.createRange();
+		let lastRect = null;
+		let node;
+		while ((node = walker.nextNode())) {
+			const pos = widgetEl.compareDocumentPosition(node);
+			if (!(pos & Node.DOCUMENT_POSITION_PRECEDING)) continue;
+			if (node.nodeType === 1) {
+				lastRect = null; // Outro bloco LaTeX aparece depois do texto anterior
+				continue;
+			}
+			const len = node.nodeValue.length;
+			range.setStart(node, Math.max(0, len - 1));
+			range.setEnd(node, len);
+			const nr = range.getBoundingClientRect();
+			if (nr.height > 0) lastRect = nr;
+		}
+		return lastRect;
+	},
+
+	/**
+	 * Devolve foco de teclado real ao elemento editável do Thymer para que digitar texto
+	 * funcione imediatamente após fechar o popover (sem travar até apertar setas).
+	 */
+	restoreThymerEditorFocus(panelEl = null, savedFocusEl = null) {
+		const isValidFocusTarget = (el) =>
+			el &&
+			el.isConnected &&
+			el !== document.body &&
+			el !== document.documentElement &&
+			!el.closest?.('.teq-popover, .teq-modal-backdrop');
+
+		let target = isValidFocusTarget(savedFocusEl)
+			? savedFocusEl
+			: (isValidFocusTarget(this.lastThymerFocusEl) ? this.lastThymerFocusEl : null);
+
+		if (!target && panelEl) {
+			target = /** @type {HTMLElement|null} */ (
+				panelEl.querySelector('[contenteditable="true"], textarea:not(.teq-textarea)')
+			);
+		}
+		if (target) {
+			try { target.focus({ preventScroll: true }); } catch {}
+		}
+		return target;
+	},
+
+	placeThymerCaretAround(widgetEl, side, savedFocusEl = null) {
+		if (!widgetEl?.isConnected || (side !== 'before' && side !== 'after')) return;
+		const r = widgetEl.getBoundingClientRect();
+		if (r.width === 0 && r.height === 0) return;
+
+		const lineEl = this.findLineElement(widgetEl);
+		const fallbackContainer = widgetEl.parentElement || lineEl;
+
+		const computePoint = (el) => {
+			const er = el.getBoundingClientRect();
+			const midY = this.getLineTextMidY(el);
+
+			if (side === 'before') {
+				const prevRect = this.getPrevSiblingEndRect(el);
+				if (prevRect && prevRect.height > 0) {
+					const prevMidY = prevRect.top + prevRect.height / 2;
+					const gap = er.left - prevRect.right;
+					if (Math.abs(prevMidY - midY) <= 14 && gap >= -3 && gap <= 12) {
+						return { x: Math.max(2, prevRect.right - 0.5), y: prevMidY, useFallback: false };
+					}
+				}
+				// Bloco no início da linha: despacha diretamente no container de texto (span.lineitem-text)
+				// na borda esquerda do bloco, evitando cair fora em div.line-div
+				return { x: Math.max(2, er.left + 0.5), y: midY, useFallback: true };
+			}
+
+			// Saída à direita:
+			// 1º: se há caractere de texto imediatamente após o bloco (sem outro bloco no meio), posiciona nele
+			const nextRect = this.getNextSiblingStartRect(el);
+			if (nextRect && nextRect.height > 0) {
+				return { x: Math.max(2, nextRect.left + 0.5), y: nextRect.top + nextRect.height / 2, useFallback: false };
+			}
+			// 2º: se há outro bloco vizinho [eq1][eq2] colado à direita, posiciona exatamente na divisória entre os dois
+			const neighborAfter = this.findNeighborEquation(el, 'after');
+			if (neighborAfter) {
+				return { x: Math.min(window.innerWidth - 2, er.right + 0.25), y: midY, useFallback: true };
+			}
+			// 3º: final da linha (inclusive blocos 100% largos com `.teq-scroll`): NUNCA limitar `x` abaixo de `er.right`
+			// (clamping para `eLineRect.right - 2` caía DENTRO do `<a>` e jogava o cursor para a esquerda!)
+			return { x: Math.min(window.innerWidth - 2, er.right + 6), y: midY, useFallback: true };
+		};
+
+		const pt0 = computePoint(widgetEl);
+		if (pt0.useFallback) {
+			this.dispatchSingleSyntheticClick(fallbackContainer, pt0.x, pt0.y);
+		} else {
+			const hit = document.elementFromPoint(pt0.x, pt0.y);
+			if (hit && lineEl && lineEl.contains(hit) && !hit.closest?.('.teq-inline, a')) {
+				this.dispatchSingleSyntheticClick(hit, pt0.x, pt0.y);
+			} else {
+				this.dispatchSingleSyntheticClick(fallbackContainer, pt0.x, pt0.y);
+			}
+		}
+
+		// Garante foco real de teclado no editor do Thymer logo após posicionar o caret
+		const activePanelEl = this.ui.getActivePanel()?.getElement() || null;
+		this.restoreThymerEditorFocus(activePanelEl, savedFocusEl);
+
+		// Sincroniza apenas a altura do cursor nos frames imediatos (NUNCA dispara 2º clique em <350ms,
+		// impedindo 100% qualquer double-click que selecione o bloco ou o texto adjacente)
+		requestAnimationFrame(() => {
+			if (!this.activeSession && widgetEl.isConnected) {
+				this.restoreThymerEditorFocus(this.ui.getActivePanel()?.getElement() || null, savedFocusEl);
+				this.syncCaretScale();
+			}
+		});
+		setTimeout(() => {
+			if (!this.activeSession && widgetEl.isConnected) this.syncCaretScale();
+		}, 60);
+
+		// Recuperação de último recurso apenas APÓS a janela de double-click (> 360ms) se o caret não existir
+		setTimeout(() => {
+			if (this.activeSession || !widgetEl.isConnected) return;
+			const panelEl = this.ui.getActivePanel()?.getElement() || null;
+			if (this.getVisibleCaret(panelEl)) {
+				this.syncCaretScale();
+				return;
+			}
+			const curLine = this.findLineElement(widgetEl);
+			const curContainer = widgetEl.parentElement || curLine;
+			const pt = computePoint(widgetEl);
+			this.dispatchSingleSyntheticClick(curContainer, pt.x, pt.y);
+			this.restoreThymerEditorFocus(panelEl, savedFocusEl);
+			this.syncCaretScale();
+		}, 380);
+	},
+
+	/** Encontra um bloco LaTeX vizinho imediatamente encostado à esquerda ('before') ou direita ('after') de `widgetEl` */
+	findNeighborEquation(widgetEl, side) {
+		if (!widgetEl?.isConnected) return null;
+		const r = widgetEl.getBoundingClientRect();
+		const cy = (r.top + r.bottom) / 2;
+		const panelEl = this.ui.getActivePanel()?.getElement() || document;
+		let best = null;
+		let bestDist = Infinity;
+
+		for (const w of panelEl.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
+			const el = /** @type {HTMLElement} */ (w);
+			if (el === widgetEl) continue;
+			const nr = el.getBoundingClientRect();
+			if (nr.width === 0 && nr.height === 0) continue;
+			if (cy < nr.top - 8 || cy > nr.bottom + 8) continue;
+
+			if (side === 'after') {
+				const dist = nr.left - r.right;
+				if (dist >= -4 && dist <= 6 && dist < bestDist) {
+					bestDist = dist;
+					best = el;
+				}
+			} else if (side === 'before') {
+				const dist = r.left - nr.right;
+				if (dist >= -4 && dist <= 6 && dist < bestDist) {
+					bestDist = dist;
+					best = el;
+				}
+			}
+		}
+		return best;
+	},
+
+	async closePopover(commit = true, exitSide = 'after', clickPoint = null) {
+		const s = this.activeSession;
+		if (!s || s.closing) return;
+		if (commit) s.flushPreview?.();
+		else s.cancelPreview?.();
+		s.closing = true;
+		this.activeSession = null;
+
+		const finalLatex = (s.textareaEl?.value || '').trim();
+		const okCommit = commit && s.isValid;
+		const empty = finalLatex.length === 0;
+		const wasNew = s.initialLatex === EQ_NEW_TOKEN;
+
+		// Captura posição da linha ANTES de deletar o bloco para restaurar o foco/cursor no lugar exato
+		const deleteAnchor = s.widgetEl?.isConnected
+			? {
+				x: Math.max(2, s.widgetEl.getBoundingClientRect().left + 1),
+				y: this.getLineTextMidY(s.widgetEl),
+				lineEl: s.lineEl || this.findLineElement(s.widgetEl)
+			}
+			: null;
+
+		// Limpeza visual e de foco SÍNCRONA antes de qualquer await
+		document.body.classList.remove('teq-editing-active');
+		this.clearTallCaret();
+		try { s.textareaEl?.setSelectionRange?.(0, 0); } catch {}
+		try { s.textareaEl?.blur(); } catch {}
+		if (s.entryMode === 'click') {
+			try { window.getSelection()?.removeAllRanges(); } catch {}
+		}
+		s.acContainerEl?.remove();
+		s.popoverEl?.remove();
+
+		let kept = false;
+		let didPersist = false;
+		if (okCommit) {
+			if (empty) {
+				didPersist = true;
+				await this.persistEquation(s, '', true);
+			} else {
+				kept = true;
+				if (s.widgetEl?.isConnected) {
+					const newHref = encodeEquationUrl(finalLatex);
+					const isBlock = this.isStandaloneEquationOnLine(s.widgetEl, s.lineEl);
+					s.widgetEl.dataset.teqLatex = finalLatex;
+					s.widgetEl.dataset.teqHref = newHref;
+					s.widgetEl.dataset.teqDisplay = isBlock ? '1' : '0';
+					this.updateWidgetVisual(s.widgetEl, finalLatex, false, null, isBlock);
+					this.recordEquationDimensions(s.widgetEl, newHref);
+				}
+				if (finalLatex !== s.initialLatex) {
+					didPersist = true;
+					await this.persistEquation(s, finalLatex, false);
+				}
+			}
+			this.hydrateAll();
+		} else {
+			if (wasNew) {
+				didPersist = true;
+				await this.persistEquation(s, '', true);
+			} else if (s.widgetEl?.isConnected) {
+				kept = true;
+				s.widgetEl.dataset.teqLatex = s.prevValidLatex;
+				this.updateWidgetVisual(s.widgetEl, s.prevValidLatex, false);
+			}
+		}
+
+		// Re-localiza o widget na MESMA linha caso `persistEquation()` ou quebra automática de linha
+		// tenha feito o Thymer recriar/mover o nó DOM
+		const resolveLiveWidget = () => {
+			if (s.widgetEl?.isConnected) return s.widgetEl;
+			const expectedHref = encodeEquationUrl(okCommit ? finalLatex : s.prevValidLatex);
+			const panelEl = (s.panel || this.ui.getActivePanel())?.getElement() || document;
+
+			const pickFromList = (list) => {
+				if (!list.length) return null;
+				const exactIdx = list.filter((el) => /** @type {HTMLElement} */ (el).dataset?.teqIndex === String(s.occIndex));
+				const pool = exactIdx.length > 0 ? exactIdx : list;
+				if (pool.length === 1 || !s.anchorRect) return /** @type {HTMLElement} */ (pool[0]);
+				let best = pool[0];
+				let bestDist = Infinity;
+				for (const el of pool) {
+					const br = el.getBoundingClientRect();
+					const dist = Math.abs(br.top - s.anchorRect.top) * 4 + Math.abs(br.left - s.anchorRect.left);
+					if (dist < bestDist) {
+						bestDist = dist;
+						best = el;
+					}
+				}
+				return /** @type {HTMLElement} */ (best);
+			};
+
+			if (s.lineEl?.isConnected) {
+				const inSameLine = Array.from(s.lineEl.querySelectorAll('.teq-inline')).filter(
+					(el) => /** @type {HTMLElement} */ (el).dataset?.teqHref === expectedHref
+				);
+				if (inSameLine.length > 0) return pickFromList(inSameLine);
+			}
+
+			const allMatches = Array.from(panelEl.querySelectorAll('.teq-inline')).filter(
+				(el) => /** @type {HTMLElement} */ (el).dataset?.teqHref === expectedHref
+			);
+			if (s.lineGuid) {
+				const sameGuidMatches = allMatches.filter(
+					(el) => this.extractGuid(this.findLineElement(el)) === s.lineGuid
+				);
+				if (sameGuidMatches.length > 0) return pickFromList(sameGuidMatches);
+			}
+
+			return pickFromList(allMatches);
+		};
+
+		// Se o bloco se tornou grande e ocupa a linha inteira junto com outro conteúdo,
+		// quebra em uma linha real própria (antes / equação isolada / depois)
+		let didSplitLine = false;
+		if (kept && !empty) {
+			const preSplitWidget = resolveLiveWidget();
+			if (preSplitWidget?.isConnected) {
+				const splitRes = await this.promoteFullWidthEquationToOwnLine(preSplitWidget, s);
+				if (splitRes?.eqLineGuid) {
+					didSplitLine = true;
+					s.lineGuid = splitRes.eqLineGuid;
+					s.occIndex = 0;
+					s.widgetEl = null;
+					s.lineEl = null;
+				}
+			}
+		}
+
+		if (exitSide === 'click') {
+			this.lastClosedEq = null;
+			if ((didPersist || didSplitLine) && clickPoint && typeof clickPoint.x === 'number' && typeof clickPoint.y === 'number') {
+				const panelEl = (s.panel || this.ui.getActivePanel())?.getElement() || null;
+				const clickedInsideEditor = panelEl && clickPoint.target && panelEl.contains(clickPoint.target) &&
+					!clickPoint.target.closest?.('button, a, input, textarea, select, [role="button"]');
+				if (clickedInsideEditor) {
+					const caret = this.getVisibleCaret(panelEl);
+					const cr = caret?.getBoundingClientRect();
+					const caretNearClick = cr && Math.abs(cr.left - clickPoint.x) < 40 && Math.abs((cr.top + cr.height / 2) - clickPoint.y) < 28;
+					if (!caretNearClick) {
+						this.placeThymerCaretAtPoint(clickPoint.x, clickPoint.y);
+					}
+				}
+			}
+			return;
+		}
+
+		const liveWidget = kept ? resolveLiveWidget() : null;
+
+		if (kept && (liveWidget || didSplitLine) && (exitSide === 'before' || exitSide === 'after')) {
+			if (liveWidget) this.lastClosedEq = { widgetEl: liveWidget, side: exitSide };
+			const placeAfterClose = (attempt = 0) => {
+				if (this.activeSession || this.unloaded) return;
+				this.hydrateAll();
+				const w = resolveLiveWidget();
+				if (w?.isConnected) {
+					this.lastClosedEq = { widgetEl: w, side: exitSide };
+					this.placeThymerCaretAround(w, exitSide, s.prevFocus);
+				} else if (didSplitLine && attempt < 4) {
+					setTimeout(() => placeAfterClose(attempt + 1), 40);
+				}
+			};
+			requestAnimationFrame(() => placeAfterClose(0));
+		} else if (exitSide !== 'none') {
+			this.lastClosedEq = null;
+			// Quando o bloco foi deletado (kept === false), clica na posição exata onde o bloco estava
+			// para devolver foco de teclado real ao editor do Thymer (sem travar o cursor!)
+			const restoreAfterDelete = () => {
+				if (this.activeSession || this.unloaded) return;
+				const panelEl = (s.panel || this.ui.getActivePanel())?.getElement() || null;
+				if (deleteAnchor) {
+					const fallback = deleteAnchor.lineEl?.isConnected ? deleteAnchor.lineEl : panelEl;
+					this.placeThymerCaretAtPoint(deleteAnchor.x, deleteAnchor.y, fallback);
+				}
+				this.restoreThymerEditorFocus(panelEl, s.prevFocus);
+			};
+			requestAnimationFrame(restoreAfterDelete);
+			setTimeout(() => {
+				if (this.activeSession || this.unloaded) return;
+				const panelEl = (s.panel || this.ui.getActivePanel())?.getElement() || null;
+				if (!this.getVisibleCaret(panelEl)) {
+					restoreAfterDelete();
+				}
+			}, 380);
+		} else {
+			this.lastClosedEq = null;
+		}
+	}
+
+};
