@@ -1,0 +1,460 @@
+{
+  "ver": 1,
+  "name": "Videos",
+  "icon": "ti-player-play",
+  "color": null,
+  "home": false,
+  "page_field_ids": [],
+  "item_name": "Video",
+  "description": "Notes",
+  "show_sidebar_items": false,
+  "sidebar_display_mode": {
+    "mode": "hidden_completely"
+  },
+  "show_cmdpal_items": true,
+  "property_sets": [],
+  "property_style": "table",
+  "property_set_default": "all",
+  "property_pinned": [],
+  "fields": [
+    {
+      "icon": "ti-list-tree",
+      "id": "parent_page",
+      "label": "Sub-page of",
+      "many": false,
+      "read_only": false,
+      "active": true,
+      "type": "record",
+      "filter_colguid": "1CRJT7JZDR9AN019MASV1YNZ5J"
+    },
+    {
+      "icon": "ti-abc",
+      "id": "title",
+      "label": "Title",
+      "many": false,
+      "read_only": false,
+      "active": true,
+      "type": "text"
+    },
+    {
+      "icon": "ti-clock-edit",
+      "id": "updated_at",
+      "label": "Modified",
+      "many": false,
+      "read_only": true,
+      "active": true,
+      "type": "datetime"
+    },
+    {
+      "icon": "ti-clock-plus",
+      "id": "created_at",
+      "label": "Created",
+      "many": false,
+      "read_only": true,
+      "active": true,
+      "type": "datetime"
+    },
+    {
+      "icon": "ti-photo",
+      "id": "banner",
+      "label": "Banner",
+      "many": false,
+      "read_only": false,
+      "active": true,
+      "type": "banner"
+    },
+    {
+      "icon": "ti-folders",
+      "id": "collection",
+      "label": "Collection",
+      "many": false,
+      "read_only": false,
+      "active": true,
+      "type": "choice",
+      "choices": [
+        {
+          "id": "1ER7940X00RZ0Z8NK4ER05EGCW",
+          "label": "Organization",
+          "icon": "ti-building-skyscraper",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "1334JCZW0P3PND1PX4FZDVG8V0",
+          "label": "Tools",
+          "icon": "ti-tools",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "16S1WSXAWSHVHJZ72G6J3JRTCP",
+          "label": "BuJo",
+          "icon": "ti-notebook",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "1SNE2TX8AF1VBRQKJ7Y4V59BQ6",
+          "label": "Calendar",
+          "icon": "ti-calendar-event",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "178QVXF1ZKETD0A82ZY3Z544FA",
+          "label": "Areas",
+          "icon": "ti-world",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "1D7YAK7CCPDFANVK7X22F181WT",
+          "label": "Notes",
+          "icon": "ti-notes",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "14S4RM76XXYR2TX71ZVV78HR8B",
+          "label": "Humans",
+          "icon": "ti-user",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "1CRJT7JZDR9AN019MASV1YNZ5J",
+          "label": "Videos",
+          "icon": "ti-player-play",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "1BDH3BTS6TW1YHDBASQP6M2Y99",
+          "label": "Books",
+          "icon": "ti-books",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "1A1AQN5WHAKRNKV9A3Z6951AG9",
+          "label": "Classes",
+          "icon": "ti-writing",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "1DZSD7921D10VKEWRK9P7H7QX2",
+          "label": "Courses",
+          "icon": "ti-books",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "1JCXTCEXX5MCY5Q6D0NSGKK4WN",
+          "label": "Projects",
+          "icon": "ti-tools",
+          "color": "13",
+          "active": true
+        },
+        {
+          "id": "1WA5P0CFY2RWR78RV7EZQ15K0F",
+          "label": "Texts",
+          "icon": "ti-files",
+          "color": "13",
+          "active": true
+        }
+      ]
+    },
+    {
+      "id": "FY1DVXXT60AS57Y",
+      "label": "Author",
+      "type": "record",
+      "icon": "ti-user",
+      "active": true,
+      "many": true,
+      "read_only": false,
+      "filter_colguid": "14S4RM76XXYR2TX71ZVV78HR8B"
+    },
+    {
+      "id": "FDHBYXFEED6Y258",
+      "label": "Genres",
+      "type": "choice",
+      "icon": "ti-tag",
+      "active": true,
+      "many": true,
+      "read_only": false,
+      "choices": [
+        {
+          "active": true,
+          "icon": "",
+          "id": "0BTMMMATV9AT7EC",
+          "label": "Cronicles",
+          "color": "0"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0PJKBFNYDT87CV3",
+          "label": "Lecture",
+          "color": "4"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0BPJAGNH92AK0JV",
+          "label": "Podcast",
+          "color": "8"
+        }
+      ]
+    },
+    {
+      "id": "FHZXFGVXFTPHGKJ",
+      "label": "Content",
+      "type": "hashtag",
+      "icon": "ti-tag",
+      "active": true,
+      "many": true,
+      "read_only": false
+    },
+    {
+      "id": "F897G1WKATN58DN",
+      "label": "Link",
+      "type": "url",
+      "icon": "ti-link",
+      "active": true,
+      "many": false,
+      "read_only": false
+    },
+    {
+      "id": "F6GMPSMQ7M9M5GH",
+      "label": "Status",
+      "type": "choice",
+      "icon": "ti-activity",
+      "active": true,
+      "many": false,
+      "read_only": false,
+      "choices": [
+        {
+          "active": true,
+          "icon": "",
+          "id": "0DN7ADA77JXJSZ8",
+          "label": "Not Started",
+          "color": "0"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0PZNVMQX5MNRKEX",
+          "label": "On Going",
+          "color": "1"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0BSBEN2DEEZCNHE",
+          "label": "Paused",
+          "color": "14"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0YZJM99HSE4BXGC",
+          "label": "Planned",
+          "color": "3"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "09M7ZV72NZVA7ZP",
+          "label": "Finished",
+          "color": "2"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0PBA5R7ZXBAEK1E",
+          "label": "Not Finished",
+          "color": "0"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0N0FKZHY33E5BJQ",
+          "label": "Dropped",
+          "color": "4"
+        }
+      ]
+    },
+    {
+      "id": "FNE0NCWXWV952G6",
+      "label": "Date",
+      "type": "datetime",
+      "icon": "ti-calendar",
+      "active": true,
+      "many": true,
+      "read_only": false
+    },
+    {
+      "id": "F77SMCN0C2B026E",
+      "label": "Rating",
+      "type": "choice",
+      "icon": "ti-star",
+      "active": true,
+      "many": false,
+      "read_only": false,
+      "choices": [
+        {
+          "active": true,
+          "icon": "",
+          "id": "0J7NR20HMWS2E3N",
+          "label": "⭐",
+          "color": "0"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0BRJA0DJ07CQBP7",
+          "label": "⭐⭐",
+          "color": "8"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0TS30QFY6M0KZMT",
+          "label": "⭐⭐⭐",
+          "color": "1"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0BKTSH714M2W7MM",
+          "label": "⭐⭐⭐⭐",
+          "color": "14"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "0GDF6HTWP6GSJX2",
+          "label": "⭐⭐⭐⭐⭐",
+          "color": "2"
+        }
+      ]
+    },
+    {
+      "id": "FZ6AXFY0R29SN8H",
+      "label": "Review",
+      "type": "text",
+      "icon": "ti-align-left",
+      "active": true,
+      "many": false,
+      "read_only": false
+    },
+    {
+      "id": "FPJ7J8J1Q23PYC9",
+      "label": "Re-consumed",
+      "type": "number",
+      "icon": "ti-refresh",
+      "active": true,
+      "many": false,
+      "read_only": false
+    },
+    {
+      "id": "FB32N45D8DADRMQ",
+      "label": "Prequel",
+      "type": "record",
+      "icon": "ti-location",
+      "active": true,
+      "many": false,
+      "read_only": false
+    },
+    {
+      "id": "F63DGFQRQJ57PN3",
+      "label": "Sequel",
+      "type": "record",
+      "icon": "ti-location",
+      "active": true,
+      "many": true,
+      "read_only": false
+    },
+    {
+      "icon": "ti-align-left",
+      "id": "icon",
+      "label": "Icon",
+      "many": false,
+      "read_only": false,
+      "active": true,
+      "type": "text"
+    }
+  ],
+  "sidebar_record_sort_dir": "desc",
+  "sidebar_record_sort_field_id": "updated_at",
+  "managed": {
+    "fields": false,
+    "views": false,
+    "sidebar": false
+  },
+  "custom": {
+    "autoFillOnLinkChange": true,
+    "defaultStatus": "Not Started",
+    "humanCollectionName": "Humans",
+    "uploadBannerAsBlob": true,
+    "bannerFormat": "webp",
+    "bannerQuality": 0.8,
+    "bannerMaxWidth": 1280,
+    "fields": {
+      "status": "Status",
+      "author": "Author",
+      "link": "Link"
+    }
+  },
+  "views": [
+    {
+      "id": "list",
+      "type": "gallery",
+      "icon": "ti-player-play",
+      "label": "Not Finished",
+      "description": "",
+      "read_only": false,
+      "shown": true,
+      "field_ids": [
+        "title",
+        "FY1DVXXT60AS57Y",
+        "FDHBYXFEED6Y258",
+        "FHZXFGVXFTPHGKJ",
+        "F897G1WKATN58DN",
+        "F6GMPSMQ7M9M5GH"
+      ],
+      "sort_dir": "desc",
+      "sort_field_id": "F6GMPSMQ7M9M5GH",
+      "group_by_field_id": "updated_at",
+      "opts": {
+        "gallery_style": "cover"
+      },
+      "query": "@Videos.Status = \"On Going\" OR @Videos.Status = \"Planned\" OR @Videos.Status = \"Not Finished\""
+    },
+    {
+      "id": "VR9QSYWKMJYZE7Q",
+      "shown": true,
+      "icon": "ti-photo",
+      "label": "Finished",
+      "description": "",
+      "field_ids": [
+        "title",
+        "FY1DVXXT60AS57Y",
+        "FDHBYXFEED6Y258",
+        "FHZXFGVXFTPHGKJ",
+        "F77SMCN0C2B026E",
+        "FNE0NCWXWV952G6"
+      ],
+      "type": "gallery",
+      "read_only": false,
+      "group_by_field_id": null,
+      "sort_dir": "desc",
+      "sort_field_id": "FNE0NCWXWV952G6",
+      "opts": {
+        "gallery_style": "cover"
+      },
+      "query": "@Videos.Status = \"Finished\" OR @Videos.Status = \"Dropped\""
+    }
+  ]
+}
