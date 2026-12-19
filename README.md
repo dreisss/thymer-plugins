@@ -8,7 +8,7 @@ Each plugin lives in its own folder under `plugins/` with a `thymer-plugin.json`
 
 | Plugin | Type | Version | Install URL / Manifest | Summary |
 | --- | --- | --- | --- | --- |
-| [Equation](plugins/equation/) | Global | `1.0.1` | [Manifest](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, live popover editor, autocomplete with docs, Markdown `$...$`/`$$...$$` support, and custom macros/environments/counters. |
+| [Equation](plugins/equation/) | Global | `1.0.2` | [Manifest](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, live popover editor, autocomplete with docs, Markdown `$...$`/`$$...$$` support, and custom macros/environments/counters. |
 
 ![Equation plugin for Thymer](plugins/equation/screenshot.png)
 
