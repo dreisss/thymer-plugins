@@ -1948,8 +1948,9 @@ var plugins = (() => {
       this.dimCache = /* @__PURE__ */ new Map();
       this.dimStyleEl = null;
       this.caretStyleEl = null;
-      this.caretObservers = [];
-      this.observedCarets = /* @__PURE__ */ new WeakSet();
+      this.caretObservers = /* @__PURE__ */ new Map();
+      this.tallCaretEl = null;
+      this.pendingTimers = /* @__PURE__ */ new Set();
       this.baseCaretHeight = 20;
       this.lastTypingAt = 0;
       this.isInternalResize = false;
@@ -2058,6 +2059,8 @@ var plugins = (() => {
           clearTimeout(this.caretSnapshotTimer);
           this.caretSnapshotTimer = null;
         }
+        for (const tid of this.pendingTimers || []) clearTimeout(tid);
+        this.pendingTimers?.clear();
         if (this.hydrateRafId !== null) {
           cancelAnimationFrame(this.hydrateRafId);
           this.hydrateRafId = null;
@@ -2085,13 +2088,14 @@ var plugins = (() => {
           this.domObserver.disconnect();
           this.domObserver = null;
         }
-        for (const obs of this.caretObservers || []) {
+        for (const obs of this.caretObservers?.values?.() || []) {
           try {
             obs.disconnect();
           } catch {
           }
         }
-        this.caretObservers = [];
+        this.caretObservers?.clear?.();
+        this.clearTallCaret();
         document.querySelectorAll(".listview-caret-self.teq-caret-tall").forEach((el) => el.classList.remove("teq-caret-tall"));
         this.caretStyleEl?.remove();
         this.caretStyleEl = null;
@@ -2297,9 +2301,17 @@ var plugins = (() => {
         this.upgradeLegacyDollarsInActiveRecord();
         this.hydrateAll();
       }), "reload");
+      const onFocused = /* @__PURE__ */ __name(() => {
+        const record = this.ui.getActivePanel()?.getActiveRecord() || null;
+        if (record && record.guid === this.activeRecordGuid && this.lineItemsList.length > 0) {
+          if (this.hasEquationsInView) this.scheduleHydrate();
+          return;
+        }
+        reload();
+      }, "onFocused");
       this.eventIds.push(
         this.events.on("panel.navigated", reload),
-        this.events.on("panel.focused", reload),
+        this.events.on("panel.focused", onFocused),
         this.events.on("reload", reload),
         this.events.on("lineitem.created", (ev) => {
           if (ev.recordGuid !== this.activeRecordGuid) return;
@@ -2393,6 +2405,7 @@ var plugins = (() => {
     async upgradeLegacyDollarsInActiveRecord() {
       if (this.isUpgradingDollars) return;
       this.isUpgradingDollars = true;
+      let anyChanged = false;
       try {
         const isValid = /* @__PURE__ */ __name((ltx) => !this.katex || this.renderKaTeX(ltx).ok, "isValid");
         for (const item of [...this.lineItemsList]) {
@@ -2404,13 +2417,14 @@ var plugins = (() => {
           try {
             await item.setSegments(segments);
             item.segments = segments;
+            anyChanged = true;
           } catch {
           }
         }
       } finally {
         this.isUpgradingDollars = false;
       }
-      this.hydrateAll();
+      if (anyChanged) this.hydrateAll();
     }
     /**
      * Converte automaticamente texto Markdown colado com $...$, $$...$$ ou blocos multilinhas:
@@ -2782,9 +2796,9 @@ var plugins = (() => {
           item.segments = updated;
           this.lineItemsByGuid.set(item.guid, item);
           this.hydrateAll();
-          requestAnimationFrame(() => this.hydrateAll());
-          setTimeout(() => this.hydrateAll(), 60);
-          setTimeout(() => this.hydrateAll(), 140);
+          this.scheduleHydrate();
+          this.setTrackedTimeout(() => this.hydrateAll(), 60);
+          this.setTrackedTimeout(() => this.hydrateAll(), 140);
           return;
         }
       }
@@ -2798,9 +2812,9 @@ var plugins = (() => {
       );
       await this.refreshRecordItems();
       this.hydrateAll();
-      requestAnimationFrame(() => this.hydrateAll());
-      setTimeout(() => this.hydrateAll(), 60);
-      setTimeout(() => this.hydrateAll(), 140);
+      this.scheduleHydrate();
+      this.setTrackedTimeout(() => this.hydrateAll(), 60);
+      this.setTrackedTimeout(() => this.hydrateAll(), 140);
     }
     // =========================================================================
     // 4. LISTENERS GLOBAIS EM WINDOW (CAPTURE) — ZERO SELEÇÃO EXTRA, ZERO DELAY
@@ -2970,10 +2984,13 @@ var plugins = (() => {
             target
           });
         }
-        requestAnimationFrame(() => {
-          this.captureCaretSnapshot();
-          if (this.dollarEditingLineGuid) this.checkAndConvertDollarTokens();
-        });
+        if (this.dollarEditingLineGuid || target?.closest?.(".listview-items, .line-div, .listitem, .line-item, .ed-line, [contenteditable]")) {
+          requestAnimationFrame(() => {
+            if (this.unloaded) return;
+            this.captureCaretSnapshot();
+            if (this.dollarEditingLineGuid) this.checkAndConvertDollarTokens();
+          });
+        }
       };
       this.onMousedown = (e) => {
         if (this.unloaded || this.isSyntheticPlacement) return;
@@ -3187,9 +3204,9 @@ var plugins = (() => {
         const html = cd?.getData("text/html") || "";
         if (!plain.includes("$") && !html.includes("$")) return;
         this.pendingPasteUpgradeUntil = Date.now() + 1200;
-        setTimeout(() => this.upgradePastedDollarsInActiveRecord(), 45);
-        setTimeout(() => this.upgradePastedDollarsInActiveRecord(), 150);
-        setTimeout(() => this.upgradePastedDollarsInActiveRecord(), 340);
+        this.setTrackedTimeout(() => this.upgradePastedDollarsInActiveRecord(), 45);
+        this.setTrackedTimeout(() => this.upgradePastedDollarsInActiveRecord(), 150);
+        this.setTrackedTimeout(() => this.upgradePastedDollarsInActiveRecord(), 340);
       };
       this.onWindowBlur = () => {
         this.setEqClickPending(null);
@@ -3281,14 +3298,37 @@ var plugins = (() => {
         }
       });
     }
+    setTrackedTimeout(fn, ms) {
+      if (this.unloaded) return null;
+      const id = setTimeout(() => {
+        this.pendingTimers?.delete(id);
+        if (!this.unloaded) fn();
+      }, ms);
+      this.pendingTimers?.add(id);
+      return id;
+    }
+    clearTallCaret(keepEl = null) {
+      if (this.tallCaretEl && this.tallCaretEl !== keepEl) {
+        this.tallCaretEl.classList.remove("teq-caret-tall");
+        this.tallCaretEl = null;
+      }
+    }
     attachCaretObserver(caretEl) {
-      if (!caretEl || this.observedCarets.has(caretEl)) return;
-      this.observedCarets.add(caretEl);
+      if (!caretEl || this.caretObservers.has(caretEl)) return;
+      for (const [el, obs2] of this.caretObservers.entries()) {
+        if (!el.isConnected) {
+          try {
+            obs2.disconnect();
+          } catch {
+          }
+          this.caretObservers.delete(el);
+        }
+      }
       const obs = new MutationObserver(() => {
         if (!this.unloaded && this.hasEquationsInView) this.scheduleSyncCaretScale(caretEl);
       });
       obs.observe(caretEl, { attributes: true, attributeFilter: ["data-x", "data-y", "style"] });
-      this.caretObservers.push(obs);
+      this.caretObservers.set(caretEl, obs);
       if (this.hasEquationsInView) this.scheduleSyncCaretScale(caretEl);
     }
     /**
@@ -3372,7 +3412,10 @@ var plugins = (() => {
     syncCaretScale(specificCaret = null) {
       if (this.unloaded || !this.caretStyleEl) return;
       if (this.activeSession || !this.hasEquationsInView) {
-        document.querySelectorAll(".listview-caret-self.teq-caret-tall").forEach((c) => c.classList.remove("teq-caret-tall"));
+        this.clearTallCaret();
+        if (specificCaret?.classList?.contains("teq-caret-tall")) {
+          specificCaret.classList.remove("teq-caret-tall");
+        }
         return;
       }
       const panelEl = this.ui.getActivePanel()?.getElement() || null;
@@ -3477,9 +3520,7 @@ var plugins = (() => {
           };
         }
       }
-      document.querySelectorAll(".listview-caret-self.teq-caret-tall").forEach((other) => {
-        if (other !== caret || !matchedRuleRect) other.classList.remove("teq-caret-tall");
-      });
+      this.clearTallCaret(matchedRuleRect ? caret : null);
       if (matchedRuleRect) {
         const targetH = Math.round(matchedRuleRect.height * 10) / 10;
         const targetDy = Math.round((matchedRuleRect.top - nativeTop) * 10) / 10;
@@ -3490,6 +3531,7 @@ var plugins = (() => {
         if (!caret.classList.contains("teq-caret-tall")) {
           caret.classList.add("teq-caret-tall");
         }
+        this.tallCaretEl = caret;
       }
     }
     /** Encontra a `.line-div` / `.listitem` que contém o ponto `(px, py)` no painel */
@@ -3585,23 +3627,45 @@ var plugins = (() => {
       let best = null;
       let bestDist = Infinity;
       let tn;
+      const checkChar = /* @__PURE__ */ __name((node, idx) => {
+        range.setStart(node, idx);
+        range.setEnd(node, idx + 1);
+        const tr = range.getBoundingClientRect();
+        if (tr.width <= 0 || tr.height <= 0) return false;
+        const tcy = (tr.top + tr.bottom) / 2;
+        if (tcy >= wr.top + 1 && tcy <= wr.bottom - 1) {
+          const dist = Math.min(Math.abs(tr.right - wr.left), Math.abs(tr.left - wr.right));
+          if (dist < bestDist) {
+            bestDist = dist;
+            best = tr;
+            if (dist < 16) return true;
+          }
+        }
+        return false;
+      }, "checkChar");
       while (tn = walker.nextNode()) {
         const txt = tn.nodeValue || "";
-        for (let i = 0; i < txt.length; i++) {
-          if (txt[i] === " " || txt[i] === "\n") continue;
-          range.setStart(tn, i);
-          range.setEnd(tn, i + 1);
-          const tr = range.getBoundingClientRect();
-          if (tr.width <= 0 || tr.height <= 0) continue;
-          const tcy = (tr.top + tr.bottom) / 2;
-          if (tcy >= wr.top + 1 && tcy <= wr.bottom - 1) {
-            const dist = Math.min(Math.abs(tr.right - wr.left), Math.abs(tr.left - wr.right));
-            if (dist < bestDist) {
-              bestDist = dist;
-              best = tr;
-              if (dist < 16) return best;
+        range.selectNodeContents(tn);
+        const nr = range.getBoundingClientRect();
+        if (nr.bottom < wr.top + 1 || nr.top > wr.bottom - 1) continue;
+        if (nr.right <= wr.left + 8) {
+          for (let i = txt.length - 1; i >= 0; i--) {
+            if (txt[i] !== " " && txt[i] !== "\n") {
+              if (checkChar(tn, i)) return best;
+              break;
             }
           }
+        } else if (nr.left >= wr.right - 8) {
+          for (let i = 0; i < txt.length; i++) {
+            if (txt[i] !== " " && txt[i] !== "\n") {
+              if (checkChar(tn, i)) return best;
+              break;
+            }
+          }
+        }
+        for (let i = 0; i < txt.length; i++) {
+          if (txt[i] === " " || txt[i] === "\n") continue;
+          if (checkChar(tn, i)) return best;
         }
       }
       return best;
@@ -3765,6 +3829,7 @@ var plugins = (() => {
       let autoOpen = null;
       let layoutDeltaDetected = false;
       let fullWidthCandidate = null;
+      const toRender = [];
       const pendingMeasures = [];
       for (const node of links) {
         const el = (
@@ -3808,7 +3873,29 @@ var plugins = (() => {
         if (el.dataset.teqRendered === "1" && el.dataset.teqLatex === latex && el.dataset.teqDisplay === displayFlag && (!hasCounters || el.dataset.teqProcessed === (precomputedProcessed ?? "")) && el.firstElementChild && el.querySelector(".katex, .teq-icon")) {
           continue;
         }
-        const beforeBox = !isNew && latex ? el.getBoundingClientRect() : null;
+        toRender.push({
+          el,
+          href,
+          latex,
+          isNew,
+          isBlock,
+          displayFlag,
+          occ,
+          lineEl,
+          precomputedProcessed,
+          beforeW: 0,
+          beforeH: 0
+        });
+      }
+      for (const item of toRender) {
+        if (!item.isNew && item.latex) {
+          const beforeBox = item.el.getBoundingClientRect();
+          item.beforeW = beforeBox.width;
+          item.beforeH = beforeBox.height;
+        }
+      }
+      for (const item of toRender) {
+        const { el, href, latex, isNew, isBlock, displayFlag, occ, lineEl, precomputedProcessed } = item;
         el.dataset.teqLatex = latex;
         el.dataset.teqDisplay = displayFlag;
         if (precomputedProcessed !== null) el.dataset.teqProcessed = precomputedProcessed;
@@ -3820,8 +3907,8 @@ var plugins = (() => {
             href,
             lineEl,
             isBlock,
-            beforeW: beforeBox ? beforeBox.width : 0,
-            beforeH: beforeBox ? beforeBox.height : 0
+            beforeW: item.beforeW,
+            beforeH: item.beforeH
           });
         }
         if (isNew && !this.activeSession) {
@@ -3829,14 +3916,27 @@ var plugins = (() => {
         }
       }
       if (pendingMeasures.length > 0) {
+        const scrollStates = pendingMeasures.map((m) => {
+          const el = m.el;
+          const overflows = el.scrollWidth > el.clientWidth + 2;
+          const canLeft = overflows && el.scrollLeft > 2;
+          const canRight = overflows && el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+          const afterBox = el.getBoundingClientRect();
+          return { m, overflows, canLeft, canRight, afterBox };
+        });
+        for (const s of scrollStates) {
+          const el = s.m.el;
+          el.classList.toggle("teq-scroll", s.overflows);
+          el.classList.toggle("teq-fade-left", s.canLeft);
+          el.classList.toggle("teq-fade-right", s.canRight);
+          this.scheduleScrollFade(el);
+        }
         let dimCacheChanged = false;
-        for (const m of pendingMeasures) {
-          this.updateScrollFade(m.el);
-          this.scheduleScrollFade(m.el);
+        for (const s of scrollStates) {
+          const { m, afterBox } = s;
           if (this.recordEquationDimensions(m.el, m.href, true)) {
             dimCacheChanged = true;
           }
-          const afterBox = m.el.getBoundingClientRect();
           if (Math.abs(afterBox.width - m.beforeW) > 1.5 || Math.abs(afterBox.height - m.beforeH) > 1.5) {
             layoutDeltaDetected = true;
           }
@@ -4172,7 +4272,7 @@ var plugins = (() => {
         closing: false
       };
       document.body.classList.add("teq-editing-active");
-      document.querySelectorAll(".listview-caret-self.teq-caret-tall").forEach((c) => c.classList.remove("teq-caret-tall"));
+      this.clearTallCaret();
       const resize = /* @__PURE__ */ __name(() => {
         textarea.style.height = "auto";
         const h = Math.min(180, Math.max(28, textarea.scrollHeight));
@@ -4753,7 +4853,7 @@ var plugins = (() => {
         lineEl: s.lineEl || this.findLineElement(s.widgetEl)
       } : null;
       document.body.classList.remove("teq-editing-active");
-      document.querySelectorAll(".listview-caret-self.teq-caret-tall").forEach((c) => c.classList.remove("teq-caret-tall"));
+      this.clearTallCaret();
       try {
         s.textareaEl?.setSelectionRange?.(0, 0);
       } catch {

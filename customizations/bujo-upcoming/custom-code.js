@@ -56,6 +56,8 @@ class Plugin extends JournalCorePlugin {
 			}
 		`);
 
+		this._rafId = null;
+
 		this._applyState = () => {
 			document.querySelectorAll('.upcoming-container').forEach((container) => {
 				container.classList.toggle('is-upcoming-collapsed', this._collapsed);
@@ -73,6 +75,14 @@ class Plugin extends JournalCorePlugin {
 			});
 		};
 
+		this._scheduleApply = () => {
+			if (this._rafId !== null) return;
+			this._rafId = requestAnimationFrame(() => {
+				this._rafId = null;
+				this._applyState();
+			});
+		};
+
 		this._onClick = (e) => {
 			const lbl = e.target.closest?.('.upcoming-container .lbl-upcoming');
 			if (!lbl) return;
@@ -85,12 +95,34 @@ class Plugin extends JournalCorePlugin {
 
 		document.addEventListener('click', this._onClick, true);
 
-		this._observer = new MutationObserver(() => this._applyState());
+		this._observer = new MutationObserver((mutations) => {
+			for (const m of mutations) {
+				const t = m.target?.nodeType === 1 ? m.target : m.target?.parentElement;
+				if (t?.closest?.('.upcoming-container')) {
+					this._scheduleApply();
+					return;
+				}
+				for (const node of m.addedNodes) {
+					if (node.nodeType !== 1) continue;
+					if (
+						node.classList?.contains('upcoming-container') ||
+						(node.childElementCount > 0 && node.querySelector?.('.upcoming-container'))
+					) {
+						this._scheduleApply();
+						return;
+					}
+				}
+			}
+		});
 		this._observer.observe(document.body, { childList: true, subtree: true });
 		this._applyState();
 	}
 
 	onUnload() {
+		if (this._rafId !== null) {
+			cancelAnimationFrame(this._rafId);
+			this._rafId = null;
+		}
 		document.removeEventListener('click', this._onClick, true);
 		this._observer?.disconnect();
 		document.querySelectorAll('.upcoming-container').forEach((el) => {

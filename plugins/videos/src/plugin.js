@@ -1,6 +1,6 @@
 import { parseVideoUrl } from './url-parser.js';
 import { fetchVideoMetadata } from './metadata.js';
-import { promptForVideoUrl } from './url-prompt.js';
+import { promptForVideoUrl, closeActiveVideoUrlPrompt } from './url-prompt.js';
 import { findProperty, applyDefaultStatus, enrichVideoRecord } from './enricher.js';
 
 const DEFAULT_CONFIG = {
@@ -136,7 +136,9 @@ export class Plugin extends CollectionPlugin {
 		this._processingRecords = new Set();
 		this._lastProcessedUrl = new Map();
 		this._lastCursorSnapshot = null;
-		this._cursorRafId = null;
+		this._cursorDebounceTimer = null;
+		this._onSelectionChange = null;
+		this._onPaletteShortcut = null;
 
 		this._config = this._loadConfig();
 		this._bindCursorTracker();
@@ -145,13 +147,18 @@ export class Plugin extends CollectionPlugin {
 	}
 
 	onUnload() {
-		if (this._cursorRafId !== null && typeof cancelAnimationFrame === 'function') {
-			cancelAnimationFrame(this._cursorRafId);
-			this._cursorRafId = null;
+		closeActiveVideoUrlPrompt();
+		if (this._cursorDebounceTimer !== null) {
+			clearTimeout(this._cursorDebounceTimer);
+			this._cursorDebounceTimer = null;
 		}
 		if (this._onSelectionChange && typeof document !== 'undefined') {
 			document.removeEventListener('selectionchange', this._onSelectionChange);
 			this._onSelectionChange = null;
+		}
+		if (this._onPaletteShortcut && typeof window !== 'undefined') {
+			window.removeEventListener('keydown', this._onPaletteShortcut, true);
+			this._onPaletteShortcut = null;
 		}
 		for (const id of this._eventIds || []) {
 			this.events.off(id);
@@ -170,15 +177,26 @@ export class Plugin extends CollectionPlugin {
 
 	_bindCursorTracker() {
 		if (typeof document === 'undefined') return;
+		const captureNow = () => {
+			const snap = captureCursorSnapshot();
+			if (snap) this._lastCursorSnapshot = snap;
+		};
 		this._onSelectionChange = () => {
-			if (this._cursorRafId !== null) return;
-			this._cursorRafId = requestAnimationFrame(() => {
-				this._cursorRafId = null;
-				const snap = captureCursorSnapshot();
-				if (snap) this._lastCursorSnapshot = snap;
-			});
+			if (this._cursorDebounceTimer !== null) clearTimeout(this._cursorDebounceTimer);
+			this._cursorDebounceTimer = setTimeout(() => {
+				this._cursorDebounceTimer = null;
+				captureNow();
+			}, 250);
+		};
+		this._onPaletteShortcut = (ev) => {
+			if ((ev.ctrlKey || ev.metaKey) && (ev.key === 'p' || ev.key === 'P' || ev.key === 'k' || ev.key === 'K')) {
+				captureNow();
+			}
 		};
 		document.addEventListener('selectionchange', this._onSelectionChange);
+		if (typeof window !== 'undefined') {
+			window.addEventListener('keydown', this._onPaletteShortcut, true);
+		}
 	}
 
 	_loadConfig() {
@@ -276,12 +294,7 @@ export class Plugin extends CollectionPlugin {
 			}
 		}
 
-		const record = this.data.getRecord(newGuid);
-		if (record) {
-			await this._runEnrichment(record, parsed.normalizedUrl, true, false, metadata);
-		}
-
-		// Navigate active panel to the newly created video record
+		// Navigate active panel to the newly created video record immediately so the UI feels instant
 		const panel = this.ui.getActivePanel();
 		if (panel) {
 			panel.navigateTo({
@@ -290,6 +303,11 @@ export class Plugin extends CollectionPlugin {
 				subId: null,
 				workspaceGuid: null
 			});
+		}
+
+		const record = this.data.getRecord(newGuid);
+		if (record) {
+			await this._runEnrichment(record, parsed.normalizedUrl, true, false, metadata);
 		}
 	}
 

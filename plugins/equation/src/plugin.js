@@ -1383,8 +1383,9 @@ export class Plugin extends AppPlugin {
 		this.dimCache = new Map();
 		this.dimStyleEl = null;
 		this.caretStyleEl = null;
-		this.caretObservers = [];
-		this.observedCarets = new WeakSet();
+		this.caretObservers = new Map();
+		this.tallCaretEl = null;
+		this.pendingTimers = new Set();
 		this.baseCaretHeight = 20;
 		this.lastTypingAt = 0;
 		this.isInternalResize = false;
@@ -1497,6 +1498,8 @@ export class Plugin extends AppPlugin {
 		try {
 			if (this.caretResyncTimer) { clearTimeout(this.caretResyncTimer); this.caretResyncTimer = null; }
 			if (this.caretSnapshotTimer) { clearTimeout(this.caretSnapshotTimer); this.caretSnapshotTimer = null; }
+			for (const tid of this.pendingTimers || []) clearTimeout(tid);
+			this.pendingTimers?.clear();
 			if (this.hydrateRafId !== null) { cancelAnimationFrame(this.hydrateRafId); this.hydrateRafId = null; }
 			if (this.caretScaleRafId !== null) { cancelAnimationFrame(this.caretScaleRafId); this.caretScaleRafId = null; }
 			if (this.resizeRafId !== null) { cancelAnimationFrame(this.resizeRafId); this.resizeRafId = null; }
@@ -1506,8 +1509,9 @@ export class Plugin extends AppPlugin {
 			this.pendingCaretEl = null;
 			this.setEqClickPending?.(null);
 			if (this.domObserver) { this.domObserver.disconnect(); this.domObserver = null; }
-			for (const obs of this.caretObservers || []) { try { obs.disconnect(); } catch {} }
-			this.caretObservers = [];
+			for (const obs of this.caretObservers?.values?.() || []) { try { obs.disconnect(); } catch {} }
+			this.caretObservers?.clear?.();
+			this.clearTallCaret();
 			document.querySelectorAll('.listview-caret-self.teq-caret-tall').forEach((el) => el.classList.remove('teq-caret-tall'));
 			this.caretStyleEl?.remove();
 			this.caretStyleEl = null;
@@ -1724,10 +1728,18 @@ export class Plugin extends AppPlugin {
 			this.upgradeLegacyDollarsInActiveRecord();
 			this.hydrateAll();
 		});
+		const onFocused = () => {
+			const record = this.ui.getActivePanel()?.getActiveRecord() || null;
+			if (record && record.guid === this.activeRecordGuid && this.lineItemsList.length > 0) {
+				if (this.hasEquationsInView) this.scheduleHydrate();
+				return;
+			}
+			reload();
+		};
 
 		this.eventIds.push(
 			this.events.on('panel.navigated', reload),
-			this.events.on('panel.focused', reload),
+			this.events.on('panel.focused', onFocused),
 			this.events.on('reload', reload),
 			this.events.on('lineitem.created', (ev) => {
 				if (ev.recordGuid !== this.activeRecordGuid) return;
@@ -1821,6 +1833,7 @@ export class Plugin extends AppPlugin {
 	async upgradeLegacyDollarsInActiveRecord() {
 		if (this.isUpgradingDollars) return;
 		this.isUpgradingDollars = true;
+		let anyChanged = false;
 		try {
 			const isValid = (ltx) => !this.katex || this.renderKaTeX(ltx).ok;
 			for (const item of [...this.lineItemsList]) {
@@ -1832,12 +1845,13 @@ export class Plugin extends AppPlugin {
 				try {
 					await item.setSegments(segments);
 					item.segments = segments;
+					anyChanged = true;
 				} catch {}
 			}
 		} finally {
 			this.isUpgradingDollars = false;
 		}
-		this.hydrateAll();
+		if (anyChanged) this.hydrateAll();
 	}
 
 	/**
@@ -2229,9 +2243,9 @@ export class Plugin extends AppPlugin {
 				item.segments = updated;
 				this.lineItemsByGuid.set(item.guid, item);
 				this.hydrateAll();
-				requestAnimationFrame(() => this.hydrateAll());
-				setTimeout(() => this.hydrateAll(), 60);
-				setTimeout(() => this.hydrateAll(), 140);
+				this.scheduleHydrate();
+				this.setTrackedTimeout(() => this.hydrateAll(), 60);
+				this.setTrackedTimeout(() => this.hydrateAll(), 140);
 				return;
 			}
 		}
@@ -2246,9 +2260,9 @@ export class Plugin extends AppPlugin {
 		);
 		await this.refreshRecordItems();
 		this.hydrateAll();
-		requestAnimationFrame(() => this.hydrateAll());
-		setTimeout(() => this.hydrateAll(), 60);
-		setTimeout(() => this.hydrateAll(), 140);
+		this.scheduleHydrate();
+		this.setTrackedTimeout(() => this.hydrateAll(), 60);
+		this.setTrackedTimeout(() => this.hydrateAll(), 140);
 	}
 
 	// =========================================================================
@@ -2414,10 +2428,13 @@ export class Plugin extends AppPlugin {
 				});
 			}
 
-			requestAnimationFrame(() => {
-				this.captureCaretSnapshot();
-				if (this.dollarEditingLineGuid) this.checkAndConvertDollarTokens();
-			});
+			if (this.dollarEditingLineGuid || target?.closest?.('.listview-items, .line-div, .listitem, .line-item, .ed-line, [contenteditable]')) {
+				requestAnimationFrame(() => {
+					if (this.unloaded) return;
+					this.captureCaretSnapshot();
+					if (this.dollarEditingLineGuid) this.checkAndConvertDollarTokens();
+				});
+			}
 		};
 
 		this.onMousedown = (e) => {
@@ -2611,9 +2628,9 @@ export class Plugin extends AppPlugin {
 			if (!plain.includes('$') && !html.includes('$')) return;
 
 			this.pendingPasteUpgradeUntil = Date.now() + 1200;
-			setTimeout(() => this.upgradePastedDollarsInActiveRecord(), 45);
-			setTimeout(() => this.upgradePastedDollarsInActiveRecord(), 150);
-			setTimeout(() => this.upgradePastedDollarsInActiveRecord(), 340);
+			this.setTrackedTimeout(() => this.upgradePastedDollarsInActiveRecord(), 45);
+			this.setTrackedTimeout(() => this.upgradePastedDollarsInActiveRecord(), 150);
+			this.setTrackedTimeout(() => this.upgradePastedDollarsInActiveRecord(), 340);
 		};
 
 		this.onWindowBlur = () => {
@@ -2707,14 +2724,37 @@ export class Plugin extends AppPlugin {
 		});
 	}
 
+	setTrackedTimeout(fn, ms) {
+		if (this.unloaded) return null;
+		const id = setTimeout(() => {
+			this.pendingTimers?.delete(id);
+			if (!this.unloaded) fn();
+		}, ms);
+		this.pendingTimers?.add(id);
+		return id;
+	}
+
+	clearTallCaret(keepEl = null) {
+		if (this.tallCaretEl && this.tallCaretEl !== keepEl) {
+			this.tallCaretEl.classList.remove('teq-caret-tall');
+			this.tallCaretEl = null;
+		}
+	}
+
 	attachCaretObserver(caretEl) {
-		if (!caretEl || this.observedCarets.has(caretEl)) return;
-		this.observedCarets.add(caretEl);
+		if (!caretEl || this.caretObservers.has(caretEl)) return;
+		// Prune detached caret observers to prevent memory & observer leaks across panel navigations
+		for (const [el, obs] of this.caretObservers.entries()) {
+			if (!el.isConnected) {
+				try { obs.disconnect(); } catch {}
+				this.caretObservers.delete(el);
+			}
+		}
 		const obs = new MutationObserver(() => {
 			if (!this.unloaded && this.hasEquationsInView) this.scheduleSyncCaretScale(caretEl);
 		});
 		obs.observe(caretEl, { attributes: true, attributeFilter: ['data-x', 'data-y', 'style'] });
-		this.caretObservers.push(obs);
+		this.caretObservers.set(caretEl, obs);
 		if (this.hasEquationsInView) this.scheduleSyncCaretScale(caretEl);
 	}
 
@@ -2800,7 +2840,10 @@ export class Plugin extends AppPlugin {
 		if (this.unloaded || !this.caretStyleEl) return;
 
 		if (this.activeSession || !this.hasEquationsInView) {
-			document.querySelectorAll('.listview-caret-self.teq-caret-tall').forEach((c) => c.classList.remove('teq-caret-tall'));
+			this.clearTallCaret();
+			if (specificCaret?.classList?.contains('teq-caret-tall')) {
+				specificCaret.classList.remove('teq-caret-tall');
+			}
 			return;
 		}
 
@@ -2922,9 +2965,7 @@ export class Plugin extends AppPlugin {
 		}
 
 		// Garante que nenhum outro caret residual no DOM fique com `.teq-caret-tall` (evita cursor duplicado)
-		document.querySelectorAll('.listview-caret-self.teq-caret-tall').forEach((other) => {
-			if (other !== caret || !matchedRuleRect) other.classList.remove('teq-caret-tall');
-		});
+		this.clearTallCaret(matchedRuleRect ? caret : null);
 
 		if (matchedRuleRect) {
 			const targetH = Math.round(matchedRuleRect.height * 10) / 10;
@@ -2936,6 +2977,7 @@ export class Plugin extends AppPlugin {
 			if (!caret.classList.contains('teq-caret-tall')) {
 				caret.classList.add('teq-caret-tall');
 			}
+			this.tallCaretEl = caret;
 		}
 	}
 
@@ -3020,24 +3062,50 @@ export class Plugin extends AppPlugin {
 		let best = null;
 		let bestDist = Infinity;
 		let tn;
+		const checkChar = (node, idx) => {
+			range.setStart(node, idx);
+			range.setEnd(node, idx + 1);
+			const tr = range.getBoundingClientRect();
+			if (tr.width <= 0 || tr.height <= 0) return false;
+			const tcy = (tr.top + tr.bottom) / 2;
+			if (tcy >= wr.top + 1 && tcy <= wr.bottom - 1) {
+				const dist = Math.min(Math.abs(tr.right - wr.left), Math.abs(tr.left - wr.right));
+				if (dist < bestDist) {
+					bestDist = dist;
+					best = tr;
+					if (dist < 16) return true;
+				}
+			}
+			return false;
+		};
+
 		while ((tn = walker.nextNode())) {
 			const txt = tn.nodeValue || '';
-			for (let i = 0; i < txt.length; i++) {
-				if (txt[i] === ' ' || txt[i] === '\n') continue;
-				range.setStart(tn, i);
-				range.setEnd(tn, i + 1);
-				const tr = range.getBoundingClientRect();
-				if (tr.width <= 0 || tr.height <= 0) continue;
-				const tcy = (tr.top + tr.bottom) / 2;
-				// Exige que o centro vertical do caractere esteja ESTRITAMENTE dentro da faixa vertical do bloco
-				if (tcy >= wr.top + 1 && tcy <= wr.bottom - 1) {
-					const dist = Math.min(Math.abs(tr.right - wr.left), Math.abs(tr.left - wr.right));
-					if (dist < bestDist) {
-						bestDist = dist;
-						best = tr;
-						if (dist < 16) return best;
+			// Fast skip: if the entire text node lies outside the vertical band of the equation, skip all chars
+			range.selectNodeContents(tn);
+			const nr = range.getBoundingClientRect();
+			if (nr.bottom < wr.top + 1 || nr.top > wr.bottom - 1) continue;
+
+			// Fast edge probe: check the character closest to the equation first (usually hits dist < 16 in 1 read)
+			if (nr.right <= wr.left + 8) {
+				for (let i = txt.length - 1; i >= 0; i--) {
+					if (txt[i] !== ' ' && txt[i] !== '\n') {
+						if (checkChar(tn, i)) return best;
+						break;
 					}
 				}
+			} else if (nr.left >= wr.right - 8) {
+				for (let i = 0; i < txt.length; i++) {
+					if (txt[i] !== ' ' && txt[i] !== '\n') {
+						if (checkChar(tn, i)) return best;
+						break;
+					}
+				}
+			}
+
+			for (let i = 0; i < txt.length; i++) {
+				if (txt[i] === ' ' || txt[i] === '\n') continue;
+				if (checkChar(tn, i)) return best;
 			}
 		}
 		return best;
@@ -3213,6 +3281,8 @@ export class Plugin extends AppPlugin {
 		let autoOpen = null;
 		let layoutDeltaDetected = false;
 		let fullWidthCandidate = null;
+		/** @type {Array<{el: HTMLElement, href: string, latex: string, isNew: boolean, isBlock: boolean, displayFlag: string, occ: number, lineEl: HTMLElement|null, precomputedProcessed: string|null, beforeW: number, beforeH: number}>} */
+		const toRender = [];
 		/** @type {Array<{el: HTMLElement, href: string, lineEl: HTMLElement|null, isBlock: boolean, beforeW: number, beforeH: number}>} */
 		const pendingMeasures = [];
 
@@ -3281,12 +3351,37 @@ export class Plugin extends AppPlugin {
 				continue;
 			}
 
-			const beforeBox = (!isNew && latex) ? el.getBoundingClientRect() : null;
+			toRender.push({
+				el,
+				href,
+				latex,
+				isNew,
+				isBlock,
+				displayFlag,
+				occ,
+				lineEl,
+				precomputedProcessed,
+				beforeW: 0,
+				beforeH: 0
+			});
+		}
+
+		// Fase 0 (leitura em lote antes de qualquer mutação DOM — evita layout thrashing read->write->read)
+		for (const item of toRender) {
+			if (!item.isNew && item.latex) {
+				const beforeBox = item.el.getBoundingClientRect();
+				item.beforeW = beforeBox.width;
+				item.beforeH = beforeBox.height;
+			}
+		}
+
+		// Fase 1 (escrita em lote — nenhuma leitura de layout durante o loop)
+		for (const item of toRender) {
+			const { el, href, latex, isNew, isBlock, displayFlag, occ, lineEl, precomputedProcessed } = item;
 			el.dataset.teqLatex = latex;
 			el.dataset.teqDisplay = displayFlag;
 			if (precomputedProcessed !== null) el.dataset.teqProcessed = precomputedProcessed;
 			el.dataset.teqRendered = '1';
-			// Fase 1 (escrita): evita forçar layout durante o loop de escrita
 			this.updateWidgetVisual(el, latex, isNew, counterState, isBlock, true, precomputedProcessed);
 			if (!isNew && latex) {
 				pendingMeasures.push({
@@ -3294,8 +3389,8 @@ export class Plugin extends AppPlugin {
 					href,
 					lineEl,
 					isBlock,
-					beforeW: beforeBox ? beforeBox.width : 0,
-					beforeH: beforeBox ? beforeBox.height : 0
+					beforeW: item.beforeW,
+					beforeH: item.beforeH
 				});
 			}
 
@@ -3304,16 +3399,34 @@ export class Plugin extends AppPlugin {
 			}
 		}
 
-		// Fase 2 (leitura em lote + única reconstrução de CSS de dimensões)
+		// Fase 2 (leitura em lote + escrita em lote + única reconstrução de CSS de dimensões)
 		if (pendingMeasures.length > 0) {
+			// 2a. Lê geometria e overflow de todos antes de alternar classes
+			const scrollStates = pendingMeasures.map((m) => {
+				const el = m.el;
+				const overflows = el.scrollWidth > el.clientWidth + 2;
+				const canLeft = overflows && el.scrollLeft > 2;
+				const canRight = overflows && el.scrollLeft + el.clientWidth < el.scrollWidth - 2;
+				const afterBox = el.getBoundingClientRect();
+				return { m, overflows, canLeft, canRight, afterBox };
+			});
+
+			// 2b. Aplica classes de scroll/fade em lote
+			for (const s of scrollStates) {
+				const el = s.m.el;
+				el.classList.toggle('teq-scroll', s.overflows);
+				el.classList.toggle('teq-fade-left', s.canLeft);
+				el.classList.toggle('teq-fade-right', s.canRight);
+				this.scheduleScrollFade(el);
+			}
+
+			// 2c. Registra dimensões no cache e detecta delta/overflow de linha
 			let dimCacheChanged = false;
-			for (const m of pendingMeasures) {
-				this.updateScrollFade(m.el);
-				this.scheduleScrollFade(m.el);
+			for (const s of scrollStates) {
+				const { m, afterBox } = s;
 				if (this.recordEquationDimensions(m.el, m.href, true)) {
 					dimCacheChanged = true;
 				}
-				const afterBox = m.el.getBoundingClientRect();
 				if (Math.abs(afterBox.width - m.beforeW) > 1.5 || Math.abs(afterBox.height - m.beforeH) > 1.5) {
 					layoutDeltaDetected = true;
 				}
@@ -3686,7 +3799,7 @@ export class Plugin extends AppPlugin {
 		};
 
 		document.body.classList.add('teq-editing-active');
-		document.querySelectorAll('.listview-caret-self.teq-caret-tall').forEach((c) => c.classList.remove('teq-caret-tall'));
+		this.clearTallCaret();
 
 		const resize = () => {
 			textarea.style.height = 'auto';
@@ -4339,7 +4452,7 @@ export class Plugin extends AppPlugin {
 
 		// Limpeza visual e de foco SÍNCRONA antes de qualquer await
 		document.body.classList.remove('teq-editing-active');
-		document.querySelectorAll('.listview-caret-self.teq-caret-tall').forEach((c) => c.classList.remove('teq-caret-tall'));
+		this.clearTallCaret();
 		try { s.textareaEl?.setSelectionRange?.(0, 0); } catch {}
 		try { s.textareaEl?.blur(); } catch {}
 		if (s.entryMode === 'click') {

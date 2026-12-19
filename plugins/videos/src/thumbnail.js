@@ -157,12 +157,33 @@ export async function applyBestBanner({ data, record, parsed, metadata, config }
 	let chosenUrl = null;
 	let fetched = null;
 
-	for (const candidate of candidates) {
-		const result = await fetchImageBlob(candidate, isYouTube);
-		if (result) {
-			chosenUrl = candidate;
-			fetched = result;
-			break;
+	// For YouTube, probe maxresdefault + sddefault in parallel to cut fallback latency
+	let startIdx = 0;
+	if (isYouTube && candidates.length >= 2) {
+		const [res0, res1] = await Promise.all([
+			fetchImageBlob(candidates[0], true),
+			fetchImageBlob(candidates[1], true)
+		]);
+		if (res0) {
+			chosenUrl = candidates[0];
+			fetched = res0;
+			res1?.bitmap?.close();
+		} else if (res1) {
+			chosenUrl = candidates[1];
+			fetched = res1;
+		}
+		startIdx = 2;
+	}
+
+	if (!fetched) {
+		for (let i = startIdx; i < candidates.length; i++) {
+			const candidate = candidates[i];
+			const result = await fetchImageBlob(candidate, isYouTube);
+			if (result) {
+				chosenUrl = candidate;
+				fetched = result;
+				break;
+			}
 		}
 	}
 

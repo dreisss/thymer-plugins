@@ -206,6 +206,14 @@ var plugins = (() => {
 
   // plugins/videos/src/url-prompt.js
   var cssInjected = false;
+  var activePromptClose = null;
+  function closeActiveVideoUrlPrompt() {
+    if (typeof activePromptClose === "function") {
+      activePromptClose(null);
+    }
+    cssInjected = false;
+  }
+  __name(closeActiveVideoUrlPrompt, "closeActiveVideoUrlPrompt");
   function injectVideosCSS(ui) {
     if (cssInjected || !ui || typeof ui.injectCSS !== "function") return;
     cssInjected = true;
@@ -350,10 +358,12 @@ var plugins = (() => {
       const close = /* @__PURE__ */ __name((value) => {
         if (closed) return;
         closed = true;
+        if (activePromptClose === close) activePromptClose = null;
         document.removeEventListener("keydown", onKeyDown, true);
         backdrop.remove();
         resolve(value);
       }, "close");
+      activePromptClose = close;
       const submit = /* @__PURE__ */ __name(() => {
         const val = input.value.trim();
         if (!val) {
@@ -487,12 +497,31 @@ var plugins = (() => {
     const shouldUpload = Boolean(config.uploadBannerAsBlob);
     let chosenUrl = null;
     let fetched = null;
-    for (const candidate of candidates) {
-      const result = await fetchImageBlob(candidate, isYouTube);
-      if (result) {
-        chosenUrl = candidate;
-        fetched = result;
-        break;
+    let startIdx = 0;
+    if (isYouTube && candidates.length >= 2) {
+      const [res0, res1] = await Promise.all([
+        fetchImageBlob(candidates[0], true),
+        fetchImageBlob(candidates[1], true)
+      ]);
+      if (res0) {
+        chosenUrl = candidates[0];
+        fetched = res0;
+        res1?.bitmap?.close();
+      } else if (res1) {
+        chosenUrl = candidates[1];
+        fetched = res1;
+      }
+      startIdx = 2;
+    }
+    if (!fetched) {
+      for (let i = startIdx; i < candidates.length; i++) {
+        const candidate = candidates[i];
+        const result = await fetchImageBlob(candidate, isYouTube);
+        if (result) {
+          chosenUrl = candidate;
+          fetched = result;
+          break;
+        }
       }
     }
     if (!chosenUrl) {
@@ -566,39 +595,6 @@ var plugins = (() => {
     return match || null;
   }
   __name(findHumanCollection, "findHumanCollection");
-  function matchAuthorCandidate(author, candidates) {
-    if (!author || !Array.isArray(candidates) || candidates.length === 0) return null;
-    const targetName = normalizeAuthorKey(author.authorName);
-    const handle = extractAuthorHandle(author.authorUrl);
-    const targetHandle = normalizeAuthorKey(handle);
-    const targetUrl = author.authorUrl ? author.authorUrl.toLowerCase().replace(/\/+$/, "") : "";
-    if (!targetName && !targetHandle && !targetUrl) return null;
-    if (targetName) {
-      const exact = candidates.find((c) => normalizeAuthorKey(c.name) === targetName);
-      if (exact) return { guid: exact.guid, name: exact.name };
-    }
-    if (targetUrl || targetHandle) {
-      for (const c of candidates) {
-        const texts = Array.isArray(c.texts) ? c.texts : [];
-        for (const raw of texts) {
-          if (!raw || typeof raw !== "string") continue;
-          const lower = raw.toLowerCase().replace(/\/+$/, "");
-          if (targetUrl && lower.includes(targetUrl)) {
-            return { guid: c.guid, name: c.name };
-          }
-          if (targetHandle && normalizeAuthorKey(raw) === targetHandle) {
-            return { guid: c.guid, name: c.name };
-          }
-        }
-      }
-    }
-    if (targetHandle) {
-      const handleMatch = candidates.find((c) => normalizeAuthorKey(c.name) === targetHandle);
-      if (handleMatch) return { guid: handleMatch.guid, name: handleMatch.name };
-    }
-    return null;
-  }
-  __name(matchAuthorCandidate, "matchAuthorCandidate");
   async function findMatchingHuman(dataApi, collectionName, author) {
     const collection = await findHumanCollection(dataApi, collectionName);
     if (!collection) return { collection: null, record: null };
@@ -613,28 +609,42 @@ var plugins = (() => {
         };
       }
     }
-    const candidates = records.map((rec) => {
-      const texts = [];
-      try {
-        const props = rec.getAllProperties?.() || [];
-        for (const prop of props) {
-          const vals = prop.texts?.() || [];
-          for (const v of vals) {
-            if (typeof v === "string" && v.trim()) texts.push(v);
+    const handle = extractAuthorHandle(author?.authorUrl);
+    const targetHandle = normalizeAuthorKey(handle);
+    const targetUrl = author?.authorUrl ? author.authorUrl.toLowerCase().replace(/\/+$/, "") : "";
+    if (targetUrl || targetHandle) {
+      for (const rec of records) {
+        try {
+          const props = rec.getAllProperties?.() || [];
+          for (const prop of props) {
+            const vals = prop.texts?.() || [];
+            for (const raw of vals) {
+              if (!raw || typeof raw !== "string") continue;
+              const trimmed = raw.trim();
+              if (!trimmed) continue;
+              const lower = trimmed.toLowerCase().replace(/\/+$/, "");
+              if (targetUrl && lower.includes(targetUrl)) {
+                return { collection, record: { guid: rec.guid, name: rec.getName?.() || "" } };
+              }
+              if (targetHandle && normalizeAuthorKey(trimmed) === targetHandle) {
+                return { collection, record: { guid: rec.guid, name: rec.getName?.() || "" } };
+              }
+            }
           }
+        } catch {
         }
-      } catch {
       }
-      return {
-        guid: rec.guid,
-        name: rec.getName?.() || "",
-        texts
-      };
-    });
-    return {
-      collection,
-      record: matchAuthorCandidate(author, candidates)
-    };
+    }
+    if (targetHandle) {
+      const handleMatch = records.find((rec) => normalizeAuthorKey(rec.getName?.() || "") === targetHandle);
+      if (handleMatch) {
+        return {
+          collection,
+          record: { guid: handleMatch.guid, name: handleMatch.getName?.() || "" }
+        };
+      }
+    }
+    return { collection, record: null };
   }
   __name(findMatchingHuman, "findMatchingHuman");
 
@@ -910,20 +920,27 @@ var plugins = (() => {
       this._processingRecords = /* @__PURE__ */ new Set();
       this._lastProcessedUrl = /* @__PURE__ */ new Map();
       this._lastCursorSnapshot = null;
-      this._cursorRafId = null;
+      this._cursorDebounceTimer = null;
+      this._onSelectionChange = null;
+      this._onPaletteShortcut = null;
       this._config = this._loadConfig();
       this._bindCursorTracker();
       this._registerCommands();
       this._registerEventHandlers();
     }
     onUnload() {
-      if (this._cursorRafId !== null && typeof cancelAnimationFrame === "function") {
-        cancelAnimationFrame(this._cursorRafId);
-        this._cursorRafId = null;
+      closeActiveVideoUrlPrompt();
+      if (this._cursorDebounceTimer !== null) {
+        clearTimeout(this._cursorDebounceTimer);
+        this._cursorDebounceTimer = null;
       }
       if (this._onSelectionChange && typeof document !== "undefined") {
         document.removeEventListener("selectionchange", this._onSelectionChange);
         this._onSelectionChange = null;
+      }
+      if (this._onPaletteShortcut && typeof window !== "undefined") {
+        window.removeEventListener("keydown", this._onPaletteShortcut, true);
+        this._onPaletteShortcut = null;
       }
       for (const id of this._eventIds || []) {
         this.events.off(id);
@@ -941,15 +958,26 @@ var plugins = (() => {
     }
     _bindCursorTracker() {
       if (typeof document === "undefined") return;
+      const captureNow = /* @__PURE__ */ __name(() => {
+        const snap = captureCursorSnapshot();
+        if (snap) this._lastCursorSnapshot = snap;
+      }, "captureNow");
       this._onSelectionChange = () => {
-        if (this._cursorRafId !== null) return;
-        this._cursorRafId = requestAnimationFrame(() => {
-          this._cursorRafId = null;
-          const snap = captureCursorSnapshot();
-          if (snap) this._lastCursorSnapshot = snap;
-        });
+        if (this._cursorDebounceTimer !== null) clearTimeout(this._cursorDebounceTimer);
+        this._cursorDebounceTimer = setTimeout(() => {
+          this._cursorDebounceTimer = null;
+          captureNow();
+        }, 250);
+      };
+      this._onPaletteShortcut = (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && (ev.key === "p" || ev.key === "P" || ev.key === "k" || ev.key === "K")) {
+          captureNow();
+        }
       };
       document.addEventListener("selectionchange", this._onSelectionChange);
+      if (typeof window !== "undefined") {
+        window.addEventListener("keydown", this._onPaletteShortcut, true);
+      }
     }
     _loadConfig() {
       const raw = this.getConfiguration()?.custom || {};
@@ -1031,10 +1059,6 @@ var plugins = (() => {
         } catch {
         }
       }
-      const record = this.data.getRecord(newGuid);
-      if (record) {
-        await this._runEnrichment(record, parsed.normalizedUrl, true, false, metadata);
-      }
       const panel = this.ui.getActivePanel();
       if (panel) {
         panel.navigateTo({
@@ -1043,6 +1067,10 @@ var plugins = (() => {
           subId: null,
           workspaceGuid: null
         });
+      }
+      const record = this.data.getRecord(newGuid);
+      if (record) {
+        await this._runEnrichment(record, parsed.normalizedUrl, true, false, metadata);
       }
     }
     async _handleUpdateCurrentVideo() {

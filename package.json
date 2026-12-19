@@ -12,7 +12,7 @@
     "build": "node scripts/dev.js --once",
     "build:all": "node scripts/dev.js --all --once",
     "new": "node scripts/new-plugin.js",
-    "test": "node --test plugins/equation/test/*.test.js"
+    "test": "node --test plugins/*/test/*.test.js"
   },
   "devDependencies": {
     "chokidar": "^4.0.3",

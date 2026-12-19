@@ -137,29 +137,46 @@ export async function findMatchingHuman(dataApi, collectionName, author) {
 		}
 	}
 
-	// Slow path: inspect auxiliary URL/text properties only when name didn't match
-	const candidates = records.map((rec) => {
-		const texts = [];
-		try {
-			const props = rec.getAllProperties?.() || [];
-			for (const prop of props) {
-				const vals = prop.texts?.() || [];
-				for (const v of vals) {
-					if (typeof v === 'string' && v.trim()) texts.push(v);
-				}
-			}
-		} catch {
-			// Ignore property read errors on individual records
-		}
-		return {
-			guid: rec.guid,
-			name: rec.getName?.() || '',
-			texts
-		};
-	});
+	// Slow path: inspect auxiliary URL/text properties lazily and short-circuit on first match
+	const handle = extractAuthorHandle(author?.authorUrl);
+	const targetHandle = normalizeAuthorKey(handle);
+	const targetUrl = author?.authorUrl ? author.authorUrl.toLowerCase().replace(/\/+$/, '') : '';
 
-	return {
-		collection,
-		record: matchAuthorCandidate(author, candidates)
-	};
+	if (targetUrl || targetHandle) {
+		for (const rec of records) {
+			try {
+				const props = rec.getAllProperties?.() || [];
+				for (const prop of props) {
+					const vals = prop.texts?.() || [];
+					for (const raw of vals) {
+						if (!raw || typeof raw !== 'string') continue;
+						const trimmed = raw.trim();
+						if (!trimmed) continue;
+						const lower = trimmed.toLowerCase().replace(/\/+$/, '');
+						if (targetUrl && lower.includes(targetUrl)) {
+							return { collection, record: { guid: rec.guid, name: rec.getName?.() || '' } };
+						}
+						if (targetHandle && normalizeAuthorKey(trimmed) === targetHandle) {
+							return { collection, record: { guid: rec.guid, name: rec.getName?.() || '' } };
+						}
+					}
+				}
+			} catch {
+				// Ignore property read errors on individual records
+			}
+		}
+	}
+
+	// Fallback: handle matching record name
+	if (targetHandle) {
+		const handleMatch = records.find((rec) => normalizeAuthorKey(rec.getName?.() || '') === targetHandle);
+		if (handleMatch) {
+			return {
+				collection,
+				record: { guid: handleMatch.guid, name: handleMatch.getName?.() || '' }
+			};
+		}
+	}
+
+	return { collection, record: null };
 }

@@ -4,6 +4,14 @@
  */
 
 let cssInjected = false;
+let activePromptClose = null;
+
+export function closeActiveVideoUrlPrompt() {
+	if (typeof activePromptClose === 'function') {
+		activePromptClose(null);
+	}
+	cssInjected = false;
+}
 
 export function injectVideosCSS(ui) {
 	if (cssInjected || !ui || typeof ui.injectCSS !== 'function') return;
@@ -164,10 +172,12 @@ export function promptForVideoUrl(ui) {
 		const close = (value) => {
 			if (closed) return;
 			closed = true;
+			if (activePromptClose === close) activePromptClose = null;
 			document.removeEventListener('keydown', onKeyDown, true);
 			backdrop.remove();
 			resolve(value);
 		};
+		activePromptClose = close;
 
 		const submit = () => {
 			const val = input.value.trim();
