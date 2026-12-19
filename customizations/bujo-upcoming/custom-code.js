@@ -6,27 +6,46 @@ class Plugin extends JournalCorePlugin {
 		this._collapsed = localStorage.getItem(UPCOMING_COLLAPSE_KEY) === '1';
 
 		this.ui.injectCSS(`
+			.upcoming-container .id--tooltip-upcoming {
+				display: inline-flex;
+				align-items: center;
+			}
 			.upcoming-container .lbl-upcoming {
 				cursor: pointer;
 				user-select: none;
 				display: inline-flex;
 				align-items: center;
 				gap: 6px;
+				line-height: 1;
 			}
 			.upcoming-container .lbl-upcoming::before {
-				content: '▾';
-				font-size: 0.85em;
+				content: '';
+				display: inline-block;
+				flex-shrink: 0;
+				width: 8px;
+				height: 8px;
+				background: currentColor;
 				opacity: 0.7;
+				clip-path: polygon(12.5% 25%, 87.5% 25%, 50% 78%);
+				transform: rotate(0deg);
+				transition: transform 0.14s ease;
 			}
 			.upcoming-container.is-upcoming-collapsed .lbl-upcoming::before {
-				content: '▸';
+				transform: rotate(-90deg);
 			}
 			.upcoming-container .lbl-upcoming[data-upcoming-count]::after {
 				content: attr(data-upcoming-count);
-				font-size: 0.78em;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				box-sizing: border-box;
+				min-width: 18px;
+				height: 18px;
+				padding: 1px 5px 0;
+				font-size: 11px;
+				font-weight: 500;
 				font-variant-numeric: tabular-nums;
 				line-height: 1;
-				padding: 2px 6px;
 				border-radius: 999px;
 				color: var(--text-muted, currentColor);
 				background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14));
