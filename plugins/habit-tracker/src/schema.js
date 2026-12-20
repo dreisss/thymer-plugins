@@ -41,18 +41,39 @@ export function isHabitScheduledForDate(habit, isoDate) {
 }
 
 /**
- * Format a compact human-readable label for a habit's active weekdays (empty string if every day).
+ * Format a compact human-readable label for a habit's active weekdays
+ * with consecutive-day range collapsing (e.g. "All week", "Mon–Fri", "Mon–Wed, Fri–Sat").
  * @param {number[]|undefined} daysOfWeek
  * @returns {string}
  */
 export function formatScheduleLabel(daysOfWeek) {
 	const days = normalizeDaysOfWeek(daysOfWeek);
-	if (days.length === 7) return '';
-	const key = days.join(',');
-	if (key === '1,2,3,4,5') return 'Mon–Fri';
-	if (key === '0,6') return 'Weekends';
-	const shortNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-	return days.map((d) => shortNames[d]).join(', ');
+	if (days.length === 7) return 'All week';
+
+	const set = new Set(days);
+	// Order Mon..Sun for natural weekly ranges (e.g. Fri-Sun, Mon-Wed, Fri-Sat)
+	const ordered = [1, 2, 3, 4, 5, 6, 0].filter((d) => set.has(d));
+	if (ordered.length === 2 && set.has(6) && set.has(0)) return 'Weekends';
+
+	const shortNames = { 1: 'Mon', 2: 'Tue', 3: 'Wed', 4: 'Thu', 5: 'Fri', 6: 'Sat', 0: 'Sun' };
+	const orderIdx = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 0: 6 };
+
+	const ranges = [];
+	let start = ordered[0];
+	let prev = ordered[0];
+
+	for (let i = 1; i < ordered.length; i++) {
+		const cur = ordered[i];
+		if (orderIdx[cur] === orderIdx[prev] + 1) {
+			prev = cur;
+		} else {
+			ranges.push(start === prev ? shortNames[start] : `${shortNames[start]}–${shortNames[prev]}`);
+			start = cur;
+			prev = cur;
+		}
+	}
+	ranges.push(start === prev ? shortNames[start] : `${shortNames[start]}–${shortNames[prev]}`);
+	return ranges.join(', ');
 }
 
 export const TRACKER_FIELD_ID = 'tracker_data';

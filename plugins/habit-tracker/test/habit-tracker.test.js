@@ -281,6 +281,10 @@ test('daysOfWeek hides rest-day habits and preserves streaks across unscheduled 
 	cat = updateHabit(cat, 'wake_up', { daysOfWeek: [1, 2, 3, 4, 5] });
 	const wakeHabit = cat.habits.find((h) => h.id === 'wake_up');
 	assert.equal(formatScheduleLabel(wakeHabit.daysOfWeek), 'Mon–Fri');
+	assert.equal(formatScheduleLabel([0, 1, 2, 3, 4, 5, 6]), 'All week');
+	assert.equal(formatScheduleLabel([1, 2, 3, 5, 6]), 'Mon–Wed, Fri–Sat');
+	assert.equal(formatScheduleLabel([1, 3, 5]), 'Mon, Wed, Fri');
+	assert.equal(formatScheduleLabel([5, 6, 0]), 'Fri–Sun');
 
 	// 2026-12-18 = Fri, 2026-12-19 = Sat, 2026-12-20 = Sun, 2026-12-21 = Mon
 	assert.equal(isHabitScheduledForDate(wakeHabit, '2026-12-18'), true);

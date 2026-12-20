@@ -1069,6 +1069,23 @@ export function buildStyles() {
 			line-height: 1.3;
 		}
 
+		.tht-habit-row-body {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+			min-width: 0;
+			flex: 1;
+		}
+
+		.tht-habit-row-meta {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 5px;
+			padding-left: 10px;
+			user-select: none;
+		}
+
 		.tht-type-chip {
 			flex-shrink: 0;
 			font-size: 11px;
@@ -1077,6 +1094,12 @@ export function buildStyles() {
 			border-radius: 999px;
 			color: var(--text-muted, currentColor);
 			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14));
+		}
+
+		.tht-sched-chip {
+			color: var(--text-muted, currentColor);
+			background: transparent;
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.2)));
 		}
 
 		.tht-list-actions {

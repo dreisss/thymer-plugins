@@ -50,12 +50,27 @@ var plugins = (() => {
   __name(isHabitScheduledForDate, "isHabitScheduledForDate");
   function formatScheduleLabel(daysOfWeek) {
     const days = normalizeDaysOfWeek(daysOfWeek);
-    if (days.length === 7) return "";
-    const key = days.join(",");
-    if (key === "1,2,3,4,5") return "Mon\u2013Fri";
-    if (key === "0,6") return "Weekends";
-    const shortNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    return days.map((d) => shortNames[d]).join(", ");
+    if (days.length === 7) return "All week";
+    const set = new Set(days);
+    const ordered = [1, 2, 3, 4, 5, 6, 0].filter((d) => set.has(d));
+    if (ordered.length === 2 && set.has(6) && set.has(0)) return "Weekends";
+    const shortNames = { 1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 0: "Sun" };
+    const orderIdx = { 1: 0, 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 0: 6 };
+    const ranges = [];
+    let start = ordered[0];
+    let prev = ordered[0];
+    for (let i = 1; i < ordered.length; i++) {
+      const cur = ordered[i];
+      if (orderIdx[cur] === orderIdx[prev] + 1) {
+        prev = cur;
+      } else {
+        ranges.push(start === prev ? shortNames[start] : `${shortNames[start]}\u2013${shortNames[prev]}`);
+        start = cur;
+        prev = cur;
+      }
+    }
+    ranges.push(start === prev ? shortNames[start] : `${shortNames[start]}\u2013${shortNames[prev]}`);
+    return ranges.join(", ");
   }
   __name(formatScheduleLabel, "formatScheduleLabel");
   var TRACKER_FIELD_ID = "tracker_data";
@@ -2288,6 +2303,23 @@ var plugins = (() => {
 			line-height: 1.3;
 		}
 
+		.tht-habit-row-body {
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+			min-width: 0;
+			flex: 1;
+		}
+
+		.tht-habit-row-meta {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 5px;
+			padding-left: 10px;
+			user-select: none;
+		}
+
 		.tht-type-chip {
 			flex-shrink: 0;
 			font-size: 11px;
@@ -2296,6 +2328,12 @@ var plugins = (() => {
 			border-radius: 999px;
 			color: var(--text-muted, currentColor);
 			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14));
+		}
+
+		.tht-sched-chip {
+			color: var(--text-muted, currentColor);
+			background: transparent;
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.2)));
 		}
 
 		.tht-list-actions {
@@ -6621,6 +6659,8 @@ var plugins = (() => {
               commitCatalog(updateHabit(catalog, h.id, { color: nextColor, icon: nextIcon }), false);
             }, "onChange")
           });
+          const rowBody = document.createElement("div");
+          rowBody.className = "tht-habit-row-body";
           const rowNameIn = document.createElement("input");
           rowNameIn.type = "text";
           rowNameIn.className = "tui-input tui-input-inline";
@@ -6641,13 +6681,17 @@ var plugins = (() => {
               rowNameIn.blur();
             }
           });
-          const metaWrap = document.createElement("span");
-          metaWrap.style.display = "inline-flex";
-          metaWrap.style.alignItems = "center";
-          metaWrap.style.gap = "4px";
-          metaWrap.style.flexShrink = "0";
-          const schedLbl = formatScheduleLabel(h.daysOfWeek);
-          metaWrap.innerHTML = `<span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>${schedLbl ? `<span class="tht-type-chip">${escapeHtml(schedLbl)}</span>` : ""}`;
+          const metaWrap = document.createElement("div");
+          metaWrap.className = "tht-habit-row-meta";
+          const typeLbl = TYPE_META[h.type]?.label || h.type;
+          const schedLbl = h.type === "quit" ? "Continuous" : formatScheduleLabel(h.daysOfWeek);
+          const goalLbl = h.type === "number" && h.target > 0 ? `${h.target}${h.unit ? ` ${h.unit}` : ""}/day` : "";
+          metaWrap.innerHTML = `
+					<span class="tht-type-chip">${escapeHtml(typeLbl)}</span>
+					<span class="tht-type-chip tht-sched-chip">${escapeHtml(schedLbl)}</span>
+					${goalLbl ? `<span class="tht-type-chip">${escapeHtml(goalLbl)}</span>` : ""}
+				`;
+          rowBody.append(rowNameIn, metaWrap);
           const acts = document.createElement("div");
           acts.className = "tui-native-row-actions";
           acts.append(
@@ -6671,7 +6715,7 @@ var plugins = (() => {
               }, "onClick")
             })
           );
-          item.append(grip, rowCi.el, rowNameIn, metaWrap, acts);
+          item.append(grip, rowCi.el, rowBody, acts);
           gList.appendChild(item);
           itemEls.push(item);
         }

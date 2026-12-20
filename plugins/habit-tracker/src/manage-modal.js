@@ -556,6 +556,9 @@ export function openManageHabitsModal({
 					}
 				});
 
+				const rowBody = document.createElement('div');
+				rowBody.className = 'tht-habit-row-body';
+
 				const rowNameIn = document.createElement('input');
 				rowNameIn.type = 'text';
 				rowNameIn.className = 'tui-input tui-input-inline';
@@ -574,13 +577,20 @@ export function openManageHabitsModal({
 					if (ev.key === 'Enter') { ev.preventDefault(); rowNameIn.blur(); }
 				});
 
-				const metaWrap = document.createElement('span');
-				metaWrap.style.display = 'inline-flex';
-				metaWrap.style.alignItems = 'center';
-				metaWrap.style.gap = '4px';
-				metaWrap.style.flexShrink = '0';
-				const schedLbl = formatScheduleLabel(h.daysOfWeek);
-				metaWrap.innerHTML = `<span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>${schedLbl ? `<span class="tht-type-chip">${escapeHtml(schedLbl)}</span>` : ''}`;
+				const metaWrap = document.createElement('div');
+				metaWrap.className = 'tht-habit-row-meta';
+				const typeLbl = TYPE_META[h.type]?.label || h.type;
+				const schedLbl = h.type === 'quit' ? 'Continuous' : formatScheduleLabel(h.daysOfWeek);
+				const goalLbl = h.type === 'number' && h.target > 0
+					? `${h.target}${h.unit ? ` ${h.unit}` : ''}/day`
+					: '';
+				metaWrap.innerHTML = `
+					<span class="tht-type-chip">${escapeHtml(typeLbl)}</span>
+					<span class="tht-type-chip tht-sched-chip">${escapeHtml(schedLbl)}</span>
+					${goalLbl ? `<span class="tht-type-chip">${escapeHtml(goalLbl)}</span>` : ''}
+				`;
+
+				rowBody.append(rowNameIn, metaWrap);
 
 				const acts = document.createElement('div');
 				acts.className = 'tui-native-row-actions';
@@ -607,7 +617,7 @@ export function openManageHabitsModal({
 					})
 				);
 
-				item.append(grip, rowCi.el, rowNameIn, metaWrap, acts);
+				item.append(grip, rowCi.el, rowBody, acts);
 				gList.appendChild(item);
 				itemEls.push(item);
 			}
