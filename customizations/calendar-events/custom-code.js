@@ -67,7 +67,7 @@ class Plugin extends CollectionPlugin {
 			this._uiHandles.push(
 				this.ui.addCommandPaletteCommand({
 					label: 'Calendar: New Event',
-					icon: 'calendar-plus',
+					icon: 'calendar-event',
 					onSelected: () => this._openNewEventModal()
 				})
 			);
