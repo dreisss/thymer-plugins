@@ -268,8 +268,20 @@ var plugins = (() => {
 			gap: 8px;
 			font-size: 15px;
 			font-weight: 600;
+			line-height: 1.25;
 			padding: 2px 6px 12px;
 			color: var(--text-default);
+		}
+		.tui-settings-brand .ti,
+		.tui-nav-btn-main .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
 		}
 
 		.tui-settings-search {
@@ -572,7 +584,8 @@ var plugins = (() => {
 		.tui-select {
 			flex: 1;
 			min-width: 0;
-			padding: 7px 10px;
+			height: 30px;
+			padding: 0 10px;
 			border-radius: var(--radius-normal, 3px);
 			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
 			background: var(--input-bg-color, var(--cards-bg));
@@ -580,6 +593,7 @@ var plugins = (() => {
 			accent-color: var(--color-primary-500);
 			font-family: inherit;
 			font-size: 13px;
+			line-height: 1.3;
 			outline: none;
 			box-sizing: border-box;
 			user-select: text;
@@ -622,7 +636,8 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: center;
 			gap: 5px;
-			padding: 6px 12px;
+			height: 30px;
+			padding: 0 12px;
 			border-radius: var(--button-radius, var(--radius-normal, 5px));
 			border: 1px solid var(--divider-color, var(--cards-border-color));
 			background: var(--cards-bg, transparent);
@@ -630,8 +645,10 @@ var plugins = (() => {
 			font-family: inherit;
 			font-size: 12.5px;
 			font-weight: 500;
+			line-height: 1;
 			cursor: pointer;
 			white-space: nowrap;
+			box-sizing: border-box;
 			transition: background-color 80ms ease, border-color 80ms ease, opacity 80ms ease;
 		}
 
@@ -668,6 +685,321 @@ var plugins = (() => {
 			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 6%, transparent));
 		}
 
+		.tui-btn-danger {
+			border-color: color-mix(in srgb, var(--enum-red-fg, #e5484d) 45%, transparent);
+			background: var(--enum-red-bg, color-mix(in srgb, #e5484d 14%, transparent));
+			color: var(--enum-red-fg, #e5484d);
+		}
+
+		.tui-btn-danger:hover:not(:disabled) {
+			border-color: var(--enum-red-fg, #e5484d);
+			background: color-mix(in srgb, var(--enum-red-fg, #e5484d) 22%, transparent);
+		}
+
+		.tui-icon-btn {
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-btn .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-icon-btn svg {
+			width: 15px;
+			height: 15px;
+			display: block;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
+			width: 30px;
+			height: 30px;
+		}
+
+		.tui-icon-btn-labeled {
+			width: auto;
+			height: 28px;
+			padding: 0 9px;
+			font-size: 12px;
+			gap: 5px;
+		}
+
+		.tui-icon-btn-labeled.tui-btn-primary {
+			height: 30px;
+			padding: 0 12px;
+		}
+
+		/* ====== Custom Select, Icon Picker & Color Swatch ====== */
+		.tui-select-btn,
+		.tui-icon-picker-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			height: 30px;
+			padding: 0 9px;
+			border-radius: var(--button-radius, var(--radius-normal, 5px));
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			line-height: 1;
+			cursor: pointer;
+			white-space: nowrap;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: background-color 80ms ease, border-color 80ms ease;
+		}
+
+		.tui-select-btn:hover:not(:disabled),
+		.tui-icon-picker-btn:hover:not(:disabled) {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 7%, transparent));
+		}
+
+		.tui-select-btn:disabled,
+		.tui-icon-picker-btn:disabled {
+			opacity: 0.55;
+			cursor: not-allowed;
+		}
+
+		.tui-select-btn-label {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			min-width: 0;
+			line-height: 1.25;
+		}
+
+		.tui-select-opt-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+
+		.tui-select-opt-icon .ti,
+		.tui-icon-picker-preview .ti,
+		.tui-select-chevron {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-select-chevron {
+			font-size: 13px;
+			color: var(--text-muted);
+			opacity: 0.8;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-picker-btn {
+			padding: 0 7px 0 8px;
+			gap: 4px;
+		}
+
+		.tui-icon-picker-preview {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+		}
+
+		.tui-icon-empty {
+			opacity: 0.55;
+		}
+
+		.tui-color-swatch-btn {
+			width: 22px;
+			height: 22px;
+			padding: 0;
+			border-radius: 5px;
+			border: 1.5px solid var(--tui-swatch-fg, var(--divider-color));
+			background: var(--tui-swatch-bg, var(--cards-bg));
+			cursor: pointer;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: transform 80ms ease, box-shadow 80ms ease;
+		}
+
+		.tui-color-swatch-btn:hover {
+			transform: scale(1.06);
+		}
+
+		.tui-color-swatch-btn[data-color="red"],
+		.tui-color-dot[data-color="red"] { --tui-swatch-bg: var(--enum-red-bg, rgba(229, 72, 77, 0.22)); --tui-swatch-fg: var(--enum-red-fg, #e5484d); }
+		.tui-color-swatch-btn[data-color="orange"],
+		.tui-color-dot[data-color="orange"] { --tui-swatch-bg: var(--enum-orange-bg, rgba(247, 107, 21, 0.22)); --tui-swatch-fg: var(--enum-orange-fg, #f76b15); }
+		.tui-color-swatch-btn[data-color="yellow"],
+		.tui-color-dot[data-color="yellow"] { --tui-swatch-bg: var(--enum-yellow-bg, rgba(235, 190, 40, 0.24)); --tui-swatch-fg: var(--enum-yellow-fg, #c29200); }
+		.tui-color-swatch-btn[data-color="green"],
+		.tui-color-dot[data-color="green"] { --tui-swatch-bg: var(--enum-green-bg, rgba(48, 164, 108, 0.22)); --tui-swatch-fg: var(--enum-green-fg, #30a46c); }
+		.tui-color-swatch-btn[data-color="cyan"],
+		.tui-color-dot[data-color="cyan"] { --tui-swatch-bg: var(--enum-cyan-bg, rgba(0, 162, 199, 0.22)); --tui-swatch-fg: var(--enum-cyan-fg, #00a2c7); }
+		.tui-color-swatch-btn[data-color="blue"],
+		.tui-color-dot[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
+		.tui-color-swatch-btn[data-color="purple"],
+		.tui-color-dot[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
+		.tui-color-swatch-btn[data-color="pink"],
+		.tui-color-dot[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+
+		/* ====== Floating Popovers (Select / Color / Icon) ====== */
+		.tui-popover {
+			position: fixed;
+			z-index: 10030;
+			border-radius: var(--modal-radius, 8px);
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			box-sizing: border-box;
+			animation: tui-fade-in 75ms ease-out;
+		}
+
+		.tui-select-menu {
+			padding: 4px;
+			max-height: 240px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+
+		.tui-popover-item {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			width: 100%;
+			padding: 6px 9px;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 13px;
+			line-height: 1.3;
+			text-align: left;
+			cursor: pointer;
+			box-sizing: border-box;
+		}
+
+		.tui-popover-item-main {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			min-width: 0;
+		}
+
+		.tui-popover-item:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--cmdpal-hover-fg-color, var(--text-default));
+		}
+
+		.tui-popover-item.is-selected,
+		.tui-popover-item.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		.tui-popover-check {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 13px;
+			line-height: 1;
+			opacity: 0.9;
+			flex-shrink: 0;
+		}
+
+		.tui-color-popover {
+			padding: 10px;
+		}
+
+		.tui-color-grid {
+			display: grid;
+			grid-template-columns: repeat(4, 24px);
+			gap: 8px;
+			justify-content: center;
+		}
+
+		.tui-color-dot {
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border-radius: 50%;
+			border: 1.5px solid color-mix(in srgb, var(--tui-swatch-fg) 40%, transparent);
+			background: var(--tui-swatch-bg);
+			cursor: pointer;
+			box-sizing: border-box;
+			transition: transform 80ms ease, border-color 80ms ease;
+		}
+
+		.tui-color-dot:hover {
+			transform: scale(1.1);
+			border-color: var(--tui-swatch-fg);
+		}
+
+		.tui-color-dot.is-selected {
+			border: 2px solid var(--tui-swatch-fg);
+			box-shadow: 0 0 0 2px color-mix(in srgb, var(--tui-swatch-fg) 22%, transparent);
+		}
+
+		.tui-icon-popover {
+			width: 264px;
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.tui-icon-search {
+			width: 100%;
+			padding: 9px 11px;
+			border: none;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-icon-search::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-icon-list {
+			max-height: 260px;
+			padding: 4px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+
 		.tui-error {
 			margin: 2px 0 0;
 			font-size: 12px;
@@ -687,18 +1019,21 @@ var plugins = (() => {
 			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
 			background: var(--input-bg-color, var(--cards-bg));
 			overflow: hidden;
-			min-height: 290px;
+			height: 290px;
 		}
 		.tui-code-editor:focus-within {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
 		}
 		.tui-code-gutter {
-			width: 38px;
+			width: 42px;
+			height: 100%;
 			padding: 10px 8px 10px 0;
 			text-align: right;
 			font-family: var(--font-mono, ui-monospace, monospace);
 			font-size: 12.5px;
 			line-height: 1.55;
+			white-space: pre;
+			overflow: hidden;
 			color: var(--text-muted);
 			opacity: 0.6;
 			border-right: 1px solid var(--thin-divider-color, var(--divider-color));
@@ -709,7 +1044,7 @@ var plugins = (() => {
 		.tui-code-textarea {
 			flex: 1;
 			width: 100%;
-			min-height: 290px;
+			height: 100%;
 			padding: 10px 12px;
 			border: none;
 			background: transparent;
@@ -717,6 +1052,8 @@ var plugins = (() => {
 			font-family: var(--font-mono, ui-monospace, monospace);
 			font-size: 12.5px;
 			line-height: 1.55;
+			white-space: pre;
+			overflow: auto;
 			resize: none;
 			box-sizing: border-box;
 			outline: none;
@@ -858,7 +1195,7 @@ var plugins = (() => {
   function createButton({ label, variant = "default", onClick, title, disabled = false }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : "tui-btn";
+    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
     btn.textContent = label;
     if (title) btn.title = title;
     if (disabled) btn.disabled = true;
