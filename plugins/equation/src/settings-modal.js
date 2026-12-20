@@ -111,14 +111,14 @@ export const settingsModalMethods = {
 						)
 					);
 					const list = document.createElement('div');
-					list.className = 'tui-list';
+					list.className = 'tui-native-list';
 					if (draft.macros.length === 0) {
 						list.innerHTML = '<div class="tui-empty-hint">No custom macros yet. Example: <code>\\R</code> → <code>\\mathbb{R}</code> or <code>\\norm</code> → <code>\\left\\|#1\\right\\|</code>.</div>';
 					}
 					const rowEls = [];
 					draft.macros.forEach((m, idx) => {
 						const r = document.createElement('div');
-						r.className = 'tui-list-item';
+						r.className = 'tui-native-row';
 						const grip = createDragHandle('Drag to reorder macro');
 						const kIn = document.createElement('input');
 						kIn.className = 'tui-input tui-input-inline tui-mono';
@@ -131,13 +131,15 @@ export const settingsModalMethods = {
 						vIn.placeholder = '\\mathbb{R}';
 						vIn.value = m.val;
 						vIn.addEventListener('input', () => { m.val = vIn.value; });
-						const del = createIconButton({
-							icon: 'ti-trash',
+						const acts = document.createElement('div');
+						acts.className = 'tui-native-row-actions';
+						acts.appendChild(createIconButton({
+							icon: 'ti-circle-minus',
 							variant: 'ghost',
 							title: 'Remove macro',
 							onClick: () => { draft.macros.splice(idx, 1); rerender(); }
-						});
-						r.append(grip, kIn, vIn, del);
+						}));
+						r.append(grip, kIn, vIn, acts);
 						list.appendChild(r);
 						rowEls.push(r);
 					});
@@ -167,14 +169,14 @@ export const settingsModalMethods = {
 						<p class="tui-page-desc">Create custom <code>\\begin{name}...\\end{name}</code> environments by specifying the LaTeX wrapper inserted before and after the body.</p>
 					`;
 					const list = document.createElement('div');
-					list.className = 'tui-list';
+					list.className = 'tui-native-list';
 					if (draft.environments.length === 0) {
 						list.innerHTML = '<div class="tui-empty-hint">No custom environments yet. Example: name <code>box</code>, before <code>\\boxed{</code>, after <code>}</code>.</div>';
 					}
 					const rowEls = [];
 					draft.environments.forEach((env, idx) => {
 						const r = document.createElement('div');
-						r.className = 'tui-list-item';
+						r.className = 'tui-native-row';
 						const grip = createDragHandle('Drag to reorder environment');
 						const nIn = document.createElement('input');
 						nIn.className = 'tui-input tui-input-inline tui-mono';
@@ -192,13 +194,15 @@ export const settingsModalMethods = {
 						aIn.placeholder = 'after (})';
 						aIn.value = env.after || '';
 						aIn.addEventListener('input', () => { env.after = aIn.value; });
-						const del = createIconButton({
-							icon: 'ti-trash',
+						const acts = document.createElement('div');
+						acts.className = 'tui-native-row-actions';
+						acts.appendChild(createIconButton({
+							icon: 'ti-circle-minus',
 							variant: 'ghost',
 							title: 'Remove environment',
 							onClick: () => { draft.environments.splice(idx, 1); rerender(); }
-						});
-						r.append(grip, nIn, bIn, aIn, del);
+						}));
+						r.append(grip, nIn, bIn, aIn, acts);
 						list.appendChild(r);
 						rowEls.push(r);
 					});
@@ -228,14 +232,14 @@ export const settingsModalMethods = {
 						<p class="tui-page-desc">Define page-scoped counters usable with <code>\\stepcounter{name}</code>, <code>\\setcounter{name}{n}</code>, <code>\\addtocounter</code>, <code>\\arabic</code>, <code>\\roman</code>, <code>\\Roman</code>, and <code>\\the&lt;name&gt;</code>.</p>
 					`;
 					const list = document.createElement('div');
-					list.className = 'tui-list';
+					list.className = 'tui-native-list';
 					if (draft.counters.length === 0) {
 						list.innerHTML = '<div class="tui-empty-hint">No custom counters yet. Example: name <code>eq</code> with initial value <code>0</code>.</div>';
 					}
 					const rowEls = [];
 					draft.counters.forEach((c, idx) => {
 						const r = document.createElement('div');
-						r.className = 'tui-list-item';
+						r.className = 'tui-native-row';
 						const grip = createDragHandle('Drag to reorder counter');
 						const nIn = document.createElement('input');
 						nIn.className = 'tui-input tui-input-inline tui-mono';
@@ -249,13 +253,15 @@ export const settingsModalMethods = {
 						iIn.placeholder = '0';
 						iIn.value = String(c.initial ?? 0);
 						iIn.addEventListener('input', () => { c.initial = Number(iIn.value) || 0; });
-						const del = createIconButton({
-							icon: 'ti-trash',
+						const acts = document.createElement('div');
+						acts.className = 'tui-native-row-actions';
+						acts.appendChild(createIconButton({
+							icon: 'ti-circle-minus',
 							variant: 'ghost',
 							title: 'Remove counter',
 							onClick: () => { draft.counters.splice(idx, 1); rerender(); }
-						});
-						r.append(grip, nIn, iIn, del);
+						}));
+						r.append(grip, nIn, iIn, acts);
 						list.appendChild(r);
 						rowEls.push(r);
 					});
