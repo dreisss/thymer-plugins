@@ -5,6 +5,7 @@
 
 import { ensureThymerUIStyles } from './styles.js';
 import { escapeHtml, createButton } from './components.js';
+import { attachScrollLock } from './settings-shell.js';
 
 /**
  * Open a compact Thymer-native modal dialog.
@@ -37,9 +38,12 @@ export function openDialog(opts) {
 	dialog.setAttribute('aria-modal', 'true');
 	dialog.setAttribute('aria-label', opts.title);
 
+	const releaseScrollLock = attachScrollLock(backdrop);
+
 	const close = () => {
 		if (closed) return;
 		closed = true;
+		releaseScrollLock();
 		document.removeEventListener('keydown', onKeyDown, true);
 		backdrop.remove();
 		opts.onClose?.();

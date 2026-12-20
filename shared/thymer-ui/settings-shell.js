@@ -7,6 +7,59 @@ import { ensureThymerUIStyles } from './styles.js';
 import { escapeHtml, createButton } from './components.js';
 import { closeActivePopover } from './pickers.js';
 
+let openModalCount = 0;
+
+/**
+ * Prevent scrolling the underlying Thymer workspace page while a modal is open,
+ * while still allowing scroll inside the modal's own scrollable panes/popovers.
+ */
+export function attachScrollLock(backdropEl) {
+	openModalCount++;
+	try {
+		document.documentElement?.classList?.add('tui-modal-open');
+		document.body?.classList?.add('tui-modal-open');
+	} catch {}
+
+	const SCROLLABLE_SELECTOR = '.tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu';
+
+	const onWheel = (ev) => {
+		const target = ev.target;
+		const scrollable = target?.closest?.(SCROLLABLE_SELECTOR);
+		if (!scrollable) {
+			ev.preventDefault();
+			return;
+		}
+		// Prevent scroll leaking to the background page when at top/bottom boundary
+		const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
+		const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
+		if (atTop || atBottom) {
+			ev.preventDefault();
+		}
+	};
+
+	const onTouchMove = (ev) => {
+		const target = ev.target;
+		if (!target?.closest?.(SCROLLABLE_SELECTOR)) {
+			ev.preventDefault();
+		}
+	};
+
+	backdropEl.addEventListener('wheel', onWheel, { passive: false });
+	backdropEl.addEventListener('touchmove', onTouchMove, { passive: false });
+
+	return () => {
+		backdropEl.removeEventListener?.('wheel', onWheel);
+		backdropEl.removeEventListener?.('touchmove', onTouchMove);
+		openModalCount = Math.max(0, openModalCount - 1);
+		if (openModalCount === 0) {
+			try {
+				document.documentElement?.classList?.remove('tui-modal-open');
+				document.body?.classList?.remove('tui-modal-open');
+			} catch {}
+		}
+	};
+}
+
 /**
  * Open a 2-column Thymer-native Settings modal.
  *
@@ -86,10 +139,13 @@ export function openSettingsModal(opts) {
 		footer.appendChild(note);
 	}
 
+	const releaseScrollLock = attachScrollLock(backdrop);
+
 	const close = () => {
 		if (closed) return;
 		closed = true;
 		closeActivePopover();
+		releaseScrollLock();
 		document.removeEventListener('keydown', onKeyDown, true);
 		backdrop.remove();
 		opts.onClose?.();
