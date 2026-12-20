@@ -116,7 +116,7 @@ test('deactivating a habit hides it on new days while preserving visibility on p
 	assert.equal(pastDayIds.includes('stretching'), true);
 
 	// Progress only counts active habits
-	const progress = computeDayProgress(cat, { read: true, stretching: true });
+	const progress = computeDayProgress(cat, { wake_up: true, stretching: true });
 	const activeCount = cat.habits.filter((h) => h.active).length;
 	assert.equal(progress.total, activeCount);
 	assert.equal(progress.done, 1);
@@ -247,18 +247,18 @@ test('analytics extracts dates, computes streaks, period stats, and activities b
 	assert.equal(extractIsoDateFromRecord({ guid: 'abc', getName: () => '2026-12-19' }), '2026-12-19');
 
 	const cat = normalizeCatalog(DEFAULT_CATALOG);
-	const readHabit = cat.habits.find((h) => h.id === 'read');
+	const wakeHabit = cat.habits.find((h) => h.id === 'wake_up');
 	const pagesHabit = cat.habits.find((h) => h.id === 'pages_read');
 	assert.equal(pagesHabit.target, 20);
 	assert.equal(pagesHabit.unit, 'pages');
 
 	const entries = {
-		'2026-12-18': { values: { read: true, pages_read: 15 }, activities: { morning: ['coding'] }, memory: 'Started' },
-		'2026-12-19': { values: { read: true, pages_read: 25 }, activities: { morning: ['coding', 'reading'] }, memory: 'Shipped' },
-		'2026-12-20': { values: { read: true, pages_read: 20 }, activities: { night: ['reading'] }, memory: '' }
+		'2026-12-18': { values: { wake_up: true, pages_read: 15 }, activities: { morning: ['coding'] }, memory: 'Started' },
+		'2026-12-19': { values: { wake_up: true, pages_read: 25 }, activities: { morning: ['coding', 'reading'] }, memory: 'Shipped' },
+		'2026-12-20': { values: { wake_up: true, pages_read: 20 }, activities: { night: ['reading'] }, memory: '' }
 	};
 
-	const streak = computeHabitStreak(readHabit, entries, '2026-12-20');
+	const streak = computeHabitStreak(wakeHabit, entries, '2026-12-20');
 	assert.equal(streak.current, 3);
 	assert.equal(streak.best, 3);
 
@@ -277,31 +277,31 @@ test('analytics extracts dates, computes streaks, period stats, and activities b
 
 test('daysOfWeek hides rest-day habits and preserves streaks across unscheduled weekends', () => {
 	let cat = normalizeCatalog(DEFAULT_CATALOG);
-	// Schedule "read" on Mon-Fri only (1..5)
-	cat = updateHabit(cat, 'read', { daysOfWeek: [1, 2, 3, 4, 5] });
-	const readHabit = cat.habits.find((h) => h.id === 'read');
-	assert.equal(formatScheduleLabel(readHabit.daysOfWeek), 'Mon–Fri');
+	// Schedule "wake_up" on Mon-Fri only (1..5)
+	cat = updateHabit(cat, 'wake_up', { daysOfWeek: [1, 2, 3, 4, 5] });
+	const wakeHabit = cat.habits.find((h) => h.id === 'wake_up');
+	assert.equal(formatScheduleLabel(wakeHabit.daysOfWeek), 'Mon–Fri');
 
 	// 2026-12-18 = Fri, 2026-12-19 = Sat, 2026-12-20 = Sun, 2026-12-21 = Mon
-	assert.equal(isHabitScheduledForDate(readHabit, '2026-12-18'), true);
-	assert.equal(isHabitScheduledForDate(readHabit, '2026-12-19'), false);
-	assert.equal(isHabitScheduledForDate(readHabit, '2026-12-20'), false);
-	assert.equal(isHabitScheduledForDate(readHabit, '2026-12-21'), true);
+	assert.equal(isHabitScheduledForDate(wakeHabit, '2026-12-18'), true);
+	assert.equal(isHabitScheduledForDate(wakeHabit, '2026-12-19'), false);
+	assert.equal(isHabitScheduledForDate(wakeHabit, '2026-12-20'), false);
+	assert.equal(isHabitScheduledForDate(wakeHabit, '2026-12-21'), true);
 
-	// Hidden on Saturday when empty, visible if user logged a bonus read
+	// Hidden on Saturday when empty, visible if user logged a bonus check
 	const satEmpty = getVisibleGroupsForDay(cat, {}, '2026-12-19').flatMap((g) => g.habits.map((h) => h.id));
-	assert.equal(satEmpty.includes('read'), false);
-	const satBonus = getVisibleGroupsForDay(cat, { read: true }, '2026-12-19').flatMap((g) => g.habits.map((h) => h.id));
-	assert.equal(satBonus.includes('read'), true);
+	assert.equal(satEmpty.includes('wake_up'), false);
+	const satBonus = getVisibleGroupsForDay(cat, { wake_up: true }, '2026-12-19').flatMap((g) => g.habits.map((h) => h.id));
+	assert.equal(satBonus.includes('wake_up'), true);
 
 	// Streak across Thu + Fri, skipping Sat + Sun, continuing on Mon
 	const entries = {
-		'2026-12-17': { values: { read: true } }, // Thu
-		'2026-12-18': { values: { read: true } }, // Fri
+		'2026-12-17': { values: { wake_up: true } }, // Thu
+		'2026-12-18': { values: { wake_up: true } }, // Fri
 		// Sat 19 & Sun 20 intentionally empty (rest days)
-		'2026-12-21': { values: { read: true } }  // Mon
+		'2026-12-21': { values: { wake_up: true } }  // Mon
 	};
-	const streakOnMon = computeHabitStreak(readHabit, entries, '2026-12-21');
+	const streakOnMon = computeHabitStreak(wakeHabit, entries, '2026-12-21');
 	assert.equal(streakOnMon.current, 3);
 	assert.equal(streakOnMon.best, 3);
 

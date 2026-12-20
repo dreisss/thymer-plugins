@@ -1,51 +1,51 @@
 {
   "ver": 1,
   "name": "Habit Tracker",
-  "icon": "checklist",
+  "icon": "list-check",
   "description": "Collapsible habit tracker and daily activities log for Journal pages.",
   "custom": {
     "tracker": {
       "version": 1,
       "groups": [
-        { "id": "goals", "name": "goals", "icon": "🎯", "order": 0 },
-        { "id": "tasks", "name": "tasks", "icon": "📝", "order": 1 }
+        { "id": "goals", "name": "goals", "icon": "ti-target", "order": 0 },
+        { "id": "tasks", "name": "tasks", "icon": "ti-list-check", "order": 1 }
       ],
       "habits": [
-        { "id": "read", "groupId": "goals", "name": "Read", "icon": "📄", "type": "checkbox", "active": true, "order": 0 },
-        { "id": "pages_read", "groupId": "goals", "name": "Pages Read", "icon": "📖", "type": "number", "active": true, "order": 1 },
-        { "id": "stretching", "groupId": "goals", "name": "Stretching", "icon": "🤸", "type": "checkbox", "active": true, "order": 2 },
+        { "id": "pages_read", "groupId": "goals", "name": "Pages Read", "icon": "ti-books", "color": "green", "type": "number", "target": 20, "unit": "pages", "active": true, "order": 0 },
+        { "id": "stretching", "groupId": "goals", "name": "Stretching", "icon": "ti-activity", "color": "purple", "type": "checkbox", "active": true, "order": 1 },
         {
           "id": "exercise",
           "groupId": "goals",
           "name": "Exercise",
-          "icon": "🚴",
+          "icon": "ti-bike",
+          "color": "orange",
           "type": "multiselect",
           "options": [
-            { "id": "gym", "label": "Gym", "color": "blue" },
-            { "id": "run", "label": "Run", "color": "green" },
-            { "id": "walk", "label": "Walk", "color": "orange" }
+            { "id": "gym", "label": "Gym", "color": "blue", "icon": "ti-barbell" },
+            { "id": "run", "label": "Run", "color": "green", "icon": "ti-run" },
+            { "id": "walk", "label": "Walk", "color": "orange", "icon": "ti-walk" }
           ],
           "active": true,
-          "order": 3
+          "order": 2
         },
-        { "id": "wake_up", "groupId": "tasks", "name": "Wake up in time", "icon": "⏰", "type": "checkbox", "active": true, "order": 0 },
-        { "id": "make_bed", "groupId": "tasks", "name": "Make the bed", "icon": "🛏️", "type": "checkbox", "active": true, "order": 1 },
-        { "id": "breakfast", "groupId": "tasks", "name": "Breakfast", "icon": "🍳", "type": "checkbox", "active": true, "order": 2 },
-        { "id": "lunch", "groupId": "tasks", "name": "Lunch", "icon": "🍗", "type": "checkbox", "active": true, "order": 3 }
+        { "id": "wake_up", "groupId": "tasks", "name": "Wake up in time", "icon": "ti-alarm", "color": "yellow", "type": "checkbox", "active": true, "order": 0 },
+        { "id": "make_bed", "groupId": "tasks", "name": "Make the bed", "icon": "ti-bed", "color": "cyan", "type": "checkbox", "active": true, "order": 1 },
+        { "id": "breakfast", "groupId": "tasks", "name": "Breakfast", "icon": "ti-coffee", "color": "orange", "type": "checkbox", "active": true, "order": 2 },
+        { "id": "lunch", "groupId": "tasks", "name": "Lunch", "icon": "ti-tools-kitchen-2", "color": "pink", "type": "checkbox", "active": true, "order": 3 }
       ],
       "activities": {
         "periods": [
-          { "id": "morning", "name": "Morning free time", "icon": "🌅", "active": true, "order": 0 },
-          { "id": "after_lunch", "name": "After lunch free time", "icon": "🏙️", "active": true, "order": 1 },
-          { "id": "before_night", "name": "Before night free time", "icon": "🌆", "active": true, "order": 2 },
-          { "id": "night", "name": "Night free time", "icon": "🌃", "active": true, "order": 3 }
+          { "id": "morning", "name": "Morning free time", "icon": "ti-sunrise", "active": true, "order": 0 },
+          { "id": "after_lunch", "name": "After lunch free time", "icon": "ti-sun", "active": true, "order": 1 },
+          { "id": "before_night", "name": "Before night free time", "icon": "ti-sunset", "active": true, "order": 2 },
+          { "id": "night", "name": "Night free time", "icon": "ti-moon", "active": true, "order": 3 }
         ],
         "tags": [
-          { "id": "reading", "label": "Reading", "color": "blue", "active": true },
-          { "id": "study", "label": "Study", "color": "purple", "active": true },
-          { "id": "coding", "label": "Coding", "color": "cyan", "active": true },
-          { "id": "exercise", "label": "Exercise", "color": "green", "active": true },
-          { "id": "rest", "label": "Rest", "color": "orange", "active": true }
+          { "id": "reading", "label": "Reading", "color": "blue", "icon": "ti-book", "active": true },
+          { "id": "study", "label": "Study", "color": "purple", "icon": "ti-school", "active": true },
+          { "id": "coding", "label": "Coding", "color": "cyan", "icon": "ti-code", "active": true },
+          { "id": "exercise", "label": "Exercise", "color": "green", "icon": "ti-activity", "active": true },
+          { "id": "rest", "label": "Rest", "color": "orange", "icon": "ti-coffee", "active": true }
         ],
         "showMemory": true
       }

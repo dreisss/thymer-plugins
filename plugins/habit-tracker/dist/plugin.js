@@ -110,9 +110,8 @@ var plugins = (() => {
       { id: "tasks", name: "tasks", icon: "ti-list-check", order: 1 }
     ],
     habits: [
-      { id: "read", groupId: "goals", name: "Read", icon: "ti-book", color: "blue", type: "checkbox", active: true, order: 0 },
-      { id: "pages_read", groupId: "goals", name: "Pages Read", icon: "ti-books", color: "green", type: "number", target: 20, unit: "pages", active: true, order: 1 },
-      { id: "stretching", groupId: "goals", name: "Stretching", icon: "ti-activity", color: "purple", type: "checkbox", active: true, order: 2 },
+      { id: "pages_read", groupId: "goals", name: "Pages Read", icon: "ti-books", color: "green", type: "number", target: 20, unit: "pages", active: true, order: 0 },
+      { id: "stretching", groupId: "goals", name: "Stretching", icon: "ti-activity", color: "purple", type: "checkbox", active: true, order: 1 },
       {
         id: "exercise",
         groupId: "goals",
@@ -126,7 +125,7 @@ var plugins = (() => {
           { id: "walk", label: "Walk", color: "orange", icon: "ti-walk" }
         ],
         active: true,
-        order: 3
+        order: 2
       },
       { id: "wake_up", groupId: "tasks", name: "Wake up in time", icon: "ti-alarm", color: "yellow", type: "checkbox", active: true, order: 0 },
       { id: "make_bed", groupId: "tasks", name: "Make the bed", icon: "ti-bed", color: "cyan", type: "checkbox", active: true, order: 1 },
