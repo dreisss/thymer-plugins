@@ -6,13 +6,15 @@ Adds two collapsible sections (`Tracker` and `Activities`) at the top of each da
 
 ## Features
 
-- **Habit Tracker (`Tracker`):** Organize habits into collapsible groups (such as `goals` and `tasks`) with a daily progress counter (`done/total`).
-  - Supports **Checkbox**, **Number**, **Select**, **Multi-select**, and **Text** fields.
+- **Habit Tracker (`Tracker`):** Organize habits into collapsible groups (such as `goals` and `tasks`) with progress cards, group completion rings, streak badges, and a daily counter (`done/total`).
+  - Supports **Checkbox**, **Number** (with optional daily goal, unit, and progress ring), **Select**, **Multi-select**, **Text**, and **Quit / Limit** (live elapsed abstinence timer with optional day goal and confirmable reset).
+  - **Weekday scheduling:** Choose active days per habit so intentional rest days never break your streak.
   - Inline option creation and one-click removal (`×`) on selected pills.
-- **Daily Activities (`Activities`):** Log what you did across customizable periods of the day (e.g. morning, after lunch, before night, night) using a shared pool of activity tags, plus an optional `Memory` line.
+- **Daily Activities (`Activities`):** Log what you did across customizable, color-coded periods of the day (e.g. morning, after lunch, before night, night) using a shared pool of activity tags, plus an optional `Memory` line.
+- **Overview Reports:** Click the chart icon on either section header to open weekly, monthly, and yearly reports with streaks, completion heatmaps, per-habit statistics, activity breakdowns, and a daily memories timeline.
 - **History-safe editing & archiving:**
-  - Habits, options, periods, and tags use stable IDs, so renaming them updates past entries without losing data.
-  - Deactivating a habit or period hides it from future days while keeping past days that already have data visible (marked as `archived`).
+  - Habits, options, periods, and tags use stable IDs, so renaming or reordering via drag-and-drop always preserves historical data.
+  - Deactivating a habit or period hides it from future days while keeping past days with recorded data visible (marked as `archived`), with permanent delete available for archived items.
 - **Synced storage:** Daily data is saved in a single hidden `tracker_data` property on each Journal day record so it syncs across devices without cluttering your Journal properties bar.
 
 ## Install

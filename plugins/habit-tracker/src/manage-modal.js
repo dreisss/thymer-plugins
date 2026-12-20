@@ -39,7 +39,6 @@ import {
 	createIconButton,
 	createSelect,
 	createColorIconPicker,
-	createIconPicker,
 	createDragHandle,
 	makeSortableList,
 	renderIconHtml,
@@ -556,9 +555,6 @@ export function openManageHabitsModal({
 					}
 				});
 
-				const rowBody = document.createElement('div');
-				rowBody.className = 'tht-habit-row-body';
-
 				const rowNameIn = document.createElement('input');
 				rowNameIn.type = 'text';
 				rowNameIn.className = 'tui-input tui-input-inline';
@@ -577,6 +573,9 @@ export function openManageHabitsModal({
 					if (ev.key === 'Enter') { ev.preventDefault(); rowNameIn.blur(); }
 				});
 
+				const rowTail = document.createElement('div');
+				rowTail.className = 'tht-habit-row-tail';
+
 				const metaWrap = document.createElement('div');
 				metaWrap.className = 'tht-habit-row-meta';
 				const typeLbl = TYPE_META[h.type]?.label || h.type;
@@ -590,10 +589,8 @@ export function openManageHabitsModal({
 					${goalLbl ? `<span class="tht-type-chip">${escapeHtml(goalLbl)}</span>` : ''}
 				`;
 
-				rowBody.append(rowNameIn, metaWrap);
-
 				const acts = document.createElement('div');
-				acts.className = 'tui-native-row-actions';
+				acts.className = 'tui-native-row-actions tht-habit-row-actions';
 
 				acts.append(
 					createIconButton({
@@ -617,7 +614,8 @@ export function openManageHabitsModal({
 					})
 				);
 
-				item.append(grip, rowCi.el, rowBody, acts);
+				rowTail.append(metaWrap, acts);
+				item.append(grip, rowCi.el, rowNameIn, rowTail);
 				gList.appendChild(item);
 				itemEls.push(item);
 			}
@@ -892,9 +890,10 @@ export function openManageHabitsModal({
 		const row = document.createElement('div');
 		row.className = 'tui-row';
 
-		const iconPicker = createIconPicker({
-			value: 'ti-folder',
-			fallback: 'ti-folder',
+		const iconPicker = createColorIconPicker({
+			icon: 'ti-folder',
+			showColor: false,
+			fallbackIcon: 'ti-folder',
 			title: 'Group icon'
 		});
 
@@ -906,7 +905,7 @@ export function openManageHabitsModal({
 		const submitGroup = () => {
 			const name = nameIn.value.trim();
 			if (!name) { nameIn.focus(); return; }
-			commitCatalog(addGroup(catalog, { name, icon: iconPicker.getValue() || '📌' }));
+			commitCatalog(addGroup(catalog, { name, icon: iconPicker.getIcon() || 'ti-folder' }));
 		};
 		nameIn.addEventListener('keydown', (ev) => {
 			if (ev.key === 'Enter') { ev.preventDefault(); submitGroup(); }

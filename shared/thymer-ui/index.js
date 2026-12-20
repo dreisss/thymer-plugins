@@ -16,6 +16,7 @@ export {
 	CURATED_ICONS,
 	closeActivePopover,
 	isTablerIcon,
+	isCustomIconToken,
 	renderIconHtml,
 	setIconContent,
 	createIconButton,

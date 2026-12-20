@@ -1091,21 +1091,56 @@ export function buildStyles() {
 			line-height: 1.3;
 		}
 
-		.tht-habit-row-body {
-			display: flex;
-			flex-direction: column;
-			gap: 2px;
-			min-width: 0;
-			flex: 1;
+		.tht-habit-row-tail {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			justify-content: flex-end;
+			flex-shrink: 0;
+			min-height: 28px;
 		}
 
 		.tht-habit-row-meta {
-			display: flex;
+			display: inline-flex;
 			align-items: center;
-			flex-wrap: wrap;
 			gap: 5px;
-			padding-left: 10px;
 			user-select: none;
+			transition: opacity 90ms ease;
+		}
+
+		.tht-habit-row-actions {
+			position: absolute;
+			right: 0;
+			top: 50%;
+			transform: translateY(-50%);
+			pointer-events: none;
+		}
+
+		.tui-native-row:hover .tht-habit-row-meta,
+		.tui-native-row:focus-within .tht-habit-row-meta {
+			opacity: 0;
+			pointer-events: none;
+		}
+
+		.tui-native-row:hover .tht-habit-row-actions,
+		.tui-native-row:focus-within .tht-habit-row-actions {
+			pointer-events: auto;
+		}
+
+		@media (hover: none) {
+			.tht-habit-row-tail {
+				gap: 6px;
+			}
+			.tht-habit-row-actions {
+				position: static;
+				transform: none;
+				pointer-events: auto;
+			}
+			.tui-native-row:hover .tht-habit-row-meta,
+			.tui-native-row:focus-within .tht-habit-row-meta {
+				opacity: 1;
+				pointer-events: auto;
+			}
 		}
 
 		.tht-type-chip {
@@ -1156,37 +1191,6 @@ export function buildStyles() {
 		.tht-streak-pill .ti {
 			font-size: 11px;
 			line-height: 1;
-		}
-
-		.tht-num-goal {
-			font-size: 12px;
-			color: var(--text-muted, currentColor);
-			margin-left: 4px;
-			white-space: nowrap;
-		}
-
-		.tht-num-progress {
-			display: inline-block;
-			width: 56px;
-			height: 5px;
-			margin-left: 8px;
-			border-radius: 999px;
-			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.18));
-			overflow: hidden;
-			flex-shrink: 0;
-		}
-
-		.tht-num-progress-fill {
-			display: block;
-			height: 100%;
-			width: 0%;
-			border-radius: 999px;
-			background: var(--color-primary-500, #5b8cff);
-			transition: width 150ms ease, background-color 150ms ease;
-		}
-
-		.tht-num-progress-fill.is-complete {
-			background: var(--enum-green-fg, #30a46c);
 		}
 
 		/* ====== Reports & Overview Modal (100% Thymer-theme native) ====== */
@@ -1778,9 +1782,6 @@ export function buildStyles() {
 				height: 28px;
 				font-size: 16px;
 			}
-			.tht-num-goal {
-				font-size: 13px;
-			}
 			.tht-text-input {
 				height: 32px;
 				font-size: 16px;
@@ -1811,9 +1812,6 @@ export function buildStyles() {
 			.tht-row {
 				grid-template-columns: minmax(120px, 46%) minmax(0, 1fr);
 				gap: 8px;
-			}
-			.tht-num-progress {
-				display: none;
 			}
 		}
 	`;

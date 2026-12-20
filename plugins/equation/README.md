@@ -14,7 +14,8 @@ Inline and block LaTeX equations for [Thymer](https://thymer.com), rendered with
   - Pasting Markdown with `$...$`, `$$...$$`, or multiline `$$` blocks converts automatically.
   - Copying or cutting lines with equations exports `$$<latex>$$` to the clipboard.
 - **Long equations:** Equations wider than the page stay on their own line with horizontal scrolling and edge fades.
-- **Settings (`Equation: Settings`):** Toggle autocomplete docs/hints and define custom `\newcommand` macros, custom environments, page-scoped counters, and a global LaTeX preamble.
+- **Mobile friendly:** Popover adapts to the on-screen keyboard (`visualViewport`) and includes a quick LaTeX symbol bar on touch screens.
+- **Settings (`Equation: Settings`):** Toggle autocomplete docs/hints and define custom `\newcommand` macros, custom environments, page-scoped counters, and a global LaTeX preamble with drag-and-drop ordering.
 
 ## Install
 

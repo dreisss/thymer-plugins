@@ -158,6 +158,7 @@ export const CURATED_ICONS = [
 	{ value: 'ti-plug', label: 'Plug / Power', keywords: 'disconnect recharge' },
 	{ value: 'ti-presentation', label: 'Presentation', keywords: 'meeting slides work' },
 	{ value: 'ti-puzzle', label: 'Puzzle', keywords: 'problem hobby' },
+	{ value: 'ti-refresh', label: 'Refresh / Repeat', keywords: 'repeat loop cycle habit recurring sync' },
 	{ value: 'ti-robot', label: 'Robot', keywords: 'ai tech automation' },
 	{ value: 'ti-rocket', label: 'Rocket', keywords: 'launch productivity' },
 	{ value: 'ti-ruler', label: 'Ruler', keywords: 'measure track' },
@@ -209,6 +210,19 @@ export function closeActivePopover() {
 
 export function isTablerIcon(icon) {
 	return typeof icon === 'string' && TABLER_ICON_RE.test(icon.trim());
+}
+
+/**
+ * Return true only for a valid Tabler class (`ti-*`) or a single emoji/non-ASCII symbol,
+ * preventing plain text search queries (like "repea") from being used as an icon.
+ * @param {string} raw
+ * @returns {boolean}
+ */
+export function isCustomIconToken(raw) {
+	const s = String(raw || '').trim();
+	if (!s) return false;
+	if (isTablerIcon(s)) return true;
+	return [...s].length <= 2 && /[^\x00-\x7F]/.test(s);
 }
 
 /**
@@ -623,21 +637,28 @@ export function createColorIconPicker({
 
 			if (q && matches.length === 0) {
 				const raw = searchInput.value.trim();
-				const customBtn = document.createElement('button');
-				customBtn.type = 'button';
-				customBtn.className = 'tui-popover-item is-highlighted';
-				customBtn.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallbackIcon)}</span>
-						<span>Use "${escapeHtml(raw)}"</span>
-					</span>
-				`;
-				customBtn.addEventListener('click', (clickEv) => {
-					clickEv.preventDefault();
-					clickEv.stopPropagation();
-					pickIcon(raw);
-				});
-				list.appendChild(customBtn);
+				if (isCustomIconToken(raw)) {
+					const customBtn = document.createElement('button');
+					customBtn.type = 'button';
+					customBtn.className = 'tui-popover-item is-highlighted';
+					customBtn.innerHTML = `
+						<span class="tui-popover-item-main">
+							<span class="tui-select-opt-icon">${renderIconHtml(raw, fallbackIcon)}</span>
+							<span>Use "${escapeHtml(raw)}"</span>
+						</span>
+					`;
+					customBtn.addEventListener('click', (clickEv) => {
+						clickEv.preventDefault();
+						clickEv.stopPropagation();
+						pickIcon(raw);
+					});
+					list.appendChild(customBtn);
+				} else {
+					const empty = document.createElement('div');
+					empty.className = 'tui-select-empty';
+					empty.textContent = 'No matching icons';
+					list.appendChild(empty);
+				}
 			}
 		};
 
@@ -666,7 +687,7 @@ export function createColorIconPicker({
 				keyEv.preventDefault();
 				keyEv.stopPropagation();
 				if (matches[hiIndex]) pickIcon(matches[hiIndex].value);
-				else if (searchInput.value.trim()) pickIcon(searchInput.value.trim());
+				else if (isCustomIconToken(searchInput.value)) pickIcon(searchInput.value.trim());
 			}
 		});
 
@@ -951,24 +972,31 @@ export function createIconPicker({ value = '', onChange, title = 'Choose icon', 
 				list.appendChild(btn);
 			}
 
-			// Allow applying any custom Tabler class (`ti-*`) or symbol directly if not in list
+			// Allow applying any custom Tabler class (`ti-*`) or emoji directly if not in list
 			if (q && matches.length === 0) {
 				const raw = searchInput.value.trim();
-				const customBtn = document.createElement('button');
-				customBtn.type = 'button';
-				customBtn.className = 'tui-popover-item is-selected';
-				customBtn.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallback)}</span>
-						<span>Use "${escapeHtml(raw)}"</span>
-					</span>
-				`;
-				customBtn.addEventListener('click', (clickEv) => {
-					clickEv.preventDefault();
-					clickEv.stopPropagation();
-					pickValue(raw);
-				});
-				list.appendChild(customBtn);
+				if (isCustomIconToken(raw)) {
+					const customBtn = document.createElement('button');
+					customBtn.type = 'button';
+					customBtn.className = 'tui-popover-item is-selected';
+					customBtn.innerHTML = `
+						<span class="tui-popover-item-main">
+							<span class="tui-select-opt-icon">${renderIconHtml(raw, fallback)}</span>
+							<span>Use "${escapeHtml(raw)}"</span>
+						</span>
+					`;
+					customBtn.addEventListener('click', (clickEv) => {
+						clickEv.preventDefault();
+						clickEv.stopPropagation();
+						pickValue(raw);
+					});
+					list.appendChild(customBtn);
+				} else {
+					const empty = document.createElement('div');
+					empty.className = 'tui-select-empty';
+					empty.textContent = 'No matching icons';
+					list.appendChild(empty);
+				}
 			}
 		};
 
@@ -979,7 +1007,7 @@ export function createIconPicker({ value = '', onChange, title = 'Choose icon', 
 				keyEv.stopPropagation();
 				const first = list.querySelector('.tui-popover-item');
 				if (first) first.click();
-				else if (searchInput.value.trim()) pickValue(searchInput.value.trim());
+				else if (isCustomIconToken(searchInput.value)) pickValue(searchInput.value.trim());
 			}
 		});
 

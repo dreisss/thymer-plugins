@@ -2338,21 +2338,56 @@ var plugins = (() => {
 			line-height: 1.3;
 		}
 
-		.tht-habit-row-body {
-			display: flex;
-			flex-direction: column;
-			gap: 2px;
-			min-width: 0;
-			flex: 1;
+		.tht-habit-row-tail {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			justify-content: flex-end;
+			flex-shrink: 0;
+			min-height: 28px;
 		}
 
 		.tht-habit-row-meta {
-			display: flex;
+			display: inline-flex;
 			align-items: center;
-			flex-wrap: wrap;
 			gap: 5px;
-			padding-left: 10px;
 			user-select: none;
+			transition: opacity 90ms ease;
+		}
+
+		.tht-habit-row-actions {
+			position: absolute;
+			right: 0;
+			top: 50%;
+			transform: translateY(-50%);
+			pointer-events: none;
+		}
+
+		.tui-native-row:hover .tht-habit-row-meta,
+		.tui-native-row:focus-within .tht-habit-row-meta {
+			opacity: 0;
+			pointer-events: none;
+		}
+
+		.tui-native-row:hover .tht-habit-row-actions,
+		.tui-native-row:focus-within .tht-habit-row-actions {
+			pointer-events: auto;
+		}
+
+		@media (hover: none) {
+			.tht-habit-row-tail {
+				gap: 6px;
+			}
+			.tht-habit-row-actions {
+				position: static;
+				transform: none;
+				pointer-events: auto;
+			}
+			.tui-native-row:hover .tht-habit-row-meta,
+			.tui-native-row:focus-within .tht-habit-row-meta {
+				opacity: 1;
+				pointer-events: auto;
+			}
 		}
 
 		.tht-type-chip {
@@ -2403,37 +2438,6 @@ var plugins = (() => {
 		.tht-streak-pill .ti {
 			font-size: 11px;
 			line-height: 1;
-		}
-
-		.tht-num-goal {
-			font-size: 12px;
-			color: var(--text-muted, currentColor);
-			margin-left: 4px;
-			white-space: nowrap;
-		}
-
-		.tht-num-progress {
-			display: inline-block;
-			width: 56px;
-			height: 5px;
-			margin-left: 8px;
-			border-radius: 999px;
-			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.18));
-			overflow: hidden;
-			flex-shrink: 0;
-		}
-
-		.tht-num-progress-fill {
-			display: block;
-			height: 100%;
-			width: 0%;
-			border-radius: 999px;
-			background: var(--color-primary-500, #5b8cff);
-			transition: width 150ms ease, background-color 150ms ease;
-		}
-
-		.tht-num-progress-fill.is-complete {
-			background: var(--enum-green-fg, #30a46c);
 		}
 
 		/* ====== Reports & Overview Modal (100% Thymer-theme native) ====== */
@@ -3025,9 +3029,6 @@ var plugins = (() => {
 				height: 28px;
 				font-size: 16px;
 			}
-			.tht-num-goal {
-				font-size: 13px;
-			}
 			.tht-text-input {
 				height: 32px;
 				font-size: 16px;
@@ -3058,9 +3059,6 @@ var plugins = (() => {
 			.tht-row {
 				grid-template-columns: minmax(120px, 46%) minmax(0, 1fr);
 				gap: 8px;
-			}
-			.tht-num-progress {
-				display: none;
 			}
 		}
 	`
@@ -4599,6 +4597,7 @@ var plugins = (() => {
     { value: "ti-plug", label: "Plug / Power", keywords: "disconnect recharge" },
     { value: "ti-presentation", label: "Presentation", keywords: "meeting slides work" },
     { value: "ti-puzzle", label: "Puzzle", keywords: "problem hobby" },
+    { value: "ti-refresh", label: "Refresh / Repeat", keywords: "repeat loop cycle habit recurring sync" },
     { value: "ti-robot", label: "Robot", keywords: "ai tech automation" },
     { value: "ti-rocket", label: "Rocket", keywords: "launch productivity" },
     { value: "ti-ruler", label: "Ruler", keywords: "measure track" },
@@ -4650,6 +4649,13 @@ var plugins = (() => {
     return typeof icon === "string" && TABLER_ICON_RE.test(icon.trim());
   }
   __name(isTablerIcon, "isTablerIcon");
+  function isCustomIconToken(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return false;
+    if (isTablerIcon(s)) return true;
+    return [...s].length <= 2 && /[^\x00-\x7F]/.test(s);
+  }
+  __name(isCustomIconToken, "isCustomIconToken");
   function renderIconHtml(icon, fallback = NEUTRAL_DEFAULT_ICON) {
     const clean = String(icon || "").trim() || fallback;
     if (isTablerIcon(clean)) {
@@ -4952,21 +4958,28 @@ var plugins = (() => {
         });
         if (q && matches.length === 0) {
           const raw = searchInput.value.trim();
-          const customBtn = document.createElement("button");
-          customBtn.type = "button";
-          customBtn.className = "tui-popover-item is-highlighted";
-          customBtn.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallbackIcon)}</span>
-						<span>Use "${escapeHtml(raw)}"</span>
-					</span>
-				`;
-          customBtn.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            pickIcon(raw);
-          });
-          list.appendChild(customBtn);
+          if (isCustomIconToken(raw)) {
+            const customBtn = document.createElement("button");
+            customBtn.type = "button";
+            customBtn.className = "tui-popover-item is-highlighted";
+            customBtn.innerHTML = `
+						<span class="tui-popover-item-main">
+							<span class="tui-select-opt-icon">${renderIconHtml(raw, fallbackIcon)}</span>
+							<span>Use "${escapeHtml(raw)}"</span>
+						</span>
+					`;
+            customBtn.addEventListener("click", (clickEv) => {
+              clickEv.preventDefault();
+              clickEv.stopPropagation();
+              pickIcon(raw);
+            });
+            list.appendChild(customBtn);
+          } else {
+            const empty = document.createElement("div");
+            empty.className = "tui-select-empty";
+            empty.textContent = "No matching icons";
+            list.appendChild(empty);
+          }
         }
       }, "renderList");
       searchInput.addEventListener("input", () => {
@@ -4994,7 +5007,7 @@ var plugins = (() => {
           keyEv.preventDefault();
           keyEv.stopPropagation();
           if (matches[hiIndex]) pickIcon(matches[hiIndex].value);
-          else if (searchInput.value.trim()) pickIcon(searchInput.value.trim());
+          else if (isCustomIconToken(searchInput.value)) pickIcon(searchInput.value.trim());
         }
       });
       renderList();
@@ -5092,109 +5105,6 @@ var plugins = (() => {
     });
   }
   __name(makeSortableList, "makeSortableList");
-  function createIconPicker({ value = "", onChange, title = "Choose icon", fallback = NEUTRAL_DEFAULT_ICON }) {
-    let current = String(value || "").trim() || fallback;
-    const trigger = document.createElement("button");
-    trigger.type = "button";
-    trigger.className = "tui-icon-picker-btn";
-    trigger.title = title;
-    trigger.setAttribute("aria-label", title);
-    const preview = document.createElement("span");
-    preview.className = "tui-icon-picker-preview";
-    const chevron = document.createElement("i");
-    chevron.className = "ti ti-selector tui-select-chevron";
-    chevron.setAttribute("aria-hidden", "true");
-    trigger.append(preview, chevron);
-    const renderPreview = /* @__PURE__ */ __name(() => {
-      setIconContent(preview, current, fallback);
-    }, "renderPreview");
-    renderPreview();
-    trigger.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const pop = document.createElement("div");
-      pop.className = "tui-popover tui-icon-popover";
-      const searchInput = document.createElement("input");
-      searchInput.type = "text";
-      searchInput.className = "tui-icon-search";
-      searchInput.placeholder = "Search icons\u2026";
-      const pickValue = /* @__PURE__ */ __name((nextVal) => {
-        const clean = String(nextVal || "").trim() || fallback;
-        const changed = clean !== current;
-        current = clean;
-        renderPreview();
-        closeActivePopover();
-        if (changed && typeof onChange === "function") onChange(current);
-      }, "pickValue");
-      const list = document.createElement("div");
-      list.className = "tui-icon-list tui-scroll";
-      const renderList = /* @__PURE__ */ __name(() => {
-        list.innerHTML = "";
-        const q = searchInput.value.trim().toLowerCase();
-        const matches = CURATED_ICONS.filter(
-          (item) => !q || item.label.toLowerCase().includes(q) || item.value.toLowerCase().includes(q) || item.keywords.includes(q)
-        );
-        for (const item of matches) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = `tui-popover-item${current === item.value ? " is-selected" : ""}`;
-          btn.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
-						<span>${escapeHtml(item.label)}</span>
-					</span>
-				`;
-          btn.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            pickValue(item.value);
-          });
-          list.appendChild(btn);
-        }
-        if (q && matches.length === 0) {
-          const raw = searchInput.value.trim();
-          const customBtn = document.createElement("button");
-          customBtn.type = "button";
-          customBtn.className = "tui-popover-item is-selected";
-          customBtn.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallback)}</span>
-						<span>Use "${escapeHtml(raw)}"</span>
-					</span>
-				`;
-          customBtn.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            pickValue(raw);
-          });
-          list.appendChild(customBtn);
-        }
-      }, "renderList");
-      searchInput.addEventListener("input", renderList);
-      searchInput.addEventListener("keydown", (keyEv) => {
-        if (keyEv.key === "Enter") {
-          keyEv.preventDefault();
-          keyEv.stopPropagation();
-          const first = list.querySelector(".tui-popover-item");
-          if (first) first.click();
-          else if (searchInput.value.trim()) pickValue(searchInput.value.trim());
-        }
-      });
-      renderList();
-      pop.append(searchInput, list);
-      mountPopover(pop, trigger, { minWidth: 256 });
-      searchInput.focus();
-    });
-    return {
-      el: trigger,
-      getValue: /* @__PURE__ */ __name(() => current || fallback, "getValue"),
-      setValue: /* @__PURE__ */ __name((v) => {
-        current = String(v || "").trim() || fallback;
-        renderPreview();
-      }, "setValue")
-    };
-  }
-  __name(createIconPicker, "createIconPicker");
 
   // shared/thymer-ui/settings-shell.js
   var openModalCount = 0;
@@ -6696,8 +6606,6 @@ var plugins = (() => {
               commitCatalog(updateHabit(catalog, h.id, { color: nextColor, icon: nextIcon }), false);
             }, "onChange")
           });
-          const rowBody = document.createElement("div");
-          rowBody.className = "tht-habit-row-body";
           const rowNameIn = document.createElement("input");
           rowNameIn.type = "text";
           rowNameIn.className = "tui-input tui-input-inline";
@@ -6718,6 +6626,8 @@ var plugins = (() => {
               rowNameIn.blur();
             }
           });
+          const rowTail = document.createElement("div");
+          rowTail.className = "tht-habit-row-tail";
           const metaWrap = document.createElement("div");
           metaWrap.className = "tht-habit-row-meta";
           const typeLbl = TYPE_META[h.type]?.label || h.type;
@@ -6728,9 +6638,8 @@ var plugins = (() => {
 					<span class="tht-type-chip tht-sched-chip">${escapeHtml(schedLbl)}</span>
 					${goalLbl ? `<span class="tht-type-chip">${escapeHtml(goalLbl)}</span>` : ""}
 				`;
-          rowBody.append(rowNameIn, metaWrap);
           const acts = document.createElement("div");
-          acts.className = "tui-native-row-actions";
+          acts.className = "tui-native-row-actions tht-habit-row-actions";
           acts.append(
             createIconButton({
               icon: "ti-pencil",
@@ -6752,7 +6661,8 @@ var plugins = (() => {
               }, "onClick")
             })
           );
-          item.append(grip, rowCi.el, rowBody, acts);
+          rowTail.append(metaWrap, acts);
+          item.append(grip, rowCi.el, rowNameIn, rowTail);
           gList.appendChild(item);
           itemEls.push(item);
         }
@@ -7009,9 +6919,10 @@ var plugins = (() => {
       form.className = "tui-section-card";
       const row = document.createElement("div");
       row.className = "tui-row";
-      const iconPicker = createIconPicker({
-        value: "ti-folder",
-        fallback: "ti-folder",
+      const iconPicker = createColorIconPicker({
+        icon: "ti-folder",
+        showColor: false,
+        fallbackIcon: "ti-folder",
         title: "Group icon"
       });
       const nameIn = document.createElement("input");
@@ -7024,7 +6935,7 @@ var plugins = (() => {
           nameIn.focus();
           return;
         }
-        commitCatalog(addGroup(catalog, { name, icon: iconPicker.getValue() || "\u{1F4CC}" }));
+        commitCatalog(addGroup(catalog, { name, icon: iconPicker.getIcon() || "ti-folder" }));
       }, "submitGroup");
       nameIn.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {

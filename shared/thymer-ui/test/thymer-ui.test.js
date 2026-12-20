@@ -8,6 +8,7 @@ import {
 	openSettingsModal,
 	openDialog,
 	isTablerIcon,
+	isCustomIconToken,
 	renderIconHtml,
 	createIconButton,
 	createSelect,
@@ -204,6 +205,10 @@ test('pickers and icon helpers render Tabler icons, emojis, selects, and color s
 
 	assert.equal(isTablerIcon('ti-pencil'), true);
 	assert.equal(isTablerIcon('🎯'), false);
+	assert.equal(isCustomIconToken('ti-repeat'), true);
+	assert.equal(isCustomIconToken('🔥'), true);
+	assert.equal(isCustomIconToken('repea'), false);
+	assert.equal(isCustomIconToken(''), false);
 	assert.ok(renderIconHtml('ti-trash').includes('class="ti ti-trash"'));
 	assert.equal(renderIconHtml('🎯'), '🎯');
 
