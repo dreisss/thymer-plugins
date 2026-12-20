@@ -3851,7 +3851,168 @@ var plugins = (() => {
 			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 		}
 
-		/* ====== Drag-and-Drop Reorder Handle & Drop Indicators ====== */
+		/* ====== Combined [\u25A0 icon] Picker & Native Flat Sortable Rows ====== */
+		.tui-ci-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border-radius: var(--radius-normal, 5px);
+			border: 1.5px solid var(--tui-swatch-fg, var(--divider-color));
+			background: var(--tui-swatch-bg, var(--cards-bg));
+			color: var(--tui-swatch-fg, var(--text-default));
+			font-size: 14px;
+			line-height: 1;
+			cursor: pointer;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: transform 80ms ease, border-color 90ms ease, background-color 90ms ease;
+		}
+
+		.tui-ci-btn .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-ci-btn:hover {
+			transform: scale(1.06);
+		}
+
+		.tui-ci-btn[data-color="red"] { --tui-swatch-bg: var(--enum-red-bg, rgba(229, 72, 77, 0.22)); --tui-swatch-fg: var(--enum-red-fg, #e5484d); }
+		.tui-ci-btn[data-color="orange"] { --tui-swatch-bg: var(--enum-orange-bg, rgba(247, 107, 21, 0.22)); --tui-swatch-fg: var(--enum-orange-fg, #f76b15); }
+		.tui-ci-btn[data-color="yellow"] { --tui-swatch-bg: var(--enum-yellow-bg, rgba(235, 190, 40, 0.24)); --tui-swatch-fg: var(--enum-yellow-fg, #c29200); }
+		.tui-ci-btn[data-color="green"] { --tui-swatch-bg: var(--enum-green-bg, rgba(48, 164, 108, 0.22)); --tui-swatch-fg: var(--enum-green-fg, #30a46c); }
+		.tui-ci-btn[data-color="cyan"] { --tui-swatch-bg: var(--enum-cyan-bg, rgba(0, 162, 199, 0.22)); --tui-swatch-fg: var(--enum-cyan-fg, #00a2c7); }
+		.tui-ci-btn[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
+		.tui-ci-btn[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
+		.tui-ci-btn[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+
+		.tui-ci-popover {
+			width: 268px;
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-ci-palette {
+			display: grid;
+			grid-template-columns: repeat(8, 22px);
+			gap: 8px;
+			padding: 10px 12px;
+			justify-content: space-between;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-ci-palette .tui-color-dot {
+			width: 22px;
+			height: 22px;
+		}
+
+		/* Native flat row (matches Thymer's Choices editor: no heavy box per row, actions reveal on hover) */
+		.tui-native-list {
+			display: flex;
+			flex-direction: column;
+			gap: 3px;
+		}
+
+		.tui-native-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 3px 4px;
+			border-radius: var(--radius-normal, 6px);
+			background: transparent;
+			border: 1px solid transparent;
+			transition: background-color 85ms ease;
+		}
+
+		.tui-native-row-actions {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			opacity: 0;
+			transition: opacity 100ms ease;
+		}
+
+		.tui-native-row:hover .tui-native-row-actions,
+		.tui-native-row:focus-within .tui-native-row-actions {
+			opacity: 1;
+		}
+
+		@media (hover: none) {
+			.tui-native-row-actions {
+				opacity: 1;
+			}
+		}
+
+		.tui-add-inline-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 3px 4px;
+			margin-top: 2px;
+		}
+
+		.tui-dashed-swatch {
+			width: 24px;
+			height: 24px;
+			border-radius: var(--radius-normal, 5px);
+			border: 1.5px dashed var(--divider-color, var(--text-muted));
+			opacity: 0.55;
+			flex-shrink: 0;
+			box-sizing: border-box;
+		}
+
+		.tui-enter-hint {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			height: 20px;
+			padding: 0 6px;
+			border-radius: var(--radius-normal, 4px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, transparent);
+			color: var(--text-muted);
+			font-size: 11px;
+			line-height: 1;
+			flex-shrink: 0;
+			user-select: none;
+		}
+
+		/* ====== Pointer-based Live Drag-and-Drop Ghost & Placeholder ====== */
+		body.tui-is-dragging,
+		body.tui-is-dragging * {
+			cursor: grabbing !important;
+			user-select: none !important;
+			-webkit-user-select: none !important;
+		}
+
+		.tui-drag-placeholder {
+			opacity: 0.25 !important;
+			border: 1px dashed var(--divider-color, var(--text-muted)) !important;
+			background: color-mix(in srgb, var(--cards-bg, transparent) 50%, transparent) !important;
+		}
+
+		.tui-drag-ghost {
+			position: fixed !important;
+			z-index: 10050 !important;
+			pointer-events: none !important;
+			margin: 0 !important;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg))) !important;
+			border: 1px solid var(--divider-color, var(--cards-border-color)) !important;
+			border-radius: var(--radius-normal, 6px) !important;
+			box-shadow: 0 12px 30px color-mix(in srgb, #000 42%, transparent) !important;
+			opacity: 0.96 !important;
+			box-sizing: border-box !important;
+		}
+
+		/* ====== Drag-and-Drop Reorder Handle ====== */
 		.tui-drag-handle {
 			display: inline-flex;
 			align-items: center;
@@ -3863,6 +4024,7 @@ var plugins = (() => {
 			cursor: grab;
 			flex-shrink: 0;
 			user-select: none;
+			touch-action: none;
 			transition: opacity 90ms ease, color 90ms ease;
 		}
 
@@ -3880,34 +4042,6 @@ var plugins = (() => {
 
 		.tui-drag-handle:active {
 			cursor: grabbing;
-		}
-
-		.tui-sortable-item {
-			position: relative;
-		}
-
-		.tui-sortable-item.is-dragging {
-			opacity: 0.42;
-		}
-
-		.tui-sortable-item.tui-drop-before::before,
-		.tui-sortable-item.tui-drop-after::after {
-			content: '';
-			position: absolute;
-			left: 6px;
-			right: 6px;
-			height: 2px;
-			border-radius: 2px;
-			background: var(--color-primary-500, var(--cmdpal-selected-bg-color, #5b8cff));
-			pointer-events: none;
-		}
-
-		.tui-sortable-item.tui-drop-before::before {
-			top: -5px;
-		}
-
-		.tui-sortable-item.tui-drop-after::after {
-			bottom: -5px;
 		}
 
 		.tui-popover-check {
@@ -4644,6 +4778,169 @@ var plugins = (() => {
   }
   __name(createSelect, "createSelect");
   var GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
+  function createColorIconPicker({
+    color = "blue",
+    icon = "",
+    colors = DEFAULT_ENUM_COLORS,
+    showColor = true,
+    fallbackIcon = NEUTRAL_DEFAULT_ICON,
+    title = "Change color & icon",
+    onChange
+  }) {
+    let currentColor = colors.includes(color) ? color : colors[0];
+    let currentIcon = String(icon || "").trim() || fallbackIcon;
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "tui-ci-btn";
+    trigger.title = title;
+    trigger.setAttribute("aria-label", title);
+    const syncTrigger = /* @__PURE__ */ __name(() => {
+      if (showColor) trigger.dataset.color = currentColor;
+      else delete trigger.dataset.color;
+      trigger.innerHTML = renderIconHtml(currentIcon, fallbackIcon);
+    }, "syncTrigger");
+    syncTrigger();
+    trigger.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const pop = document.createElement("div");
+      pop.className = "tui-popover tui-ci-popover";
+      const searchInput = document.createElement("input");
+      searchInput.type = "text";
+      searchInput.className = "tui-icon-search";
+      searchInput.placeholder = "Search icons\u2026";
+      pop.appendChild(searchInput);
+      if (showColor) {
+        const palette = document.createElement("div");
+        palette.className = "tui-ci-palette";
+        for (const c of colors) {
+          const dot = document.createElement("button");
+          dot.type = "button";
+          dot.className = `tui-color-dot${c === currentColor ? " is-selected" : ""}`;
+          dot.dataset.color = c;
+          dot.title = c;
+          dot.setAttribute("aria-label", c);
+          dot.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            if (c === currentColor) return;
+            currentColor = c;
+            syncTrigger();
+            palette.querySelectorAll(".tui-color-dot").forEach((d) => {
+              d.classList.toggle("is-selected", d.dataset.color === currentColor);
+            });
+            if (typeof onChange === "function") {
+              onChange({ color: currentColor, icon: currentIcon });
+            }
+          });
+          palette.appendChild(dot);
+        }
+        pop.appendChild(palette);
+      }
+      const list = document.createElement("div");
+      list.className = "tui-icon-list tui-scroll";
+      pop.appendChild(list);
+      let matches = [];
+      let hiIndex = 0;
+      const pickIcon = /* @__PURE__ */ __name((nextIcon) => {
+        const clean = String(nextIcon || "").trim() || fallbackIcon;
+        const changed = clean !== currentIcon;
+        currentIcon = clean;
+        syncTrigger();
+        closeActivePopover();
+        if (changed && typeof onChange === "function") {
+          onChange({ color: currentColor, icon: currentIcon });
+        }
+      }, "pickIcon");
+      const renderList = /* @__PURE__ */ __name(() => {
+        list.innerHTML = "";
+        const q = searchInput.value.trim().toLowerCase();
+        matches = CURATED_ICONS.filter(
+          (item) => !q || item.label.toLowerCase().includes(q) || item.value.toLowerCase().includes(q) || item.keywords.includes(q)
+        );
+        if (hiIndex >= matches.length) hiIndex = Math.max(0, matches.length - 1);
+        matches.forEach((item, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          const isCur = currentIcon === item.value;
+          const isHi = idx === hiIndex;
+          btn.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
+          btn.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
+						<span>${escapeHtml(item.label)}</span>
+					</span>
+				`;
+          btn.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            pickIcon(item.value);
+          });
+          list.appendChild(btn);
+        });
+        if (q && matches.length === 0) {
+          const raw = searchInput.value.trim();
+          const customBtn = document.createElement("button");
+          customBtn.type = "button";
+          customBtn.className = "tui-popover-item is-highlighted";
+          customBtn.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallbackIcon)}</span>
+						<span>Use "${escapeHtml(raw)}"</span>
+					</span>
+				`;
+          customBtn.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            pickIcon(raw);
+          });
+          list.appendChild(customBtn);
+        }
+      }, "renderList");
+      searchInput.addEventListener("input", () => {
+        hiIndex = 0;
+        renderList();
+      });
+      searchInput.addEventListener("keydown", (keyEv) => {
+        if (keyEv.key === "ArrowDown") {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          if (matches.length > 0) {
+            hiIndex = (hiIndex + 1) % matches.length;
+            renderList();
+            list.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
+          }
+        } else if (keyEv.key === "ArrowUp") {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          if (matches.length > 0) {
+            hiIndex = (hiIndex - 1 + matches.length) % matches.length;
+            renderList();
+            list.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
+          }
+        } else if (keyEv.key === "Enter") {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          if (matches[hiIndex]) pickIcon(matches[hiIndex].value);
+          else if (searchInput.value.trim()) pickIcon(searchInput.value.trim());
+        }
+      });
+      renderList();
+      mountPopover(pop, trigger, { minWidth: 268 });
+      searchInput.focus();
+    });
+    return {
+      el: trigger,
+      getColor: /* @__PURE__ */ __name(() => currentColor, "getColor"),
+      getIcon: /* @__PURE__ */ __name(() => currentIcon, "getIcon"),
+      setValue: /* @__PURE__ */ __name(({ color: nextC, icon: nextI }) => {
+        if (nextC && colors.includes(nextC)) currentColor = nextC;
+        if (nextI !== void 0) currentIcon = String(nextI || "").trim() || fallbackIcon;
+        syncTrigger();
+      }, "setValue")
+    };
+  }
+  __name(createColorIconPicker, "createColorIconPicker");
   function createDragHandle(title = "Drag to reorder") {
     const handle = document.createElement("span");
     handle.className = "tui-drag-handle";
@@ -4655,122 +4952,74 @@ var plugins = (() => {
   __name(createDragHandle, "createDragHandle");
   function makeSortableList(containerEl, { items, onReorder }) {
     if (!containerEl || !Array.isArray(items) || items.length < 2) return;
-    let dragFromIdx = -1;
-    let dropTargetIdx = -1;
-    let dropAfter = false;
-    const clearIndicators = /* @__PURE__ */ __name(() => {
-      for (const el of items) {
-        el.classList.remove("tui-drop-before", "tui-drop-after", "is-dragging");
-      }
-    }, "clearIndicators");
-    items.forEach((item, idx) => {
+    items.forEach((item) => {
       item.classList.add("tui-sortable-item");
-      item.draggable = false;
       const handle = item.querySelector(".tui-drag-handle") || item;
-      handle.addEventListener("pointerdown", () => {
-        item.draggable = true;
-      });
-      const disableDrag = /* @__PURE__ */ __name(() => {
-        item.draggable = false;
-      }, "disableDrag");
-      item.addEventListener("pointerup", disableDrag);
-      item.addEventListener("dragend", () => {
-        disableDrag();
-        clearIndicators();
-        dragFromIdx = -1;
-        dropTargetIdx = -1;
-      });
-      item.addEventListener("dragstart", (ev) => {
-        dragFromIdx = idx;
-        item.classList.add("is-dragging");
-        if (ev.dataTransfer) {
-          ev.dataTransfer.effectAllowed = "move";
-          try {
-            ev.dataTransfer.setData("text/plain", String(idx));
-          } catch {
-          }
-        }
-      });
-      item.addEventListener("dragover", (ev) => {
-        if (dragFromIdx === -1 || dragFromIdx === idx) return;
-        ev.preventDefault();
-        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+      handle.addEventListener("pointerdown", (startEv) => {
+        if (startEv.button !== 0 && startEv.pointerType === "mouse") return;
+        startEv.preventDefault();
+        startEv.stopPropagation();
+        const ordered = [...items].sort((a, b) => {
+          const pos = a.compareDocumentPosition(b);
+          return pos & 4 ? -1 : 1;
+        });
+        const initialIndex = ordered.indexOf(item);
+        if (initialIndex === -1) return;
+        let currentIndex = initialIndex;
         const rect = item.getBoundingClientRect();
-        const after = ev.clientY > rect.top + rect.height / 2;
-        if (dropTargetIdx !== idx || dropAfter !== after) {
-          for (const el of items) el.classList.remove("tui-drop-before", "tui-drop-after");
-          dropTargetIdx = idx;
-          dropAfter = after;
-          item.classList.add(after ? "tui-drop-after" : "tui-drop-before");
-        }
-      });
-      item.addEventListener("drop", (ev) => {
-        if (dragFromIdx === -1) return;
-        ev.preventDefault();
-        const from = dragFromIdx;
-        let to = idx + (dropAfter ? 1 : 0);
-        if (from < to) to -= 1;
-        clearIndicators();
-        dragFromIdx = -1;
-        dropTargetIdx = -1;
-        if (from !== to && to >= 0 && to < items.length && typeof onReorder === "function") {
-          onReorder(from, to);
-        }
+        const offsetX = startEv.clientX - rect.left;
+        const offsetY = startEv.clientY - rect.top;
+        const ghost = item.cloneNode(true);
+        ghost.classList.add("tui-drag-ghost");
+        ghost.style.width = `${Math.round(rect.width)}px`;
+        ghost.style.left = `${Math.round(rect.left)}px`;
+        ghost.style.top = `${Math.round(rect.top)}px`;
+        document.body.appendChild(ghost);
+        item.classList.add("tui-drag-placeholder");
+        document.body.classList.add("tui-is-dragging");
+        const onMove = /* @__PURE__ */ __name((moveEv) => {
+          moveEv.preventDefault();
+          ghost.style.left = `${Math.round(moveEv.clientX - offsetX)}px`;
+          ghost.style.top = `${Math.round(moveEv.clientY - offsetY)}px`;
+          const pointerY = moveEv.clientY;
+          for (let i = 0; i < ordered.length; i++) {
+            if (i === currentIndex) continue;
+            const sibling = ordered[i];
+            const sRect = sibling.getBoundingClientRect();
+            const midY = sRect.top + sRect.height / 2;
+            if (i < currentIndex && pointerY < midY) {
+              containerEl.insertBefore(item, sibling);
+              ordered.splice(currentIndex, 1);
+              ordered.splice(i, 0, item);
+              currentIndex = i;
+              break;
+            } else if (i > currentIndex && pointerY > midY) {
+              containerEl.insertBefore(item, sibling.nextSibling);
+              ordered.splice(currentIndex, 1);
+              ordered.splice(i, 0, item);
+              currentIndex = i;
+              break;
+            }
+          }
+        }, "onMove");
+        const finish = /* @__PURE__ */ __name(() => {
+          document.removeEventListener("pointermove", onMove, true);
+          document.removeEventListener("pointerup", finish, true);
+          document.removeEventListener("pointercancel", finish, true);
+          ghost.remove();
+          item.classList.remove("tui-drag-placeholder");
+          document.body.classList.remove("tui-is-dragging");
+          if (currentIndex !== initialIndex && typeof onReorder === "function") {
+            onReorder(initialIndex, currentIndex);
+          }
+        }, "finish");
+        document.addEventListener("pointermove", onMove, true);
+        document.addEventListener("pointerup", finish, true);
+        document.addEventListener("pointercancel", finish, true);
       });
     });
   }
   __name(makeSortableList, "makeSortableList");
-  function createColorPicker({ value = "blue", colors = DEFAULT_ENUM_COLORS, onChange, title = "Change color" }) {
-    let current = colors.includes(value) ? value : colors[0];
-    const trigger = document.createElement("button");
-    trigger.type = "button";
-    trigger.className = "tui-color-swatch-btn";
-    trigger.title = title;
-    trigger.setAttribute("aria-label", title);
-    const applySwatch = /* @__PURE__ */ __name(() => {
-      trigger.dataset.color = current;
-    }, "applySwatch");
-    applySwatch();
-    trigger.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const pop = document.createElement("div");
-      pop.className = "tui-popover tui-color-popover";
-      const grid = document.createElement("div");
-      grid.className = "tui-color-grid";
-      for (const c of colors) {
-        const dot = document.createElement("button");
-        dot.type = "button";
-        dot.className = `tui-color-dot${c === current ? " is-selected" : ""}`;
-        dot.dataset.color = c;
-        dot.title = c;
-        dot.setAttribute("aria-label", c);
-        dot.addEventListener("click", (clickEv) => {
-          clickEv.preventDefault();
-          clickEv.stopPropagation();
-          const changed = c !== current;
-          current = c;
-          applySwatch();
-          closeActivePopover();
-          if (changed && typeof onChange === "function") onChange(current);
-        });
-        grid.appendChild(dot);
-      }
-      pop.appendChild(grid);
-      mountPopover(pop, trigger, { minWidth: 168 });
-    });
-    return {
-      el: trigger,
-      getValue: /* @__PURE__ */ __name(() => current, "getValue"),
-      setValue: /* @__PURE__ */ __name((c) => {
-        if (colors.includes(c)) {
-          current = c;
-          applySwatch();
-        }
-      }, "setValue")
-    };
-  }
-  __name(createColorPicker, "createColorPicker");
   function createIconPicker({ value = "", onChange, title = "Choose icon", fallback = NEUTRAL_DEFAULT_ICON }) {
     let current = String(value || "").trim() || fallback;
     const trigger = document.createElement("button");
@@ -6057,15 +6306,12 @@ var plugins = (() => {
       form.className = "tui-section-card";
       const row1 = document.createElement("div");
       row1.className = "tui-row-wrap";
-      const iconPicker = createIconPicker({
-        value: editing ? editing.icon : "ti-circle",
-        fallback: "ti-circle",
-        title: "Habit icon"
-      });
-      const colorPicker = createColorPicker({
-        value: editing?.color || OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
+      const colorIconPicker = createColorIconPicker({
+        color: editing?.color || OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
+        icon: editing ? editing.icon : "ti-circle",
         colors: OPTION_COLORS,
-        title: "Habit accent color (used in Reports)"
+        fallbackIcon: "ti-circle",
+        title: "Habit color & icon"
       });
       const nameInput = document.createElement("input");
       nameInput.type = "text";
@@ -6088,7 +6334,7 @@ var plugins = (() => {
         minWidth: 170,
         onChange: /* @__PURE__ */ __name(() => syncTypeFields(), "onChange")
       });
-      row1.append(colorPicker.el, iconPicker.el, nameInput, groupSelect.el, typeSelect.el);
+      row1.append(colorIconPicker.el, nameInput, groupSelect.el, typeSelect.el);
       const numGoalRow = document.createElement("div");
       numGoalRow.className = "tui-row";
       const targetInput = document.createElement("input");
@@ -6179,34 +6425,41 @@ var plugins = (() => {
         for (let idx = 0; idx < draftOptions.length; idx++) {
           const opt = draftOptions[idx];
           const optRow = document.createElement("div");
-          optRow.className = "tui-row";
+          optRow.className = "tui-native-row";
           const grip = createDragHandle("Drag to reorder choice");
-          const colorPicker2 = createColorPicker({
-            value: opt.color,
+          const ciPicker = createColorIconPicker({
+            color: opt.color,
+            icon: opt.icon || "ti-circle",
             colors: OPTION_COLORS,
-            title: "Option color",
-            onChange: /* @__PURE__ */ __name((nextColor) => {
+            fallbackIcon: "ti-circle",
+            title: "Choice color & icon",
+            onChange: /* @__PURE__ */ __name(({ color: nextColor, icon: nextIcon }) => {
               opt.color = nextColor;
+              opt.icon = nextIcon === "ti-circle" ? "" : nextIcon;
             }, "onChange")
           });
           const lblIn = document.createElement("input");
           lblIn.type = "text";
           lblIn.className = "tui-input tui-input-inline";
           lblIn.value = opt.label;
-          lblIn.placeholder = "Choice label";
+          lblIn.placeholder = "Choice name";
           lblIn.addEventListener("input", () => {
             opt.label = lblIn.value;
           });
-          const delBtn = createIconButton({
-            icon: "ti-circle-minus",
-            variant: "ghost",
-            title: "Remove choice",
-            onClick: /* @__PURE__ */ __name(() => {
-              draftOptions.splice(idx, 1);
-              renderOptionRows();
-            }, "onClick")
-          });
-          optRow.append(grip, colorPicker2.el, lblIn, delBtn);
+          const acts = document.createElement("div");
+          acts.className = "tui-native-row-actions";
+          acts.appendChild(
+            createIconButton({
+              icon: "ti-circle-minus",
+              variant: "ghost",
+              title: "Remove choice",
+              onClick: /* @__PURE__ */ __name(() => {
+                draftOptions.splice(idx, 1);
+                renderOptionRows();
+              }, "onClick")
+            })
+          );
+          optRow.append(grip, ciPicker.el, lblIn, acts);
           optionRowsWrap.appendChild(optRow);
           optRowEls.push(optRow);
         }
@@ -6220,37 +6473,29 @@ var plugins = (() => {
         });
       }, "renderOptionRows");
       const addOptRow = document.createElement("div");
-      addOptRow.className = "tui-row";
-      let nextOptColor = OPTION_COLORS[draftOptions.length % OPTION_COLORS.length];
-      const newOptColorPicker = createColorPicker({
-        value: nextOptColor,
-        colors: OPTION_COLORS,
-        title: "New choice color",
-        onChange: /* @__PURE__ */ __name((c) => {
-          nextOptColor = c;
-        }, "onChange")
-      });
+      addOptRow.className = "tui-add-inline-row";
+      const dashedSpacer = document.createElement("span");
+      dashedSpacer.className = "tui-drag-handle";
+      dashedSpacer.style.visibility = "hidden";
+      const dashedBox = document.createElement("span");
+      dashedBox.className = "tui-dashed-swatch";
       const newOptInput = document.createElement("input");
       newOptInput.type = "text";
-      newOptInput.className = "tui-input";
+      newOptInput.className = "tui-input tui-input-inline";
       newOptInput.placeholder = "Add a choice\u2026";
+      const enterHint = document.createElement("span");
+      enterHint.className = "tui-enter-hint";
+      enterHint.textContent = "\u21B5";
       const pushDraftOption = /* @__PURE__ */ __name(() => {
         const lbl = newOptInput.value.trim();
         if (!lbl) return;
         const id = generateUniqueId(lbl, draftOptions.map((o) => o.id), "opt");
-        draftOptions.push({ id, label: lbl, color: nextOptColor });
-        nextOptColor = OPTION_COLORS[draftOptions.length % OPTION_COLORS.length];
-        newOptColorPicker.setValue(nextOptColor);
+        const color = OPTION_COLORS[draftOptions.length % OPTION_COLORS.length];
+        draftOptions.push({ id, label: lbl, color, icon: "" });
         newOptInput.value = "";
         renderOptionRows();
         newOptInput.focus();
       }, "pushDraftOption");
-      const addOptBtn = createIconButton({
-        icon: "ti-plus",
-        variant: "default",
-        title: "Add choice",
-        onClick: pushDraftOption
-      });
       newOptInput.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
           ev.preventDefault();
@@ -6258,7 +6503,7 @@ var plugins = (() => {
           pushDraftOption();
         }
       });
-      addOptRow.append(newOptColorPicker.el, newOptInput, addOptBtn);
+      addOptRow.append(dashedSpacer, dashedBox, newOptInput, enterHint);
       optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow);
       renderOptionRows();
       const syncTypeFields = /* @__PURE__ */ __name(() => {
@@ -6283,8 +6528,8 @@ var plugins = (() => {
         const resolvedType = editing ? editing.type : typeSelect.getValue();
         const payload = {
           name: cleanName,
-          icon: iconPicker.getValue() || "ti-circle",
-          color: colorPicker.getValue(),
+          icon: colorIconPicker.getIcon() || "ti-circle",
+          color: colorIconPicker.getColor(),
           groupId: groupSelect.getValue(),
           type: resolvedType,
           daysOfWeek: [...selectedDays],
@@ -6358,25 +6603,59 @@ var plugins = (() => {
         gTitle.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(group.icon)}</span><span>${escapeHtml(group.name)}</span>`;
         list.appendChild(gTitle);
         const gList = document.createElement("div");
-        gList.className = "tui-list";
+        gList.className = "tui-native-list";
         const itemEls = [];
         for (let i = 0; i < groupHabits.length; i++) {
           const h = groupHabits[i];
           const item = document.createElement("div");
-          item.className = "tui-list-item";
+          item.className = "tui-native-row";
           const grip = createDragHandle("Drag to reorder habit");
+          const rowCi = createColorIconPicker({
+            color: h.color || "blue",
+            icon: h.icon,
+            colors: OPTION_COLORS,
+            fallbackIcon: "ti-circle",
+            title: "Change color & icon",
+            onChange: /* @__PURE__ */ __name(({ color: nextColor, icon: nextIcon }) => {
+              h.color = nextColor;
+              h.icon = nextIcon;
+              commitCatalog(updateHabit(catalog, h.id, { color: nextColor, icon: nextIcon }), false);
+            }, "onChange")
+          });
+          const rowNameIn = document.createElement("input");
+          rowNameIn.type = "text";
+          rowNameIn.className = "tui-input tui-input-inline";
+          rowNameIn.value = h.name;
+          const commitRowName = /* @__PURE__ */ __name(() => {
+            const trimmed = rowNameIn.value.trim();
+            if (trimmed && trimmed !== h.name) {
+              h.name = trimmed;
+              commitCatalog(updateHabit(catalog, h.id, { name: trimmed }), false);
+            } else {
+              rowNameIn.value = h.name;
+            }
+          }, "commitRowName");
+          rowNameIn.addEventListener("blur", commitRowName);
+          rowNameIn.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              rowNameIn.blur();
+            }
+          });
+          const metaWrap = document.createElement("span");
+          metaWrap.style.display = "inline-flex";
+          metaWrap.style.alignItems = "center";
+          metaWrap.style.gap = "4px";
+          metaWrap.style.flexShrink = "0";
           const schedLbl = formatScheduleLabel(h.daysOfWeek);
-          const schedChip = schedLbl ? `<span class="tht-type-chip">${escapeHtml(schedLbl)}</span>` : "";
-          const main = document.createElement("div");
-          main.className = "tht-list-item-main";
-          main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-list-item-name">${escapeHtml(h.name)}</span><span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>${schedChip}`;
+          metaWrap.innerHTML = `<span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>${schedLbl ? `<span class="tht-type-chip">${escapeHtml(schedLbl)}</span>` : ""}`;
           const acts = document.createElement("div");
-          acts.className = "tht-list-actions";
+          acts.className = "tui-native-row-actions";
           acts.append(
             createIconButton({
               icon: "ti-pencil",
               variant: "ghost",
-              title: "Edit habit",
+              title: "Edit habit details",
               onClick: /* @__PURE__ */ __name(() => {
                 editingHabitId = h.id;
                 focusEditName = true;
@@ -6393,7 +6672,7 @@ var plugins = (() => {
               }, "onClick")
             })
           );
-          item.append(grip, main, acts);
+          item.append(grip, rowCi.el, rowNameIn, metaWrap, acts);
           gList.appendChild(item);
           itemEls.push(item);
         }
@@ -6461,7 +6740,7 @@ var plugins = (() => {
       pForm.appendChild(pRow);
       pane.appendChild(pForm);
       const pList = document.createElement("div");
-      pList.className = "tui-list";
+      pList.className = "tui-native-list";
       pList.style.marginBottom = "20px";
       const activePeriods = periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
       const archivedPeriods = periods.filter((p) => !p.active);
@@ -6469,13 +6748,14 @@ var plugins = (() => {
       for (let i = 0; i < activePeriods.length; i++) {
         const p = activePeriods[i];
         const item = document.createElement("div");
-        item.className = "tui-list-item";
+        item.className = "tui-native-row";
         const grip = createDragHandle("Drag to reorder period");
-        const icPicker = createIconPicker({
-          value: p.icon,
-          fallback: "ti-clock",
+        const icPicker = createColorIconPicker({
+          icon: p.icon,
+          showColor: false,
+          fallbackIcon: "ti-clock",
           title: "Change period icon",
-          onChange: /* @__PURE__ */ __name((nextIcon) => commitCatalog(updateActivityPeriod(catalog, p.id, { icon: nextIcon }), false), "onChange")
+          onChange: /* @__PURE__ */ __name(({ icon: nextIcon }) => commitCatalog(updateActivityPeriod(catalog, p.id, { icon: nextIcon }), false), "onChange")
         });
         const nm = document.createElement("input");
         nm.type = "text";
@@ -6498,7 +6778,7 @@ var plugins = (() => {
           }
         });
         const acts = document.createElement("div");
-        acts.className = "tht-list-actions";
+        acts.className = "tui-native-row-actions";
         acts.append(
           createIconButton({ icon: "ti-archive", variant: "ghost", title: "Archive period", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog, p.id, false)), "onClick") })
         );
@@ -6534,10 +6814,12 @@ var plugins = (() => {
       tForm.className = "tui-section-card";
       const tRow = document.createElement("div");
       tRow.className = "tui-row";
-      const tColorPicker = createColorPicker({
-        value: OPTION_COLORS[tags.length % OPTION_COLORS.length],
+      const tColorPicker = createColorIconPicker({
+        color: OPTION_COLORS[tags.length % OPTION_COLORS.length],
+        icon: "ti-tag",
         colors: OPTION_COLORS,
-        title: "Tag color"
+        fallbackIcon: "ti-tag",
+        title: "Tag color & icon"
       });
       const tLabel = document.createElement("input");
       tLabel.type = "text";
@@ -6549,8 +6831,9 @@ var plugins = (() => {
           tLabel.focus();
           return;
         }
-        const { catalog: next } = addActivityTag(catalog, clean, tColorPicker.getValue());
-        commitCatalog(next);
+        const { catalog: next, tag } = addActivityTag(catalog, clean, tColorPicker.getColor());
+        const nextWithIcon = tag ? updateActivityTag(next, tag.id, { icon: tColorPicker.getIcon() }) : next;
+        commitCatalog(nextWithIcon);
       }, "submitTag");
       tLabel.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
@@ -6566,15 +6849,21 @@ var plugins = (() => {
       tForm.appendChild(tRow);
       pane.appendChild(tForm);
       const tList = document.createElement("div");
-      tList.className = "tui-list";
+      tList.className = "tui-native-list";
       for (const tag of tags) {
         const item = document.createElement("div");
-        item.className = "tui-list-item";
-        const colPicker = createColorPicker({
-          value: tag.color,
+        item.className = "tui-native-row";
+        const colPicker = createColorIconPicker({
+          color: tag.color,
+          icon: tag.icon || "ti-tag",
           colors: OPTION_COLORS,
-          title: "Change tag color",
-          onChange: /* @__PURE__ */ __name((nextColor) => commitCatalog(updateActivityTag(catalog, tag.id, { color: nextColor }), false), "onChange")
+          fallbackIcon: "ti-tag",
+          title: "Change tag color & icon",
+          onChange: /* @__PURE__ */ __name(({ color: nextColor, icon: nextIcon }) => {
+            tag.color = nextColor;
+            tag.icon = nextIcon;
+            commitCatalog(updateActivityTag(catalog, tag.id, { color: nextColor, icon: nextIcon }), false);
+          }, "onChange")
         });
         const lblIn = document.createElement("input");
         lblIn.type = "text";
@@ -6597,7 +6886,7 @@ var plugins = (() => {
           }
         });
         const acts = document.createElement("div");
-        acts.className = "tht-list-actions";
+        acts.className = "tui-native-row-actions";
         const isArchived = tag.active === false;
         acts.append(
           createIconButton({
@@ -6660,18 +6949,19 @@ var plugins = (() => {
       form.appendChild(row);
       pane.appendChild(form);
       const list = document.createElement("div");
-      list.className = "tui-list";
+      list.className = "tui-native-list";
       const groupEls = [];
       for (let i = 0; i < catalog.groups.length; i++) {
         const g = catalog.groups[i];
         const item = document.createElement("div");
-        item.className = "tui-list-item";
+        item.className = "tui-native-row";
         const grip = createDragHandle("Drag to reorder group");
-        const gIconPicker = createIconPicker({
-          value: g.icon,
-          fallback: "ti-folder",
+        const gIconPicker = createColorIconPicker({
+          icon: g.icon,
+          showColor: false,
+          fallbackIcon: "ti-folder",
           title: "Change group icon",
-          onChange: /* @__PURE__ */ __name((nextIcon) => commitCatalog(updateGroup(catalog, g.id, { icon: nextIcon }), false), "onChange")
+          onChange: /* @__PURE__ */ __name(({ icon: nextIcon }) => commitCatalog(updateGroup(catalog, g.id, { icon: nextIcon }), false), "onChange")
         });
         const gName = document.createElement("input");
         gName.type = "text";
@@ -6694,7 +6984,7 @@ var plugins = (() => {
           }
         });
         const acts = document.createElement("div");
-        acts.className = "tht-list-actions";
+        acts.className = "tui-native-row-actions";
         acts.append(
           createDeleteButton(
             `group:${g.id}`,

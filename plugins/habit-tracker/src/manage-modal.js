@@ -38,7 +38,7 @@ import {
 	createButton,
 	createIconButton,
 	createSelect,
-	createColorPicker,
+	createColorIconPicker,
 	createIconPicker,
 	createDragHandle,
 	makeSortableList,
@@ -180,16 +180,12 @@ export function openManageHabitsModal({
 		const row1 = document.createElement('div');
 		row1.className = 'tui-row-wrap';
 
-		const iconPicker = createIconPicker({
-			value: editing ? editing.icon : 'ti-circle',
-			fallback: 'ti-circle',
-			title: 'Habit icon'
-		});
-
-		const colorPicker = createColorPicker({
-			value: editing?.color || OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
+		const colorIconPicker = createColorIconPicker({
+			color: editing?.color || OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
+			icon: editing ? editing.icon : 'ti-circle',
 			colors: OPTION_COLORS,
-			title: 'Habit accent color (used in Reports)'
+			fallbackIcon: 'ti-circle',
+			title: 'Habit color & icon'
 		});
 
 		const nameInput = document.createElement('input');
@@ -218,7 +214,7 @@ export function openManageHabitsModal({
 			onChange: () => syncTypeFields()
 		});
 
-		row1.append(colorPicker.el, iconPicker.el, nameInput, groupSelect.el, typeSelect.el);
+		row1.append(colorIconPicker.el, nameInput, groupSelect.el, typeSelect.el);
 
 		// Optional daily target & unit for Number habits
 		const numGoalRow = document.createElement('div');
@@ -333,35 +329,44 @@ export function openManageHabitsModal({
 			for (let idx = 0; idx < draftOptions.length; idx++) {
 				const opt = draftOptions[idx];
 				const optRow = document.createElement('div');
-				optRow.className = 'tui-row';
+				optRow.className = 'tui-native-row';
 
 				const grip = createDragHandle('Drag to reorder choice');
 
-				const colorPicker = createColorPicker({
-					value: opt.color,
+				const ciPicker = createColorIconPicker({
+					color: opt.color,
+					icon: opt.icon || 'ti-circle',
 					colors: OPTION_COLORS,
-					title: 'Option color',
-					onChange: (nextColor) => { opt.color = nextColor; }
+					fallbackIcon: 'ti-circle',
+					title: 'Choice color & icon',
+					onChange: ({ color: nextColor, icon: nextIcon }) => {
+						opt.color = nextColor;
+						opt.icon = nextIcon === 'ti-circle' ? '' : nextIcon;
+					}
 				});
 
 				const lblIn = document.createElement('input');
 				lblIn.type = 'text';
 				lblIn.className = 'tui-input tui-input-inline';
 				lblIn.value = opt.label;
-				lblIn.placeholder = 'Choice label';
+				lblIn.placeholder = 'Choice name';
 				lblIn.addEventListener('input', () => { opt.label = lblIn.value; });
 
-				const delBtn = createIconButton({
-					icon: 'ti-circle-minus',
-					variant: 'ghost',
-					title: 'Remove choice',
-					onClick: () => {
-						draftOptions.splice(idx, 1);
-						renderOptionRows();
-					}
-				});
+				const acts = document.createElement('div');
+				acts.className = 'tui-native-row-actions';
+				acts.appendChild(
+					createIconButton({
+						icon: 'ti-circle-minus',
+						variant: 'ghost',
+						title: 'Remove choice',
+						onClick: () => {
+							draftOptions.splice(idx, 1);
+							renderOptionRows();
+						}
+					})
+				);
 
-				optRow.append(grip, colorPicker.el, lblIn, delBtn);
+				optRow.append(grip, ciPicker.el, lblIn, acts);
 				optionRowsWrap.appendChild(optRow);
 				optRowEls.push(optRow);
 			}
@@ -376,39 +381,35 @@ export function openManageHabitsModal({
 		};
 
 		const addOptRow = document.createElement('div');
-		addOptRow.className = 'tui-row';
+		addOptRow.className = 'tui-add-inline-row';
 
-		let nextOptColor = OPTION_COLORS[draftOptions.length % OPTION_COLORS.length];
-		const newOptColorPicker = createColorPicker({
-			value: nextOptColor,
-			colors: OPTION_COLORS,
-			title: 'New choice color',
-			onChange: (c) => { nextOptColor = c; }
-		});
+		const dashedSpacer = document.createElement('span');
+		dashedSpacer.className = 'tui-drag-handle';
+		dashedSpacer.style.visibility = 'hidden';
+
+		const dashedBox = document.createElement('span');
+		dashedBox.className = 'tui-dashed-swatch';
 
 		const newOptInput = document.createElement('input');
 		newOptInput.type = 'text';
-		newOptInput.className = 'tui-input';
+		newOptInput.className = 'tui-input tui-input-inline';
 		newOptInput.placeholder = 'Add a choice…';
+
+		const enterHint = document.createElement('span');
+		enterHint.className = 'tui-enter-hint';
+		enterHint.textContent = '↵';
 
 		const pushDraftOption = () => {
 			const lbl = newOptInput.value.trim();
 			if (!lbl) return;
 			const id = generateUniqueId(lbl, draftOptions.map((o) => o.id), 'opt');
-			draftOptions.push({ id, label: lbl, color: nextOptColor });
-			nextOptColor = OPTION_COLORS[draftOptions.length % OPTION_COLORS.length];
-			newOptColorPicker.setValue(nextOptColor);
+			const color = OPTION_COLORS[draftOptions.length % OPTION_COLORS.length];
+			draftOptions.push({ id, label: lbl, color, icon: '' });
 			newOptInput.value = '';
 			renderOptionRows();
 			newOptInput.focus();
 		};
 
-		const addOptBtn = createIconButton({
-			icon: 'ti-plus',
-			variant: 'default',
-			title: 'Add choice',
-			onClick: pushDraftOption
-		});
 		newOptInput.addEventListener('keydown', (ev) => {
 			if (ev.key === 'Enter') {
 				ev.preventDefault();
@@ -417,7 +418,7 @@ export function openManageHabitsModal({
 			}
 		});
 
-		addOptRow.append(newOptColorPicker.el, newOptInput, addOptBtn);
+		addOptRow.append(dashedSpacer, dashedBox, newOptInput, enterHint);
 		optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow);
 		renderOptionRows();
 
@@ -449,8 +450,8 @@ export function openManageHabitsModal({
 			const resolvedType = editing ? editing.type : typeSelect.getValue();
 			const payload = {
 				name: cleanName,
-				icon: iconPicker.getValue() || 'ti-circle',
-				color: colorPicker.getValue(),
+				icon: colorIconPicker.getIcon() || 'ti-circle',
+				color: colorIconPicker.getColor(),
 				groupId: groupSelect.getValue(),
 				type: resolvedType,
 				daysOfWeek: [...selectedDays],
@@ -532,30 +533,63 @@ export function openManageHabitsModal({
 			list.appendChild(gTitle);
 
 			const gList = document.createElement('div');
-			gList.className = 'tui-list';
+			gList.className = 'tui-native-list';
 			const itemEls = [];
 
 			for (let i = 0; i < groupHabits.length; i++) {
 				const h = groupHabits[i];
 				const item = document.createElement('div');
-				item.className = 'tui-list-item';
+				item.className = 'tui-native-row';
 
 				const grip = createDragHandle('Drag to reorder habit');
 
+				const rowCi = createColorIconPicker({
+					color: h.color || 'blue',
+					icon: h.icon,
+					colors: OPTION_COLORS,
+					fallbackIcon: 'ti-circle',
+					title: 'Change color & icon',
+					onChange: ({ color: nextColor, icon: nextIcon }) => {
+						h.color = nextColor;
+						h.icon = nextIcon;
+						commitCatalog(updateHabit(catalog, h.id, { color: nextColor, icon: nextIcon }), false);
+					}
+				});
+
+				const rowNameIn = document.createElement('input');
+				rowNameIn.type = 'text';
+				rowNameIn.className = 'tui-input tui-input-inline';
+				rowNameIn.value = h.name;
+				const commitRowName = () => {
+					const trimmed = rowNameIn.value.trim();
+					if (trimmed && trimmed !== h.name) {
+						h.name = trimmed;
+						commitCatalog(updateHabit(catalog, h.id, { name: trimmed }), false);
+					} else {
+						rowNameIn.value = h.name;
+					}
+				};
+				rowNameIn.addEventListener('blur', commitRowName);
+				rowNameIn.addEventListener('keydown', (ev) => {
+					if (ev.key === 'Enter') { ev.preventDefault(); rowNameIn.blur(); }
+				});
+
+				const metaWrap = document.createElement('span');
+				metaWrap.style.display = 'inline-flex';
+				metaWrap.style.alignItems = 'center';
+				metaWrap.style.gap = '4px';
+				metaWrap.style.flexShrink = '0';
 				const schedLbl = formatScheduleLabel(h.daysOfWeek);
-				const schedChip = schedLbl ? `<span class="tht-type-chip">${escapeHtml(schedLbl)}</span>` : '';
-				const main = document.createElement('div');
-				main.className = 'tht-list-item-main';
-				main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-list-item-name">${escapeHtml(h.name)}</span><span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>${schedChip}`;
+				metaWrap.innerHTML = `<span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>${schedLbl ? `<span class="tht-type-chip">${escapeHtml(schedLbl)}</span>` : ''}`;
 
 				const acts = document.createElement('div');
-				acts.className = 'tht-list-actions';
+				acts.className = 'tui-native-row-actions';
 
 				acts.append(
 					createIconButton({
 						icon: 'ti-pencil',
 						variant: 'ghost',
-						title: 'Edit habit',
+						title: 'Edit habit details',
 						onClick: () => {
 							editingHabitId = h.id;
 							focusEditName = true;
@@ -573,7 +607,7 @@ export function openManageHabitsModal({
 					})
 				);
 
-				item.append(grip, main, acts);
+				item.append(grip, rowCi.el, rowNameIn, metaWrap, acts);
 				gList.appendChild(item);
 				itemEls.push(item);
 			}
@@ -648,7 +682,7 @@ export function openManageHabitsModal({
 		pane.appendChild(pForm);
 
 		const pList = document.createElement('div');
-		pList.className = 'tui-list';
+		pList.className = 'tui-native-list';
 		pList.style.marginBottom = '20px';
 
 		const activePeriods = periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
@@ -658,15 +692,16 @@ export function openManageHabitsModal({
 		for (let i = 0; i < activePeriods.length; i++) {
 			const p = activePeriods[i];
 			const item = document.createElement('div');
-			item.className = 'tui-list-item';
+			item.className = 'tui-native-row';
 
 			const grip = createDragHandle('Drag to reorder period');
 
-			const icPicker = createIconPicker({
-				value: p.icon,
-				fallback: 'ti-clock',
+			const icPicker = createColorIconPicker({
+				icon: p.icon,
+				showColor: false,
+				fallbackIcon: 'ti-clock',
 				title: 'Change period icon',
-				onChange: (nextIcon) => commitCatalog(updateActivityPeriod(catalog, p.id, { icon: nextIcon }), false)
+				onChange: ({ icon: nextIcon }) => commitCatalog(updateActivityPeriod(catalog, p.id, { icon: nextIcon }), false)
 			});
 
 			const nm = document.createElement('input');
@@ -688,7 +723,7 @@ export function openManageHabitsModal({
 			});
 
 			const acts = document.createElement('div');
-			acts.className = 'tht-list-actions';
+			acts.className = 'tui-native-row-actions';
 			acts.append(
 				createIconButton({ icon: 'ti-archive', variant: 'ghost', title: 'Archive period', onClick: () => commitCatalog(setActivityPeriodActive(catalog, p.id, false)) })
 			);
@@ -730,10 +765,12 @@ export function openManageHabitsModal({
 		const tRow = document.createElement('div');
 		tRow.className = 'tui-row';
 
-		const tColorPicker = createColorPicker({
-			value: OPTION_COLORS[tags.length % OPTION_COLORS.length],
+		const tColorPicker = createColorIconPicker({
+			color: OPTION_COLORS[tags.length % OPTION_COLORS.length],
+			icon: 'ti-tag',
 			colors: OPTION_COLORS,
-			title: 'Tag color'
+			fallbackIcon: 'ti-tag',
+			title: 'Tag color & icon'
 		});
 
 		const tLabel = document.createElement('input');
@@ -744,8 +781,9 @@ export function openManageHabitsModal({
 		const submitTag = () => {
 			const clean = tLabel.value.trim();
 			if (!clean) { tLabel.focus(); return; }
-			const { catalog: next } = addActivityTag(catalog, clean, tColorPicker.getValue());
-			commitCatalog(next);
+			const { catalog: next, tag } = addActivityTag(catalog, clean, tColorPicker.getColor());
+			const nextWithIcon = tag ? updateActivityTag(next, tag.id, { icon: tColorPicker.getIcon() }) : next;
+			commitCatalog(nextWithIcon);
 		};
 		tLabel.addEventListener('keydown', (ev) => {
 			if (ev.key === 'Enter') { ev.preventDefault(); submitTag(); }
@@ -760,16 +798,22 @@ export function openManageHabitsModal({
 		pane.appendChild(tForm);
 
 		const tList = document.createElement('div');
-		tList.className = 'tui-list';
+		tList.className = 'tui-native-list';
 		for (const tag of tags) {
 			const item = document.createElement('div');
-			item.className = 'tui-list-item';
+			item.className = 'tui-native-row';
 
-			const colPicker = createColorPicker({
-				value: tag.color,
+			const colPicker = createColorIconPicker({
+				color: tag.color,
+				icon: tag.icon || 'ti-tag',
 				colors: OPTION_COLORS,
-				title: 'Change tag color',
-				onChange: (nextColor) => commitCatalog(updateActivityTag(catalog, tag.id, { color: nextColor }), false)
+				fallbackIcon: 'ti-tag',
+				title: 'Change tag color & icon',
+				onChange: ({ color: nextColor, icon: nextIcon }) => {
+					tag.color = nextColor;
+					tag.icon = nextIcon;
+					commitCatalog(updateActivityTag(catalog, tag.id, { color: nextColor, icon: nextIcon }), false);
+				}
 			});
 
 			const lblIn = document.createElement('input');
@@ -791,7 +835,7 @@ export function openManageHabitsModal({
 			});
 
 			const acts = document.createElement('div');
-			acts.className = 'tht-list-actions';
+			acts.className = 'tui-native-row-actions';
 			const isArchived = tag.active === false;
 			acts.append(
 				createIconButton({
@@ -856,20 +900,21 @@ export function openManageHabitsModal({
 		pane.appendChild(form);
 
 		const list = document.createElement('div');
-		list.className = 'tui-list';
+		list.className = 'tui-native-list';
 		const groupEls = [];
 		for (let i = 0; i < catalog.groups.length; i++) {
 			const g = catalog.groups[i];
 			const item = document.createElement('div');
-			item.className = 'tui-list-item';
+			item.className = 'tui-native-row';
 
 			const grip = createDragHandle('Drag to reorder group');
 
-			const gIconPicker = createIconPicker({
-				value: g.icon,
-				fallback: 'ti-folder',
+			const gIconPicker = createColorIconPicker({
+				icon: g.icon,
+				showColor: false,
+				fallbackIcon: 'ti-folder',
 				title: 'Change group icon',
-				onChange: (nextIcon) => commitCatalog(updateGroup(catalog, g.id, { icon: nextIcon }), false)
+				onChange: ({ icon: nextIcon }) => commitCatalog(updateGroup(catalog, g.id, { icon: nextIcon }), false)
 			});
 
 			const gName = document.createElement('input');
@@ -891,7 +936,7 @@ export function openManageHabitsModal({
 			});
 
 			const acts = document.createElement('div');
-			acts.className = 'tht-list-actions';
+			acts.className = 'tui-native-row-actions';
 			acts.append(
 				createDeleteButton(
 					`group:${g.id}`,
