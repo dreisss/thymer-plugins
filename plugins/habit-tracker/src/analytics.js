@@ -1,0 +1,343 @@
+/**
+ * Pure date & analytics helpers for Habit Tracker streaks,
+ * Week / Month / Year reports, Monthly Matrix, and Activities breakdown.
+ */
+
+import { hasRecordedValue, getLocalIsoDate } from './schema.js';
+
+/**
+ * Format a Date object as local YYYY-MM-DD.
+ * @param {Date} d
+ * @returns {string}
+ */
+export function toIsoDate(d) {
+	return getLocalIsoDate(d);
+}
+
+/**
+ * Parse a YYYY-MM-DD string into a local Date (noon to avoid DST shifts).
+ * @param {string} iso
+ * @returns {Date}
+ */
+export function fromIsoDate(iso) {
+	const [y, m, d] = String(iso).split('-').map(Number);
+	return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
+}
+
+/**
+ * Shift an ISO date string by `deltaDays`.
+ * @param {string} iso
+ * @param {number} deltaDays
+ * @returns {string}
+ */
+export function addDaysIso(iso, deltaDays) {
+	const d = fromIsoDate(iso);
+	d.setDate(d.getDate() + deltaDays);
+	return toIsoDate(d);
+}
+
+/**
+ * Extract a YYYY-MM-DD string from a Thymer Journal record.
+ * Handles YYYYMMDD guids (Thymer's standard journal guid), YYYY-MM-DD strings,
+ * and human-readable date titles (e.g. "Dec 20, 2026").
+ * @param {any} record
+ * @returns {string|null}
+ */
+export function extractIsoDateFromRecord(record) {
+	if (!record) return null;
+
+	const candidates = [
+		record.guid,
+		typeof record.getName === 'function' ? record.getName() : record.name,
+		record.prop?.('date')?.text?.()
+	];
+
+	for (const raw of candidates) {
+		if (!raw || typeof raw !== 'string') continue;
+		const s = raw.trim();
+		// Standard YYYY-MM-DD
+		const isoMatch = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+		if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+		// Compact YYYYMMDD (Thymer Journal record GUID format)
+		const compactMatch = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+		if (compactMatch) {
+			const y = Number(compactMatch[1]);
+			const m = Number(compactMatch[2]);
+			const d = Number(compactMatch[3]);
+			if (y >= 1970 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+				return `${compactMatch[1]}-${compactMatch[2]}-${compactMatch[3]}`;
+			}
+		}
+	}
+
+	// Fallback: Date.parse on record name (e.g., "December 20, 2026" or "Sun, Dec 20, 2026")
+	const name = typeof record.getName === 'function' ? record.getName() : record.name;
+	if (typeof name === 'string' && name.trim()) {
+		const ts = Date.parse(name.trim());
+		if (Number.isFinite(ts)) {
+			const d = new Date(ts);
+			if (d.getFullYear() >= 1970 && d.getFullYear() <= 2100) {
+				return toIsoDate(d);
+			}
+		}
+	}
+
+	return null;
+}
+
+/**
+ * Build an ordered array of YYYY-MM-DD strings for a given period mode and anchor date.
+ * @param {'week'|'month'|'year'} mode
+ * @param {string} anchorIso
+ * @returns {{dates: string[], label: string, startIso: string, endIso: string}}
+ */
+export function buildPeriodDates(mode, anchorIso) {
+	const anchor = fromIsoDate(anchorIso);
+	const dates = [];
+
+	if (mode === 'week') {
+		// Monday-based week
+		const dow = (anchor.getDay() + 6) % 7;
+		const start = new Date(anchor);
+		start.setDate(anchor.getDate() - dow);
+		for (let i = 0; i < 7; i++) {
+			const cur = new Date(start);
+			cur.setDate(start.getDate() + i);
+			dates.push(toIsoDate(cur));
+		}
+		const end = fromIsoDate(dates[6]);
+		const fmt = (d) => d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+		return {
+			dates,
+			label: `${fmt(start)} – ${fmt(end)}, ${end.getFullYear()}`,
+			startIso: dates[0],
+			endIso: dates[6]
+		};
+	}
+
+	if (mode === 'year') {
+		const year = anchor.getFullYear();
+		const cur = new Date(year, 0, 1, 12, 0, 0);
+		while (cur.getFullYear() === year) {
+			dates.push(toIsoDate(cur));
+			cur.setDate(cur.getDate() + 1);
+		}
+		return {
+			dates,
+			label: String(year),
+			startIso: dates[0],
+			endIso: dates[dates.length - 1]
+		};
+	}
+
+	// Default: month
+	const year = anchor.getFullYear();
+	const month = anchor.getMonth();
+	const cur = new Date(year, month, 1, 12, 0, 0);
+	while (cur.getMonth() === month) {
+		dates.push(toIsoDate(cur));
+		cur.setDate(cur.getDate() + 1);
+	}
+	const label = anchor.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+	return {
+		dates,
+		label,
+		startIso: dates[0],
+		endIso: dates[dates.length - 1]
+	};
+}
+
+/**
+ * Shift an anchor ISO date by -1 or +1 period (`week`, `month`, `year`).
+ * @param {'week'|'month'|'year'} mode
+ * @param {string} anchorIso
+ * @param {-1|1} delta
+ * @returns {string}
+ */
+export function shiftPeriodAnchor(mode, anchorIso, delta) {
+	const d = fromIsoDate(anchorIso);
+	if (mode === 'week') {
+		d.setDate(d.getDate() + delta * 7);
+	} else if (mode === 'year') {
+		d.setFullYear(d.getFullYear() + delta);
+	} else {
+		d.setDate(1);
+		d.setMonth(d.getMonth() + delta);
+	}
+	return toIsoDate(d);
+}
+
+/**
+ * Compute current streak (ending on `todayIso` or yesterday) and all-time best streak.
+ * @param {any} habit
+ * @param {Record<string, {values?: Record<string, any>}>} entriesByDate
+ * @param {string} [todayIso]
+ * @returns {{current: number, best: number}}
+ */
+export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate()) {
+	const doneDates = [];
+	for (const [iso, entry] of Object.entries(entriesByDate || {})) {
+		if (hasRecordedValue(habit, entry?.values?.[habit.id])) {
+			doneDates.push(iso);
+		}
+	}
+	if (doneDates.length === 0) return { current: 0, best: 0 };
+
+	const doneSet = new Set(doneDates);
+
+	// Current streak: start at today if done, else yesterday if done
+	let cursor = doneSet.has(todayIso)
+		? todayIso
+		: doneSet.has(addDaysIso(todayIso, -1))
+			? addDaysIso(todayIso, -1)
+			: null;
+
+	let current = 0;
+	while (cursor && doneSet.has(cursor)) {
+		current++;
+		cursor = addDaysIso(cursor, -1);
+	}
+
+	// Best streak across sorted dates
+	doneDates.sort();
+	let best = 1;
+	let run = 1;
+	for (let i = 1; i < doneDates.length; i++) {
+		if (addDaysIso(doneDates[i - 1], 1) === doneDates[i]) {
+			run++;
+			if (run > best) best = run;
+		} else {
+			run = 1;
+		}
+	}
+
+	return { current, best };
+}
+
+/**
+ * Compute statistics and daily series for a single habit across `dates`.
+ * @param {any} habit
+ * @param {Record<string, {values?: Record<string, any>}>} entriesByDate
+ * @param {string[]} dates
+ * @param {string} [todayIso]
+ */
+export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLocalIsoDate()) {
+	let completedDays = 0;
+	let elapsedDays = 0;
+	let totalValue = 0;
+	let maxValue = 0;
+	let targetHits = 0;
+	const target = typeof habit.target === 'number' && habit.target > 0 ? habit.target : 0;
+
+	const series = dates.map((iso) => {
+		const isFuture = iso > todayIso;
+		if (!isFuture) elapsedDays++;
+		const val = entriesByDate?.[iso]?.values?.[habit.id];
+		const done = hasRecordedValue(habit, val);
+		if (done) completedDays++;
+
+		let numVal = 0;
+		let intensity = 0; // 0..1 for heatmap shading
+		if (habit.type === 'number') {
+			numVal = typeof val === 'number' && Number.isFinite(val) && val > 0 ? val : 0;
+			totalValue += numVal;
+			if (numVal > maxValue) maxValue = numVal;
+			if (target > 0) {
+				if (numVal >= target) targetHits++;
+				intensity = Math.min(1, numVal / target);
+			} else {
+				intensity = numVal > 0 ? 1 : 0;
+			}
+		} else {
+			intensity = done ? 1 : 0;
+		}
+
+		return { iso, isFuture, done, value: val, numVal, intensity };
+	});
+
+	// Normalize intensity for number habits without explicit target
+	if (habit.type === 'number' && !target && maxValue > 0) {
+		for (const pt of series) {
+			pt.intensity = pt.numVal > 0 ? Math.max(0.25, pt.numVal / maxValue) : 0;
+		}
+	}
+
+	const denom = Math.max(1, elapsedDays);
+	const rate = Math.round((completedDays / denom) * 100);
+	const avgValue = completedDays > 0 ? Math.round((totalValue / completedDays) * 10) / 10 : 0;
+	const streaks = computeHabitStreak(habit, entriesByDate, todayIso);
+
+	return {
+		completedDays,
+		elapsedDays,
+		totalDays: dates.length,
+		rate,
+		totalValue,
+		avgValue,
+		maxValue,
+		target,
+		targetHits,
+		currentStreak: streaks.current,
+		bestStreak: streaks.best,
+		series
+	};
+}
+
+/**
+ * Aggregate Activity Tag usage and Daily Memories across `dates`.
+ * @param {any} catalog
+ * @param {Record<string, {activities?: Record<string, string[]>, memory?: string}>} entriesByDate
+ * @param {string[]} dates
+ */
+export function computeActivitiesBreakdown(catalog, entriesByDate, dates) {
+	const tagCounts = new Map();
+	const periodCounts = new Map();
+	const memories = [];
+
+	for (const iso of dates) {
+		const entry = entriesByDate?.[iso];
+		if (!entry) continue;
+
+		if (entry.activities && typeof entry.activities === 'object') {
+			for (const [periodId, tagIds] of Object.entries(entry.activities)) {
+				if (!Array.isArray(tagIds) || tagIds.length === 0) continue;
+				periodCounts.set(periodId, (periodCounts.get(periodId) || 0) + 1);
+				for (const tagId of tagIds) {
+					tagCounts.set(tagId, (tagCounts.get(tagId) || 0) + 1);
+				}
+			}
+		}
+
+		if (typeof entry.memory === 'string' && entry.memory.trim()) {
+			memories.push({ iso, text: entry.memory.trim() });
+		}
+	}
+
+	const tagDefs = catalog?.activities?.tags || [];
+	const tags = [...tagCounts.entries()]
+		.map(([id, count]) => {
+			const def = tagDefs.find((t) => t.id === id);
+			return {
+				id,
+				label: def?.label || id,
+				color: def?.color || 'blue',
+				icon: def?.icon || '',
+				count
+			};
+		})
+		.sort((a, b) => b.count - a.count);
+
+	const periodDefs = catalog?.activities?.periods || [];
+	const periods = periodDefs
+		.filter((p) => p.active || periodCounts.has(p.id))
+		.sort((a, b) => a.order - b.order)
+		.map((p) => ({
+			id: p.id,
+			name: p.name,
+			icon: p.icon,
+			daysLogged: periodCounts.get(p.id) || 0
+		}));
+
+	memories.reverse(); // newest first
+	return { tags, periods, memories };
+}

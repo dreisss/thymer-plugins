@@ -1,10 +1,11 @@
-import { addOptionToHabit, addActivityTag } from './schema.js';
+import { addOptionToHabit, addActivityTag, getLocalIsoDate } from './schema.js';
 import {
 	findJournalCollection,
 	ensureTrackerField,
 	readDayEntry,
 	writeDayEntry,
 	loadCatalog,
+	cacheCatalogLocally,
 	saveCatalog,
 	loadSectionCollapsed,
 	saveSectionCollapsed,
@@ -13,6 +14,10 @@ import {
 	loadCollapsedGroups,
 	saveCollapsedGroups
 } from './storage.js';
+import {
+	extractIsoDateFromRecord,
+	computeHabitStreak
+} from './analytics.js';
 import { buildStyles } from './styles.js';
 import {
 	createTrackerSection,
@@ -23,6 +28,10 @@ import {
 	openManageHabitsModal,
 	closeActiveManageModal
 } from './manage-modal.js';
+import {
+	openReportsModal,
+	closeActiveReportsModal
+} from './reports-modal.js';
 
 export class Plugin extends AppPlugin {
 	onLoad() {
@@ -33,6 +42,9 @@ export class Plugin extends AppPlugin {
 		this._journalCol = null;
 		this._journalGuid = null;
 		this._catalogVersion = 0;
+		this._manageModalOpen = false;
+		this._catalogDirty = false;
+		this._streaksByHabitId = {};
 
 		this._catalog = loadCatalog(this);
 		this._collapsed = loadSectionCollapsed();
@@ -44,7 +56,11 @@ export class Plugin extends AppPlugin {
 		this._registerEvents();
 
 		this._initJournal().then(() => {
-			if (!this._unloaded) this._syncAllPanels(true);
+			if (!this._unloaded) {
+				this._refreshStreaks().then(() => {
+					if (!this._unloaded) this._syncAllPanels(true);
+				});
+			}
 		});
 	}
 
@@ -52,6 +68,7 @@ export class Plugin extends AppPlugin {
 		this._unloaded = true;
 		closeActiveTrackerDropdown();
 		closeActiveManageModal();
+		closeActiveReportsModal();
 
 		for (const id of this._rafIds || []) {
 			if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id);
@@ -98,6 +115,7 @@ export class Plugin extends AppPlugin {
 			this.events.on('panel.navigated', scheduleSync),
 			this.events.on('panel.focused', scheduleSync),
 			this.events.on('reload', () => {
+				if (this._manageModalOpen) return;
 				this._catalog = loadCatalog(this);
 				this._catalogVersion++;
 				scheduleSync();
@@ -127,13 +145,55 @@ export class Plugin extends AppPlugin {
 		this._rafIds.add(id);
 	}
 
-	_isJournalRecord(record, panelEl = null) {
+	_isJournalRecord(record) {
 		if (!record) return false;
 		const col = record.collection;
-		if (col && typeof col.isJournalPlugin === 'function' && col.isJournalPlugin()) return true;
+		if (col && typeof col.isJournalPlugin === 'function') {
+			return Boolean(col.isJournalPlugin());
+		}
 		if (this._journalGuid && col?.getGuid?.() === this._journalGuid) return true;
-		if (panelEl && panelEl.querySelector?.('.upcoming-container')) return true;
 		return false;
+	}
+
+	async _collectJournalHistory() {
+		if (!this._journalCol) {
+			await this._initJournal();
+		}
+		const entriesByDate = {};
+		const recordsByDate = {};
+		if (!this._journalCol || typeof this._journalCol.getAllRecords !== 'function') {
+			return { entriesByDate, recordsByDate };
+		}
+		try {
+			const records = await this._journalCol.getAllRecords();
+			for (const rec of records || []) {
+				const iso = extractIsoDateFromRecord(rec);
+				if (!iso) continue;
+				recordsByDate[iso] = rec;
+				const entry = readDayEntry(rec);
+				if (
+					Object.keys(entry.values || {}).length > 0 ||
+					Object.keys(entry.activities || {}).length > 0 ||
+					(entry.memory && entry.memory.trim())
+				) {
+					entriesByDate[iso] = entry;
+				}
+			}
+		} catch (err) {
+			console.error('[Habit Tracker] Failed to read Journal history:', err);
+		}
+		return { entriesByDate, recordsByDate };
+	}
+
+	async _refreshStreaks() {
+		const { entriesByDate } = await this._collectJournalHistory();
+		const todayIso = getLocalIsoDate();
+		const streaks = {};
+		for (const habit of this._catalog.habits) {
+			if (!habit.active) continue;
+			streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso).current;
+		}
+		this._streaksByHabitId = streaks;
 	}
 
 	_findMountTarget(panelEl) {
@@ -168,7 +228,7 @@ export class Plugin extends AppPlugin {
 			const existingTracker = panelEl.querySelector('.tht-container:not(.tht-activities-container)');
 			const existingActivities = panelEl.querySelector('.tht-activities-container');
 
-			if (!record || !this._isJournalRecord(record, panelEl)) {
+			if (!record || !this._isJournalRecord(record)) {
 				if (existingTracker) existingTracker.remove();
 				if (existingActivities) existingActivities.remove();
 				continue;
@@ -209,6 +269,7 @@ export class Plugin extends AppPlugin {
 				recordGuid: record.guid,
 				catalog: this._catalog,
 				values: dayEntry.values,
+				streaks: this._streaksByHabitId,
 				collapsed: this._collapsed,
 				collapsedGroups: this._collapsedGroups,
 				onToggleSection: () => this._toggleSection(false),
@@ -226,7 +287,8 @@ export class Plugin extends AppPlugin {
 					await saveCatalog(this, this._catalog);
 					return option;
 				},
-				onOpenManage: () => this._openManageModal('active')
+				onOpenManage: () => this._openManageModal('active'),
+				onOpenReports: () => this._openReportsModal('overview')
 			});
 			trackerEl.dataset.catalogVersion = verStr;
 
@@ -255,7 +317,8 @@ export class Plugin extends AppPlugin {
 					await saveCatalog(this, this._catalog);
 					return tag;
 				},
-				onOpenManage: () => this._openManageModal('activities')
+				onOpenManage: () => this._openManageModal('activities'),
+				onOpenReports: () => this._openReportsModal('activities')
 			});
 			activitiesEl.dataset.catalogVersion = verStr;
 
@@ -297,16 +360,51 @@ export class Plugin extends AppPlugin {
 
 	_openManageModal(initialTab = 'active') {
 		closeActiveTrackerDropdown();
+		closeActiveReportsModal();
+		this._manageModalOpen = true;
+		this._catalogDirty = false;
 		openManageHabitsModal({
 			catalog: this._catalog,
 			initialTab,
 			ui: this.ui,
-			onSaveCatalog: async (nextCatalog) => {
-				this._catalog = nextCatalog;
+			onChangeCatalog: (nextCatalog) => {
+				this._catalog = cacheCatalogLocally(nextCatalog);
 				this._catalogVersion++;
-				await saveCatalog(this, this._catalog);
+				this._catalogDirty = true;
 				this._syncAllPanels(true);
+			},
+			onOpenReports: () => this._openReportsModal('overview'),
+			onClose: () => {
+				this._manageModalOpen = false;
+				if (this._catalogDirty && !this._unloaded) {
+					this._catalogDirty = false;
+					saveCatalog(this, this._catalog);
+				}
 			}
+		});
+	}
+
+	async _openReportsModal(initialTab = 'overview') {
+		closeActiveTrackerDropdown();
+		const { entriesByDate, recordsByDate } = await this._collectJournalHistory();
+		if (this._unloaded) return;
+		openReportsModal({
+			catalog: this._catalog,
+			entriesByDate,
+			recordsByDate,
+			initialTab,
+			ui: this.ui,
+			onOpenRecord: (rec) => {
+				const panel = this.ui.getActivePanel?.();
+				if (panel && typeof panel.navigateTo === 'function' && rec?.guid) {
+					panel.navigateTo({
+						type: 'edit_panel',
+						rootId: rec.guid,
+						workspaceGuid: this.getWorkspaceGuid?.()
+					});
+				}
+			},
+			onOpenSettings: () => this._openManageModal('active')
 		});
 	}
 }

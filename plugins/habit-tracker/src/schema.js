@@ -10,19 +10,47 @@ export const OPTION_COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'cyan
 export const TRACKER_FIELD_ID = 'tracker_data';
 export const TRACKER_FIELD_LABEL = 'Tracker Data';
 
+export const LEGACY_DEFAULT_ICONS = {
+	'🎯': 'ti-target',
+	'📝': 'ti-list-check',
+	'ti-checklist': 'ti-list-check',
+	'📄': 'ti-book',
+	'📖': 'ti-books',
+	'🤸': 'ti-activity',
+	'🚴': 'ti-bike',
+	'⏰': 'ti-alarm',
+	'🛏️': 'ti-bed',
+	'🍳': 'ti-coffee',
+	'🍗': 'ti-tools-kitchen-2',
+	'🌅': 'ti-sunrise',
+	'🏙️': 'ti-sun',
+	'🌆': 'ti-sunset',
+	'🌃': 'ti-moon',
+	'🕒': 'ti-clock',
+	'📌': 'ti-folder',
+	'•': 'ti-circle',
+	'ti-point': 'ti-circle'
+};
+
+function normalizeIcon(icon, fallback) {
+	const raw = typeof icon === 'string' ? icon.trim() : '';
+	if (!raw) return fallback;
+	return LEGACY_DEFAULT_ICONS[raw] || raw;
+}
+
 export const DEFAULT_ACTIVITIES_CONFIG = {
 	periods: [
-		{ id: 'morning', name: 'Morning free time', icon: '🌅', active: true, order: 0 },
-		{ id: 'after_lunch', name: 'After lunch free time', icon: '🏙️', active: true, order: 1 },
-		{ id: 'before_night', name: 'Before night free time', icon: '🌆', active: true, order: 2 },
-		{ id: 'night', name: 'Night free time', icon: '🌃', active: true, order: 3 }
+		{ id: 'morning', name: 'Morning free time', icon: 'ti-sunrise', active: true, order: 0 },
+		{ id: 'after_lunch', name: 'After lunch free time', icon: 'ti-sun', active: true, order: 1 },
+		{ id: 'before_night', name: 'Before night free time', icon: 'ti-sunset', active: true, order: 2 },
+		{ id: 'night', name: 'Night free time', icon: 'ti-moon', active: true, order: 3 }
 	],
 	tags: [
-		{ id: 'reading', label: 'Reading', color: 'blue', active: true },
-		{ id: 'study', label: 'Study', color: 'purple', active: true },
-		{ id: 'coding', label: 'Coding', color: 'cyan', active: true },
-		{ id: 'exercise', label: 'Exercise', color: 'green', active: true },
-		{ id: 'rest', label: 'Rest', color: 'orange', active: true }
+		{ id: 'reading', label: 'Reading', color: 'blue', icon: 'ti-book', active: true },
+		{ id: 'study', label: 'Study', color: 'purple', icon: 'ti-school', active: true },
+		{ id: 'coding', label: 'Coding', color: 'cyan', icon: 'ti-code', active: true },
+		{ id: 'exercise', label: 'Exercise', color: 'green', icon: 'ti-activity', active: true },
+		{ id: 'rest', label: 'Rest', color: 'orange', icon: 'ti-coffee', active: true }
 	],
 	showMemory: true
 };
@@ -30,31 +58,32 @@ export const DEFAULT_ACTIVITIES_CONFIG = {
 export const DEFAULT_CATALOG = {
 	version: 1,
 	groups: [
-		{ id: 'goals', name: 'goals', icon: '🎯', order: 0 },
-		{ id: 'tasks', name: 'tasks', icon: '📝', order: 1 }
+		{ id: 'goals', name: 'goals', icon: 'ti-target', order: 0 },
+		{ id: 'tasks', name: 'tasks', icon: 'ti-list-check', order: 1 }
 	],
 	habits: [
-		{ id: 'read', groupId: 'goals', name: 'Read', icon: '📄', type: 'checkbox', active: true, order: 0 },
-		{ id: 'pages_read', groupId: 'goals', name: 'Pages Read', icon: '📖', type: 'number', active: true, order: 1 },
-		{ id: 'stretching', groupId: 'goals', name: 'Stretching', icon: '🤸', type: 'checkbox', active: true, order: 2 },
+		{ id: 'read', groupId: 'goals', name: 'Read', icon: 'ti-book', color: 'blue', type: 'checkbox', active: true, order: 0 },
+		{ id: 'pages_read', groupId: 'goals', name: 'Pages Read', icon: 'ti-books', color: 'green', type: 'number', target: 20, unit: 'pages', active: true, order: 1 },
+		{ id: 'stretching', groupId: 'goals', name: 'Stretching', icon: 'ti-activity', color: 'purple', type: 'checkbox', active: true, order: 2 },
 		{
 			id: 'exercise',
 			groupId: 'goals',
 			name: 'Exercise',
-			icon: '🚴',
+			icon: 'ti-bike',
+			color: 'orange',
 			type: 'multiselect',
 			options: [
-				{ id: 'gym', label: 'Gym', color: 'blue' },
-				{ id: 'run', label: 'Run', color: 'green' },
-				{ id: 'walk', label: 'Walk', color: 'orange' }
+				{ id: 'gym', label: 'Gym', color: 'blue', icon: 'ti-barbell' },
+				{ id: 'run', label: 'Run', color: 'green', icon: 'ti-run' },
+				{ id: 'walk', label: 'Walk', color: 'orange', icon: 'ti-walk' }
 			],
 			active: true,
 			order: 3
 		},
-		{ id: 'wake_up', groupId: 'tasks', name: 'Wake up in time', icon: '⏰', type: 'checkbox', active: true, order: 0 },
-		{ id: 'make_bed', groupId: 'tasks', name: 'Make the bed', icon: '🛏️', type: 'checkbox', active: true, order: 1 },
-		{ id: 'breakfast', groupId: 'tasks', name: 'Breakfast', icon: '🍳', type: 'checkbox', active: true, order: 2 },
-		{ id: 'lunch', groupId: 'tasks', name: 'Lunch', icon: '🍗', type: 'checkbox', active: true, order: 3 }
+		{ id: 'wake_up', groupId: 'tasks', name: 'Wake up in time', icon: 'ti-alarm', color: 'yellow', type: 'checkbox', active: true, order: 0 },
+		{ id: 'make_bed', groupId: 'tasks', name: 'Make the bed', icon: 'ti-bed', color: 'cyan', type: 'checkbox', active: true, order: 1 },
+		{ id: 'breakfast', groupId: 'tasks', name: 'Breakfast', icon: 'ti-coffee', color: 'orange', type: 'checkbox', active: true, order: 2 },
+		{ id: 'lunch', groupId: 'tasks', name: 'Lunch', icon: 'ti-tools-kitchen-2', color: 'pink', type: 'checkbox', active: true, order: 3 }
 	],
 	activities: DEFAULT_ACTIVITIES_CONFIG
 };
@@ -113,7 +142,12 @@ export function normalizeOptions(rawOptions) {
 		const color = (typeof item === 'object' && OPTION_COLORS.includes(item.color))
 			? item.color
 			: OPTION_COLORS[out.length % OPTION_COLORS.length];
-		out.push({ id, label, color });
+		const icon = (typeof item === 'object' && typeof item.icon === 'string' && item.icon.trim())
+			? normalizeIcon(item.icon, '')
+			: '';
+		const opt = { id, label, color };
+		if (icon) opt.icon = icon;
+		out.push(opt);
 	}
 	return out;
 }
@@ -142,7 +176,7 @@ export function normalizeActivitiesConfig(raw) {
 		periods.push({
 			id,
 			name,
-			icon: typeof p.icon === 'string' && p.icon.trim() ? p.icon.trim() : '🕒',
+			icon: normalizeIcon(p.icon, 'ti-clock'),
 			active: p.active !== false,
 			order: typeof p.order === 'number' && Number.isFinite(p.order) ? p.order : i,
 			archivedAt: typeof p.archivedAt === 'string' ? p.archivedAt : null
@@ -165,12 +199,17 @@ export function normalizeActivitiesConfig(raw) {
 		const color = (typeof t === 'object' && OPTION_COLORS.includes(t.color))
 			? t.color
 			: OPTION_COLORS[tags.length % OPTION_COLORS.length];
-		tags.push({
+		const icon = (typeof t === 'object' && typeof t.icon === 'string' && t.icon.trim())
+			? normalizeIcon(t.icon, '')
+			: '';
+		const tagObj = {
 			id,
 			label,
 			color,
 			active: typeof t === 'object' ? t.active !== false : true
-		});
+		};
+		if (icon) tagObj.icon = icon;
+		tags.push(tagObj);
 	}
 
 	return {
@@ -203,13 +242,13 @@ export function normalizeCatalog(raw) {
 		groups.push({
 			id,
 			name,
-			icon: typeof g.icon === 'string' && g.icon.trim() ? g.icon.trim() : '📌',
+			icon: normalizeIcon(g.icon, 'ti-folder'),
 			order: typeof g.order === 'number' && Number.isFinite(g.order) ? g.order : i
 		});
 	}
 
 	if (groups.length === 0) {
-		groups.push({ id: 'general', name: 'general', icon: '📌', order: 0 });
+		groups.push({ id: 'general', name: 'general', icon: 'ti-folder', order: 0 });
 		groupIds.add('general');
 	}
 	groups.sort((a, b) => a.order - b.order);
@@ -230,17 +269,26 @@ export function normalizeCatalog(raw) {
 		habitIds.add(id);
 		const type = HABIT_TYPES.includes(h.type) ? h.type : 'checkbox';
 		const groupId = groupIds.has(h.groupId) ? h.groupId : fallbackGroupId;
+		const color = OPTION_COLORS.includes(h.color)
+			? h.color
+			: OPTION_COLORS[habits.length % OPTION_COLORS.length];
 		const normalized = {
 			id,
 			groupId,
 			name,
-			icon: typeof h.icon === 'string' && h.icon.trim() ? h.icon.trim() : '•',
+			icon: normalizeIcon(h.icon, 'ti-circle'),
+			color,
 			type,
 			active: h.active !== false,
 			order: typeof h.order === 'number' && Number.isFinite(h.order) ? h.order : i,
 			createdAt: typeof h.createdAt === 'string' ? h.createdAt : null,
 			archivedAt: typeof h.archivedAt === 'string' ? h.archivedAt : null
 		};
+		if (type === 'number') {
+			const targetNum = Number(h.target);
+			if (Number.isFinite(targetNum) && targetNum > 0) normalized.target = targetNum;
+			if (typeof h.unit === 'string' && h.unit.trim()) normalized.unit = h.unit.trim();
+		}
 		if (type === 'select' || type === 'multiselect') {
 			normalized.options = normalizeOptions(h.options);
 		}
@@ -417,13 +465,21 @@ export function addHabit(catalog, input) {
 		id,
 		groupId,
 		name,
-		icon: String(input.icon || '').trim() || '•',
+		icon: normalizeIcon(input.icon, 'ti-circle'),
+		color: OPTION_COLORS.includes(input.color)
+			? input.color
+			: OPTION_COLORS[next.habits.length % OPTION_COLORS.length],
 		type,
 		active: true,
 		order,
 		createdAt: getLocalIsoDate(),
 		archivedAt: null
 	};
+	if (type === 'number') {
+		const targetNum = Number(input.target);
+		if (Number.isFinite(targetNum) && targetNum > 0) habit.target = targetNum;
+		if (typeof input.unit === 'string' && input.unit.trim()) habit.unit = input.unit.trim();
+	}
 	if (type === 'select' || type === 'multiselect') {
 		habit.options = normalizeOptions(input.options);
 	}
@@ -444,8 +500,21 @@ export function updateHabit(catalog, habitId, patch) {
 
 	if (typeof patch.name === 'string' && patch.name.trim()) habit.name = patch.name.trim();
 	if (typeof patch.icon === 'string' && patch.icon.trim()) habit.icon = patch.icon.trim();
+	if (typeof patch.color === 'string' && OPTION_COLORS.includes(patch.color)) habit.color = patch.color;
 	if (typeof patch.groupId === 'string' && next.groups.some((g) => g.id === patch.groupId)) {
 		habit.groupId = patch.groupId;
+	}
+	if (habit.type === 'number' || patch.type === 'number') {
+		if (patch.target !== undefined) {
+			const tNum = Number(patch.target);
+			if (Number.isFinite(tNum) && tNum > 0) habit.target = tNum;
+			else delete habit.target;
+		}
+		if (patch.unit !== undefined) {
+			const cleanUnit = String(patch.unit || '').trim();
+			if (cleanUnit) habit.unit = cleanUnit;
+			else delete habit.unit;
+		}
 	}
 	if (typeof patch.type === 'string' && HABIT_TYPES.includes(patch.type)) {
 		habit.type = patch.type;
@@ -472,6 +541,17 @@ export function setHabitActive(catalog, habitId, active) {
 	if (!habit) return next;
 	habit.active = Boolean(active);
 	habit.archivedAt = habit.active ? null : getLocalIsoDate();
+	return next;
+}
+
+/**
+ * Permanently remove a habit from the catalog.
+ * @param {any} catalog
+ * @param {string} habitId
+ */
+export function deleteHabit(catalog, habitId) {
+	const next = normalizeCatalog(catalog);
+	next.habits = next.habits.filter((h) => h.id !== habitId);
 	return next;
 }
 
@@ -513,7 +593,7 @@ export function addGroup(catalog, input) {
 	next.groups.push({
 		id,
 		name,
-		icon: String(input.icon || '').trim() || '📌',
+		icon: normalizeIcon(input.icon, 'ti-folder'),
 		order: next.groups.length
 	});
 	return next;
@@ -543,6 +623,35 @@ export function reorderGroup(catalog, groupId, delta) {
 	next.groups[idx] = next.groups[swapIdx];
 	next.groups[swapIdx] = tmp;
 	next.groups.forEach((g, i) => { g.order = i; });
+	return next;
+}
+
+/**
+ * Delete a group (when at least one other group remains), moving its habits
+ * to the first remaining group so no habits or history are lost.
+ * @param {any} catalog
+ * @param {string} groupId
+ */
+export function deleteGroup(catalog, groupId) {
+	const next = normalizeCatalog(catalog);
+	if (next.groups.length <= 1) return next;
+	const remaining = next.groups.filter((g) => g.id !== groupId);
+	if (remaining.length === next.groups.length) return next;
+
+	remaining.forEach((g, i) => { g.order = i; });
+	const fallbackGroupId = remaining[0].id;
+	let nextOrder = next.habits
+		.filter((h) => h.groupId === fallbackGroupId)
+		.reduce((max, h) => Math.max(max, h.order), -1) + 1;
+
+	for (const h of next.habits) {
+		if (h.groupId === groupId) {
+			h.groupId = fallbackGroupId;
+			h.order = nextOrder++;
+		}
+	}
+
+	next.groups = remaining;
 	return next;
 }
 
@@ -616,7 +725,7 @@ export function addActivityPeriod(catalog, input) {
 	next.activities.periods.push({
 		id,
 		name,
-		icon: String(input.icon || '').trim() || '🕒',
+		icon: normalizeIcon(input.icon, 'ti-clock'),
 		active: true,
 		order: next.activities.periods.length,
 		archivedAt: null
@@ -639,6 +748,13 @@ export function setActivityPeriodActive(catalog, periodId, active) {
 	if (!period) return next;
 	period.active = Boolean(active);
 	period.archivedAt = period.active ? null : getLocalIsoDate();
+	return next;
+}
+
+export function deleteActivityPeriod(catalog, periodId) {
+	const next = normalizeCatalog(catalog);
+	next.activities.periods = next.activities.periods.filter((p) => p.id !== periodId);
+	next.activities.periods.forEach((p, idx) => { p.order = idx; });
 	return next;
 }
 
@@ -683,6 +799,17 @@ export function updateActivityTag(catalog, tagId, patch) {
 	if (!tag || !patch) return next;
 	if (typeof patch.label === 'string' && patch.label.trim()) tag.label = patch.label.trim();
 	if (typeof patch.color === 'string' && OPTION_COLORS.includes(patch.color)) tag.color = patch.color;
+	if (typeof patch.icon === 'string') {
+		const clean = patch.icon.trim();
+		if (clean) tag.icon = normalizeIcon(clean, '');
+		else delete tag.icon;
+	}
 	if (typeof patch.active === 'boolean') tag.active = patch.active;
+	return next;
+}
+
+export function deleteActivityTag(catalog, tagId) {
+	const next = normalizeCatalog(catalog);
+	next.activities.tags = next.activities.tags.filter((t) => t.id !== tagId);
 	return next;
 }

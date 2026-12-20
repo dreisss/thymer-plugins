@@ -12,6 +12,7 @@ import {
 	renderSelectTriggerContent,
 	openSelectDropdown
 } from './tracker-section.js';
+import { setIconContent } from '../../../shared/thymer-ui/index.js';
 
 /**
  * Create the collapsible Activities DOM section for a Journal day record.
@@ -39,7 +40,8 @@ export function createActivitiesSection(opts) {
 		onPeriodChange,
 		onMemoryChange,
 		onAddActivityTag,
-		onOpenManage
+		onOpenManage,
+		onOpenReports
 	} = opts;
 
 	const activitiesMap = {};
@@ -93,6 +95,21 @@ export function createActivitiesSection(opts) {
 	const actions = document.createElement('div');
 	actions.className = 'tht-header-actions';
 
+	if (typeof onOpenReports === 'function') {
+		const reportsBtn = document.createElement('button');
+		reportsBtn.type = 'button';
+		reportsBtn.className = 'tht-icon-btn';
+		reportsBtn.title = 'Activities & memories report';
+		reportsBtn.setAttribute('aria-label', 'Activities & memories report');
+		reportsBtn.innerHTML = '<i class="ti ti-chart-bar" aria-hidden="true"></i>';
+		reportsBtn.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			ev.stopPropagation();
+			onOpenReports();
+		});
+		actions.appendChild(reportsBtn);
+	}
+
 	const manageBtn = document.createElement('button');
 	manageBtn.type = 'button';
 	manageBtn.className = 'tht-icon-btn';
@@ -136,7 +153,7 @@ export function createActivitiesSection(opts) {
 
 			const icon = document.createElement('span');
 			icon.className = 'tht-habit-icon';
-			icon.textContent = period.icon;
+			setIconContent(icon, period.icon);
 
 			const name = document.createElement('span');
 			name.className = 'tht-habit-name';
@@ -210,7 +227,7 @@ export function createActivitiesSection(opts) {
 
 			const label = document.createElement('div');
 			label.className = 'tht-label';
-			label.innerHTML = '<span class="tht-habit-icon">🎞️</span><span class="tht-habit-name">Memory</span>';
+			label.innerHTML = '<span class="tht-habit-icon"><i class="ti ti-sparkles" aria-hidden="true"></i></span><span class="tht-habit-name">Memory</span>';
 
 			const control = document.createElement('div');
 			control.className = 'tht-control';

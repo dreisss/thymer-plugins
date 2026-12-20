@@ -29,50 +29,78 @@ var plugins = (() => {
   var OPTION_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
   var TRACKER_FIELD_ID = "tracker_data";
   var TRACKER_FIELD_LABEL = "Tracker Data";
+  var LEGACY_DEFAULT_ICONS = {
+    "\u{1F3AF}": "ti-target",
+    "\u{1F4DD}": "ti-list-check",
+    "ti-checklist": "ti-list-check",
+    "\u{1F4C4}": "ti-book",
+    "\u{1F4D6}": "ti-books",
+    "\u{1F938}": "ti-activity",
+    "\u{1F6B4}": "ti-bike",
+    "\u23F0": "ti-alarm",
+    "\u{1F6CF}\uFE0F": "ti-bed",
+    "\u{1F373}": "ti-coffee",
+    "\u{1F357}": "ti-tools-kitchen-2",
+    "\u{1F305}": "ti-sunrise",
+    "\u{1F3D9}\uFE0F": "ti-sun",
+    "\u{1F306}": "ti-sunset",
+    "\u{1F303}": "ti-moon",
+    "\u{1F552}": "ti-clock",
+    "\u{1F4CC}": "ti-folder",
+    "\u2022": "ti-circle",
+    "ti-point": "ti-circle"
+  };
+  function normalizeIcon(icon, fallback) {
+    const raw = typeof icon === "string" ? icon.trim() : "";
+    if (!raw) return fallback;
+    return LEGACY_DEFAULT_ICONS[raw] || raw;
+  }
+  __name(normalizeIcon, "normalizeIcon");
   var DEFAULT_ACTIVITIES_CONFIG = {
     periods: [
-      { id: "morning", name: "Morning free time", icon: "\u{1F305}", active: true, order: 0 },
-      { id: "after_lunch", name: "After lunch free time", icon: "\u{1F3D9}\uFE0F", active: true, order: 1 },
-      { id: "before_night", name: "Before night free time", icon: "\u{1F306}", active: true, order: 2 },
-      { id: "night", name: "Night free time", icon: "\u{1F303}", active: true, order: 3 }
+      { id: "morning", name: "Morning free time", icon: "ti-sunrise", active: true, order: 0 },
+      { id: "after_lunch", name: "After lunch free time", icon: "ti-sun", active: true, order: 1 },
+      { id: "before_night", name: "Before night free time", icon: "ti-sunset", active: true, order: 2 },
+      { id: "night", name: "Night free time", icon: "ti-moon", active: true, order: 3 }
     ],
     tags: [
-      { id: "reading", label: "Reading", color: "blue", active: true },
-      { id: "study", label: "Study", color: "purple", active: true },
-      { id: "coding", label: "Coding", color: "cyan", active: true },
-      { id: "exercise", label: "Exercise", color: "green", active: true },
-      { id: "rest", label: "Rest", color: "orange", active: true }
+      { id: "reading", label: "Reading", color: "blue", icon: "ti-book", active: true },
+      { id: "study", label: "Study", color: "purple", icon: "ti-school", active: true },
+      { id: "coding", label: "Coding", color: "cyan", icon: "ti-code", active: true },
+      { id: "exercise", label: "Exercise", color: "green", icon: "ti-activity", active: true },
+      { id: "rest", label: "Rest", color: "orange", icon: "ti-coffee", active: true }
     ],
     showMemory: true
   };
   var DEFAULT_CATALOG = {
     version: 1,
     groups: [
-      { id: "goals", name: "goals", icon: "\u{1F3AF}", order: 0 },
-      { id: "tasks", name: "tasks", icon: "\u{1F4DD}", order: 1 }
+      { id: "goals", name: "goals", icon: "ti-target", order: 0 },
+      { id: "tasks", name: "tasks", icon: "ti-list-check", order: 1 }
     ],
     habits: [
-      { id: "read", groupId: "goals", name: "Read", icon: "\u{1F4C4}", type: "checkbox", active: true, order: 0 },
-      { id: "pages_read", groupId: "goals", name: "Pages Read", icon: "\u{1F4D6}", type: "number", active: true, order: 1 },
-      { id: "stretching", groupId: "goals", name: "Stretching", icon: "\u{1F938}", type: "checkbox", active: true, order: 2 },
+      { id: "read", groupId: "goals", name: "Read", icon: "ti-book", color: "blue", type: "checkbox", active: true, order: 0 },
+      { id: "pages_read", groupId: "goals", name: "Pages Read", icon: "ti-books", color: "green", type: "number", target: 20, unit: "pages", active: true, order: 1 },
+      { id: "stretching", groupId: "goals", name: "Stretching", icon: "ti-activity", color: "purple", type: "checkbox", active: true, order: 2 },
       {
         id: "exercise",
         groupId: "goals",
         name: "Exercise",
-        icon: "\u{1F6B4}",
+        icon: "ti-bike",
+        color: "orange",
         type: "multiselect",
         options: [
-          { id: "gym", label: "Gym", color: "blue" },
-          { id: "run", label: "Run", color: "green" },
-          { id: "walk", label: "Walk", color: "orange" }
+          { id: "gym", label: "Gym", color: "blue", icon: "ti-barbell" },
+          { id: "run", label: "Run", color: "green", icon: "ti-run" },
+          { id: "walk", label: "Walk", color: "orange", icon: "ti-walk" }
         ],
         active: true,
         order: 3
       },
-      { id: "wake_up", groupId: "tasks", name: "Wake up in time", icon: "\u23F0", type: "checkbox", active: true, order: 0 },
-      { id: "make_bed", groupId: "tasks", name: "Make the bed", icon: "\u{1F6CF}\uFE0F", type: "checkbox", active: true, order: 1 },
-      { id: "breakfast", groupId: "tasks", name: "Breakfast", icon: "\u{1F373}", type: "checkbox", active: true, order: 2 },
-      { id: "lunch", groupId: "tasks", name: "Lunch", icon: "\u{1F357}", type: "checkbox", active: true, order: 3 }
+      { id: "wake_up", groupId: "tasks", name: "Wake up in time", icon: "ti-alarm", color: "yellow", type: "checkbox", active: true, order: 0 },
+      { id: "make_bed", groupId: "tasks", name: "Make the bed", icon: "ti-bed", color: "cyan", type: "checkbox", active: true, order: 1 },
+      { id: "breakfast", groupId: "tasks", name: "Breakfast", icon: "ti-coffee", color: "orange", type: "checkbox", active: true, order: 2 },
+      { id: "lunch", groupId: "tasks", name: "Lunch", icon: "ti-tools-kitchen-2", color: "pink", type: "checkbox", active: true, order: 3 }
     ],
     activities: DEFAULT_ACTIVITIES_CONFIG
   };
@@ -103,7 +131,10 @@ var plugins = (() => {
       const id = typeof item === "object" && item?.id && !seen.has(item.id) ? String(item.id) : generateUniqueId(label, seen, "opt");
       seen.add(id);
       const color = typeof item === "object" && OPTION_COLORS.includes(item.color) ? item.color : OPTION_COLORS[out.length % OPTION_COLORS.length];
-      out.push({ id, label, color });
+      const icon = typeof item === "object" && typeof item.icon === "string" && item.icon.trim() ? normalizeIcon(item.icon, "") : "";
+      const opt = { id, label, color };
+      if (icon) opt.icon = icon;
+      out.push(opt);
     }
     return out;
   }
@@ -122,7 +153,7 @@ var plugins = (() => {
       periods.push({
         id,
         name,
-        icon: typeof p.icon === "string" && p.icon.trim() ? p.icon.trim() : "\u{1F552}",
+        icon: normalizeIcon(p.icon, "ti-clock"),
         active: p.active !== false,
         order: typeof p.order === "number" && Number.isFinite(p.order) ? p.order : i,
         archivedAt: typeof p.archivedAt === "string" ? p.archivedAt : null
@@ -142,12 +173,15 @@ var plugins = (() => {
       const id = typeof t === "object" && t?.id && !tagIds.has(String(t.id)) ? String(t.id) : generateUniqueId(label, tagIds, "act");
       tagIds.add(id);
       const color = typeof t === "object" && OPTION_COLORS.includes(t.color) ? t.color : OPTION_COLORS[tags.length % OPTION_COLORS.length];
-      tags.push({
+      const icon = typeof t === "object" && typeof t.icon === "string" && t.icon.trim() ? normalizeIcon(t.icon, "") : "";
+      const tagObj = {
         id,
         label,
         color,
         active: typeof t === "object" ? t.active !== false : true
-      });
+      };
+      if (icon) tagObj.icon = icon;
+      tags.push(tagObj);
     }
     return {
       periods,
@@ -169,12 +203,12 @@ var plugins = (() => {
       groups.push({
         id,
         name,
-        icon: typeof g.icon === "string" && g.icon.trim() ? g.icon.trim() : "\u{1F4CC}",
+        icon: normalizeIcon(g.icon, "ti-folder"),
         order: typeof g.order === "number" && Number.isFinite(g.order) ? g.order : i
       });
     }
     if (groups.length === 0) {
-      groups.push({ id: "general", name: "general", icon: "\u{1F4CC}", order: 0 });
+      groups.push({ id: "general", name: "general", icon: "ti-folder", order: 0 });
       groupIds.add("general");
     }
     groups.sort((a, b) => a.order - b.order);
@@ -193,17 +227,24 @@ var plugins = (() => {
       habitIds.add(id);
       const type = HABIT_TYPES.includes(h.type) ? h.type : "checkbox";
       const groupId = groupIds.has(h.groupId) ? h.groupId : fallbackGroupId;
+      const color = OPTION_COLORS.includes(h.color) ? h.color : OPTION_COLORS[habits.length % OPTION_COLORS.length];
       const normalized = {
         id,
         groupId,
         name,
-        icon: typeof h.icon === "string" && h.icon.trim() ? h.icon.trim() : "\u2022",
+        icon: normalizeIcon(h.icon, "ti-circle"),
+        color,
         type,
         active: h.active !== false,
         order: typeof h.order === "number" && Number.isFinite(h.order) ? h.order : i,
         createdAt: typeof h.createdAt === "string" ? h.createdAt : null,
         archivedAt: typeof h.archivedAt === "string" ? h.archivedAt : null
       };
+      if (type === "number") {
+        const targetNum = Number(h.target);
+        if (Number.isFinite(targetNum) && targetNum > 0) normalized.target = targetNum;
+        if (typeof h.unit === "string" && h.unit.trim()) normalized.unit = h.unit.trim();
+      }
       if (type === "select" || type === "multiselect") {
         normalized.options = normalizeOptions(h.options);
       }
@@ -332,13 +373,19 @@ var plugins = (() => {
       id,
       groupId,
       name,
-      icon: String(input.icon || "").trim() || "\u2022",
+      icon: normalizeIcon(input.icon, "ti-circle"),
+      color: OPTION_COLORS.includes(input.color) ? input.color : OPTION_COLORS[next.habits.length % OPTION_COLORS.length],
       type,
       active: true,
       order,
       createdAt: getLocalIsoDate(),
       archivedAt: null
     };
+    if (type === "number") {
+      const targetNum = Number(input.target);
+      if (Number.isFinite(targetNum) && targetNum > 0) habit.target = targetNum;
+      if (typeof input.unit === "string" && input.unit.trim()) habit.unit = input.unit.trim();
+    }
     if (type === "select" || type === "multiselect") {
       habit.options = normalizeOptions(input.options);
     }
@@ -352,8 +399,21 @@ var plugins = (() => {
     if (!habit || !patch) return next;
     if (typeof patch.name === "string" && patch.name.trim()) habit.name = patch.name.trim();
     if (typeof patch.icon === "string" && patch.icon.trim()) habit.icon = patch.icon.trim();
+    if (typeof patch.color === "string" && OPTION_COLORS.includes(patch.color)) habit.color = patch.color;
     if (typeof patch.groupId === "string" && next.groups.some((g) => g.id === patch.groupId)) {
       habit.groupId = patch.groupId;
+    }
+    if (habit.type === "number" || patch.type === "number") {
+      if (patch.target !== void 0) {
+        const tNum = Number(patch.target);
+        if (Number.isFinite(tNum) && tNum > 0) habit.target = tNum;
+        else delete habit.target;
+      }
+      if (patch.unit !== void 0) {
+        const cleanUnit = String(patch.unit || "").trim();
+        if (cleanUnit) habit.unit = cleanUnit;
+        else delete habit.unit;
+      }
     }
     if (typeof patch.type === "string" && HABIT_TYPES.includes(patch.type)) {
       habit.type = patch.type;
@@ -377,6 +437,12 @@ var plugins = (() => {
     return next;
   }
   __name(setHabitActive, "setHabitActive");
+  function deleteHabit(catalog, habitId) {
+    const next = normalizeCatalog(catalog);
+    next.habits = next.habits.filter((h) => h.id !== habitId);
+    return next;
+  }
+  __name(deleteHabit, "deleteHabit");
   function reorderHabitInGroup(catalog, habitId, delta) {
     const next = normalizeCatalog(catalog);
     const target = next.habits.find((h) => h.id === habitId);
@@ -402,7 +468,7 @@ var plugins = (() => {
     next.groups.push({
       id,
       name,
-      icon: String(input.icon || "").trim() || "\u{1F4CC}",
+      icon: normalizeIcon(input.icon, "ti-folder"),
       order: next.groups.length
     });
     return next;
@@ -431,6 +497,26 @@ var plugins = (() => {
     return next;
   }
   __name(reorderGroup, "reorderGroup");
+  function deleteGroup(catalog, groupId) {
+    const next = normalizeCatalog(catalog);
+    if (next.groups.length <= 1) return next;
+    const remaining = next.groups.filter((g) => g.id !== groupId);
+    if (remaining.length === next.groups.length) return next;
+    remaining.forEach((g, i) => {
+      g.order = i;
+    });
+    const fallbackGroupId = remaining[0].id;
+    let nextOrder = next.habits.filter((h) => h.groupId === fallbackGroupId).reduce((max, h) => Math.max(max, h.order), -1) + 1;
+    for (const h of next.habits) {
+      if (h.groupId === groupId) {
+        h.groupId = fallbackGroupId;
+        h.order = nextOrder++;
+      }
+    }
+    next.groups = remaining;
+    return next;
+  }
+  __name(deleteGroup, "deleteGroup");
   function setActivitiesShowMemory(catalog, showMemory) {
     const next = normalizeCatalog(catalog);
     next.activities.showMemory = Boolean(showMemory);
@@ -479,7 +565,7 @@ var plugins = (() => {
     next.activities.periods.push({
       id,
       name,
-      icon: String(input.icon || "").trim() || "\u{1F552}",
+      icon: normalizeIcon(input.icon, "ti-clock"),
       active: true,
       order: next.activities.periods.length,
       archivedAt: null
@@ -505,6 +591,15 @@ var plugins = (() => {
     return next;
   }
   __name(setActivityPeriodActive, "setActivityPeriodActive");
+  function deleteActivityPeriod(catalog, periodId) {
+    const next = normalizeCatalog(catalog);
+    next.activities.periods = next.activities.periods.filter((p) => p.id !== periodId);
+    next.activities.periods.forEach((p, idx) => {
+      p.order = idx;
+    });
+    return next;
+  }
+  __name(deleteActivityPeriod, "deleteActivityPeriod");
   function reorderActivityPeriod(catalog, periodId, delta) {
     const next = normalizeCatalog(catalog);
     const activeList = next.activities.periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
@@ -546,10 +641,21 @@ var plugins = (() => {
     if (!tag || !patch) return next;
     if (typeof patch.label === "string" && patch.label.trim()) tag.label = patch.label.trim();
     if (typeof patch.color === "string" && OPTION_COLORS.includes(patch.color)) tag.color = patch.color;
+    if (typeof patch.icon === "string") {
+      const clean = patch.icon.trim();
+      if (clean) tag.icon = normalizeIcon(clean, "");
+      else delete tag.icon;
+    }
     if (typeof patch.active === "boolean") tag.active = patch.active;
     return next;
   }
   __name(updateActivityTag, "updateActivityTag");
+  function deleteActivityTag(catalog, tagId) {
+    const next = normalizeCatalog(catalog);
+    next.activities.tags = next.activities.tags.filter((t) => t.id !== tagId);
+    return next;
+  }
+  __name(deleteActivityTag, "deleteActivityTag");
 
   // plugins/habit-tracker/src/storage.js
   var COLLAPSED_KEY = "dreisss.habitTracker.collapsed.v1";
@@ -583,7 +689,7 @@ var plugins = (() => {
         id: TRACKER_FIELD_ID,
         label: TRACKER_FIELD_LABEL,
         type: "text",
-        icon: "ti-checklist",
+        icon: "ti-list-check",
         active: true,
         many: false,
         read_only: false
@@ -649,6 +755,12 @@ var plugins = (() => {
     return normalizeCatalog(null);
   }
   __name(loadCatalog, "loadCatalog");
+  function cacheCatalogLocally(catalog) {
+    const normalized = normalizeCatalog(catalog);
+    mirrorCatalogToLocalStorage(normalized);
+    return normalized;
+  }
+  __name(cacheCatalogLocally, "cacheCatalogLocally");
   function mirrorCatalogToLocalStorage(catalog) {
     try {
       if (typeof localStorage !== "undefined") {
@@ -735,6 +847,248 @@ var plugins = (() => {
     }
   }
   __name(saveCollapsedGroups, "saveCollapsedGroups");
+
+  // plugins/habit-tracker/src/analytics.js
+  function toIsoDate(d) {
+    return getLocalIsoDate(d);
+  }
+  __name(toIsoDate, "toIsoDate");
+  function fromIsoDate(iso) {
+    const [y, m, d] = String(iso).split("-").map(Number);
+    return new Date(y, (m || 1) - 1, d || 1, 12, 0, 0);
+  }
+  __name(fromIsoDate, "fromIsoDate");
+  function addDaysIso(iso, deltaDays) {
+    const d = fromIsoDate(iso);
+    d.setDate(d.getDate() + deltaDays);
+    return toIsoDate(d);
+  }
+  __name(addDaysIso, "addDaysIso");
+  function extractIsoDateFromRecord(record) {
+    if (!record) return null;
+    const candidates = [
+      record.guid,
+      typeof record.getName === "function" ? record.getName() : record.name,
+      record.prop?.("date")?.text?.()
+    ];
+    for (const raw of candidates) {
+      if (!raw || typeof raw !== "string") continue;
+      const s = raw.trim();
+      const isoMatch = s.match(/\b(\d{4})-(\d{2})-(\d{2})\b/);
+      if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}-${isoMatch[3]}`;
+      const compactMatch = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+      if (compactMatch) {
+        const y = Number(compactMatch[1]);
+        const m = Number(compactMatch[2]);
+        const d = Number(compactMatch[3]);
+        if (y >= 1970 && y <= 2100 && m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+          return `${compactMatch[1]}-${compactMatch[2]}-${compactMatch[3]}`;
+        }
+      }
+    }
+    const name = typeof record.getName === "function" ? record.getName() : record.name;
+    if (typeof name === "string" && name.trim()) {
+      const ts = Date.parse(name.trim());
+      if (Number.isFinite(ts)) {
+        const d = new Date(ts);
+        if (d.getFullYear() >= 1970 && d.getFullYear() <= 2100) {
+          return toIsoDate(d);
+        }
+      }
+    }
+    return null;
+  }
+  __name(extractIsoDateFromRecord, "extractIsoDateFromRecord");
+  function buildPeriodDates(mode, anchorIso) {
+    const anchor = fromIsoDate(anchorIso);
+    const dates = [];
+    if (mode === "week") {
+      const dow = (anchor.getDay() + 6) % 7;
+      const start = new Date(anchor);
+      start.setDate(anchor.getDate() - dow);
+      for (let i = 0; i < 7; i++) {
+        const cur2 = new Date(start);
+        cur2.setDate(start.getDate() + i);
+        dates.push(toIsoDate(cur2));
+      }
+      const end = fromIsoDate(dates[6]);
+      const fmt = /* @__PURE__ */ __name((d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" }), "fmt");
+      return {
+        dates,
+        label: `${fmt(start)} \u2013 ${fmt(end)}, ${end.getFullYear()}`,
+        startIso: dates[0],
+        endIso: dates[6]
+      };
+    }
+    if (mode === "year") {
+      const year2 = anchor.getFullYear();
+      const cur2 = new Date(year2, 0, 1, 12, 0, 0);
+      while (cur2.getFullYear() === year2) {
+        dates.push(toIsoDate(cur2));
+        cur2.setDate(cur2.getDate() + 1);
+      }
+      return {
+        dates,
+        label: String(year2),
+        startIso: dates[0],
+        endIso: dates[dates.length - 1]
+      };
+    }
+    const year = anchor.getFullYear();
+    const month = anchor.getMonth();
+    const cur = new Date(year, month, 1, 12, 0, 0);
+    while (cur.getMonth() === month) {
+      dates.push(toIsoDate(cur));
+      cur.setDate(cur.getDate() + 1);
+    }
+    const label = anchor.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    return {
+      dates,
+      label,
+      startIso: dates[0],
+      endIso: dates[dates.length - 1]
+    };
+  }
+  __name(buildPeriodDates, "buildPeriodDates");
+  function shiftPeriodAnchor(mode, anchorIso, delta) {
+    const d = fromIsoDate(anchorIso);
+    if (mode === "week") {
+      d.setDate(d.getDate() + delta * 7);
+    } else if (mode === "year") {
+      d.setFullYear(d.getFullYear() + delta);
+    } else {
+      d.setDate(1);
+      d.setMonth(d.getMonth() + delta);
+    }
+    return toIsoDate(d);
+  }
+  __name(shiftPeriodAnchor, "shiftPeriodAnchor");
+  function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate()) {
+    const doneDates = [];
+    for (const [iso, entry] of Object.entries(entriesByDate || {})) {
+      if (hasRecordedValue(habit, entry?.values?.[habit.id])) {
+        doneDates.push(iso);
+      }
+    }
+    if (doneDates.length === 0) return { current: 0, best: 0 };
+    const doneSet = new Set(doneDates);
+    let cursor = doneSet.has(todayIso) ? todayIso : doneSet.has(addDaysIso(todayIso, -1)) ? addDaysIso(todayIso, -1) : null;
+    let current = 0;
+    while (cursor && doneSet.has(cursor)) {
+      current++;
+      cursor = addDaysIso(cursor, -1);
+    }
+    doneDates.sort();
+    let best = 1;
+    let run = 1;
+    for (let i = 1; i < doneDates.length; i++) {
+      if (addDaysIso(doneDates[i - 1], 1) === doneDates[i]) {
+        run++;
+        if (run > best) best = run;
+      } else {
+        run = 1;
+      }
+    }
+    return { current, best };
+  }
+  __name(computeHabitStreak, "computeHabitStreak");
+  function computeHabitStats(habit, entriesByDate, dates, todayIso = getLocalIsoDate()) {
+    let completedDays = 0;
+    let elapsedDays = 0;
+    let totalValue = 0;
+    let maxValue = 0;
+    let targetHits = 0;
+    const target = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
+    const series = dates.map((iso) => {
+      const isFuture = iso > todayIso;
+      if (!isFuture) elapsedDays++;
+      const val = entriesByDate?.[iso]?.values?.[habit.id];
+      const done = hasRecordedValue(habit, val);
+      if (done) completedDays++;
+      let numVal = 0;
+      let intensity = 0;
+      if (habit.type === "number") {
+        numVal = typeof val === "number" && Number.isFinite(val) && val > 0 ? val : 0;
+        totalValue += numVal;
+        if (numVal > maxValue) maxValue = numVal;
+        if (target > 0) {
+          if (numVal >= target) targetHits++;
+          intensity = Math.min(1, numVal / target);
+        } else {
+          intensity = numVal > 0 ? 1 : 0;
+        }
+      } else {
+        intensity = done ? 1 : 0;
+      }
+      return { iso, isFuture, done, value: val, numVal, intensity };
+    });
+    if (habit.type === "number" && !target && maxValue > 0) {
+      for (const pt of series) {
+        pt.intensity = pt.numVal > 0 ? Math.max(0.25, pt.numVal / maxValue) : 0;
+      }
+    }
+    const denom = Math.max(1, elapsedDays);
+    const rate = Math.round(completedDays / denom * 100);
+    const avgValue = completedDays > 0 ? Math.round(totalValue / completedDays * 10) / 10 : 0;
+    const streaks = computeHabitStreak(habit, entriesByDate, todayIso);
+    return {
+      completedDays,
+      elapsedDays,
+      totalDays: dates.length,
+      rate,
+      totalValue,
+      avgValue,
+      maxValue,
+      target,
+      targetHits,
+      currentStreak: streaks.current,
+      bestStreak: streaks.best,
+      series
+    };
+  }
+  __name(computeHabitStats, "computeHabitStats");
+  function computeActivitiesBreakdown(catalog, entriesByDate, dates) {
+    const tagCounts = /* @__PURE__ */ new Map();
+    const periodCounts = /* @__PURE__ */ new Map();
+    const memories = [];
+    for (const iso of dates) {
+      const entry = entriesByDate?.[iso];
+      if (!entry) continue;
+      if (entry.activities && typeof entry.activities === "object") {
+        for (const [periodId, tagIds] of Object.entries(entry.activities)) {
+          if (!Array.isArray(tagIds) || tagIds.length === 0) continue;
+          periodCounts.set(periodId, (periodCounts.get(periodId) || 0) + 1);
+          for (const tagId of tagIds) {
+            tagCounts.set(tagId, (tagCounts.get(tagId) || 0) + 1);
+          }
+        }
+      }
+      if (typeof entry.memory === "string" && entry.memory.trim()) {
+        memories.push({ iso, text: entry.memory.trim() });
+      }
+    }
+    const tagDefs = catalog?.activities?.tags || [];
+    const tags = [...tagCounts.entries()].map(([id, count]) => {
+      const def = tagDefs.find((t) => t.id === id);
+      return {
+        id,
+        label: def?.label || id,
+        color: def?.color || "blue",
+        icon: def?.icon || "",
+        count
+      };
+    }).sort((a, b) => b.count - a.count);
+    const periodDefs = catalog?.activities?.periods || [];
+    const periods = periodDefs.filter((p) => p.active || periodCounts.has(p.id)).sort((a, b) => a.order - b.order).map((p) => ({
+      id: p.id,
+      name: p.name,
+      icon: p.icon,
+      daysLogged: periodCounts.get(p.id) || 0
+    }));
+    memories.reverse();
+    return { tags, periods, memories };
+  }
+  __name(computeActivitiesBreakdown, "computeActivitiesBreakdown");
 
   // plugins/habit-tracker/src/styles.js
   function buildStyles() {
@@ -906,7 +1260,22 @@ var plugins = (() => {
 		}
 
 		.tht-group-icon {
-			font-size: 1em;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
+			color: var(--text-muted, currentColor);
+		}
+
+		.tht-group-icon .ti,
+		.tht-habit-icon .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 			line-height: 1;
 		}
 
@@ -952,17 +1321,21 @@ var plugins = (() => {
 		}
 
 		.tht-habit-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 			flex-shrink: 0;
-			font-size: 1em;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
 			line-height: 1;
-			width: 18px;
-			text-align: center;
 		}
 
 		.tht-habit-name {
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
+			line-height: 1.3;
 		}
 
 		.tht-archived-tag {
@@ -1319,9 +1692,18 @@ var plugins = (() => {
 			flex: 1;
 		}
 
+		.tht-list-item-name {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			line-height: 1.3;
+		}
+
 		.tht-type-chip {
+			flex-shrink: 0;
 			font-size: 11px;
-			padding: 1px 6px;
+			line-height: 1.2;
+			padding: 2px 6px;
 			border-radius: 999px;
 			color: var(--text-muted, currentColor);
 			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14));
@@ -1333,663 +1715,590 @@ var plugins = (() => {
 			gap: 4px;
 		}
 
+		.tht-pill-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 0.95em;
+			line-height: 1;
+		}
+
+		.tht-streak-pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			flex-shrink: 0;
+			padding: 1px 5px;
+			border-radius: 999px;
+			font-size: 10.5px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+			line-height: 1.2;
+			color: var(--enum-orange-fg, #f76b15);
+			background: var(--enum-orange-bg, rgba(247, 107, 21, 0.14));
+		}
+
+		.tht-streak-pill .ti {
+			font-size: 11px;
+			line-height: 1;
+		}
+
+		.tht-num-goal {
+			font-size: 12px;
+			color: var(--text-muted, currentColor);
+			margin-left: 4px;
+			white-space: nowrap;
+		}
+
+		.tht-num-progress {
+			display: inline-block;
+			width: 56px;
+			height: 5px;
+			margin-left: 8px;
+			border-radius: 999px;
+			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.18));
+			overflow: hidden;
+			flex-shrink: 0;
+		}
+
+		.tht-num-progress-fill {
+			display: block;
+			height: 100%;
+			width: 0%;
+			border-radius: 999px;
+			background: var(--color-primary-500, #5b8cff);
+			transition: width 150ms ease, background-color 150ms ease;
+		}
+
+		.tht-num-progress-fill.is-complete {
+			background: var(--enum-green-fg, #30a46c);
+		}
+
+		/* ====== Reports & Overview Modal (100% Thymer-theme native) ====== */
+		.tht-rep-toolbar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			flex-wrap: wrap;
+			gap: 10px;
+			margin-bottom: 16px;
+		}
+
+		.tht-rep-segmented {
+			display: inline-flex;
+			padding: 2px;
+			border-radius: var(--radius-normal, 6px);
+			background: var(--cards-bg, rgba(128, 128, 128, 0.08));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			gap: 2px;
+		}
+
+		.tht-rep-seg-btn {
+			padding: 4px 11px;
+			border: none;
+			border-radius: var(--radius-normal, 4px);
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			cursor: pointer;
+			transition: background-color 90ms ease, color 90ms ease;
+		}
+
+		.tht-rep-seg-btn:hover {
+			color: var(--text-default);
+		}
+
+		.tht-rep-seg-btn.is-active {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		.tht-rep-nav {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+		}
+
+		.tht-rep-period-label {
+			font-size: 13px;
+			font-weight: 600;
+			color: var(--text-default);
+			min-width: 118px;
+			text-align: center;
+		}
+
+		.tht-rep-kpis {
+			display: grid;
+			grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+			gap: 8px;
+			margin-bottom: 16px;
+		}
+
+		.tht-rep-kpi {
+			padding: 10px 12px;
+			border-radius: var(--radius-normal, 7px);
+			background: var(--cards-bg, rgba(128, 128, 128, 0.05));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tht-rep-kpi-val {
+			font-size: 20px;
+			font-weight: 700;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-default);
+			line-height: 1.2;
+		}
+
+		.tht-rep-kpi-lbl {
+			font-size: 11.5px;
+			color: var(--text-muted);
+			margin-top: 3px;
+		}
+
+		.tht-rep-cards {
+			display: flex;
+			flex-direction: column;
+			gap: 10px;
+		}
+
+		.tht-rep-card {
+			--rep-fg: var(--color-primary-500, #5b8cff);
+			--rep-bg: color-mix(in srgb, var(--color-primary-500, #5b8cff) 20%, transparent);
+			padding: 12px 14px;
+			border-radius: var(--radius-normal, 8px);
+			background: var(--cards-bg, rgba(128, 128, 128, 0.05));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tht-rep-card[data-color="blue"], .tht-matrix-table tr[data-color="blue"], .tht-rep-tag-row[data-color="blue"] { --rep-fg: var(--enum-blue-fg, #60a5fa); --rep-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.22)); }
+		.tht-rep-card[data-color="green"], .tht-matrix-table tr[data-color="green"], .tht-rep-tag-row[data-color="green"] { --rep-fg: var(--enum-green-fg, #4ade80); --rep-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.22)); }
+		.tht-rep-card[data-color="orange"], .tht-matrix-table tr[data-color="orange"], .tht-rep-tag-row[data-color="orange"] { --rep-fg: var(--enum-orange-fg, #fb923c); --rep-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.22)); }
+		.tht-rep-card[data-color="purple"], .tht-matrix-table tr[data-color="purple"], .tht-rep-tag-row[data-color="purple"] { --rep-fg: var(--enum-purple-fg, #c084fc); --rep-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.22)); }
+		.tht-rep-card[data-color="pink"], .tht-matrix-table tr[data-color="pink"], .tht-rep-tag-row[data-color="pink"] { --rep-fg: var(--enum-pink-fg, #f472b6); --rep-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.22)); }
+		.tht-rep-card[data-color="cyan"], .tht-matrix-table tr[data-color="cyan"], .tht-rep-tag-row[data-color="cyan"] { --rep-fg: var(--enum-cyan-fg, #22d3ee); --rep-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.22)); }
+		.tht-rep-card[data-color="yellow"], .tht-matrix-table tr[data-color="yellow"], .tht-rep-tag-row[data-color="yellow"] { --rep-fg: var(--enum-yellow-fg, #facc15); --rep-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.22)); }
+		.tht-rep-card[data-color="red"], .tht-matrix-table tr[data-color="red"], .tht-rep-tag-row[data-color="red"] { --rep-fg: var(--enum-red-fg, #f87171); --rep-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.22)); }
+
+		.tht-rep-card-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			margin-bottom: 10px;
+		}
+
+		.tht-rep-card-title {
+			display: flex;
+			align-items: center;
+			gap: 7px;
+			min-width: 0;
+			font-size: 13.5px;
+			font-weight: 600;
+			color: var(--text-default);
+		}
+
+		.tht-rep-card-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 22px;
+			height: 22px;
+			border-radius: 5px;
+			background: var(--rep-bg);
+			color: var(--rep-fg);
+			font-size: 14px;
+			flex-shrink: 0;
+		}
+
+		.tht-rep-card-stats {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			flex-shrink: 0;
+		}
+
+		.tht-rep-meta {
+			font-size: 12px;
+			font-weight: 400;
+			color: var(--text-muted);
+		}
+
+		.tht-rep-rate {
+			font-size: 13px;
+			font-weight: 700;
+			font-variant-numeric: tabular-nums;
+			color: var(--rep-fg);
+			min-width: 34px;
+			text-align: right;
+		}
+
+		.tht-rep-week-grid {
+			display: grid;
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+			gap: 6px;
+		}
+
+		.tht-rep-week-cell {
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			justify-content: center;
+			gap: 2px;
+			padding: 7px 4px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-muted);
+			font-family: inherit;
+			cursor: pointer;
+			transition: border-color 90ms ease, background-color 90ms ease;
+		}
+
+		.tht-rep-week-cell.is-done {
+			background: var(--rep-bg);
+			border-color: var(--rep-fg);
+			color: var(--rep-fg);
+		}
+
+		.tht-rep-week-cell.is-today {
+			box-shadow: inset 0 0 0 1px var(--text-default);
+		}
+
+		.tht-rep-week-cell.is-future {
+			opacity: 0.42;
+		}
+
+		.tht-rep-week-dow {
+			font-size: 10.5px;
+			text-transform: uppercase;
+		}
+
+		.tht-rep-week-num {
+			font-size: 13px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.tht-rep-heatmap {
+			display: grid;
+			gap: 3px;
+		}
+
+		.tht-rep-heatmap.is-month {
+			grid-template-columns: repeat(auto-fill, minmax(14px, 1fr));
+		}
+
+		.tht-rep-heatmap.is-year {
+			grid-template-rows: repeat(7, 9px);
+			grid-auto-flow: column;
+			grid-auto-columns: 9px;
+			overflow-x: auto;
+			padding-bottom: 4px;
+		}
+
+		.tht-rep-heat-cell {
+			width: 100%;
+			aspect-ratio: 1 / 1;
+			min-height: 9px;
+			padding: 0;
+			border: none;
+			border-radius: 2px;
+			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.16));
+			cursor: pointer;
+		}
+
+		.tht-rep-heat-cell.is-done {
+			background: var(--rep-fg);
+		}
+
+		.tht-rep-heat-cell.is-future {
+			opacity: 0.3;
+		}
+
+		.tht-rep-heat-cell.is-today {
+			outline: 1.5px solid var(--text-default);
+			outline-offset: -1px;
+		}
+
+		.tht-rep-bars {
+			display: flex;
+			align-items: flex-end;
+			gap: 3px;
+			height: 76px;
+			padding-top: 4px;
+		}
+
+		.tht-rep-bar-col {
+			flex: 1;
+			min-width: 0;
+			height: 100%;
+			display: flex;
+			flex-direction: column;
+			align-items: center;
+			gap: 3px;
+			padding: 0;
+			border: none;
+			background: transparent;
+			cursor: pointer;
+		}
+
+		.tht-rep-bar-col.is-future {
+			opacity: 0.35;
+		}
+
+		.tht-rep-bar-track {
+			flex: 1;
+			width: 100%;
+			max-width: 14px;
+			border-radius: 3px;
+			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14));
+			display: flex;
+			align-items: flex-end;
+			overflow: hidden;
+		}
+
+		.tht-rep-bar-fill {
+			width: 100%;
+			border-radius: 3px;
+			background: var(--rep-fg);
+		}
+
+		.tht-rep-bar-lbl {
+			font-size: 9.5px;
+			color: var(--text-muted);
+			font-variant-numeric: tabular-nums;
+			line-height: 1;
+		}
+
+		.tht-rep-bar-col.is-today .tht-rep-bar-lbl {
+			color: var(--text-default);
+			font-weight: 700;
+		}
+
+		/* ====== Monthly Dot Matrix (Bullet Journal style) ====== */
+		.tht-matrix-wrap {
+			overflow-x: auto;
+			border-radius: var(--radius-normal, 8px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+		}
+
+		.tht-matrix-table {
+			width: 100%;
+			border-collapse: collapse;
+			font-size: 12px;
+		}
+
+		.tht-matrix-table th,
+		.tht-matrix-table td {
+			padding: 6px 3px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			text-align: center;
+		}
+
+		.tht-matrix-table tbody tr:last-child td {
+			border-bottom: none;
+		}
+
+		.tht-matrix-habit-col {
+			text-align: left !important;
+			padding: 6px 10px !important;
+			white-space: nowrap;
+			position: sticky;
+			left: 0;
+			background: var(--panel-bg-color, var(--cards-bg));
+			z-index: 1;
+		}
+
+		.tht-matrix-habit-lbl {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-weight: 500;
+		}
+
+		.tht-matrix-day-col {
+			font-size: 10.5px;
+			font-weight: 500;
+			color: var(--text-muted);
+			font-variant-numeric: tabular-nums;
+			min-width: 18px;
+		}
+
+		.tht-matrix-day-col.is-today,
+		.tht-matrix-cell.is-today {
+			background: color-mix(in srgb, var(--color-primary-500, #5b8cff) 10%, transparent);
+		}
+
+		.tht-matrix-dot {
+			display: inline-block;
+			width: 8px;
+			height: 8px;
+			border-radius: 50%;
+			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.2));
+			vertical-align: middle;
+		}
+
+		.tht-matrix-dot.is-done {
+			background: var(--rep-fg, var(--color-primary-500));
+		}
+
+		.tht-matrix-dot.is-future {
+			opacity: 0.3;
+		}
+
+		/* ====== Activities Report & Memories ====== */
+		.tht-rep-tag-bars {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.tht-rep-tag-row {
+			display: grid;
+			grid-template-columns: minmax(100px, 140px) minmax(0, 1fr) 32px;
+			align-items: center;
+			gap: 10px;
+		}
+
+		.tht-rep-tag-track {
+			height: 8px;
+			border-radius: 999px;
+			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14));
+			overflow: hidden;
+		}
+
+		.tht-rep-tag-fill {
+			display: block;
+			height: 100%;
+			border-radius: 999px;
+			background: var(--rep-fg, var(--color-primary-500));
+		}
+
+		.tht-rep-tag-count {
+			font-size: 12px;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-muted);
+			text-align: right;
+		}
+
+		.tht-memory-item {
+			justify-content: flex-start !important;
+			gap: 12px !important;
+		}
+
+		.tht-memory-date {
+			font-size: 11.5px;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-muted);
+			flex-shrink: 0;
+		}
+
+		.tht-memory-text {
+			color: var(--text-default);
+			line-height: 1.4;
+		}
+
+		/* ====== Mobile & Touch Usability (fixes missing hover icons & small text) ====== */
+		@media (hover: none), (max-width: 768px) {
+			.tht-header {
+				font-size: 15px;
+				padding-bottom: 6px;
+			}
+			.tht-header-actions {
+				opacity: 1;
+				gap: 4px;
+			}
+			.tht-icon-btn {
+				width: 30px;
+				height: 30px;
+				font-size: 17px;
+			}
+			.tht-badge {
+				height: 20px;
+				font-size: 12px;
+				padding: 0 7px;
+			}
+			.tht-group-toggle {
+				font-size: 15px;
+				padding: 5px 4px;
+			}
+			.tht-group-icon,
+			.tht-habit-icon {
+				width: 18px;
+				height: 18px;
+				font-size: 17px;
+			}
+			.tht-row {
+				font-size: 15px;
+				min-height: 38px;
+				padding: 4px 6px;
+				gap: 10px;
+			}
+			.tht-check {
+				width: 20px;
+				height: 20px;
+				border-radius: 3px;
+			}
+			.tht-check svg {
+				width: 12px;
+				height: 12px;
+			}
+			.tht-num-input {
+				width: 64px;
+				height: 30px;
+				font-size: 16px;
+			}
+			.tht-num-step {
+				opacity: 1;
+				width: 28px;
+				height: 28px;
+				font-size: 16px;
+			}
+			.tht-num-goal {
+				font-size: 13px;
+			}
+			.tht-text-input {
+				height: 32px;
+				font-size: 16px;
+			}
+			.tht-select-trigger {
+				min-height: 32px;
+				padding: 3px 6px;
+			}
+			.tht-pill {
+				font-size: 13.5px;
+				padding: 3px 8px;
+			}
+			.tht-dropdown {
+				min-width: 240px;
+				max-width: calc(100vw - 24px);
+				font-size: 15px;
+			}
+			.tht-dropdown-item {
+				padding: 9px 10px;
+			}
+			.tht-dropdown-input {
+				height: 34px;
+				font-size: 16px;
+			}
+		}
+
 		@media (max-width: 560px) {
 			.tht-row {
-				grid-template-columns: minmax(110px, 1fr) minmax(0, 1.2fr);
+				grid-template-columns: minmax(120px, 46%) minmax(0, 1fr);
 				gap: 8px;
+			}
+			.tht-num-progress {
+				display: none;
 			}
 		}
 	`
     );
   }
   __name(buildStyles, "buildStyles");
-
-  // plugins/habit-tracker/src/tracker-section.js
-  var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var activeDropdownCleanup = null;
-  function closeActiveTrackerDropdown() {
-    if (typeof activeDropdownCleanup === "function") {
-      activeDropdownCleanup();
-      activeDropdownCleanup = null;
-    }
-  }
-  __name(closeActiveTrackerDropdown, "closeActiveTrackerDropdown");
-  function resolveOption(habit, optId) {
-    const found = (habit.options || []).find((o) => o.id === optId);
-    if (found) return found;
-    return { id: optId, label: optId, color: "blue" };
-  }
-  __name(resolveOption, "resolveOption");
-  function renderSelectTriggerContent(triggerEl, habit, value, onRemoveId = null) {
-    triggerEl.innerHTML = "";
-    const selectedIds = habit.type === "multiselect" ? Array.isArray(value) ? value : [] : typeof value === "string" && value ? [value] : [];
-    if (selectedIds.length === 0) {
-      const ph = document.createElement("span");
-      ph.className = "tht-placeholder";
-      ph.textContent = habit.type === "multiselect" ? "Select options" : "Select option";
-      triggerEl.appendChild(ph);
-      return;
-    }
-    for (const id of selectedIds) {
-      const opt = resolveOption(habit, id);
-      const pill = document.createElement("span");
-      pill.className = "tht-pill";
-      pill.dataset.color = opt.color;
-      const txt = document.createElement("span");
-      txt.textContent = opt.label;
-      pill.appendChild(txt);
-      if (typeof onRemoveId === "function") {
-        const rm = document.createElement("span");
-        rm.className = "tht-pill-remove";
-        rm.textContent = "\xD7";
-        rm.title = `Remove ${opt.label}`;
-        rm.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          onRemoveId(id);
-        });
-        pill.appendChild(rm);
-      }
-      triggerEl.appendChild(pill);
-    }
-  }
-  __name(renderSelectTriggerContent, "renderSelectTriggerContent");
-  function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption }) {
-    closeActiveTrackerDropdown();
-    const menu = document.createElement("div");
-    menu.className = "tht-dropdown";
-    menu.setAttribute("role", "listbox");
-    const list = document.createElement("div");
-    list.className = "tht-dropdown-list tui-scroll";
-    const renderOptions = /* @__PURE__ */ __name(() => {
-      list.innerHTML = "";
-      const currentVal = getValue();
-      const selectedSet = new Set(
-        habit.type === "multiselect" ? Array.isArray(currentVal) ? currentVal : [] : typeof currentVal === "string" && currentVal ? [currentVal] : []
-      );
-      const options = habit.options || [];
-      if (options.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "tht-empty-hint";
-        empty.style.padding = "6px 8px";
-        empty.textContent = "No options yet. Add one below.";
-        list.appendChild(empty);
-      }
-      for (const opt of options) {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "tht-dropdown-item";
-        if (selectedSet.has(opt.id)) btn.classList.add("is-selected");
-        const pill = document.createElement("span");
-        pill.className = "tht-pill";
-        pill.dataset.color = opt.color;
-        pill.textContent = opt.label;
-        const check = document.createElement("span");
-        check.className = "tht-dropdown-check";
-        check.textContent = "\u2713";
-        btn.append(pill, check);
-        btn.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          if (habit.type === "multiselect") {
-            const next = new Set(selectedSet);
-            if (next.has(opt.id)) next.delete(opt.id);
-            else next.add(opt.id);
-            onChangeValue([...next]);
-            renderOptions();
-          } else {
-            const next = selectedSet.has(opt.id) ? "" : opt.id;
-            onChangeValue(next);
-            closeActiveTrackerDropdown();
-          }
-        });
-        list.appendChild(btn);
-      }
-    }, "renderOptions");
-    const addRow = document.createElement("div");
-    addRow.className = "tht-dropdown-add";
-    const addInput = document.createElement("input");
-    addInput.type = "text";
-    addInput.className = "tht-dropdown-input";
-    addInput.placeholder = "Add option\u2026";
-    addInput.autocomplete = "off";
-    const commitAdd = /* @__PURE__ */ __name(async () => {
-      const label = addInput.value.trim();
-      if (!label) return;
-      const created = await onAddOption(habit.id, label);
-      addInput.value = "";
-      if (!created) return;
-      if (!habit.options) habit.options = [];
-      if (!habit.options.some((o) => o.id === created.id)) {
-        habit.options.push(created);
-      }
-      if (habit.type === "multiselect") {
-        const cur = Array.isArray(getValue()) ? getValue() : [];
-        if (!cur.includes(created.id)) onChangeValue([...cur, created.id]);
-        renderOptions();
-      } else {
-        onChangeValue(created.id);
-        closeActiveTrackerDropdown();
-      }
-    }, "commitAdd");
-    addInput.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        commitAdd();
-      } else if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        closeActiveTrackerDropdown();
-      }
-    });
-    addRow.appendChild(addInput);
-    menu.append(list, addRow);
-    document.body.appendChild(menu);
-    renderOptions();
-    const rect = triggerEl.getBoundingClientRect();
-    const menuRect = menu.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const top = spaceBelow >= menuRect.height + 10 ? rect.bottom + 4 : Math.max(8, rect.top - menuRect.height - 4);
-    const left = Math.min(Math.max(8, rect.left), window.innerWidth - menuRect.width - 8);
-    menu.style.top = `${Math.round(top)}px`;
-    menu.style.left = `${Math.round(left)}px`;
-    const onPointerDownOutside = /* @__PURE__ */ __name((ev) => {
-      if (menu.contains(ev.target) || triggerEl.contains(ev.target)) return;
-      closeActiveTrackerDropdown();
-    }, "onPointerDownOutside");
-    const onKeyDown = /* @__PURE__ */ __name((ev) => {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        closeActiveTrackerDropdown();
-      }
-    }, "onKeyDown");
-    const onScroll = /* @__PURE__ */ __name((ev) => {
-      if (menu.contains(ev.target)) return;
-      closeActiveTrackerDropdown();
-    }, "onScroll");
-    document.addEventListener("pointerdown", onPointerDownOutside, true);
-    document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("scroll", onScroll, true);
-    activeDropdownCleanup = /* @__PURE__ */ __name(() => {
-      document.removeEventListener("pointerdown", onPointerDownOutside, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("scroll", onScroll, true);
-      menu.remove();
-    }, "activeDropdownCleanup");
-  }
-  __name(openSelectDropdown, "openSelectDropdown");
-  function createTrackerSection(opts) {
-    const {
-      recordGuid,
-      catalog,
-      collapsed,
-      collapsedGroups,
-      onToggleSection,
-      onToggleGroup,
-      onValueChange,
-      onAddOption,
-      onOpenManage
-    } = opts;
-    const values = { ...opts.values || {} };
-    const container = document.createElement("div");
-    container.className = "tht-container";
-    if (collapsed) container.classList.add("is-collapsed");
-    container.dataset.recordGuid = recordGuid;
-    const header = document.createElement("div");
-    header.className = "tht-header";
-    const toggleBtn = document.createElement("button");
-    toggleBtn.type = "button";
-    toggleBtn.className = "tht-toggle";
-    const caret = document.createElement("span");
-    caret.className = "tht-caret";
-    caret.setAttribute("aria-hidden", "true");
-    const titleSpan = document.createElement("span");
-    titleSpan.textContent = "Tracker";
-    const badge = document.createElement("span");
-    badge.className = "tht-badge";
-    const refreshBadge = /* @__PURE__ */ __name(() => {
-      const { done, total } = computeDayProgress(catalog, values);
-      if (total === 0) {
-        badge.style.display = "none";
-        return;
-      }
-      badge.style.display = "";
-      badge.textContent = `${done}/${total}`;
-      badge.classList.toggle("is-complete", done === total && total > 0);
-    }, "refreshBadge");
-    refreshBadge();
-    toggleBtn.append(caret, titleSpan, badge);
-    toggleBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      container.classList.toggle("is-collapsed");
-      onToggleSection();
-    });
-    const actions = document.createElement("div");
-    actions.className = "tht-header-actions";
-    const manageBtn = document.createElement("button");
-    manageBtn.type = "button";
-    manageBtn.className = "tht-icon-btn";
-    manageBtn.title = "Manage habits";
-    manageBtn.setAttribute("aria-label", "Manage habits");
-    manageBtn.innerHTML = '<i class="ti ti-settings" aria-hidden="true"></i>';
-    manageBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      onOpenManage();
-    });
-    actions.appendChild(manageBtn);
-    header.append(toggleBtn, actions);
-    const body = document.createElement("div");
-    body.className = "tht-body";
-    const emitChange = /* @__PURE__ */ __name((habitId, nextVal) => {
-      values[habitId] = nextVal;
-      refreshBadge();
-      onValueChange(habitId, nextVal);
-    }, "emitChange");
-    const visibleGroups = getVisibleGroupsForDay(catalog, values);
-    if (visibleGroups.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "tht-empty-hint";
-      empty.textContent = "No active habits yet. Click the gear icon to add habits.";
-      body.appendChild(empty);
-    } else {
-      for (const { group, habits } of visibleGroups) {
-        const groupEl = document.createElement("div");
-        groupEl.className = "tht-group";
-        if (collapsedGroups.has(group.id)) groupEl.classList.add("is-collapsed");
-        const groupBtn = document.createElement("button");
-        groupBtn.type = "button";
-        groupBtn.className = "tht-group-toggle";
-        const gCaret = document.createElement("span");
-        gCaret.className = "tht-caret";
-        gCaret.setAttribute("aria-hidden", "true");
-        const gIcon = document.createElement("span");
-        gIcon.className = "tht-group-icon";
-        gIcon.textContent = group.icon;
-        const gName = document.createElement("span");
-        gName.textContent = group.name;
-        groupBtn.append(gCaret, gIcon, gName);
-        groupBtn.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          groupEl.classList.toggle("is-collapsed");
-          onToggleGroup(group.id);
-        });
-        const rowsEl = document.createElement("div");
-        rowsEl.className = "tht-group-rows";
-        for (const habit of habits) {
-          rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption));
-        }
-        groupEl.append(groupBtn, rowsEl);
-        body.appendChild(groupEl);
-      }
-    }
-    container.append(header, body);
-    return container;
-  }
-  __name(createTrackerSection, "createTrackerSection");
-  function buildHabitRow(habit, values, emitChange, onAddOption) {
-    const row = document.createElement("div");
-    row.className = "tht-row";
-    if (!habit.active) row.classList.add("is-archived");
-    const label = document.createElement("div");
-    label.className = "tht-label";
-    const icon = document.createElement("span");
-    icon.className = "tht-habit-icon";
-    icon.textContent = habit.icon;
-    const name = document.createElement("span");
-    name.className = "tht-habit-name";
-    name.textContent = habit.name;
-    name.title = habit.name;
-    label.append(icon, name);
-    if (!habit.active) {
-      const archived = document.createElement("span");
-      archived.className = "tht-archived-tag";
-      archived.textContent = "archived";
-      label.appendChild(archived);
-    }
-    const control = document.createElement("div");
-    control.className = "tht-control";
-    if (habit.type === "checkbox") {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "tht-check";
-      btn.setAttribute("role", "checkbox");
-      const isChecked = values[habit.id] === true;
-      btn.classList.toggle("is-checked", isChecked);
-      btn.setAttribute("aria-checked", String(isChecked));
-      btn.setAttribute("aria-label", habit.name);
-      btn.innerHTML = CHECK_SVG;
-      btn.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const next = values[habit.id] !== true;
-        btn.classList.toggle("is-checked", next);
-        btn.setAttribute("aria-checked", String(next));
-        emitChange(habit.id, next);
-      });
-      control.appendChild(btn);
-    } else if (habit.type === "number") {
-      const wrap = document.createElement("div");
-      wrap.className = "tht-num-wrap";
-      const input = document.createElement("input");
-      input.type = "number";
-      input.min = "0";
-      input.step = "1";
-      input.className = "tht-num-input";
-      const initialNum = typeof values[habit.id] === "number" ? values[habit.id] : 0;
-      input.value = String(initialNum);
-      input.setAttribute("aria-label", habit.name);
-      let numTimer = null;
-      const commitNumber = /* @__PURE__ */ __name((val) => {
-        const parsed = Number(val);
-        const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-        emitChange(habit.id, clean > 0 ? clean : void 0);
-      }, "commitNumber");
-      input.addEventListener("input", () => {
-        if (numTimer) clearTimeout(numTimer);
-        numTimer = setTimeout(() => {
-          numTimer = null;
-          commitNumber(input.value);
-        }, 180);
-      });
-      input.addEventListener("blur", () => {
-        if (numTimer) {
-          clearTimeout(numTimer);
-          numTimer = null;
-        }
-        const parsed = Number(input.value);
-        const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-        input.value = String(clean);
-        commitNumber(clean);
-      });
-      input.addEventListener("keydown", (ev) => {
-        ev.stopPropagation();
-        if (ev.key === "Enter") input.blur();
-      });
-      const decBtn = document.createElement("button");
-      decBtn.type = "button";
-      decBtn.className = "tht-num-step";
-      decBtn.textContent = "\u2212";
-      decBtn.title = "Decrease";
-      decBtn.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const cur = Number(input.value) || 0;
-        const next = Math.max(0, cur - 1);
-        input.value = String(next);
-        commitNumber(next);
-      });
-      const incBtn = document.createElement("button");
-      incBtn.type = "button";
-      incBtn.className = "tht-num-step";
-      incBtn.textContent = "+";
-      incBtn.title = "Increase";
-      incBtn.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        const cur = Number(input.value) || 0;
-        const next = cur + 1;
-        input.value = String(next);
-        commitNumber(next);
-      });
-      wrap.append(input, decBtn, incBtn);
-      control.appendChild(wrap);
-    } else if (habit.type === "select" || habit.type === "multiselect") {
-      const trigger = document.createElement("button");
-      trigger.type = "button";
-      trigger.className = "tht-select-trigger";
-      const removeOption = /* @__PURE__ */ __name((optId) => {
-        if (habit.type === "multiselect") {
-          const cur = Array.isArray(values[habit.id]) ? values[habit.id] : [];
-          const nextVal = cur.filter((id) => id !== optId);
-          emitChange(habit.id, nextVal);
-          renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
-        } else {
-          emitChange(habit.id, "");
-          renderSelectTriggerContent(trigger, habit, "", removeOption);
-        }
-      }, "removeOption");
-      renderSelectTriggerContent(trigger, habit, values[habit.id], removeOption);
-      trigger.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        openSelectDropdown({
-          triggerEl: trigger,
-          habit,
-          getValue: /* @__PURE__ */ __name(() => values[habit.id], "getValue"),
-          onChangeValue: /* @__PURE__ */ __name((nextVal) => {
-            emitChange(habit.id, nextVal);
-            renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
-          }, "onChangeValue"),
-          onAddOption
-        });
-      });
-      control.appendChild(trigger);
-    } else {
-      const input = document.createElement("input");
-      input.type = "text";
-      input.className = "tht-text-input";
-      input.placeholder = "Enter text";
-      input.value = typeof values[habit.id] === "string" ? values[habit.id] : "";
-      input.setAttribute("aria-label", habit.name);
-      let txtTimer = null;
-      input.addEventListener("input", () => {
-        if (txtTimer) clearTimeout(txtTimer);
-        txtTimer = setTimeout(() => {
-          txtTimer = null;
-          emitChange(habit.id, input.value);
-        }, 250);
-      });
-      input.addEventListener("blur", () => {
-        if (txtTimer) {
-          clearTimeout(txtTimer);
-          txtTimer = null;
-        }
-        emitChange(habit.id, input.value);
-      });
-      input.addEventListener("keydown", (ev) => {
-        ev.stopPropagation();
-        if (ev.key === "Enter") input.blur();
-      });
-      control.appendChild(input);
-    }
-    row.append(label, control);
-    return row;
-  }
-  __name(buildHabitRow, "buildHabitRow");
-
-  // plugins/habit-tracker/src/activities-section.js
-  function createActivitiesSection(opts) {
-    const {
-      recordGuid,
-      catalog,
-      collapsed,
-      onToggleSection,
-      onPeriodChange,
-      onMemoryChange,
-      onAddActivityTag,
-      onOpenManage
-    } = opts;
-    const activitiesMap = {};
-    for (const [k, v] of Object.entries(opts.activities || {})) {
-      if (Array.isArray(v)) activitiesMap[k] = [...v];
-    }
-    const container = document.createElement("div");
-    container.className = "tht-container tht-activities-container";
-    if (collapsed) container.classList.add("is-collapsed");
-    container.dataset.recordGuid = recordGuid;
-    const header = document.createElement("div");
-    header.className = "tht-header";
-    const toggleBtn = document.createElement("button");
-    toggleBtn.type = "button";
-    toggleBtn.className = "tht-toggle";
-    const caret = document.createElement("span");
-    caret.className = "tht-caret";
-    caret.setAttribute("aria-hidden", "true");
-    const titleSpan = document.createElement("span");
-    titleSpan.textContent = "Activities";
-    const badge = document.createElement("span");
-    badge.className = "tht-badge";
-    const refreshBadge = /* @__PURE__ */ __name(() => {
-      const { filled, total } = computeActivitiesProgress(catalog, activitiesMap);
-      if (total === 0) {
-        badge.style.display = "none";
-        return;
-      }
-      badge.style.display = "";
-      badge.textContent = `${filled}/${total}`;
-      badge.classList.toggle("is-complete", filled === total && total > 0);
-    }, "refreshBadge");
-    refreshBadge();
-    toggleBtn.append(caret, titleSpan, badge);
-    toggleBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      container.classList.toggle("is-collapsed");
-      onToggleSection();
-    });
-    const actions = document.createElement("div");
-    actions.className = "tht-header-actions";
-    const manageBtn = document.createElement("button");
-    manageBtn.type = "button";
-    manageBtn.className = "tht-icon-btn";
-    manageBtn.title = "Manage periods & activities";
-    manageBtn.setAttribute("aria-label", "Manage periods & activities");
-    manageBtn.innerHTML = '<i class="ti ti-settings" aria-hidden="true"></i>';
-    manageBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      onOpenManage();
-    });
-    actions.appendChild(manageBtn);
-    header.append(toggleBtn, actions);
-    const body = document.createElement("div");
-    body.className = "tht-body";
-    const periods = getVisiblePeriodsForDay(catalog, activitiesMap);
-    const allTags = catalog?.activities?.tags || [];
-    const getActiveTags = /* @__PURE__ */ __name(() => allTags.filter((t) => t.active !== false), "getActiveTags");
-    if (periods.length === 0 && !catalog?.activities?.showMemory) {
-      const empty = document.createElement("div");
-      empty.className = "tht-empty-hint";
-      empty.textContent = "No active periods yet. Click the gear icon to configure periods and activities.";
-      body.appendChild(empty);
-    } else {
-      const rowsWrap = document.createElement("div");
-      rowsWrap.className = "tht-group-rows";
-      rowsWrap.style.paddingLeft = "6px";
-      for (const period of periods) {
-        const row = document.createElement("div");
-        row.className = "tht-row";
-        if (!period.active) row.classList.add("is-archived");
-        const label = document.createElement("div");
-        label.className = "tht-label";
-        const icon = document.createElement("span");
-        icon.className = "tht-habit-icon";
-        icon.textContent = period.icon;
-        const name = document.createElement("span");
-        name.className = "tht-habit-name";
-        name.textContent = period.name;
-        name.title = period.name;
-        label.append(icon, name);
-        if (!period.active) {
-          const archived = document.createElement("span");
-          archived.className = "tht-archived-tag";
-          archived.textContent = "archived";
-          label.appendChild(archived);
-        }
-        const control = document.createElement("div");
-        control.className = "tht-control";
-        const trigger = document.createElement("button");
-        trigger.type = "button";
-        trigger.className = "tht-select-trigger";
-        const displayDescriptor = { type: "multiselect", options: allTags };
-        const removeTag = /* @__PURE__ */ __name((tagId) => {
-          const cur = Array.isArray(activitiesMap[period.id]) ? activitiesMap[period.id] : [];
-          const nextIds = cur.filter((id) => id !== tagId);
-          activitiesMap[period.id] = nextIds;
-          refreshBadge();
-          renderSelectTriggerContent(trigger, { type: "multiselect", options: allTags }, nextIds, removeTag);
-          onPeriodChange(period.id, nextIds);
-        }, "removeTag");
-        renderSelectTriggerContent(trigger, displayDescriptor, activitiesMap[period.id] || [], removeTag);
-        trigger.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          const dropdownDescriptor = {
-            id: period.id,
-            type: "multiselect",
-            options: getActiveTags()
-          };
-          openSelectDropdown({
-            triggerEl: trigger,
-            habit: dropdownDescriptor,
-            getValue: /* @__PURE__ */ __name(() => activitiesMap[period.id] || [], "getValue"),
-            onChangeValue: /* @__PURE__ */ __name((nextIds) => {
-              activitiesMap[period.id] = nextIds;
-              refreshBadge();
-              renderSelectTriggerContent(trigger, { type: "multiselect", options: allTags }, nextIds, removeTag);
-              onPeriodChange(period.id, nextIds);
-            }, "onChangeValue"),
-            onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => {
-              const created = await onAddActivityTag(labelText);
-              if (created && !allTags.some((t) => t.id === created.id)) {
-                allTags.push(created);
-              }
-              return created;
-            }, "onAddOption")
-          });
-        });
-        control.appendChild(trigger);
-        row.append(label, control);
-        rowsWrap.appendChild(row);
-      }
-      if (catalog?.activities?.showMemory !== false) {
-        const memRow = document.createElement("div");
-        memRow.className = "tht-row";
-        const label = document.createElement("div");
-        label.className = "tht-label";
-        label.innerHTML = '<span class="tht-habit-icon">\u{1F39E}\uFE0F</span><span class="tht-habit-name">Memory</span>';
-        const control = document.createElement("div");
-        control.className = "tht-control";
-        const input = document.createElement("input");
-        input.type = "text";
-        input.className = "tht-text-input";
-        input.placeholder = "Enter text";
-        input.value = typeof opts.memory === "string" ? opts.memory : "";
-        input.setAttribute("aria-label", "Memory");
-        let memTimer = null;
-        input.addEventListener("input", () => {
-          if (memTimer) clearTimeout(memTimer);
-          memTimer = setTimeout(() => {
-            memTimer = null;
-            onMemoryChange(input.value);
-          }, 250);
-        });
-        input.addEventListener("blur", () => {
-          if (memTimer) {
-            clearTimeout(memTimer);
-            memTimer = null;
-          }
-          onMemoryChange(input.value);
-        });
-        input.addEventListener("keydown", (ev) => {
-          ev.stopPropagation();
-          if (ev.key === "Enter") input.blur();
-        });
-        control.appendChild(input);
-        memRow.append(label, control);
-        rowsWrap.appendChild(memRow);
-      }
-      body.appendChild(rowsWrap);
-    }
-    container.append(header, body);
-    return container;
-  }
-  __name(createActivitiesSection, "createActivitiesSection");
 
   // shared/thymer-ui/styles.js
   var STYLE_ELEMENT_ID = "thymer-shared-ui-styles-v1";
@@ -2055,8 +2364,20 @@ var plugins = (() => {
 			gap: 8px;
 			font-size: 15px;
 			font-weight: 600;
+			line-height: 1.25;
 			padding: 2px 6px 12px;
 			color: var(--text-default);
+		}
+		.tui-settings-brand .ti,
+		.tui-nav-btn-main .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
 		}
 
 		.tui-settings-search {
@@ -2359,7 +2680,8 @@ var plugins = (() => {
 		.tui-select {
 			flex: 1;
 			min-width: 0;
-			padding: 7px 10px;
+			height: 30px;
+			padding: 0 10px;
 			border-radius: var(--radius-normal, 3px);
 			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
 			background: var(--input-bg-color, var(--cards-bg));
@@ -2367,6 +2689,7 @@ var plugins = (() => {
 			accent-color: var(--color-primary-500);
 			font-family: inherit;
 			font-size: 13px;
+			line-height: 1.3;
 			outline: none;
 			box-sizing: border-box;
 			user-select: text;
@@ -2409,7 +2732,8 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: center;
 			gap: 5px;
-			padding: 6px 12px;
+			height: 30px;
+			padding: 0 12px;
 			border-radius: var(--button-radius, var(--radius-normal, 5px));
 			border: 1px solid var(--divider-color, var(--cards-border-color));
 			background: var(--cards-bg, transparent);
@@ -2417,8 +2741,10 @@ var plugins = (() => {
 			font-family: inherit;
 			font-size: 12.5px;
 			font-weight: 500;
+			line-height: 1;
 			cursor: pointer;
 			white-space: nowrap;
+			box-sizing: border-box;
 			transition: background-color 80ms ease, border-color 80ms ease, opacity 80ms ease;
 		}
 
@@ -2455,6 +2781,321 @@ var plugins = (() => {
 			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 6%, transparent));
 		}
 
+		.tui-btn-danger {
+			border-color: color-mix(in srgb, var(--enum-red-fg, #e5484d) 45%, transparent);
+			background: var(--enum-red-bg, color-mix(in srgb, #e5484d 14%, transparent));
+			color: var(--enum-red-fg, #e5484d);
+		}
+
+		.tui-btn-danger:hover:not(:disabled) {
+			border-color: var(--enum-red-fg, #e5484d);
+			background: color-mix(in srgb, var(--enum-red-fg, #e5484d) 22%, transparent);
+		}
+
+		.tui-icon-btn {
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-btn .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-icon-btn svg {
+			width: 15px;
+			height: 15px;
+			display: block;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
+			width: 30px;
+			height: 30px;
+		}
+
+		.tui-icon-btn-labeled {
+			width: auto;
+			height: 28px;
+			padding: 0 9px;
+			font-size: 12px;
+			gap: 5px;
+		}
+
+		.tui-icon-btn-labeled.tui-btn-primary {
+			height: 30px;
+			padding: 0 12px;
+		}
+
+		/* ====== Custom Select, Icon Picker & Color Swatch ====== */
+		.tui-select-btn,
+		.tui-icon-picker-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			height: 30px;
+			padding: 0 9px;
+			border-radius: var(--button-radius, var(--radius-normal, 5px));
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			line-height: 1;
+			cursor: pointer;
+			white-space: nowrap;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: background-color 80ms ease, border-color 80ms ease;
+		}
+
+		.tui-select-btn:hover:not(:disabled),
+		.tui-icon-picker-btn:hover:not(:disabled) {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 7%, transparent));
+		}
+
+		.tui-select-btn:disabled,
+		.tui-icon-picker-btn:disabled {
+			opacity: 0.55;
+			cursor: not-allowed;
+		}
+
+		.tui-select-btn-label {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			min-width: 0;
+			line-height: 1.25;
+		}
+
+		.tui-select-opt-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+
+		.tui-select-opt-icon .ti,
+		.tui-icon-picker-preview .ti,
+		.tui-select-chevron {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-select-chevron {
+			font-size: 13px;
+			color: var(--text-muted);
+			opacity: 0.8;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-picker-btn {
+			padding: 0 7px 0 8px;
+			gap: 4px;
+		}
+
+		.tui-icon-picker-preview {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+		}
+
+		.tui-icon-empty {
+			opacity: 0.55;
+		}
+
+		.tui-color-swatch-btn {
+			width: 22px;
+			height: 22px;
+			padding: 0;
+			border-radius: 5px;
+			border: 1.5px solid var(--tui-swatch-fg, var(--divider-color));
+			background: var(--tui-swatch-bg, var(--cards-bg));
+			cursor: pointer;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: transform 80ms ease, box-shadow 80ms ease;
+		}
+
+		.tui-color-swatch-btn:hover {
+			transform: scale(1.06);
+		}
+
+		.tui-color-swatch-btn[data-color="red"],
+		.tui-color-dot[data-color="red"] { --tui-swatch-bg: var(--enum-red-bg, rgba(229, 72, 77, 0.22)); --tui-swatch-fg: var(--enum-red-fg, #e5484d); }
+		.tui-color-swatch-btn[data-color="orange"],
+		.tui-color-dot[data-color="orange"] { --tui-swatch-bg: var(--enum-orange-bg, rgba(247, 107, 21, 0.22)); --tui-swatch-fg: var(--enum-orange-fg, #f76b15); }
+		.tui-color-swatch-btn[data-color="yellow"],
+		.tui-color-dot[data-color="yellow"] { --tui-swatch-bg: var(--enum-yellow-bg, rgba(235, 190, 40, 0.24)); --tui-swatch-fg: var(--enum-yellow-fg, #c29200); }
+		.tui-color-swatch-btn[data-color="green"],
+		.tui-color-dot[data-color="green"] { --tui-swatch-bg: var(--enum-green-bg, rgba(48, 164, 108, 0.22)); --tui-swatch-fg: var(--enum-green-fg, #30a46c); }
+		.tui-color-swatch-btn[data-color="cyan"],
+		.tui-color-dot[data-color="cyan"] { --tui-swatch-bg: var(--enum-cyan-bg, rgba(0, 162, 199, 0.22)); --tui-swatch-fg: var(--enum-cyan-fg, #00a2c7); }
+		.tui-color-swatch-btn[data-color="blue"],
+		.tui-color-dot[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
+		.tui-color-swatch-btn[data-color="purple"],
+		.tui-color-dot[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
+		.tui-color-swatch-btn[data-color="pink"],
+		.tui-color-dot[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+
+		/* ====== Floating Popovers (Select / Color / Icon) ====== */
+		.tui-popover {
+			position: fixed;
+			z-index: 10030;
+			border-radius: var(--modal-radius, 8px);
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			box-sizing: border-box;
+			animation: tui-fade-in 75ms ease-out;
+		}
+
+		.tui-select-menu {
+			padding: 4px;
+			max-height: 240px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+
+		.tui-popover-item {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			width: 100%;
+			padding: 6px 9px;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 13px;
+			line-height: 1.3;
+			text-align: left;
+			cursor: pointer;
+			box-sizing: border-box;
+		}
+
+		.tui-popover-item-main {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			min-width: 0;
+		}
+
+		.tui-popover-item:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--cmdpal-hover-fg-color, var(--text-default));
+		}
+
+		.tui-popover-item.is-selected,
+		.tui-popover-item.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		.tui-popover-check {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 13px;
+			line-height: 1;
+			opacity: 0.9;
+			flex-shrink: 0;
+		}
+
+		.tui-color-popover {
+			padding: 10px;
+		}
+
+		.tui-color-grid {
+			display: grid;
+			grid-template-columns: repeat(4, 24px);
+			gap: 8px;
+			justify-content: center;
+		}
+
+		.tui-color-dot {
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border-radius: 50%;
+			border: 1.5px solid color-mix(in srgb, var(--tui-swatch-fg) 40%, transparent);
+			background: var(--tui-swatch-bg);
+			cursor: pointer;
+			box-sizing: border-box;
+			transition: transform 80ms ease, border-color 80ms ease;
+		}
+
+		.tui-color-dot:hover {
+			transform: scale(1.1);
+			border-color: var(--tui-swatch-fg);
+		}
+
+		.tui-color-dot.is-selected {
+			border: 2px solid var(--tui-swatch-fg);
+			box-shadow: 0 0 0 2px color-mix(in srgb, var(--tui-swatch-fg) 22%, transparent);
+		}
+
+		.tui-icon-popover {
+			width: 264px;
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.tui-icon-search {
+			width: 100%;
+			padding: 9px 11px;
+			border: none;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-icon-search::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-icon-list {
+			max-height: 260px;
+			padding: 4px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+
 		.tui-error {
 			margin: 2px 0 0;
 			font-size: 12px;
@@ -2474,18 +3115,21 @@ var plugins = (() => {
 			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
 			background: var(--input-bg-color, var(--cards-bg));
 			overflow: hidden;
-			min-height: 290px;
+			height: 290px;
 		}
 		.tui-code-editor:focus-within {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
 		}
 		.tui-code-gutter {
-			width: 38px;
+			width: 42px;
+			height: 100%;
 			padding: 10px 8px 10px 0;
 			text-align: right;
 			font-family: var(--font-mono, ui-monospace, monospace);
 			font-size: 12.5px;
 			line-height: 1.55;
+			white-space: pre;
+			overflow: hidden;
 			color: var(--text-muted);
 			opacity: 0.6;
 			border-right: 1px solid var(--thin-divider-color, var(--divider-color));
@@ -2496,7 +3140,7 @@ var plugins = (() => {
 		.tui-code-textarea {
 			flex: 1;
 			width: 100%;
-			min-height: 290px;
+			height: 100%;
 			padding: 10px 12px;
 			border: none;
 			background: transparent;
@@ -2504,6 +3148,8 @@ var plugins = (() => {
 			font-family: var(--font-mono, ui-monospace, monospace);
 			font-size: 12.5px;
 			line-height: 1.55;
+			white-space: pre;
+			overflow: auto;
 			resize: none;
 			box-sizing: border-box;
 			outline: none;
@@ -2696,7 +3342,7 @@ var plugins = (() => {
   function createButton({ label, variant = "default", onClick, title, disabled = false }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : "tui-btn";
+    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
     btn.textContent = label;
     if (title) btn.title = title;
     if (disabled) btn.disabled = true;
@@ -2704,6 +3350,498 @@ var plugins = (() => {
     return btn;
   }
   __name(createButton, "createButton");
+
+  // shared/thymer-ui/pickers.js
+  var TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
+  var NEUTRAL_DEFAULT_ICON = "ti-circle";
+  var DEFAULT_ENUM_COLORS = [
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "cyan",
+    "blue",
+    "purple",
+    "pink"
+  ];
+  var CURATED_ICONS = [
+    { value: "ti-activity", label: "Activity", keywords: "pulse health heart" },
+    { value: "ti-adjustments", label: "Adjustments / Settings", keywords: "config options" },
+    { value: "ti-alarm", label: "Alarm", keywords: "wake clock morning time" },
+    { value: "ti-alert-triangle", label: "Alert", keywords: "warning important" },
+    { value: "ti-ambulance", label: "Ambulance", keywords: "emergency medical" },
+    { value: "ti-anchor", label: "Anchor", keywords: "stable habit" },
+    { value: "ti-apple", label: "Apple / Fruit / Health", keywords: "food nutrition diet" },
+    { value: "ti-archive", label: "Archive", keywords: "box store" },
+    { value: "ti-article", label: "Article", keywords: "read news blog" },
+    { value: "ti-atom", label: "Atom", keywords: "science physics" },
+    { value: "ti-backpack", label: "Backpack", keywords: "school travel bag" },
+    { value: "ti-badge", label: "Badge / ID", keywords: "award" },
+    { value: "ti-building-bank", label: "Bank / Finance", keywords: "money" },
+    { value: "ti-chart-bar", label: "Bar chart", keywords: "stats analytics" },
+    { value: "ti-barbell", label: "Barbell / Weight", keywords: "gym workout exercise fitness" },
+    { value: "ti-basket", label: "Basket", keywords: "groceries shop" },
+    { value: "ti-bath", label: "Bath", keywords: "shower relax hygiene" },
+    { value: "ti-battery", label: "Battery", keywords: "energy charge" },
+    { value: "ti-beach", label: "Beach / Vacation", keywords: "holiday rest" },
+    { value: "ti-bed", label: "Bed", keywords: "sleep rest night nap" },
+    { value: "ti-beer", label: "Beer", keywords: "drink alcohol social" },
+    { value: "ti-bell", label: "Bell", keywords: "reminder notification" },
+    { value: "ti-bike", label: "Bicycle", keywords: "cycling exercise ride sport" },
+    { value: "ti-bluetooth", label: "Bluetooth", keywords: "wireless tech" },
+    { value: "ti-book", label: "Book", keywords: "read reading pages" },
+    { value: "ti-bookmark", label: "Bookmark", keywords: "save read" },
+    { value: "ti-books", label: "Books", keywords: "study library reading" },
+    { value: "ti-soup", label: "Bowl / Soup / Food", keywords: "meal eat dinner" },
+    { value: "ti-box", label: "Box", keywords: "package organize" },
+    { value: "ti-brain", label: "Brain / Mental", keywords: "mind focus think meditation" },
+    { value: "ti-brush", label: "Brush", keywords: "art paint clean" },
+    { value: "ti-bug", label: "Bug", keywords: "code debug fix" },
+    { value: "ti-bus", label: "Bus / Transit", keywords: "commute transport" },
+    { value: "ti-building", label: "Business / Building", keywords: "office work" },
+    { value: "ti-cake", label: "Cake / Birthday", keywords: "celebration sweet" },
+    { value: "ti-calculator", label: "Calculator", keywords: "math budget finance" },
+    { value: "ti-calendar", label: "Calendar", keywords: "schedule plan date" },
+    { value: "ti-calendar-event", label: "Calendar event", keywords: "meeting appointment" },
+    { value: "ti-camera", label: "Camera", keywords: "photo memory" },
+    { value: "ti-car", label: "Car", keywords: "drive commute" },
+    { value: "ti-carrot", label: "Carrot / Vegetable", keywords: "healthy food diet" },
+    { value: "ti-cash", label: "Cash", keywords: "money finance" },
+    { value: "ti-cat", label: "Cat", keywords: "pet animal" },
+    { value: "ti-certificate", label: "Certificate", keywords: "course diploma" },
+    { value: "ti-chalkboard", label: "Chalkboard", keywords: "teach study class" },
+    { value: "ti-chart-line", label: "Chart line", keywords: "progress trend" },
+    { value: "ti-chart-pie", label: "Chart pie", keywords: "stats breakdown" },
+    { value: "ti-check", label: "Check", keywords: "done complete" },
+    { value: "ti-list-check", label: "Checklist / To-do", keywords: "tasks habit list" },
+    { value: "ti-circle", label: "Circle (Neutral)", keywords: "default dot neutral" },
+    { value: "ti-clipboard", label: "Clipboard", keywords: "notes log" },
+    { value: "ti-clipboard-check", label: "Clipboard check", keywords: "review audit done" },
+    { value: "ti-clock", label: "Clock", keywords: "time period schedule" },
+    { value: "ti-cloud", label: "Cloud", keywords: "weather sync" },
+    { value: "ti-code", label: "Code", keywords: "programming dev" },
+    { value: "ti-coffee", label: "Coffee", keywords: "morning breakfast cafe" },
+    { value: "ti-coin", label: "Coin", keywords: "save money" },
+    { value: "ti-compass", label: "Compass", keywords: "direction goal explore" },
+    { value: "ti-confetti", label: "Confetti / Party", keywords: "celebrate fun" },
+    { value: "ti-credit-card", label: "Credit card", keywords: "spend finance" },
+    { value: "ti-crown", label: "Crown", keywords: "top win goal" },
+    { value: "ti-dashboard", label: "Dashboard", keywords: "overview metrics" },
+    { value: "ti-database", label: "Database", keywords: "data storage" },
+    { value: "ti-devices", label: "Devices", keywords: "screen tech" },
+    { value: "ti-diamond", label: "Diamond", keywords: "value gem" },
+    { value: "ti-dice", label: "Dice", keywords: "game board fun" },
+    { value: "ti-message-circle", label: "Discussion / Comment", keywords: "chat talk" },
+    { value: "ti-dna", label: "DNA", keywords: "biology health" },
+    { value: "ti-stethoscope", label: "Doctor / Medical", keywords: "health checkup" },
+    { value: "ti-file-text", label: "Document", keywords: "write note page" },
+    { value: "ti-dog", label: "Dog", keywords: "pet walk animal" },
+    { value: "ti-currency-dollar", label: "Dollar", keywords: "money finance" },
+    { value: "ti-glass", label: "Drink / Beverage", keywords: "water hydrate" },
+    { value: "ti-droplet", label: "Droplet", keywords: "water hydration drink" },
+    { value: "ti-bolt", label: "Energy / Bolt / Fuel", keywords: "focus power" },
+    { value: "ti-currency-euro", label: "Euro", keywords: "money finance" },
+    { value: "ti-eye", label: "Eye", keywords: "focus watch review" },
+    { value: "ti-feather", label: "Feather", keywords: "write light calm" },
+    { value: "ti-files", label: "Files", keywords: "docs organize" },
+    { value: "ti-first-aid-kit", label: "First Aid", keywords: "health medicine" },
+    { value: "ti-fish", label: "Fish", keywords: "food omega diet" },
+    { value: "ti-flag", label: "Flag / Milestone", keywords: "goal target" },
+    { value: "ti-flame", label: "Flame / Streak", keywords: "fire habit energy" },
+    { value: "ti-flower", label: "Flower", keywords: "nature garden calm" },
+    { value: "ti-folder", label: "Folder", keywords: "group category" },
+    { value: "ti-ball-football", label: "Football", keywords: "soccer sport exercise" },
+    { value: "ti-users", label: "Friends / Social", keywords: "people family" },
+    { value: "ti-device-gamepad-2", label: "Gaming", keywords: "games play fun" },
+    { value: "ti-headphones", label: "Headphones", keywords: "music podcast audio" },
+    { value: "ti-heart", label: "Heart", keywords: "health care love wellness" },
+    { value: "ti-heartbeat", label: "Heartbeat", keywords: "cardio pulse health" },
+    { value: "ti-help", label: "Help", keywords: "question" },
+    { value: "ti-hexagon", label: "Hexagon", keywords: "shape neutral" },
+    { value: "ti-home", label: "Home", keywords: "house chores family" },
+    { value: "ti-hourglass", label: "Hourglass / Time", keywords: "focus timer" },
+    { value: "ti-ice-cream", label: "Ice cream", keywords: "treat dessert" },
+    { value: "ti-infinity", label: "Infinity", keywords: "continuous loop" },
+    { value: "ti-tools-kitchen-2", label: "Knife / Fork / Meals", keywords: "lunch dinner cook eat" },
+    { value: "ti-lamp", label: "Lamp", keywords: "desk study evening" },
+    { value: "ti-device-laptop", label: "Laptop", keywords: "work computer code" },
+    { value: "ti-leaf", label: "Leaf", keywords: "nature outdoor calm" },
+    { value: "ti-bulb", label: "Lightbulb", keywords: "idea creative" },
+    { value: "ti-link", label: "Link / URL", keywords: "web connect" },
+    { value: "ti-list", label: "List", keywords: "items tasks" },
+    { value: "ti-location", label: "Location", keywords: "place travel" },
+    { value: "ti-luggage", label: "Luggage", keywords: "trip travel" },
+    { value: "ti-lungs", label: "Lungs", keywords: "breathing meditation cardio" },
+    { value: "ti-mail", label: "Mail", keywords: "email inbox" },
+    { value: "ti-map", label: "Map", keywords: "explore travel" },
+    { value: "ti-math", label: "Math", keywords: "study numbers" },
+    { value: "ti-award", label: "Medal / Achievement", keywords: "reward win" },
+    { value: "ti-mood-smile", label: "Mood", keywords: "happy feeling" },
+    { value: "ti-moon", label: "Moon / Night", keywords: "evening sleep" },
+    { value: "ti-music", label: "Music", keywords: "song instrument play" },
+    { value: "ti-notebook", label: "Notebook / Journal", keywords: "diary write bujo" },
+    { value: "ti-notes", label: "Notes", keywords: "write memo" },
+    { value: "ti-package", label: "Package", keywords: "delivery box" },
+    { value: "ti-palette", label: "Palette / Art", keywords: "creative draw design" },
+    { value: "ti-paperclip", label: "Paperclip", keywords: "attachment" },
+    { value: "ti-paw", label: "Paw", keywords: "pet animal" },
+    { value: "ti-pencil", label: "Pencil", keywords: "write edit draw" },
+    { value: "ti-phone", label: "Phone call", keywords: "call family friends" },
+    { value: "ti-pill", label: "Pill / Vitamins", keywords: "medicine supplement health" },
+    { value: "ti-pizza", label: "Pizza", keywords: "food meal" },
+    { value: "ti-plane", label: "Plane", keywords: "flight travel" },
+    { value: "ti-plant", label: "Plant / Garden", keywords: "water grow nature" },
+    { value: "ti-player-play", label: "Play / Media", keywords: "video movie watch" },
+    { value: "ti-plug", label: "Plug / Power", keywords: "disconnect recharge" },
+    { value: "ti-presentation", label: "Presentation", keywords: "meeting slides work" },
+    { value: "ti-puzzle", label: "Puzzle", keywords: "problem hobby" },
+    { value: "ti-robot", label: "Robot", keywords: "ai tech automation" },
+    { value: "ti-rocket", label: "Rocket", keywords: "launch productivity" },
+    { value: "ti-ruler", label: "Ruler", keywords: "measure track" },
+    { value: "ti-run", label: "Running", keywords: "jog cardio exercise" },
+    { value: "ti-salad", label: "Salad / Food", keywords: "healthy diet greens" },
+    { value: "ti-scale", label: "Scale", keywords: "weight balance" },
+    { value: "ti-school", label: "School / Education", keywords: "study class learn" },
+    { value: "ti-search", label: "Search", keywords: "research find" },
+    { value: "ti-shopping-cart", label: "Shopping Cart", keywords: "groceries buy" },
+    { value: "ti-sparkles", label: "Sparkles / Memory", keywords: "highlight special" },
+    { value: "ti-stack", label: "Stack", keywords: "layers organize" },
+    { value: "ti-star", label: "Star", keywords: "favorite goal" },
+    { value: "ti-sun", label: "Sun / Day", keywords: "morning afternoon daytime" },
+    { value: "ti-sunrise", label: "Sunrise", keywords: "early morning" },
+    { value: "ti-sunset", label: "Sunset", keywords: "evening dusk" },
+    { value: "ti-table", label: "Table", keywords: "tracker data" },
+    { value: "ti-tag", label: "Tag", keywords: "label category" },
+    { value: "ti-target", label: "Target / Goals", keywords: "aim focus" },
+    { value: "ti-users-group", label: "Team / Group", keywords: "collaboration people" },
+    { value: "ti-tent", label: "Tent / Camping", keywords: "outdoor nature" },
+    { value: "ti-letter-t", label: "Text", keywords: "note write" },
+    { value: "ti-ticket", label: "Ticket", keywords: "event movie" },
+    { value: "ti-tools", label: "Tools / Project", keywords: "build fix diy" },
+    { value: "ti-train", label: "Train", keywords: "commute travel" },
+    { value: "ti-tree", label: "Tree / Park", keywords: "nature walk" },
+    { value: "ti-trending-up", label: "Trending / Growth", keywords: "progress habit" },
+    { value: "ti-trophy", label: "Trophy", keywords: "win achievement goal" },
+    { value: "ti-device-tv", label: "TV / TV Shows", keywords: "watch series movie" },
+    { value: "ti-umbrella", label: "Umbrella / Rainy Day", keywords: "weather" },
+    { value: "ti-user", label: "User / Person", keywords: "self personal" },
+    { value: "ti-video", label: "Video", keywords: "watch record" },
+    { value: "ti-walk", label: "Walking", keywords: "steps outdoor exercise" },
+    { value: "ti-wallet", label: "Wallet", keywords: "finance budget" },
+    { value: "ti-wand", label: "Wand / Magic / AI", keywords: "creative ai" },
+    { value: "ti-wifi", label: "WiFi / Internet", keywords: "online network" },
+    { value: "ti-world", label: "World / Earth", keywords: "language travel" },
+    { value: "ti-writing", label: "Writing / Blog", keywords: "journal essay" },
+    { value: "ti-yoga", label: "Yoga / Meditation", keywords: "stretching mobility calm" }
+  ];
+  var activePopoverCleanup = null;
+  function closeActivePopover() {
+    if (typeof activePopoverCleanup === "function") {
+      activePopoverCleanup();
+      activePopoverCleanup = null;
+    }
+  }
+  __name(closeActivePopover, "closeActivePopover");
+  function isTablerIcon(icon) {
+    return typeof icon === "string" && TABLER_ICON_RE.test(icon.trim());
+  }
+  __name(isTablerIcon, "isTablerIcon");
+  function renderIconHtml(icon, fallback = NEUTRAL_DEFAULT_ICON) {
+    const clean = String(icon || "").trim() || fallback;
+    if (isTablerIcon(clean)) {
+      return `<i class="ti ${escapeHtml(clean)}" aria-hidden="true"></i>`;
+    }
+    return escapeHtml(clean);
+  }
+  __name(renderIconHtml, "renderIconHtml");
+  function setIconContent(el, icon, fallback = NEUTRAL_DEFAULT_ICON) {
+    el.innerHTML = renderIconHtml(icon, fallback);
+  }
+  __name(setIconContent, "setIconContent");
+  function positionPopover(popover, triggerEl, minWidth = 0) {
+    const rect = triggerEl.getBoundingClientRect();
+    const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
+    const vh = typeof window !== "undefined" ? window.innerHeight : 768;
+    popover.style.minWidth = `${Math.max(minWidth, Math.round(rect.width))}px`;
+    popover.style.left = `${Math.round(rect.left)}px`;
+    popover.style.top = `${Math.round(rect.bottom + 4)}px`;
+    const popRect = popover.getBoundingClientRect();
+    let left = rect.left;
+    let top = rect.bottom + 4;
+    if (left + popRect.width > vw - 12) {
+      left = Math.max(12, rect.right - popRect.width);
+    }
+    if (top + popRect.height > vh - 12 && rect.top - popRect.height - 4 > 12) {
+      top = rect.top - popRect.height - 4;
+    }
+    popover.style.left = `${Math.round(Math.max(12, left))}px`;
+    popover.style.top = `${Math.round(Math.max(12, top))}px`;
+  }
+  __name(positionPopover, "positionPopover");
+  function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
+    closeActivePopover();
+    document.body.appendChild(popover);
+    positionPopover(popover, triggerEl, minWidth);
+    const onPointerDown = /* @__PURE__ */ __name((ev) => {
+      if (popover.contains(ev.target) || triggerEl.contains(ev.target)) return;
+      closeActivePopover();
+    }, "onPointerDown");
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeActivePopover();
+        triggerEl.focus?.();
+      }
+    }, "onKeyDown");
+    const timerId = setTimeout(() => {
+      document.addEventListener("pointerdown", onPointerDown, true);
+      document.addEventListener("keydown", onKeyDown, true);
+    }, 0);
+    activePopoverCleanup = /* @__PURE__ */ __name(() => {
+      clearTimeout(timerId);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      popover.remove();
+    }, "activePopoverCleanup");
+  }
+  __name(mountPopover, "mountPopover");
+  function createIconButton({ icon = "", iconHtml = "", label = "", variant = "ghost", title = "", disabled = false, onClick }) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const variantCls = variant === "primary" ? " tui-btn-primary" : variant === "ghost" ? " tui-btn-ghost" : variant === "danger" ? " tui-btn-danger" : "";
+    btn.className = `tui-btn tui-icon-btn${label ? " tui-icon-btn-labeled" : ""}${variantCls}`;
+    const glyph = iconHtml || renderIconHtml(icon);
+    btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml(label)}</span>` : ""}`;
+    if (title) {
+      btn.title = title;
+      btn.setAttribute("aria-label", title);
+    }
+    if (disabled) btn.disabled = true;
+    if (typeof onClick === "function") btn.addEventListener("click", onClick);
+    return btn;
+  }
+  __name(createIconButton, "createIconButton");
+  function createSelect({ value, options = [], onChange, disabled = false, title = "", minWidth = 140 }) {
+    let current = value;
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "tui-select-btn";
+    if (disabled) trigger.disabled = true;
+    if (title) trigger.title = title;
+    const contentSpan = document.createElement("span");
+    contentSpan.className = "tui-select-btn-label";
+    const chevron = document.createElement("i");
+    chevron.className = "ti ti-selector tui-select-chevron";
+    chevron.setAttribute("aria-hidden", "true");
+    trigger.append(contentSpan, chevron);
+    const renderTrigger = /* @__PURE__ */ __name(() => {
+      const found = options.find((o) => o.value === current) || options[0];
+      if (!found) {
+        contentSpan.textContent = "";
+        return;
+      }
+      current = found.value;
+      contentSpan.innerHTML = found.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(found.icon)}</span><span>${escapeHtml(found.label)}</span>` : escapeHtml(found.label);
+    }, "renderTrigger");
+    renderTrigger();
+    trigger.addEventListener("click", (ev) => {
+      if (disabled) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const menu = document.createElement("div");
+      menu.className = "tui-popover tui-select-menu tui-scroll";
+      menu.setAttribute("role", "listbox");
+      for (const opt of options) {
+        const item = document.createElement("button");
+        item.type = "button";
+        item.className = `tui-popover-item${opt.value === current ? " is-selected" : ""}`;
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", String(opt.value === current));
+        item.innerHTML = `
+				<span class="tui-popover-item-main">
+					${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
+					<span>${escapeHtml(opt.label)}</span>
+				</span>
+				${opt.value === current ? '<i class="ti ti-check tui-popover-check" aria-hidden="true"></i>' : ""}
+			`;
+        item.addEventListener("click", (clickEv) => {
+          clickEv.preventDefault();
+          clickEv.stopPropagation();
+          const changed = opt.value !== current;
+          current = opt.value;
+          renderTrigger();
+          closeActivePopover();
+          if (changed && typeof onChange === "function") onChange(current);
+        });
+        menu.appendChild(item);
+      }
+      mountPopover(menu, trigger, { minWidth });
+    });
+    return {
+      el: trigger,
+      getValue: /* @__PURE__ */ __name(() => current, "getValue"),
+      setValue: /* @__PURE__ */ __name((v) => {
+        current = v;
+        renderTrigger();
+      }, "setValue")
+    };
+  }
+  __name(createSelect, "createSelect");
+  function createColorPicker({ value = "blue", colors = DEFAULT_ENUM_COLORS, onChange, title = "Change color" }) {
+    let current = colors.includes(value) ? value : colors[0];
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "tui-color-swatch-btn";
+    trigger.title = title;
+    trigger.setAttribute("aria-label", title);
+    const applySwatch = /* @__PURE__ */ __name(() => {
+      trigger.dataset.color = current;
+    }, "applySwatch");
+    applySwatch();
+    trigger.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const pop = document.createElement("div");
+      pop.className = "tui-popover tui-color-popover";
+      const grid = document.createElement("div");
+      grid.className = "tui-color-grid";
+      for (const c of colors) {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = `tui-color-dot${c === current ? " is-selected" : ""}`;
+        dot.dataset.color = c;
+        dot.title = c;
+        dot.setAttribute("aria-label", c);
+        dot.addEventListener("click", (clickEv) => {
+          clickEv.preventDefault();
+          clickEv.stopPropagation();
+          const changed = c !== current;
+          current = c;
+          applySwatch();
+          closeActivePopover();
+          if (changed && typeof onChange === "function") onChange(current);
+        });
+        grid.appendChild(dot);
+      }
+      pop.appendChild(grid);
+      mountPopover(pop, trigger, { minWidth: 168 });
+    });
+    return {
+      el: trigger,
+      getValue: /* @__PURE__ */ __name(() => current, "getValue"),
+      setValue: /* @__PURE__ */ __name((c) => {
+        if (colors.includes(c)) {
+          current = c;
+          applySwatch();
+        }
+      }, "setValue")
+    };
+  }
+  __name(createColorPicker, "createColorPicker");
+  function createIconPicker({ value = "", onChange, title = "Choose icon", fallback = NEUTRAL_DEFAULT_ICON }) {
+    let current = String(value || "").trim() || fallback;
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "tui-icon-picker-btn";
+    trigger.title = title;
+    trigger.setAttribute("aria-label", title);
+    const preview = document.createElement("span");
+    preview.className = "tui-icon-picker-preview";
+    const chevron = document.createElement("i");
+    chevron.className = "ti ti-selector tui-select-chevron";
+    chevron.setAttribute("aria-hidden", "true");
+    trigger.append(preview, chevron);
+    const renderPreview = /* @__PURE__ */ __name(() => {
+      setIconContent(preview, current, fallback);
+    }, "renderPreview");
+    renderPreview();
+    trigger.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const pop = document.createElement("div");
+      pop.className = "tui-popover tui-icon-popover";
+      const searchInput = document.createElement("input");
+      searchInput.type = "text";
+      searchInput.className = "tui-icon-search";
+      searchInput.placeholder = "Search icons\u2026";
+      const pickValue = /* @__PURE__ */ __name((nextVal) => {
+        const clean = String(nextVal || "").trim() || fallback;
+        const changed = clean !== current;
+        current = clean;
+        renderPreview();
+        closeActivePopover();
+        if (changed && typeof onChange === "function") onChange(current);
+      }, "pickValue");
+      const list = document.createElement("div");
+      list.className = "tui-icon-list tui-scroll";
+      const renderList = /* @__PURE__ */ __name(() => {
+        list.innerHTML = "";
+        const q = searchInput.value.trim().toLowerCase();
+        const matches = CURATED_ICONS.filter(
+          (item) => !q || item.label.toLowerCase().includes(q) || item.value.toLowerCase().includes(q) || item.keywords.includes(q)
+        );
+        for (const item of matches) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `tui-popover-item${current === item.value ? " is-selected" : ""}`;
+          btn.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
+						<span>${escapeHtml(item.label)}</span>
+					</span>
+				`;
+          btn.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            pickValue(item.value);
+          });
+          list.appendChild(btn);
+        }
+        if (q && matches.length === 0) {
+          const raw = searchInput.value.trim();
+          const customBtn = document.createElement("button");
+          customBtn.type = "button";
+          customBtn.className = "tui-popover-item is-selected";
+          customBtn.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallback)}</span>
+						<span>Use "${escapeHtml(raw)}"</span>
+					</span>
+				`;
+          customBtn.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            pickValue(raw);
+          });
+          list.appendChild(customBtn);
+        }
+      }, "renderList");
+      searchInput.addEventListener("input", renderList);
+      searchInput.addEventListener("keydown", (keyEv) => {
+        if (keyEv.key === "Enter") {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          const first = list.querySelector(".tui-popover-item");
+          if (first) first.click();
+          else if (searchInput.value.trim()) pickValue(searchInput.value.trim());
+        }
+      });
+      renderList();
+      pop.append(searchInput, list);
+      mountPopover(pop, trigger, { minWidth: 256 });
+      searchInput.focus();
+    });
+    return {
+      el: trigger,
+      getValue: /* @__PURE__ */ __name(() => current || fallback, "getValue"),
+      setValue: /* @__PURE__ */ __name((v) => {
+        current = String(v || "").trim() || fallback;
+        renderPreview();
+      }, "setValue")
+    };
+  }
+  __name(createIconPicker, "createIconPicker");
 
   // shared/thymer-ui/settings-shell.js
   function openSettingsModal(opts) {
@@ -2752,6 +3890,7 @@ var plugins = (() => {
     const close = /* @__PURE__ */ __name(() => {
       if (closed) return;
       closed = true;
+      closeActivePopover();
       document.removeEventListener("keydown", onKeyDown, true);
       backdrop.remove();
       opts.onClose?.();
@@ -2841,13 +3980,741 @@ var plugins = (() => {
   }
   __name(openSettingsModal, "openSettingsModal");
 
+  // plugins/habit-tracker/src/tracker-section.js
+  var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var activeDropdownCleanup = null;
+  function closeActiveTrackerDropdown() {
+    if (typeof activeDropdownCleanup === "function") {
+      activeDropdownCleanup();
+      activeDropdownCleanup = null;
+    }
+  }
+  __name(closeActiveTrackerDropdown, "closeActiveTrackerDropdown");
+  function resolveOption(habit, optId) {
+    const found = (habit.options || []).find((o) => o.id === optId);
+    if (found) return found;
+    return { id: optId, label: optId, color: "blue" };
+  }
+  __name(resolveOption, "resolveOption");
+  function renderSelectTriggerContent(triggerEl, habit, value, onRemoveId = null) {
+    triggerEl.innerHTML = "";
+    const selectedIds = habit.type === "multiselect" ? Array.isArray(value) ? value : [] : typeof value === "string" && value ? [value] : [];
+    if (selectedIds.length === 0) {
+      const ph = document.createElement("span");
+      ph.className = "tht-placeholder";
+      ph.textContent = habit.type === "multiselect" ? "Select options" : "Select option";
+      triggerEl.appendChild(ph);
+      return;
+    }
+    for (const id of selectedIds) {
+      const opt = resolveOption(habit, id);
+      const pill = document.createElement("span");
+      pill.className = "tht-pill";
+      pill.dataset.color = opt.color;
+      if (opt.icon) {
+        const ic = document.createElement("span");
+        ic.className = "tht-pill-icon";
+        ic.innerHTML = renderIconHtml(opt.icon);
+        pill.appendChild(ic);
+      }
+      const txt = document.createElement("span");
+      txt.textContent = opt.label;
+      pill.appendChild(txt);
+      if (typeof onRemoveId === "function") {
+        const rm = document.createElement("span");
+        rm.className = "tht-pill-remove";
+        rm.textContent = "\xD7";
+        rm.title = `Remove ${opt.label}`;
+        rm.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          onRemoveId(id);
+        });
+        pill.appendChild(rm);
+      }
+      triggerEl.appendChild(pill);
+    }
+  }
+  __name(renderSelectTriggerContent, "renderSelectTriggerContent");
+  function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption }) {
+    closeActiveTrackerDropdown();
+    const menu = document.createElement("div");
+    menu.className = "tht-dropdown";
+    menu.setAttribute("role", "listbox");
+    const list = document.createElement("div");
+    list.className = "tht-dropdown-list tui-scroll";
+    const renderOptions = /* @__PURE__ */ __name(() => {
+      list.innerHTML = "";
+      const currentVal = getValue();
+      const selectedSet = new Set(
+        habit.type === "multiselect" ? Array.isArray(currentVal) ? currentVal : [] : typeof currentVal === "string" && currentVal ? [currentVal] : []
+      );
+      const options = habit.options || [];
+      if (options.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "tht-empty-hint";
+        empty.style.padding = "6px 8px";
+        empty.textContent = "No options yet. Add one below.";
+        list.appendChild(empty);
+      }
+      for (const opt of options) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tht-dropdown-item";
+        if (selectedSet.has(opt.id)) btn.classList.add("is-selected");
+        const pill = document.createElement("span");
+        pill.className = "tht-pill";
+        pill.dataset.color = opt.color;
+        if (opt.icon) {
+          const ic = document.createElement("span");
+          ic.className = "tht-pill-icon";
+          ic.innerHTML = renderIconHtml(opt.icon);
+          pill.appendChild(ic);
+        }
+        const lbl = document.createElement("span");
+        lbl.textContent = opt.label;
+        pill.appendChild(lbl);
+        const check = document.createElement("span");
+        check.className = "tht-dropdown-check";
+        check.textContent = "\u2713";
+        btn.append(pill, check);
+        btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          if (habit.type === "multiselect") {
+            const next = new Set(selectedSet);
+            if (next.has(opt.id)) next.delete(opt.id);
+            else next.add(opt.id);
+            onChangeValue([...next]);
+            renderOptions();
+          } else {
+            const next = selectedSet.has(opt.id) ? "" : opt.id;
+            onChangeValue(next);
+            closeActiveTrackerDropdown();
+          }
+        });
+        list.appendChild(btn);
+      }
+    }, "renderOptions");
+    const addRow = document.createElement("div");
+    addRow.className = "tht-dropdown-add";
+    const addInput = document.createElement("input");
+    addInput.type = "text";
+    addInput.className = "tht-dropdown-input";
+    addInput.placeholder = "Add option\u2026";
+    addInput.autocomplete = "off";
+    const commitAdd = /* @__PURE__ */ __name(async () => {
+      const label = addInput.value.trim();
+      if (!label) return;
+      const created = await onAddOption(habit.id, label);
+      addInput.value = "";
+      if (!created) return;
+      if (!habit.options) habit.options = [];
+      if (!habit.options.some((o) => o.id === created.id)) {
+        habit.options.push(created);
+      }
+      if (habit.type === "multiselect") {
+        const cur = Array.isArray(getValue()) ? getValue() : [];
+        if (!cur.includes(created.id)) onChangeValue([...cur, created.id]);
+        renderOptions();
+      } else {
+        onChangeValue(created.id);
+        closeActiveTrackerDropdown();
+      }
+    }, "commitAdd");
+    addInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        commitAdd();
+      } else if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeActiveTrackerDropdown();
+      }
+    });
+    addRow.appendChild(addInput);
+    menu.append(list, addRow);
+    document.body.appendChild(menu);
+    renderOptions();
+    const rect = triggerEl.getBoundingClientRect();
+    const menuRect = menu.getBoundingClientRect();
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const top = spaceBelow >= menuRect.height + 10 ? rect.bottom + 4 : Math.max(8, rect.top - menuRect.height - 4);
+    const left = Math.min(Math.max(8, rect.left), window.innerWidth - menuRect.width - 8);
+    menu.style.top = `${Math.round(top)}px`;
+    menu.style.left = `${Math.round(left)}px`;
+    const onPointerDownOutside = /* @__PURE__ */ __name((ev) => {
+      if (menu.contains(ev.target) || triggerEl.contains(ev.target)) return;
+      closeActiveTrackerDropdown();
+    }, "onPointerDownOutside");
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeActiveTrackerDropdown();
+      }
+    }, "onKeyDown");
+    const onScroll = /* @__PURE__ */ __name((ev) => {
+      if (menu.contains(ev.target)) return;
+      closeActiveTrackerDropdown();
+    }, "onScroll");
+    document.addEventListener("pointerdown", onPointerDownOutside, true);
+    document.addEventListener("keydown", onKeyDown, true);
+    window.addEventListener("scroll", onScroll, true);
+    activeDropdownCleanup = /* @__PURE__ */ __name(() => {
+      document.removeEventListener("pointerdown", onPointerDownOutside, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      window.removeEventListener("scroll", onScroll, true);
+      menu.remove();
+    }, "activeDropdownCleanup");
+  }
+  __name(openSelectDropdown, "openSelectDropdown");
+  function createTrackerSection(opts) {
+    const {
+      recordGuid,
+      catalog,
+      streaks = {},
+      collapsed,
+      collapsedGroups,
+      onToggleSection,
+      onToggleGroup,
+      onValueChange,
+      onAddOption,
+      onOpenManage,
+      onOpenReports
+    } = opts;
+    const values = { ...opts.values || {} };
+    const container = document.createElement("div");
+    container.className = "tht-container";
+    if (collapsed) container.classList.add("is-collapsed");
+    container.dataset.recordGuid = recordGuid;
+    const header = document.createElement("div");
+    header.className = "tht-header";
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = "tht-toggle";
+    const caret = document.createElement("span");
+    caret.className = "tht-caret";
+    caret.setAttribute("aria-hidden", "true");
+    const titleSpan = document.createElement("span");
+    titleSpan.textContent = "Tracker";
+    const badge = document.createElement("span");
+    badge.className = "tht-badge";
+    const refreshBadge = /* @__PURE__ */ __name(() => {
+      const { done, total } = computeDayProgress(catalog, values);
+      if (total === 0) {
+        badge.style.display = "none";
+        return;
+      }
+      badge.style.display = "";
+      badge.textContent = `${done}/${total}`;
+      badge.classList.toggle("is-complete", done === total && total > 0);
+    }, "refreshBadge");
+    refreshBadge();
+    toggleBtn.append(caret, titleSpan, badge);
+    toggleBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      container.classList.toggle("is-collapsed");
+      onToggleSection();
+    });
+    const actions = document.createElement("div");
+    actions.className = "tht-header-actions";
+    if (typeof onOpenReports === "function") {
+      const reportsBtn = document.createElement("button");
+      reportsBtn.type = "button";
+      reportsBtn.className = "tht-icon-btn";
+      reportsBtn.title = "Habit overview & reports";
+      reportsBtn.setAttribute("aria-label", "Habit overview & reports");
+      reportsBtn.innerHTML = '<i class="ti ti-chart-bar" aria-hidden="true"></i>';
+      reportsBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onOpenReports();
+      });
+      actions.appendChild(reportsBtn);
+    }
+    const manageBtn = document.createElement("button");
+    manageBtn.type = "button";
+    manageBtn.className = "tht-icon-btn";
+    manageBtn.title = "Manage habits";
+    manageBtn.setAttribute("aria-label", "Manage habits");
+    manageBtn.innerHTML = '<i class="ti ti-settings" aria-hidden="true"></i>';
+    manageBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onOpenManage();
+    });
+    actions.appendChild(manageBtn);
+    header.append(toggleBtn, actions);
+    const body = document.createElement("div");
+    body.className = "tht-body";
+    const emitChange = /* @__PURE__ */ __name((habitId, nextVal) => {
+      values[habitId] = nextVal;
+      refreshBadge();
+      onValueChange(habitId, nextVal);
+    }, "emitChange");
+    const visibleGroups = getVisibleGroupsForDay(catalog, values);
+    if (visibleGroups.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "tht-empty-hint";
+      empty.textContent = "No active habits yet. Click the gear icon to add habits.";
+      body.appendChild(empty);
+    } else {
+      for (const { group, habits } of visibleGroups) {
+        const groupEl = document.createElement("div");
+        groupEl.className = "tht-group";
+        if (collapsedGroups.has(group.id)) groupEl.classList.add("is-collapsed");
+        const groupBtn = document.createElement("button");
+        groupBtn.type = "button";
+        groupBtn.className = "tht-group-toggle";
+        const gCaret = document.createElement("span");
+        gCaret.className = "tht-caret";
+        gCaret.setAttribute("aria-hidden", "true");
+        const gIcon = document.createElement("span");
+        gIcon.className = "tht-group-icon";
+        setIconContent(gIcon, group.icon);
+        const gName = document.createElement("span");
+        gName.textContent = group.name;
+        groupBtn.append(gCaret, gIcon, gName);
+        groupBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          groupEl.classList.toggle("is-collapsed");
+          onToggleGroup(group.id);
+        });
+        const rowsEl = document.createElement("div");
+        rowsEl.className = "tht-group-rows";
+        for (const habit of habits) {
+          rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, streaks[habit.id] || 0));
+        }
+        groupEl.append(groupBtn, rowsEl);
+        body.appendChild(groupEl);
+      }
+    }
+    container.append(header, body);
+    return container;
+  }
+  __name(createTrackerSection, "createTrackerSection");
+  function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) {
+    const row = document.createElement("div");
+    row.className = "tht-row";
+    if (!habit.active) row.classList.add("is-archived");
+    const label = document.createElement("div");
+    label.className = "tht-label";
+    const icon = document.createElement("span");
+    icon.className = "tht-habit-icon";
+    setIconContent(icon, habit.icon);
+    const name = document.createElement("span");
+    name.className = "tht-habit-name";
+    name.textContent = habit.name;
+    name.title = habit.name;
+    label.append(icon, name);
+    if (streakCount >= 2 && habit.active) {
+      const streakEl = document.createElement("span");
+      streakEl.className = "tht-streak-pill";
+      streakEl.title = `${streakCount}-day streak`;
+      streakEl.innerHTML = `<i class="ti ti-flame" aria-hidden="true"></i>${streakCount}`;
+      label.appendChild(streakEl);
+    }
+    if (!habit.active) {
+      const archived = document.createElement("span");
+      archived.className = "tht-archived-tag";
+      archived.textContent = "archived";
+      label.appendChild(archived);
+    }
+    const control = document.createElement("div");
+    control.className = "tht-control";
+    if (habit.type === "checkbox") {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tht-check";
+      btn.setAttribute("role", "checkbox");
+      const isChecked = values[habit.id] === true;
+      btn.classList.toggle("is-checked", isChecked);
+      btn.setAttribute("aria-checked", String(isChecked));
+      btn.setAttribute("aria-label", habit.name);
+      btn.innerHTML = CHECK_SVG;
+      const toggleCheckbox = /* @__PURE__ */ __name((ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const next = values[habit.id] !== true;
+        btn.classList.toggle("is-checked", next);
+        btn.setAttribute("aria-checked", String(next));
+        emitChange(habit.id, next);
+      }, "toggleCheckbox");
+      btn.addEventListener("click", toggleCheckbox);
+      label.style.cursor = "pointer";
+      label.addEventListener("click", toggleCheckbox);
+      control.appendChild(btn);
+    } else if (habit.type === "number") {
+      const wrap = document.createElement("div");
+      wrap.className = "tht-num-wrap";
+      const input = document.createElement("input");
+      input.type = "number";
+      input.min = "0";
+      input.step = "1";
+      input.className = "tht-num-input";
+      const initialNum = typeof values[habit.id] === "number" ? values[habit.id] : 0;
+      input.value = String(initialNum);
+      input.setAttribute("aria-label", habit.name);
+      const target = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
+      let progressFill = null;
+      const syncGoalUI = /* @__PURE__ */ __name((val) => {
+        if (!progressFill || !target) return;
+        const pct = Math.min(100, Math.round(Math.max(0, val) / target * 100));
+        progressFill.style.width = `${pct}%`;
+        progressFill.classList.toggle("is-complete", val >= target);
+      }, "syncGoalUI");
+      let numTimer = null;
+      const commitNumber = /* @__PURE__ */ __name((val) => {
+        const parsed = Number(val);
+        const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+        syncGoalUI(clean);
+        emitChange(habit.id, clean > 0 ? clean : void 0);
+      }, "commitNumber");
+      input.addEventListener("input", () => {
+        syncGoalUI(Number(input.value) || 0);
+        if (numTimer) clearTimeout(numTimer);
+        numTimer = setTimeout(() => {
+          numTimer = null;
+          commitNumber(input.value);
+        }, 180);
+      });
+      input.addEventListener("blur", () => {
+        if (numTimer) {
+          clearTimeout(numTimer);
+          numTimer = null;
+        }
+        const parsed = Number(input.value);
+        const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
+        input.value = String(clean);
+        commitNumber(clean);
+      });
+      input.addEventListener("keydown", (ev) => {
+        ev.stopPropagation();
+        if (ev.key === "Enter") input.blur();
+      });
+      const decBtn = document.createElement("button");
+      decBtn.type = "button";
+      decBtn.className = "tht-num-step";
+      decBtn.textContent = "\u2212";
+      decBtn.title = "Decrease";
+      decBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const cur = Number(input.value) || 0;
+        const next = Math.max(0, cur - 1);
+        input.value = String(next);
+        commitNumber(next);
+      });
+      const incBtn = document.createElement("button");
+      incBtn.type = "button";
+      incBtn.className = "tht-num-step";
+      incBtn.textContent = "+";
+      incBtn.title = "Increase";
+      incBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const cur = Number(input.value) || 0;
+        const next = cur + 1;
+        input.value = String(next);
+        commitNumber(next);
+      });
+      wrap.append(input, decBtn, incBtn);
+      if (target > 0 || habit.unit) {
+        const goalSpan = document.createElement("span");
+        goalSpan.className = "tht-num-goal";
+        goalSpan.textContent = target > 0 ? `/ ${target}${habit.unit ? ` ${habit.unit}` : ""}` : habit.unit;
+        wrap.appendChild(goalSpan);
+      }
+      if (target > 0) {
+        const bar = document.createElement("span");
+        bar.className = "tht-num-progress";
+        progressFill = document.createElement("span");
+        progressFill.className = "tht-num-progress-fill";
+        bar.appendChild(progressFill);
+        wrap.appendChild(bar);
+        syncGoalUI(initialNum);
+      }
+      control.appendChild(wrap);
+    } else if (habit.type === "select" || habit.type === "multiselect") {
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "tht-select-trigger";
+      const removeOption = /* @__PURE__ */ __name((optId) => {
+        if (habit.type === "multiselect") {
+          const cur = Array.isArray(values[habit.id]) ? values[habit.id] : [];
+          const nextVal = cur.filter((id) => id !== optId);
+          emitChange(habit.id, nextVal);
+          renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
+        } else {
+          emitChange(habit.id, "");
+          renderSelectTriggerContent(trigger, habit, "", removeOption);
+        }
+      }, "removeOption");
+      renderSelectTriggerContent(trigger, habit, values[habit.id], removeOption);
+      trigger.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        openSelectDropdown({
+          triggerEl: trigger,
+          habit,
+          getValue: /* @__PURE__ */ __name(() => values[habit.id], "getValue"),
+          onChangeValue: /* @__PURE__ */ __name((nextVal) => {
+            emitChange(habit.id, nextVal);
+            renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
+          }, "onChangeValue"),
+          onAddOption
+        });
+      });
+      control.appendChild(trigger);
+    } else {
+      const input = document.createElement("input");
+      input.type = "text";
+      input.className = "tht-text-input";
+      input.placeholder = "Enter text";
+      input.value = typeof values[habit.id] === "string" ? values[habit.id] : "";
+      input.setAttribute("aria-label", habit.name);
+      let txtTimer = null;
+      input.addEventListener("input", () => {
+        if (txtTimer) clearTimeout(txtTimer);
+        txtTimer = setTimeout(() => {
+          txtTimer = null;
+          emitChange(habit.id, input.value);
+        }, 250);
+      });
+      input.addEventListener("blur", () => {
+        if (txtTimer) {
+          clearTimeout(txtTimer);
+          txtTimer = null;
+        }
+        emitChange(habit.id, input.value);
+      });
+      input.addEventListener("keydown", (ev) => {
+        ev.stopPropagation();
+        if (ev.key === "Enter") input.blur();
+      });
+      control.appendChild(input);
+    }
+    row.append(label, control);
+    return row;
+  }
+  __name(buildHabitRow, "buildHabitRow");
+
+  // plugins/habit-tracker/src/activities-section.js
+  function createActivitiesSection(opts) {
+    const {
+      recordGuid,
+      catalog,
+      collapsed,
+      onToggleSection,
+      onPeriodChange,
+      onMemoryChange,
+      onAddActivityTag,
+      onOpenManage,
+      onOpenReports
+    } = opts;
+    const activitiesMap = {};
+    for (const [k, v] of Object.entries(opts.activities || {})) {
+      if (Array.isArray(v)) activitiesMap[k] = [...v];
+    }
+    const container = document.createElement("div");
+    container.className = "tht-container tht-activities-container";
+    if (collapsed) container.classList.add("is-collapsed");
+    container.dataset.recordGuid = recordGuid;
+    const header = document.createElement("div");
+    header.className = "tht-header";
+    const toggleBtn = document.createElement("button");
+    toggleBtn.type = "button";
+    toggleBtn.className = "tht-toggle";
+    const caret = document.createElement("span");
+    caret.className = "tht-caret";
+    caret.setAttribute("aria-hidden", "true");
+    const titleSpan = document.createElement("span");
+    titleSpan.textContent = "Activities";
+    const badge = document.createElement("span");
+    badge.className = "tht-badge";
+    const refreshBadge = /* @__PURE__ */ __name(() => {
+      const { filled, total } = computeActivitiesProgress(catalog, activitiesMap);
+      if (total === 0) {
+        badge.style.display = "none";
+        return;
+      }
+      badge.style.display = "";
+      badge.textContent = `${filled}/${total}`;
+      badge.classList.toggle("is-complete", filled === total && total > 0);
+    }, "refreshBadge");
+    refreshBadge();
+    toggleBtn.append(caret, titleSpan, badge);
+    toggleBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      container.classList.toggle("is-collapsed");
+      onToggleSection();
+    });
+    const actions = document.createElement("div");
+    actions.className = "tht-header-actions";
+    if (typeof onOpenReports === "function") {
+      const reportsBtn = document.createElement("button");
+      reportsBtn.type = "button";
+      reportsBtn.className = "tht-icon-btn";
+      reportsBtn.title = "Activities & memories report";
+      reportsBtn.setAttribute("aria-label", "Activities & memories report");
+      reportsBtn.innerHTML = '<i class="ti ti-chart-bar" aria-hidden="true"></i>';
+      reportsBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onOpenReports();
+      });
+      actions.appendChild(reportsBtn);
+    }
+    const manageBtn = document.createElement("button");
+    manageBtn.type = "button";
+    manageBtn.className = "tht-icon-btn";
+    manageBtn.title = "Manage periods & activities";
+    manageBtn.setAttribute("aria-label", "Manage periods & activities");
+    manageBtn.innerHTML = '<i class="ti ti-settings" aria-hidden="true"></i>';
+    manageBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      onOpenManage();
+    });
+    actions.appendChild(manageBtn);
+    header.append(toggleBtn, actions);
+    const body = document.createElement("div");
+    body.className = "tht-body";
+    const periods = getVisiblePeriodsForDay(catalog, activitiesMap);
+    const allTags = catalog?.activities?.tags || [];
+    const getActiveTags = /* @__PURE__ */ __name(() => allTags.filter((t) => t.active !== false), "getActiveTags");
+    if (periods.length === 0 && !catalog?.activities?.showMemory) {
+      const empty = document.createElement("div");
+      empty.className = "tht-empty-hint";
+      empty.textContent = "No active periods yet. Click the gear icon to configure periods and activities.";
+      body.appendChild(empty);
+    } else {
+      const rowsWrap = document.createElement("div");
+      rowsWrap.className = "tht-group-rows";
+      rowsWrap.style.paddingLeft = "6px";
+      for (const period of periods) {
+        const row = document.createElement("div");
+        row.className = "tht-row";
+        if (!period.active) row.classList.add("is-archived");
+        const label = document.createElement("div");
+        label.className = "tht-label";
+        const icon = document.createElement("span");
+        icon.className = "tht-habit-icon";
+        setIconContent(icon, period.icon);
+        const name = document.createElement("span");
+        name.className = "tht-habit-name";
+        name.textContent = period.name;
+        name.title = period.name;
+        label.append(icon, name);
+        if (!period.active) {
+          const archived = document.createElement("span");
+          archived.className = "tht-archived-tag";
+          archived.textContent = "archived";
+          label.appendChild(archived);
+        }
+        const control = document.createElement("div");
+        control.className = "tht-control";
+        const trigger = document.createElement("button");
+        trigger.type = "button";
+        trigger.className = "tht-select-trigger";
+        const displayDescriptor = { type: "multiselect", options: allTags };
+        const removeTag = /* @__PURE__ */ __name((tagId) => {
+          const cur = Array.isArray(activitiesMap[period.id]) ? activitiesMap[period.id] : [];
+          const nextIds = cur.filter((id) => id !== tagId);
+          activitiesMap[period.id] = nextIds;
+          refreshBadge();
+          renderSelectTriggerContent(trigger, { type: "multiselect", options: allTags }, nextIds, removeTag);
+          onPeriodChange(period.id, nextIds);
+        }, "removeTag");
+        renderSelectTriggerContent(trigger, displayDescriptor, activitiesMap[period.id] || [], removeTag);
+        trigger.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const dropdownDescriptor = {
+            id: period.id,
+            type: "multiselect",
+            options: getActiveTags()
+          };
+          openSelectDropdown({
+            triggerEl: trigger,
+            habit: dropdownDescriptor,
+            getValue: /* @__PURE__ */ __name(() => activitiesMap[period.id] || [], "getValue"),
+            onChangeValue: /* @__PURE__ */ __name((nextIds) => {
+              activitiesMap[period.id] = nextIds;
+              refreshBadge();
+              renderSelectTriggerContent(trigger, { type: "multiselect", options: allTags }, nextIds, removeTag);
+              onPeriodChange(period.id, nextIds);
+            }, "onChangeValue"),
+            onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => {
+              const created = await onAddActivityTag(labelText);
+              if (created && !allTags.some((t) => t.id === created.id)) {
+                allTags.push(created);
+              }
+              return created;
+            }, "onAddOption")
+          });
+        });
+        control.appendChild(trigger);
+        row.append(label, control);
+        rowsWrap.appendChild(row);
+      }
+      if (catalog?.activities?.showMemory !== false) {
+        const memRow = document.createElement("div");
+        memRow.className = "tht-row";
+        const label = document.createElement("div");
+        label.className = "tht-label";
+        label.innerHTML = '<span class="tht-habit-icon"><i class="ti ti-sparkles" aria-hidden="true"></i></span><span class="tht-habit-name">Memory</span>';
+        const control = document.createElement("div");
+        control.className = "tht-control";
+        const input = document.createElement("input");
+        input.type = "text";
+        input.className = "tht-text-input";
+        input.placeholder = "Enter text";
+        input.value = typeof opts.memory === "string" ? opts.memory : "";
+        input.setAttribute("aria-label", "Memory");
+        let memTimer = null;
+        input.addEventListener("input", () => {
+          if (memTimer) clearTimeout(memTimer);
+          memTimer = setTimeout(() => {
+            memTimer = null;
+            onMemoryChange(input.value);
+          }, 250);
+        });
+        input.addEventListener("blur", () => {
+          if (memTimer) {
+            clearTimeout(memTimer);
+            memTimer = null;
+          }
+          onMemoryChange(input.value);
+        });
+        input.addEventListener("keydown", (ev) => {
+          ev.stopPropagation();
+          if (ev.key === "Enter") input.blur();
+        });
+        control.appendChild(input);
+        memRow.append(label, control);
+        rowsWrap.appendChild(memRow);
+      }
+      body.appendChild(rowsWrap);
+    }
+    container.append(header, body);
+    return container;
+  }
+  __name(createActivitiesSection, "createActivitiesSection");
+
   // plugins/habit-tracker/src/manage-modal.js
-  var TYPE_LABELS = {
-    checkbox: "Checkbox",
-    number: "Number",
-    select: "Select",
-    multiselect: "Multi-select",
-    text: "Text"
+  var RESTORE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5"/></svg>';
+  var TYPE_META = {
+    checkbox: { label: "Checkbox", icon: "ti-check" },
+    number: { label: "Number", icon: "ti-hash" },
+    select: { label: "Select", icon: "ti-circle-dot" },
+    multiselect: { label: "Multi-select", icon: "ti-tag" },
+    text: { label: "Text", icon: "ti-align-left" }
   };
   var activeModalHandle = null;
   function closeActiveManageModal() {
@@ -2858,16 +4725,27 @@ var plugins = (() => {
     }
   }
   __name(closeActiveManageModal, "closeActiveManageModal");
-  function openManageHabitsModal({ catalog: initialCatalog, initialTab = "active", ui = null, onSaveCatalog }) {
+  function openManageHabitsModal({
+    catalog: initialCatalog,
+    initialTab = "active",
+    ui = null,
+    onChangeCatalog,
+    onSaveCatalog,
+    onOpenReports,
+    onClose
+  }) {
     closeActiveManageModal();
+    const notifyChange = onChangeCatalog || onSaveCatalog;
     let catalog = initialCatalog;
     let editingHabitId = null;
+    let focusEditName = false;
+    let pendingDeleteKey = null;
     const navItems = [
       {
         id: "active",
         group: "Tracking",
         label: "Habits",
-        icon: "ti-checklist",
+        icon: "ti-list-check",
         keywords: "habits tracker checkbox number select multiselect text",
         badge: /* @__PURE__ */ __name(() => catalog.habits.filter((h) => h.active).length, "badge")
       },
@@ -2883,7 +4761,7 @@ var plugins = (() => {
         id: "groups",
         group: "Organization",
         label: "Groups",
-        icon: "ti-folders",
+        icon: "ti-folder",
         keywords: "groups categories goals tasks",
         badge: /* @__PURE__ */ __name(() => catalog.groups.length, "badge")
       },
@@ -2892,21 +4770,43 @@ var plugins = (() => {
         group: "Organization",
         label: "Archived",
         icon: "ti-archive",
-        keywords: "archived deactivated inactive history restore reactivate",
+        keywords: "archived deactivated inactive history restore reactivate delete",
         badge: /* @__PURE__ */ __name(() => catalog.habits.filter((h) => !h.active).length, "badge")
       }
     ];
     let handle = null;
-    const commitCatalog = /* @__PURE__ */ __name(async (next) => {
+    const commitCatalog = /* @__PURE__ */ __name(async (next, rerender = true) => {
+      pendingDeleteKey = null;
       catalog = next;
-      await onSaveCatalog(catalog);
-      handle?.rerender();
+      if (typeof notifyChange === "function") {
+        await notifyChange(catalog);
+      }
+      if (rerender) handle?.rerender();
     }, "commitCatalog");
+    const createDeleteButton = /* @__PURE__ */ __name((key, onConfirm, { disabled = false, disabledTitle = "" } = {}) => {
+      const isConfirming = !disabled && pendingDeleteKey === key;
+      return createIconButton({
+        icon: "ti-trash",
+        label: isConfirming ? "Confirm?" : "",
+        variant: isConfirming ? "danger" : "ghost",
+        disabled,
+        title: disabled ? disabledTitle || "Cannot delete" : isConfirming ? "Click again to delete permanently" : "Delete permanently",
+        onClick: /* @__PURE__ */ __name(() => {
+          if (disabled) return;
+          if (pendingDeleteKey === key) {
+            onConfirm();
+          } else {
+            pendingDeleteKey = key;
+            handle?.rerender();
+          }
+        }, "onClick")
+      });
+    }, "createDeleteButton");
     const renderActiveTab = /* @__PURE__ */ __name((pane) => {
       pane.appendChild(
         createPageHeader(
           "Habits",
-          "Add, edit, reorder, or deactivate habits tracked in your daily Journal. Renaming habits or options always preserves historical data."
+          "Add, edit, reorder, or archive habits tracked in your daily Journal. Renaming habits or options always preserves historical data."
         )
       );
       const editing = editingHabitId ? catalog.habits.find((h) => h.id === editingHabitId) : null;
@@ -2914,50 +4814,59 @@ var plugins = (() => {
       form.className = "tui-section-card";
       const row1 = document.createElement("div");
       row1.className = "tui-row-wrap";
-      const iconInput = document.createElement("input");
-      iconInput.type = "text";
-      iconInput.className = "tui-input";
-      iconInput.style.flex = "0 0 52px";
-      iconInput.style.textAlign = "center";
-      iconInput.placeholder = "\u2728";
-      iconInput.value = editing ? editing.icon : "";
-      iconInput.title = "Icon or emoji";
+      const iconPicker = createIconPicker({
+        value: editing ? editing.icon : "ti-circle",
+        fallback: "ti-circle",
+        title: "Habit icon"
+      });
+      const colorPicker = createColorPicker({
+        value: editing?.color || OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
+        colors: OPTION_COLORS,
+        title: "Habit accent color (used in Reports)"
+      });
       const nameInput = document.createElement("input");
       nameInput.type = "text";
       nameInput.className = "tui-input";
       nameInput.placeholder = editing ? "Habit name" : "New habit name\u2026";
       nameInput.value = editing ? editing.name : "";
-      const groupSelect = document.createElement("select");
-      groupSelect.className = "tui-select";
-      groupSelect.style.flex = "0 0 auto";
-      for (const g of catalog.groups) {
-        const opt = document.createElement("option");
-        opt.value = g.id;
-        opt.textContent = `${g.icon} ${g.name}`;
-        if (editing && editing.groupId === g.id) opt.selected = true;
-        groupSelect.appendChild(opt);
-      }
-      const typeSelect = document.createElement("select");
-      typeSelect.className = "tui-select";
-      typeSelect.style.flex = "0 0 auto";
-      for (const t of HABIT_TYPES) {
-        const opt = document.createElement("option");
-        opt.value = t;
-        opt.textContent = TYPE_LABELS[t];
-        if (editing && editing.type === t) opt.selected = true;
-        typeSelect.appendChild(opt);
-      }
-      if (editing) {
-        typeSelect.disabled = true;
-        typeSelect.title = "Habit type is locked to preserve history. To change type, deactivate this habit and create a new one.";
-      }
-      row1.append(iconInput, nameInput, groupSelect, typeSelect);
-      const draftOptions = editing && Array.isArray(editing.options) ? editing.options.map((o) => ({ id: o.id, label: o.label, color: o.color })) : [];
+      const groupSelect = createSelect({
+        value: editing ? editing.groupId : catalog.groups[0]?.id,
+        options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
+        title: "Group",
+        minWidth: 130
+      });
+      const typeSelect = createSelect({
+        value: editing ? editing.type : "checkbox",
+        options: HABIT_TYPES.map((t) => ({ value: t, label: TYPE_META[t].label, icon: TYPE_META[t].icon })),
+        disabled: Boolean(editing),
+        title: editing ? "Habit type is locked to preserve history. Archive this habit and create a new one to change type." : "Habit type",
+        minWidth: 140,
+        onChange: /* @__PURE__ */ __name(() => syncTypeFields(), "onChange")
+      });
+      row1.append(colorPicker.el, iconPicker.el, nameInput, groupSelect.el, typeSelect.el);
+      const numGoalRow = document.createElement("div");
+      numGoalRow.className = "tui-row";
+      const targetInput = document.createElement("input");
+      targetInput.type = "number";
+      targetInput.min = "0";
+      targetInput.step = "1";
+      targetInput.className = "tui-input";
+      targetInput.style.maxWidth = "150px";
+      targetInput.placeholder = "Daily goal (optional)";
+      targetInput.value = editing?.target ? String(editing.target) : "";
+      const unitInput = document.createElement("input");
+      unitInput.type = "text";
+      unitInput.className = "tui-input";
+      unitInput.style.maxWidth = "150px";
+      unitInput.placeholder = "Unit (e.g. pages, min)";
+      unitInput.value = editing?.unit || "";
+      numGoalRow.append(targetInput, unitInput);
+      const draftOptions = editing && Array.isArray(editing.options) ? editing.options.map((o) => ({ id: o.id, label: o.label, color: o.color, icon: o.icon || "" })) : [];
       const optionsEditor = document.createElement("div");
       optionsEditor.className = "tht-options-editor";
       const optionsLabel = document.createElement("div");
       optionsLabel.className = "tht-options-label";
-      optionsLabel.textContent = "Options (renaming keeps past history intact):";
+      optionsLabel.textContent = "Choices (renaming keeps past history intact):";
       const optionRowsWrap = document.createElement("div");
       optionRowsWrap.className = "tht-options-editor";
       const renderOptionRows = /* @__PURE__ */ __name(() => {
@@ -2966,56 +4875,67 @@ var plugins = (() => {
           const opt = draftOptions[idx];
           const optRow = document.createElement("div");
           optRow.className = "tui-row";
+          const colorPicker2 = createColorPicker({
+            value: opt.color,
+            colors: OPTION_COLORS,
+            title: "Option color",
+            onChange: /* @__PURE__ */ __name((nextColor) => {
+              opt.color = nextColor;
+            }, "onChange")
+          });
           const lblIn = document.createElement("input");
           lblIn.type = "text";
           lblIn.className = "tui-input";
           lblIn.value = opt.label;
-          lblIn.placeholder = "Option label";
+          lblIn.placeholder = "Choice label";
           lblIn.addEventListener("input", () => {
             opt.label = lblIn.value;
           });
-          const colorSel = document.createElement("select");
-          colorSel.className = "tui-select";
-          colorSel.style.flex = "0 0 100px";
-          for (const c of OPTION_COLORS) {
-            const co = document.createElement("option");
-            co.value = c;
-            co.textContent = c;
-            if (opt.color === c) co.selected = true;
-            colorSel.appendChild(co);
-          }
-          colorSel.addEventListener("change", () => {
-            opt.color = colorSel.value;
-          });
-          const delBtn = createButton({
-            label: "\u2715",
-            title: "Remove option",
+          const delBtn = createIconButton({
+            icon: "ti-circle-minus",
+            variant: "ghost",
+            title: "Remove choice",
             onClick: /* @__PURE__ */ __name(() => {
               draftOptions.splice(idx, 1);
               renderOptionRows();
             }, "onClick")
           });
-          optRow.append(lblIn, colorSel, delBtn);
+          optRow.append(colorPicker2.el, lblIn, delBtn);
           optionRowsWrap.appendChild(optRow);
         }
       }, "renderOptionRows");
       const addOptRow = document.createElement("div");
       addOptRow.className = "tui-row";
+      let nextOptColor = OPTION_COLORS[draftOptions.length % OPTION_COLORS.length];
+      const newOptColorPicker = createColorPicker({
+        value: nextOptColor,
+        colors: OPTION_COLORS,
+        title: "New choice color",
+        onChange: /* @__PURE__ */ __name((c) => {
+          nextOptColor = c;
+        }, "onChange")
+      });
       const newOptInput = document.createElement("input");
       newOptInput.type = "text";
       newOptInput.className = "tui-input";
-      newOptInput.placeholder = "Add option\u2026";
+      newOptInput.placeholder = "Add a choice\u2026";
       const pushDraftOption = /* @__PURE__ */ __name(() => {
         const lbl = newOptInput.value.trim();
         if (!lbl) return;
         const id = generateUniqueId(lbl, draftOptions.map((o) => o.id), "opt");
-        const color = OPTION_COLORS[draftOptions.length % OPTION_COLORS.length];
-        draftOptions.push({ id, label: lbl, color });
+        draftOptions.push({ id, label: lbl, color: nextOptColor });
+        nextOptColor = OPTION_COLORS[draftOptions.length % OPTION_COLORS.length];
+        newOptColorPicker.setValue(nextOptColor);
         newOptInput.value = "";
         renderOptionRows();
         newOptInput.focus();
       }, "pushDraftOption");
-      const addOptBtn = createButton({ label: "+ Option", onClick: pushDraftOption });
+      const addOptBtn = createIconButton({
+        icon: "ti-plus",
+        variant: "default",
+        title: "Add choice",
+        onClick: pushDraftOption
+      });
       newOptInput.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
           ev.preventDefault();
@@ -3023,15 +4943,16 @@ var plugins = (() => {
           pushDraftOption();
         }
       });
-      addOptRow.append(newOptInput, addOptBtn);
+      addOptRow.append(newOptColorPicker.el, newOptInput, addOptBtn);
       optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow);
       renderOptionRows();
-      const syncOptionsVisibility = /* @__PURE__ */ __name(() => {
-        const needsOpts = typeSelect.value === "select" || typeSelect.value === "multiselect";
+      const syncTypeFields = /* @__PURE__ */ __name(() => {
+        const curType = editing ? editing.type : typeSelect.getValue();
+        const needsOpts = curType === "select" || curType === "multiselect";
         optionsEditor.style.display = needsOpts ? "" : "none";
-      }, "syncOptionsVisibility");
-      syncOptionsVisibility();
-      typeSelect.addEventListener("change", syncOptionsVisibility);
+        numGoalRow.style.display = curType === "number" ? "" : "none";
+      }, "syncTypeFields");
+      syncTypeFields();
       const row2 = document.createElement("div");
       row2.className = "tui-row";
       const submitHabit = /* @__PURE__ */ __name(() => {
@@ -3041,14 +4962,21 @@ var plugins = (() => {
           return;
         }
         if (newOptInput.value.trim()) pushDraftOption();
-        const cleanOpts = draftOptions.map((o) => ({ id: o.id, label: String(o.label || "").trim(), color: o.color })).filter((o) => o.label.length > 0);
+        const cleanOpts = draftOptions.map((o) => ({ id: o.id, label: String(o.label || "").trim(), color: o.color, icon: o.icon || "" })).filter((o) => o.label.length > 0);
+        const resolvedType = editing ? editing.type : typeSelect.getValue();
         const payload = {
           name: cleanName,
-          icon: iconInput.value.trim() || "\u2022",
-          groupId: groupSelect.value,
-          type: editing ? editing.type : typeSelect.value,
+          icon: iconPicker.getValue() || "ti-circle",
+          color: colorPicker.getValue(),
+          groupId: groupSelect.getValue(),
+          type: resolvedType,
           options: cleanOpts
         };
+        if (resolvedType === "number") {
+          const parsedTarget = Number(targetInput.value);
+          payload.target = Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : 0;
+          payload.unit = unitInput.value.trim();
+        }
         if (editing) {
           editingHabitId = null;
           commitCatalog(updateHabit(catalog, editing.id, payload));
@@ -3056,9 +4984,11 @@ var plugins = (() => {
           commitCatalog(addHabit(catalog, payload));
         }
       }, "submitHabit");
-      const saveBtn = createButton({
-        label: editing ? "Save Changes" : "+ Add Habit",
+      const saveBtn = createIconButton({
+        icon: editing ? "ti-check" : "ti-plus",
+        label: editing ? "Save" : "Add Habit",
         variant: "primary",
+        title: editing ? "Save changes" : "Add habit",
         onClick: submitHabit
       });
       nameInput.addEventListener("keydown", (ev) => {
@@ -3080,8 +5010,16 @@ var plugins = (() => {
           })
         );
       }
-      form.append(row1, optionsEditor, row2);
+      form.append(row1, numGoalRow, optionsEditor, row2);
       pane.appendChild(form);
+      if (focusEditName && editing) {
+        focusEditName = false;
+        pane.scrollTop = 0;
+        requestAnimationFrame(() => {
+          nameInput.focus();
+          nameInput.select();
+        });
+      }
       const list = document.createElement("div");
       list.className = "tui-list";
       for (const group of catalog.groups) {
@@ -3091,7 +5029,10 @@ var plugins = (() => {
         gTitle.className = "tui-field-label";
         gTitle.style.marginTop = "8px";
         gTitle.style.marginBottom = "2px";
-        gTitle.textContent = `${group.icon} ${group.name}`;
+        gTitle.style.display = "flex";
+        gTitle.style.alignItems = "center";
+        gTitle.style.gap = "6px";
+        gTitle.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(group.icon)}</span><span>${escapeHtml(group.name)}</span>`;
         list.appendChild(gTitle);
         for (let i = 0; i < groupHabits.length; i++) {
           const h = groupHabits[i];
@@ -3099,33 +5040,38 @@ var plugins = (() => {
           item.className = "tui-list-item";
           const main = document.createElement("div");
           main.className = "tht-list-item-main";
-          main.innerHTML = `<span class="tht-habit-icon">${escapeHtml(h.icon)}</span><span>${escapeHtml(h.name)}</span><span class="tht-type-chip">${TYPE_LABELS[h.type] || h.type}</span>`;
+          main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-list-item-name">${escapeHtml(h.name)}</span><span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>`;
           const acts = document.createElement("div");
           acts.className = "tht-list-actions";
           acts.append(
-            createButton({
-              label: "\u2191",
+            createIconButton({
+              icon: "ti-chevron-up",
               variant: "ghost",
               title: "Move up",
               disabled: i === 0,
               onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderHabitInGroup(catalog, h.id, -1)), "onClick")
             }),
-            createButton({
-              label: "\u2193",
+            createIconButton({
+              icon: "ti-chevron-down",
               variant: "ghost",
               title: "Move down",
               disabled: i === groupHabits.length - 1,
               onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderHabitInGroup(catalog, h.id, 1)), "onClick")
             }),
-            createButton({
-              label: "Edit",
+            createIconButton({
+              icon: "ti-pencil",
+              variant: "ghost",
+              title: "Edit habit",
               onClick: /* @__PURE__ */ __name(() => {
                 editingHabitId = h.id;
+                focusEditName = true;
                 handle?.rerender();
               }, "onClick")
             }),
-            createButton({
-              label: "Deactivate",
+            createIconButton({
+              icon: "ti-archive",
+              variant: "ghost",
+              title: "Archive habit (preserves history)",
               onClick: /* @__PURE__ */ __name(() => {
                 if (editingHabitId === h.id) editingHabitId = null;
                 commitCatalog(setHabitActive(catalog, h.id, false));
@@ -3167,12 +5113,11 @@ var plugins = (() => {
       pForm.className = "tui-section-card";
       const pRow = document.createElement("div");
       pRow.className = "tui-row";
-      const pIcon = document.createElement("input");
-      pIcon.type = "text";
-      pIcon.className = "tui-input";
-      pIcon.style.flex = "0 0 52px";
-      pIcon.style.textAlign = "center";
-      pIcon.placeholder = "\u{1F552}";
+      const pIconPicker = createIconPicker({
+        value: "ti-clock",
+        fallback: "ti-clock",
+        title: "Period icon"
+      });
       const pName = document.createElement("input");
       pName.type = "text";
       pName.className = "tui-input";
@@ -3183,7 +5128,7 @@ var plugins = (() => {
           pName.focus();
           return;
         }
-        commitCatalog(addActivityPeriod(catalog, { name: clean, icon: pIcon.value.trim() || "\u{1F552}" }));
+        commitCatalog(addActivityPeriod(catalog, { name: clean, icon: pIconPicker.getValue() || "\u{1F552}" }));
       }, "submitPeriod");
       pName.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
@@ -3191,7 +5136,11 @@ var plugins = (() => {
           submitPeriod();
         }
       });
-      pRow.append(pIcon, pName, createButton({ label: "+ Add Period", variant: "primary", onClick: submitPeriod }));
+      pRow.append(
+        pIconPicker.el,
+        pName,
+        createIconButton({ icon: "ti-plus", variant: "primary", title: "Add period", onClick: submitPeriod })
+      );
       pForm.appendChild(pRow);
       pane.appendChild(pForm);
       const pList = document.createElement("div");
@@ -3203,24 +5152,40 @@ var plugins = (() => {
         const p = activePeriods[i];
         const item = document.createElement("div");
         item.className = "tui-list-item";
-        const ic = document.createElement("input");
-        ic.type = "text";
-        ic.className = "tui-input";
-        ic.style.flex = "0 0 52px";
-        ic.style.textAlign = "center";
-        ic.value = p.icon;
+        const icPicker = createIconPicker({
+          value: p.icon,
+          fallback: "ti-clock",
+          title: "Change period icon",
+          onChange: /* @__PURE__ */ __name((nextIcon) => commitCatalog(updateActivityPeriod(catalog, p.id, { icon: nextIcon }), false), "onChange")
+        });
         const nm = document.createElement("input");
         nm.type = "text";
         nm.className = "tui-input";
         nm.value = p.name;
-        item.append(
-          ic,
-          nm,
-          createButton({ label: "\u2191", variant: "ghost", disabled: i === 0, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderActivityPeriod(catalog, p.id, -1)), "onClick") }),
-          createButton({ label: "\u2193", variant: "ghost", disabled: i === activePeriods.length - 1, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderActivityPeriod(catalog, p.id, 1)), "onClick") }),
-          createButton({ label: "Save", onClick: /* @__PURE__ */ __name(() => commitCatalog(updateActivityPeriod(catalog, p.id, { icon: ic.value, name: nm.value })), "onClick") }),
-          createButton({ label: "Deactivate", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog, p.id, false)), "onClick") })
+        const commitPeriodName = /* @__PURE__ */ __name(() => {
+          const trimmed = nm.value.trim();
+          if (trimmed && trimmed !== p.name) {
+            p.name = trimmed;
+            commitCatalog(updateActivityPeriod(catalog, p.id, { name: trimmed }), false);
+          } else {
+            nm.value = p.name;
+          }
+        }, "commitPeriodName");
+        nm.addEventListener("blur", commitPeriodName);
+        nm.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            nm.blur();
+          }
+        });
+        const acts = document.createElement("div");
+        acts.className = "tht-list-actions";
+        acts.append(
+          createIconButton({ icon: "ti-chevron-up", variant: "ghost", title: "Move up", disabled: i === 0, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderActivityPeriod(catalog, p.id, -1)), "onClick") }),
+          createIconButton({ icon: "ti-chevron-down", variant: "ghost", title: "Move down", disabled: i === activePeriods.length - 1, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderActivityPeriod(catalog, p.id, 1)), "onClick") }),
+          createIconButton({ icon: "ti-archive", variant: "ghost", title: "Archive period", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog, p.id, false)), "onClick") })
         );
+        item.append(icPicker.el, nm, acts);
         pList.appendChild(item);
       }
       for (const p of archivedPeriods) {
@@ -3228,8 +5193,14 @@ var plugins = (() => {
         item.className = "tui-list-item";
         const main = document.createElement("div");
         main.className = "tht-list-item-main";
-        main.innerHTML = `<span class="tht-habit-icon">${escapeHtml(p.icon)}</span><span>${escapeHtml(p.name)}</span><span class="tht-type-chip">archived</span>`;
-        item.append(main, createButton({ label: "Reactivate", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog, p.id, true)), "onClick") }));
+        main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(p.icon)}</span><span class="tht-list-item-name">${escapeHtml(p.name)}</span><span class="tht-type-chip">archived</span>`;
+        const acts = document.createElement("div");
+        acts.className = "tht-list-actions";
+        acts.append(
+          createIconButton({ iconHtml: RESTORE_SVG, variant: "ghost", title: "Reactivate period", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog, p.id, true)), "onClick") }),
+          createDeleteButton(`period:${p.id}`, () => commitCatalog(deleteActivityPeriod(catalog, p.id)))
+        );
+        item.append(main, acts);
         pList.appendChild(item);
       }
       pane.appendChild(pList);
@@ -3241,26 +5212,22 @@ var plugins = (() => {
       tForm.className = "tui-section-card";
       const tRow = document.createElement("div");
       tRow.className = "tui-row";
+      const tColorPicker = createColorPicker({
+        value: OPTION_COLORS[tags.length % OPTION_COLORS.length],
+        colors: OPTION_COLORS,
+        title: "Tag color"
+      });
       const tLabel = document.createElement("input");
       tLabel.type = "text";
       tLabel.className = "tui-input";
       tLabel.placeholder = "New activity tag (e.g. Study, Coding, Gaming, Friends)\u2026";
-      const tColor = document.createElement("select");
-      tColor.className = "tui-select";
-      tColor.style.flex = "0 0 100px";
-      for (const c of OPTION_COLORS) {
-        const co = document.createElement("option");
-        co.value = c;
-        co.textContent = c;
-        tColor.appendChild(co);
-      }
       const submitTag = /* @__PURE__ */ __name(() => {
         const clean = tLabel.value.trim();
         if (!clean) {
           tLabel.focus();
           return;
         }
-        const { catalog: next } = addActivityTag(catalog, clean, tColor.value);
+        const { catalog: next } = addActivityTag(catalog, clean, tColorPicker.getValue());
         commitCatalog(next);
       }, "submitTag");
       tLabel.addEventListener("keydown", (ev) => {
@@ -3269,7 +5236,11 @@ var plugins = (() => {
           submitTag();
         }
       });
-      tRow.append(tLabel, tColor, createButton({ label: "+ Add Tag", variant: "primary", onClick: submitTag }));
+      tRow.append(
+        tColorPicker.el,
+        tLabel,
+        createIconButton({ icon: "ti-plus", variant: "primary", title: "Add tag", onClick: submitTag })
+      );
       tForm.appendChild(tRow);
       pane.appendChild(tForm);
       const tList = document.createElement("div");
@@ -3277,26 +5248,50 @@ var plugins = (() => {
       for (const tag of tags) {
         const item = document.createElement("div");
         item.className = "tui-list-item";
+        const colPicker = createColorPicker({
+          value: tag.color,
+          colors: OPTION_COLORS,
+          title: "Change tag color",
+          onChange: /* @__PURE__ */ __name((nextColor) => commitCatalog(updateActivityTag(catalog, tag.id, { color: nextColor }), false), "onChange")
+        });
         const lblIn = document.createElement("input");
         lblIn.type = "text";
         lblIn.className = "tui-input";
         lblIn.value = tag.label;
-        const colSel = document.createElement("select");
-        colSel.className = "tui-select";
-        colSel.style.flex = "0 0 100px";
-        for (const c of OPTION_COLORS) {
-          const co = document.createElement("option");
-          co.value = c;
-          co.textContent = c;
-          if (tag.color === c) co.selected = true;
-          colSel.appendChild(co);
-        }
-        item.append(
-          lblIn,
-          colSel,
-          createButton({ label: "Save", onClick: /* @__PURE__ */ __name(() => commitCatalog(updateActivityTag(catalog, tag.id, { label: lblIn.value, color: colSel.value })), "onClick") }),
-          createButton({ label: tag.active === false ? "Reactivate" : "Deactivate", onClick: /* @__PURE__ */ __name(() => commitCatalog(updateActivityTag(catalog, tag.id, { active: tag.active === false })), "onClick") })
+        const commitTagLabel = /* @__PURE__ */ __name(() => {
+          const trimmed = lblIn.value.trim();
+          if (trimmed && trimmed !== tag.label) {
+            tag.label = trimmed;
+            commitCatalog(updateActivityTag(catalog, tag.id, { label: trimmed }), false);
+          } else {
+            lblIn.value = tag.label;
+          }
+        }, "commitTagLabel");
+        lblIn.addEventListener("blur", commitTagLabel);
+        lblIn.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            lblIn.blur();
+          }
+        });
+        const acts = document.createElement("div");
+        acts.className = "tht-list-actions";
+        const isArchived = tag.active === false;
+        acts.append(
+          createIconButton({
+            icon: isArchived ? "" : "ti-archive",
+            iconHtml: isArchived ? RESTORE_SVG : "",
+            variant: "ghost",
+            title: isArchived ? "Reactivate tag" : "Archive tag",
+            onClick: /* @__PURE__ */ __name(() => commitCatalog(updateActivityTag(catalog, tag.id, { active: isArchived })), "onClick")
+          })
         );
+        if (isArchived) {
+          acts.appendChild(
+            createDeleteButton(`tag:${tag.id}`, () => commitCatalog(deleteActivityTag(catalog, tag.id)))
+          );
+        }
+        item.append(colPicker.el, lblIn, acts);
         tList.appendChild(item);
       }
       pane.appendChild(tList);
@@ -3305,19 +5300,18 @@ var plugins = (() => {
       pane.appendChild(
         createPageHeader(
           "Groups",
-          "Organize your habits into collapsible categories inside the Tracker section."
+          "Organize your habits into collapsible categories inside the Tracker section. Deleting a group moves its habits to the first remaining group."
         )
       );
       const form = document.createElement("div");
       form.className = "tui-section-card";
       const row = document.createElement("div");
       row.className = "tui-row";
-      const iconIn = document.createElement("input");
-      iconIn.type = "text";
-      iconIn.className = "tui-input";
-      iconIn.style.flex = "0 0 52px";
-      iconIn.style.textAlign = "center";
-      iconIn.placeholder = "\u{1F4CC}";
+      const iconPicker = createIconPicker({
+        value: "ti-folder",
+        fallback: "ti-folder",
+        title: "Group icon"
+      });
       const nameIn = document.createElement("input");
       nameIn.type = "text";
       nameIn.className = "tui-input";
@@ -3328,7 +5322,7 @@ var plugins = (() => {
           nameIn.focus();
           return;
         }
-        commitCatalog(addGroup(catalog, { name, icon: iconIn.value.trim() || "\u{1F4CC}" }));
+        commitCatalog(addGroup(catalog, { name, icon: iconPicker.getValue() || "\u{1F4CC}" }));
       }, "submitGroup");
       nameIn.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
@@ -3336,7 +5330,11 @@ var plugins = (() => {
           submitGroup();
         }
       });
-      row.append(iconIn, nameIn, createButton({ label: "+ Add Group", variant: "primary", onClick: submitGroup }));
+      row.append(
+        iconPicker.el,
+        nameIn,
+        createIconButton({ icon: "ti-plus", variant: "primary", title: "Add group", onClick: submitGroup })
+      );
       form.appendChild(row);
       pane.appendChild(form);
       const list = document.createElement("div");
@@ -3345,23 +5343,44 @@ var plugins = (() => {
         const g = catalog.groups[i];
         const item = document.createElement("div");
         item.className = "tui-list-item";
-        const gIcon = document.createElement("input");
-        gIcon.type = "text";
-        gIcon.className = "tui-input";
-        gIcon.style.flex = "0 0 52px";
-        gIcon.style.textAlign = "center";
-        gIcon.value = g.icon;
+        const gIconPicker = createIconPicker({
+          value: g.icon,
+          fallback: "ti-folder",
+          title: "Change group icon",
+          onChange: /* @__PURE__ */ __name((nextIcon) => commitCatalog(updateGroup(catalog, g.id, { icon: nextIcon }), false), "onChange")
+        });
         const gName = document.createElement("input");
         gName.type = "text";
         gName.className = "tui-input";
         gName.value = g.name;
-        item.append(
-          gIcon,
-          gName,
-          createButton({ label: "\u2191", variant: "ghost", title: "Move up", disabled: i === 0, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderGroup(catalog, g.id, -1)), "onClick") }),
-          createButton({ label: "\u2193", variant: "ghost", title: "Move down", disabled: i === catalog.groups.length - 1, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderGroup(catalog, g.id, 1)), "onClick") }),
-          createButton({ label: "Save", onClick: /* @__PURE__ */ __name(() => commitCatalog(updateGroup(catalog, g.id, { icon: gIcon.value, name: gName.value })), "onClick") })
+        const commitGroupName = /* @__PURE__ */ __name(() => {
+          const trimmed = gName.value.trim();
+          if (trimmed && trimmed !== g.name) {
+            g.name = trimmed;
+            commitCatalog(updateGroup(catalog, g.id, { name: trimmed }), false);
+          } else {
+            gName.value = g.name;
+          }
+        }, "commitGroupName");
+        gName.addEventListener("blur", commitGroupName);
+        gName.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter") {
+            ev.preventDefault();
+            gName.blur();
+          }
+        });
+        const acts = document.createElement("div");
+        acts.className = "tht-list-actions";
+        acts.append(
+          createIconButton({ icon: "ti-chevron-up", variant: "ghost", title: "Move up", disabled: i === 0, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderGroup(catalog, g.id, -1)), "onClick") }),
+          createIconButton({ icon: "ti-chevron-down", variant: "ghost", title: "Move down", disabled: i === catalog.groups.length - 1, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderGroup(catalog, g.id, 1)), "onClick") }),
+          createDeleteButton(
+            `group:${g.id}`,
+            () => commitCatalog(deleteGroup(catalog, g.id)),
+            { disabled: catalog.groups.length <= 1, disabledTitle: "At least one group is required" }
+          )
         );
+        item.append(gIconPicker.el, gName, acts);
         list.appendChild(item);
       }
       pane.appendChild(list);
@@ -3370,12 +5389,12 @@ var plugins = (() => {
       pane.appendChild(
         createPageHeader(
           "Archived Habits",
-          "Deactivated habits are hidden from new days while preserving all past records in your Journal."
+          "Archived habits are hidden from new days while preserving past records. You can reactivate them anytime or delete them permanently."
         )
       );
       const archived = catalog.habits.filter((h) => !h.active);
       if (archived.length === 0) {
-        pane.appendChild(createEmptyHint("No deactivated habits yet."));
+        pane.appendChild(createEmptyHint("No archived habits yet."));
         return;
       }
       const list = document.createElement("div");
@@ -3384,35 +5403,49 @@ var plugins = (() => {
         const item = document.createElement("div");
         item.className = "tui-list-item";
         const group = catalog.groups.find((g) => g.id === h.groupId);
-        const meta = [TYPE_LABELS[h.type] || h.type, group?.name, h.archivedAt ? `archived ${h.archivedAt}` : null].filter(Boolean).join(" \xB7 ");
+        const meta = [TYPE_META[h.type]?.label || h.type, group?.name, h.archivedAt ? `archived ${h.archivedAt}` : null].filter(Boolean).join(" \xB7 ");
         const main = document.createElement("div");
         main.className = "tht-list-item-main";
-        main.innerHTML = `<span class="tht-habit-icon">${escapeHtml(h.icon)}</span><span>${escapeHtml(h.name)}</span><span class="tht-type-chip">${escapeHtml(meta)}</span>`;
-        item.append(
-          main,
-          createButton({ label: "Reactivate", onClick: /* @__PURE__ */ __name(() => commitCatalog(setHabitActive(catalog, h.id, true)), "onClick") })
+        main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-list-item-name">${escapeHtml(h.name)}</span><span class="tht-type-chip">${escapeHtml(meta)}</span>`;
+        const acts = document.createElement("div");
+        acts.className = "tht-list-actions";
+        acts.append(
+          createIconButton({ iconHtml: RESTORE_SVG, variant: "ghost", title: "Reactivate habit", onClick: /* @__PURE__ */ __name(() => commitCatalog(setHabitActive(catalog, h.id, true)), "onClick") }),
+          createDeleteButton(`habit:${h.id}`, () => commitCatalog(deleteHabit(catalog, h.id)))
         );
+        item.append(main, acts);
         list.appendChild(item);
       }
       pane.appendChild(list);
     }, "renderArchivedTab");
+    const footerActions = [];
+    if (typeof onOpenReports === "function") {
+      footerActions.push({
+        label: "Reports",
+        variant: "default",
+        onClick: /* @__PURE__ */ __name(({ close }) => {
+          close();
+          onOpenReports();
+        }, "onClick")
+      });
+    }
+    footerActions.push({
+      label: "Done",
+      variant: "primary",
+      onClick: /* @__PURE__ */ __name(({ close }) => close(), "onClick")
+    });
     handle = openSettingsModal({
       title: "Habit Tracker",
-      iconClass: "ti-checklist",
+      iconClass: "ti-list-check",
       navItems,
       initialTab,
       searchPlaceholder: "Search tracker settings...",
-      footerNote: "Changes are saved automatically and preserve all history.",
-      footerActions: [
-        {
-          label: "Done",
-          variant: "primary",
-          onClick: /* @__PURE__ */ __name(({ close }) => close(), "onClick")
-        }
-      ],
+      footerNote: "Changes apply live and sync when you close Settings.",
+      footerActions,
       ui,
       onClose: /* @__PURE__ */ __name(() => {
         if (activeModalHandle === handle) activeModalHandle = null;
+        if (typeof onClose === "function") onClose(catalog);
       }, "onClose"),
       renderPage: /* @__PURE__ */ __name((tabId, pane) => {
         if (tabId === "active") renderActiveTab(pane);
@@ -3424,6 +5457,450 @@ var plugins = (() => {
     activeModalHandle = handle;
   }
   __name(openManageHabitsModal, "openManageHabitsModal");
+
+  // plugins/habit-tracker/src/reports-modal.js
+  var activeReportsHandle = null;
+  function closeActiveReportsModal() {
+    if (activeReportsHandle) {
+      const h = activeReportsHandle;
+      activeReportsHandle = null;
+      h.close();
+    }
+  }
+  __name(closeActiveReportsModal, "closeActiveReportsModal");
+  function openReportsModal({
+    catalog,
+    entriesByDate = {},
+    recordsByDate = {},
+    initialTab = "overview",
+    ui = null,
+    onOpenRecord = null,
+    onOpenSettings = null
+  }) {
+    closeActiveReportsModal();
+    const todayIso = getLocalIsoDate();
+    let mode = "month";
+    let anchorIso = todayIso;
+    let handle = null;
+    const navItems = [
+      {
+        id: "overview",
+        group: "Reports",
+        label: "Overview",
+        icon: "ti-chart-bar",
+        keywords: "overview heatmap streaks progress week month year"
+      },
+      {
+        id: "matrix",
+        group: "Reports",
+        label: "Monthly Matrix",
+        icon: "ti-table",
+        keywords: "matrix bullet journal bujo calendar grid dots"
+      },
+      {
+        id: "activities",
+        group: "Reports",
+        label: "Activities & Memories",
+        icon: "ti-clock",
+        keywords: "activities tags periods memory journal log"
+      }
+    ];
+    const createPeriodToolbar = /* @__PURE__ */ __name(({ allowModeSwitch = true } = {}) => {
+      const bar = document.createElement("div");
+      bar.className = "tht-rep-toolbar";
+      const period = buildPeriodDates(allowModeSwitch ? mode : "month", anchorIso);
+      if (allowModeSwitch) {
+        const seg = document.createElement("div");
+        seg.className = "tht-rep-segmented";
+        for (const m of [
+          { id: "week", label: "Week" },
+          { id: "month", label: "Month" },
+          { id: "year", label: "Year" }
+        ]) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `tht-rep-seg-btn${mode === m.id ? " is-active" : ""}`;
+          btn.textContent = m.label;
+          btn.addEventListener("click", () => {
+            if (mode !== m.id) {
+              mode = m.id;
+              handle?.rerender();
+            }
+          });
+          seg.appendChild(btn);
+        }
+        bar.appendChild(seg);
+      }
+      const nav = document.createElement("div");
+      nav.className = "tht-rep-nav";
+      const activeMode = allowModeSwitch ? mode : "month";
+      const prevBtn = createIconButton({
+        icon: "ti-chevron-left",
+        variant: "default",
+        title: `Previous ${activeMode}`,
+        onClick: /* @__PURE__ */ __name(() => {
+          anchorIso = shiftPeriodAnchor(activeMode, anchorIso, -1);
+          handle?.rerender();
+        }, "onClick")
+      });
+      const labelEl = document.createElement("span");
+      labelEl.className = "tht-rep-period-label";
+      labelEl.textContent = period.label;
+      const todayBtn = document.createElement("button");
+      todayBtn.type = "button";
+      todayBtn.className = "tui-btn";
+      todayBtn.textContent = "Today";
+      todayBtn.disabled = period.dates.includes(todayIso);
+      todayBtn.addEventListener("click", () => {
+        anchorIso = todayIso;
+        handle?.rerender();
+      });
+      const nextBtn = createIconButton({
+        icon: "ti-chevron-right",
+        variant: "default",
+        title: `Next ${activeMode}`,
+        onClick: /* @__PURE__ */ __name(() => {
+          anchorIso = shiftPeriodAnchor(activeMode, anchorIso, 1);
+          handle?.rerender();
+        }, "onClick")
+      });
+      nav.append(prevBtn, labelEl, todayBtn, nextBtn);
+      bar.appendChild(nav);
+      return { bar, period };
+    }, "createPeriodToolbar");
+    const renderOverviewTab = /* @__PURE__ */ __name((pane) => {
+      pane.appendChild(
+        createPageHeader(
+          "Habit Overview",
+          "Track consistency, streaks, and numeric progress across your Journal."
+        )
+      );
+      const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
+      pane.appendChild(bar);
+      const activeHabits = catalog.habits.filter((h) => h.active);
+      if (activeHabits.length === 0) {
+        pane.appendChild(createEmptyHint("No active habits configured yet."));
+        return;
+      }
+      const allStats = activeHabits.map((h) => ({
+        habit: h,
+        stats: computeHabitStats(h, entriesByDate, period.dates, todayIso)
+      }));
+      const avgRate = Math.round(allStats.reduce((sum, s) => sum + s.stats.rate, 0) / allStats.length);
+      const bestCurrentStreak = allStats.reduce((max, s) => Math.max(max, s.stats.currentStreak), 0);
+      const totalChecks = allStats.reduce((sum, s) => sum + s.stats.completedDays, 0);
+      const loggedDays = period.dates.filter((iso) => {
+        const e = entriesByDate[iso];
+        return e && (Object.keys(e.values || {}).length > 0 || Object.keys(e.activities || {}).length > 0);
+      }).length;
+      const kpis = document.createElement("div");
+      kpis.className = "tht-rep-kpis";
+      for (const k of [
+        { label: "Completion", value: `${avgRate}%` },
+        { label: "Best Active Streak", value: `${bestCurrentStreak}d` },
+        { label: "Days Logged", value: String(loggedDays) },
+        { label: "Total Completions", value: String(totalChecks) }
+      ]) {
+        const card = document.createElement("div");
+        card.className = "tht-rep-kpi";
+        card.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
+        kpis.appendChild(card);
+      }
+      pane.appendChild(kpis);
+      const cardsWrap = document.createElement("div");
+      cardsWrap.className = "tht-rep-cards";
+      for (const { habit, stats } of allStats) {
+        const card = document.createElement("div");
+        card.className = "tht-rep-card";
+        card.dataset.color = habit.color || "blue";
+        const head = document.createElement("div");
+        head.className = "tht-rep-card-head";
+        const titlePart = document.createElement("div");
+        titlePart.className = "tht-rep-card-title";
+        const goalMeta = habit.type === "number" && stats.target > 0 ? `<span class="tht-rep-meta">\xB7 ${stats.target}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ""}/day</span>` : "";
+        titlePart.innerHTML = `
+				<span class="tht-rep-card-icon">${renderIconHtml(habit.icon)}</span>
+				<span class="tht-rep-card-name">${escapeHtml(habit.name)}</span>
+				${goalMeta}
+			`;
+        const rightPart = document.createElement("div");
+        rightPart.className = "tht-rep-card-stats";
+        if (stats.currentStreak > 0) {
+          rightPart.innerHTML += `<span class="tht-streak-pill" title="Current streak (best: ${stats.bestStreak}d)"><i class="ti ti-flame" aria-hidden="true"></i>${stats.currentStreak}d</span>`;
+        }
+        if (habit.type === "number" && stats.totalValue > 0) {
+          const unitStr = habit.unit ? ` ${escapeHtml(habit.unit)}` : "";
+          rightPart.innerHTML += `<span class="tht-rep-meta">${stats.totalValue}${unitStr}</span>`;
+        }
+        rightPart.innerHTML += `<span class="tht-rep-rate">${stats.rate}%</span>`;
+        head.append(titlePart, rightPart);
+        card.appendChild(head);
+        if (habit.type === "number" && mode !== "year") {
+          const chart = document.createElement("div");
+          chart.className = "tht-rep-bars";
+          const denom = Math.max(stats.target || 0, stats.maxValue || 1);
+          for (const pt of stats.series) {
+            const col = document.createElement("button");
+            col.type = "button";
+            col.className = `tht-rep-bar-col${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
+            const pct = pt.numVal > 0 ? Math.max(8, Math.min(100, Math.round(pt.numVal / denom * 100))) : 0;
+            const dayNum = pt.iso.slice(8).replace(/^0/, "");
+            col.title = `${pt.iso}: ${pt.numVal}${habit.unit ? ` ${habit.unit}` : ""}`;
+            col.innerHTML = `
+						<span class="tht-rep-bar-track"><span class="tht-rep-bar-fill" style="height:${pct}%"></span></span>
+						<span class="tht-rep-bar-lbl">${escapeHtml(dayNum)}</span>
+					`;
+            const rec = recordsByDate[pt.iso];
+            if (rec && typeof onOpenRecord === "function") {
+              col.addEventListener("click", () => {
+                handle?.close();
+                onOpenRecord(rec);
+              });
+            }
+            chart.appendChild(col);
+          }
+          card.appendChild(chart);
+        } else if (mode === "week") {
+          const weekGrid = document.createElement("div");
+          weekGrid.className = "tht-rep-week-grid";
+          for (const pt of stats.series) {
+            const d = fromIsoDate(pt.iso);
+            const dow = d.toLocaleDateString("en-US", { weekday: "short" });
+            const dayNum = d.getDate();
+            const cell = document.createElement("button");
+            cell.type = "button";
+            cell.className = `tht-rep-week-cell${pt.done ? " is-done" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
+            cell.title = `${pt.iso}${pt.done ? " \xB7 Done" : ""}`;
+            cell.innerHTML = `<span class="tht-rep-week-dow">${escapeHtml(dow)}</span><span class="tht-rep-week-num">${dayNum}</span>`;
+            const rec = recordsByDate[pt.iso];
+            if (rec && typeof onOpenRecord === "function") {
+              cell.addEventListener("click", () => {
+                handle?.close();
+                onOpenRecord(rec);
+              });
+            }
+            weekGrid.appendChild(cell);
+          }
+          card.appendChild(weekGrid);
+        } else {
+          const heat = document.createElement("div");
+          heat.className = `tht-rep-heatmap${mode === "year" ? " is-year" : " is-month"}`;
+          for (const pt of stats.series) {
+            const cell = document.createElement("button");
+            cell.type = "button";
+            cell.className = `tht-rep-heat-cell${pt.done ? " is-done" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
+            if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
+              cell.style.opacity = String(0.35 + pt.intensity * 0.65);
+            }
+            cell.title = `${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : ""}`;
+            const rec = recordsByDate[pt.iso];
+            if (rec && typeof onOpenRecord === "function") {
+              cell.addEventListener("click", () => {
+                handle?.close();
+                onOpenRecord(rec);
+              });
+            }
+            heat.appendChild(cell);
+          }
+          card.appendChild(heat);
+        }
+        cardsWrap.appendChild(card);
+      }
+      pane.appendChild(cardsWrap);
+    }, "renderOverviewTab");
+    const renderMatrixTab = /* @__PURE__ */ __name((pane) => {
+      pane.appendChild(
+        createPageHeader(
+          "Monthly Matrix",
+          "Bullet Journal-style dot matrix across the month. Click any day to open its Journal entry."
+        )
+      );
+      const { bar, period } = createPeriodToolbar({ allowModeSwitch: false });
+      pane.appendChild(bar);
+      const activeHabits = catalog.habits.filter((h) => h.active);
+      if (activeHabits.length === 0) {
+        pane.appendChild(createEmptyHint("No active habits configured yet."));
+        return;
+      }
+      const scrollWrap = document.createElement("div");
+      scrollWrap.className = "tht-matrix-wrap tui-scroll";
+      const table = document.createElement("table");
+      table.className = "tht-matrix-table";
+      const thead = document.createElement("thead");
+      const hRow = document.createElement("tr");
+      const corner = document.createElement("th");
+      corner.className = "tht-matrix-habit-col";
+      corner.textContent = "Habit";
+      hRow.appendChild(corner);
+      for (const iso of period.dates) {
+        const th = document.createElement("th");
+        th.className = `tht-matrix-day-col${iso === todayIso ? " is-today" : ""}`;
+        th.textContent = iso.slice(8).replace(/^0/, "");
+        th.title = iso;
+        const rec = recordsByDate[iso];
+        if (rec && typeof onOpenRecord === "function") {
+          th.style.cursor = "pointer";
+          th.addEventListener("click", () => {
+            handle?.close();
+            onOpenRecord(rec);
+          });
+        }
+        hRow.appendChild(th);
+      }
+      thead.appendChild(hRow);
+      table.appendChild(thead);
+      const tbody = document.createElement("tbody");
+      for (const habit of activeHabits) {
+        const stats = computeHabitStats(habit, entriesByDate, period.dates, todayIso);
+        const tr = document.createElement("tr");
+        tr.dataset.color = habit.color || "blue";
+        const nameTd = document.createElement("td");
+        nameTd.className = "tht-matrix-habit-col";
+        nameTd.innerHTML = `<span class="tht-matrix-habit-lbl"><span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span>${escapeHtml(habit.name)}</span></span>`;
+        tr.appendChild(nameTd);
+        for (const pt of stats.series) {
+          const td = document.createElement("td");
+          td.className = `tht-matrix-cell${pt.iso === todayIso ? " is-today" : ""}`;
+          const dot = document.createElement("span");
+          dot.className = `tht-matrix-dot${pt.done ? " is-done" : ""}${pt.isFuture ? " is-future" : ""}`;
+          td.title = `${habit.name} \xB7 ${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : ""}`;
+          td.appendChild(dot);
+          const rec = recordsByDate[pt.iso];
+          if (rec && typeof onOpenRecord === "function") {
+            td.style.cursor = "pointer";
+            td.addEventListener("click", () => {
+              handle?.close();
+              onOpenRecord(rec);
+            });
+          }
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+      }
+      table.appendChild(tbody);
+      scrollWrap.appendChild(table);
+      pane.appendChild(scrollWrap);
+    }, "renderMatrixTab");
+    const renderActivitiesTab = /* @__PURE__ */ __name((pane) => {
+      pane.appendChild(
+        createPageHeader(
+          "Activities & Memories",
+          "See how you spent your time across periods of the day and revisit your daily memories."
+        )
+      );
+      const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
+      pane.appendChild(bar);
+      const { tags, periods, memories } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
+      const tagHeading = document.createElement("div");
+      tagHeading.className = "tui-field-label";
+      tagHeading.textContent = "Top Activities";
+      pane.appendChild(tagHeading);
+      if (tags.length === 0) {
+        pane.appendChild(createEmptyHint("No activities logged in this period yet."));
+      } else {
+        const maxCount = tags[0].count || 1;
+        const tagList = document.createElement("div");
+        tagList.className = "tht-rep-tag-bars";
+        for (const t of tags) {
+          const row = document.createElement("div");
+          row.className = "tht-rep-tag-row";
+          row.dataset.color = t.color;
+          const pct = Math.max(6, Math.round(t.count / maxCount * 100));
+          row.innerHTML = `
+					<span class="tht-pill" data-color="${escapeHtml(t.color)}">
+						${t.icon ? `<span class="tht-pill-icon">${renderIconHtml(t.icon)}</span>` : ""}
+						<span>${escapeHtml(t.label)}</span>
+					</span>
+					<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${pct}%"></span></span>
+					<span class="tht-rep-tag-count">${t.count}</span>
+				`;
+          tagList.appendChild(row);
+        }
+        pane.appendChild(tagList);
+      }
+      if (periods.length > 0) {
+        const pHeading = document.createElement("div");
+        pHeading.className = "tui-field-label";
+        pHeading.style.marginTop = "18px";
+        pHeading.textContent = "Periods Logged";
+        pane.appendChild(pHeading);
+        const pGrid = document.createElement("div");
+        pGrid.className = "tht-rep-kpis";
+        for (const p of periods) {
+          const card = document.createElement("div");
+          card.className = "tht-rep-kpi";
+          card.innerHTML = `
+					<div class="tht-rep-kpi-val">${p.daysLogged}</div>
+					<div class="tht-rep-kpi-lbl"><span class="tht-habit-icon" style="display:inline-flex;vertical-align:middle;margin-right:4px;">${renderIconHtml(p.icon)}</span>${escapeHtml(p.name)}</div>
+				`;
+          pGrid.appendChild(card);
+        }
+        pane.appendChild(pGrid);
+      }
+      const mHeading = document.createElement("div");
+      mHeading.className = "tui-field-label";
+      mHeading.style.marginTop = "18px";
+      mHeading.textContent = "Memories";
+      pane.appendChild(mHeading);
+      if (memories.length === 0) {
+        pane.appendChild(createEmptyHint("No daily memories recorded in this period yet."));
+      } else {
+        const mList = document.createElement("div");
+        mList.className = "tui-list";
+        for (const m of memories) {
+          const item = document.createElement("div");
+          item.className = "tui-list-item tht-memory-item";
+          item.innerHTML = `<span class="tht-memory-date">${escapeHtml(m.iso)}</span><span class="tht-memory-text">${escapeHtml(m.text)}</span>`;
+          const rec = recordsByDate[m.iso];
+          if (rec && typeof onOpenRecord === "function") {
+            item.style.cursor = "pointer";
+            item.addEventListener("click", () => {
+              handle?.close();
+              onOpenRecord(rec);
+            });
+          }
+          mList.appendChild(item);
+        }
+        pane.appendChild(mList);
+      }
+    }, "renderActivitiesTab");
+    const footerActions = [];
+    if (typeof onOpenSettings === "function") {
+      footerActions.push({
+        label: "Settings",
+        variant: "default",
+        onClick: /* @__PURE__ */ __name(({ close }) => {
+          close();
+          onOpenSettings();
+        }, "onClick")
+      });
+    }
+    footerActions.push({
+      label: "Done",
+      variant: "primary",
+      onClick: /* @__PURE__ */ __name(({ close }) => close(), "onClick")
+    });
+    handle = openSettingsModal({
+      title: "Habit Reports",
+      iconClass: "ti-chart-bar",
+      navItems,
+      initialTab,
+      searchPlaceholder: "Search reports...",
+      footerNote: "Click any day cell to open its Journal entry.",
+      footerActions,
+      ui,
+      onClose: /* @__PURE__ */ __name(() => {
+        if (activeReportsHandle === handle) activeReportsHandle = null;
+      }, "onClose"),
+      renderPage: /* @__PURE__ */ __name((tabId, pane) => {
+        if (tabId === "overview") renderOverviewTab(pane);
+        else if (tabId === "matrix") renderMatrixTab(pane);
+        else renderActivitiesTab(pane);
+      }, "renderPage")
+    });
+    activeReportsHandle = handle;
+  }
+  __name(openReportsModal, "openReportsModal");
 
   // plugins/habit-tracker/src/plugin.js
   var Plugin = class extends AppPlugin {
@@ -3438,6 +5915,9 @@ var plugins = (() => {
       this._journalCol = null;
       this._journalGuid = null;
       this._catalogVersion = 0;
+      this._manageModalOpen = false;
+      this._catalogDirty = false;
+      this._streaksByHabitId = {};
       this._catalog = loadCatalog(this);
       this._collapsed = loadSectionCollapsed();
       this._activitiesCollapsed = loadActivitiesCollapsed();
@@ -3446,13 +5926,18 @@ var plugins = (() => {
       this._registerCommands();
       this._registerEvents();
       this._initJournal().then(() => {
-        if (!this._unloaded) this._syncAllPanels(true);
+        if (!this._unloaded) {
+          this._refreshStreaks().then(() => {
+            if (!this._unloaded) this._syncAllPanels(true);
+          });
+        }
       });
     }
     onUnload() {
       this._unloaded = true;
       closeActiveTrackerDropdown();
       closeActiveManageModal();
+      closeActiveReportsModal();
       for (const id of this._rafIds || []) {
         if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
       }
@@ -3497,6 +5982,7 @@ var plugins = (() => {
         this.events.on("panel.navigated", scheduleSync),
         this.events.on("panel.focused", scheduleSync),
         this.events.on("reload", () => {
+          if (this._manageModalOpen) return;
           this._catalog = loadCatalog(this);
           this._catalogVersion++;
           scheduleSync();
@@ -3523,13 +6009,49 @@ var plugins = (() => {
       });
       this._rafIds.add(id);
     }
-    _isJournalRecord(record, panelEl = null) {
+    _isJournalRecord(record) {
       if (!record) return false;
       const col = record.collection;
-      if (col && typeof col.isJournalPlugin === "function" && col.isJournalPlugin()) return true;
+      if (col && typeof col.isJournalPlugin === "function") {
+        return Boolean(col.isJournalPlugin());
+      }
       if (this._journalGuid && col?.getGuid?.() === this._journalGuid) return true;
-      if (panelEl && panelEl.querySelector?.(".upcoming-container")) return true;
       return false;
+    }
+    async _collectJournalHistory() {
+      if (!this._journalCol) {
+        await this._initJournal();
+      }
+      const entriesByDate = {};
+      const recordsByDate = {};
+      if (!this._journalCol || typeof this._journalCol.getAllRecords !== "function") {
+        return { entriesByDate, recordsByDate };
+      }
+      try {
+        const records = await this._journalCol.getAllRecords();
+        for (const rec of records || []) {
+          const iso = extractIsoDateFromRecord(rec);
+          if (!iso) continue;
+          recordsByDate[iso] = rec;
+          const entry = readDayEntry(rec);
+          if (Object.keys(entry.values || {}).length > 0 || Object.keys(entry.activities || {}).length > 0 || entry.memory && entry.memory.trim()) {
+            entriesByDate[iso] = entry;
+          }
+        }
+      } catch (err) {
+        console.error("[Habit Tracker] Failed to read Journal history:", err);
+      }
+      return { entriesByDate, recordsByDate };
+    }
+    async _refreshStreaks() {
+      const { entriesByDate } = await this._collectJournalHistory();
+      const todayIso = getLocalIsoDate();
+      const streaks = {};
+      for (const habit of this._catalog.habits) {
+        if (!habit.active) continue;
+        streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso).current;
+      }
+      this._streaksByHabitId = streaks;
     }
     _findMountTarget(panelEl) {
       if (!panelEl) return null;
@@ -3557,7 +6079,7 @@ var plugins = (() => {
         const record = panel.getActiveRecord?.();
         const existingTracker = panelEl.querySelector(".tht-container:not(.tht-activities-container)");
         const existingActivities = panelEl.querySelector(".tht-activities-container");
-        if (!record || !this._isJournalRecord(record, panelEl)) {
+        if (!record || !this._isJournalRecord(record)) {
           if (existingTracker) existingTracker.remove();
           if (existingActivities) existingActivities.remove();
           continue;
@@ -3584,6 +6106,7 @@ var plugins = (() => {
           recordGuid: record.guid,
           catalog: this._catalog,
           values: dayEntry.values,
+          streaks: this._streaksByHabitId,
           collapsed: this._collapsed,
           collapsedGroups: this._collapsedGroups,
           onToggleSection: /* @__PURE__ */ __name(() => this._toggleSection(false), "onToggleSection"),
@@ -3601,7 +6124,8 @@ var plugins = (() => {
             await saveCatalog(this, this._catalog);
             return option;
           }, "onAddOption"),
-          onOpenManage: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenManage")
+          onOpenManage: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenManage"),
+          onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports")
         });
         trackerEl.dataset.catalogVersion = verStr;
         const activitiesEl = createActivitiesSection({
@@ -3629,7 +6153,8 @@ var plugins = (() => {
             await saveCatalog(this, this._catalog);
             return tag;
           }, "onAddActivityTag"),
-          onOpenManage: /* @__PURE__ */ __name(() => this._openManageModal("activities"), "onOpenManage")
+          onOpenManage: /* @__PURE__ */ __name(() => this._openManageModal("activities"), "onOpenManage"),
+          onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("activities"), "onOpenReports")
         });
         activitiesEl.dataset.catalogVersion = verStr;
         mount.parent.insertBefore(trackerEl, mount.before);
@@ -3665,16 +6190,50 @@ var plugins = (() => {
     }
     _openManageModal(initialTab = "active") {
       closeActiveTrackerDropdown();
+      closeActiveReportsModal();
+      this._manageModalOpen = true;
+      this._catalogDirty = false;
       openManageHabitsModal({
         catalog: this._catalog,
         initialTab,
         ui: this.ui,
-        onSaveCatalog: /* @__PURE__ */ __name(async (nextCatalog) => {
-          this._catalog = nextCatalog;
+        onChangeCatalog: /* @__PURE__ */ __name((nextCatalog) => {
+          this._catalog = cacheCatalogLocally(nextCatalog);
           this._catalogVersion++;
-          await saveCatalog(this, this._catalog);
+          this._catalogDirty = true;
           this._syncAllPanels(true);
-        }, "onSaveCatalog")
+        }, "onChangeCatalog"),
+        onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports"),
+        onClose: /* @__PURE__ */ __name(() => {
+          this._manageModalOpen = false;
+          if (this._catalogDirty && !this._unloaded) {
+            this._catalogDirty = false;
+            saveCatalog(this, this._catalog);
+          }
+        }, "onClose")
+      });
+    }
+    async _openReportsModal(initialTab = "overview") {
+      closeActiveTrackerDropdown();
+      const { entriesByDate, recordsByDate } = await this._collectJournalHistory();
+      if (this._unloaded) return;
+      openReportsModal({
+        catalog: this._catalog,
+        entriesByDate,
+        recordsByDate,
+        initialTab,
+        ui: this.ui,
+        onOpenRecord: /* @__PURE__ */ __name((rec) => {
+          const panel = this.ui.getActivePanel?.();
+          if (panel && typeof panel.navigateTo === "function" && rec?.guid) {
+            panel.navigateTo({
+              type: "edit_panel",
+              rootId: rec.guid,
+              workspaceGuid: this.getWorkspaceGuid?.()
+            });
+          }
+        }, "onOpenRecord"),
+        onOpenSettings: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenSettings")
       });
     }
   };

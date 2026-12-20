@@ -12,20 +12,31 @@ import {
 	addHabit,
 	updateHabit,
 	setHabitActive,
+	deleteHabit,
 	reorderHabitInGroup,
 	addGroup,
 	updateGroup,
 	reorderGroup,
+	deleteGroup,
 	addOptionToHabit,
 	getVisiblePeriodsForDay,
 	computeActivitiesProgress,
 	addActivityPeriod,
 	updateActivityPeriod,
 	setActivityPeriodActive,
+	deleteActivityPeriod,
 	addActivityTag,
 	updateActivityTag,
+	deleteActivityTag,
 	setActivitiesShowMemory
 } from '../src/schema.js';
+import {
+	extractIsoDateFromRecord,
+	buildPeriodDates,
+	computeHabitStreak,
+	computeHabitStats,
+	computeActivitiesBreakdown
+} from '../src/analytics.js';
 
 test('normalizeCatalog falls back to DEFAULT_CATALOG and preserves valid groups/habits', () => {
 	const def = normalizeCatalog(null);
@@ -192,4 +203,69 @@ test('activities periods and shared tags preserve IDs on rename and history on d
 	const cat5 = reorderGroup(cat4, 'tasks', -1);
 	assert.equal(cat5.groups[0].id, 'tasks');
 	assert.equal(cat5.groups[1].id, 'goals');
+});
+
+test('permanent deletion removes habits, periods, and tags from the catalog', () => {
+	let cat = normalizeCatalog(DEFAULT_CATALOG);
+	const initialHabitCount = cat.habits.length;
+	cat = setHabitActive(cat, 'stretching', false);
+	cat = deleteHabit(cat, 'stretching');
+	assert.equal(cat.habits.length, initialHabitCount - 1);
+	assert.equal(cat.habits.some((h) => h.id === 'stretching'), false);
+	// Deleted habit is also omitted from past days
+	const pastDayIds = getVisibleGroupsForDay(cat, { stretching: true }).flatMap((g) => g.habits.map((h) => h.id));
+	assert.equal(pastDayIds.includes('stretching'), false);
+
+	const initialPeriodCount = cat.activities.periods.length;
+	cat = setActivityPeriodActive(cat, 'night', false);
+	cat = deleteActivityPeriod(cat, 'night');
+	assert.equal(cat.activities.periods.length, initialPeriodCount - 1);
+	assert.equal(cat.activities.periods.some((p) => p.id === 'night'), false);
+
+	const initialTagCount = cat.activities.tags.length;
+	cat = updateActivityTag(cat, 'rest', { active: false });
+	cat = deleteActivityTag(cat, 'rest');
+	assert.equal(cat.activities.tags.length, initialTagCount - 1);
+	assert.equal(cat.activities.tags.some((t) => t.id === 'rest'), false);
+
+	// Deleting a group reassigns its habits to the remaining group, and never deletes the last group
+	cat = deleteGroup(cat, 'tasks');
+	assert.equal(cat.groups.length, 1);
+	assert.equal(cat.groups[0].id, 'goals');
+	assert.equal(cat.habits.every((h) => h.groupId === 'goals'), true);
+	const afterAttemptLast = deleteGroup(cat, 'goals');
+	assert.equal(afterAttemptLast.groups.length, 1);
+});
+
+test('analytics extracts dates, computes streaks, period stats, and activities breakdown', () => {
+	assert.equal(extractIsoDateFromRecord({ guid: '20261220' }), '2026-12-20');
+	assert.equal(extractIsoDateFromRecord({ guid: 'abc', getName: () => '2026-12-19' }), '2026-12-19');
+
+	const cat = normalizeCatalog(DEFAULT_CATALOG);
+	const readHabit = cat.habits.find((h) => h.id === 'read');
+	const pagesHabit = cat.habits.find((h) => h.id === 'pages_read');
+	assert.equal(pagesHabit.target, 20);
+	assert.equal(pagesHabit.unit, 'pages');
+
+	const entries = {
+		'2026-12-18': { values: { read: true, pages_read: 15 }, activities: { morning: ['coding'] }, memory: 'Started' },
+		'2026-12-19': { values: { read: true, pages_read: 25 }, activities: { morning: ['coding', 'reading'] }, memory: 'Shipped' },
+		'2026-12-20': { values: { read: true, pages_read: 20 }, activities: { night: ['reading'] }, memory: '' }
+	};
+
+	const streak = computeHabitStreak(readHabit, entries, '2026-12-20');
+	assert.equal(streak.current, 3);
+	assert.equal(streak.best, 3);
+
+	const week = buildPeriodDates('week', '2026-12-20');
+	assert.equal(week.dates.length, 7);
+	const stats = computeHabitStats(pagesHabit, entries, week.dates, '2026-12-20');
+	assert.equal(stats.completedDays, 3);
+	assert.equal(stats.totalValue, 60);
+	assert.equal(stats.targetHits, 2);
+
+	const act = computeActivitiesBreakdown(cat, entries, week.dates);
+	assert.equal(act.tags[0].count, 2);
+	assert.equal(act.memories.length, 2);
+	assert.equal(act.memories[0].iso, '2026-12-19');
 });

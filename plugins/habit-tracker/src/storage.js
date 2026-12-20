@@ -63,7 +63,7 @@ export async function ensureTrackerField(journalCol) {
 				id: TRACKER_FIELD_ID,
 				label: TRACKER_FIELD_LABEL,
 				type: 'text',
-				icon: 'ti-checklist',
+				icon: 'ti-list-check',
 				active: true,
 				many: false,
 				read_only: false
@@ -168,6 +168,12 @@ export function loadCatalog(plugin) {
 	}
 
 	return normalizeCatalog(null);
+}
+
+export function cacheCatalogLocally(catalog) {
+	const normalized = normalizeCatalog(catalog);
+	mirrorCatalogToLocalStorage(normalized);
+	return normalized;
 }
 
 function mirrorCatalogToLocalStorage(catalog) {
