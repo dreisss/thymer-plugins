@@ -583,6 +583,122 @@ export function createSelect({ value, options = [], onChange, disabled = false, 
 const GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
 
 /**
+ * Shared deep helper for searchable Tabler icon pickers: owns search input,
+ * availability-filtered icon list, keyboard navigation (↑/↓/Enter), empty state,
+ * and safe custom icon token validation.
+ * @param {{
+ *   getSelected: () => string,
+ *   fallback: string,
+ *   onPick: (icon: string) => void
+ * }} opts
+ * @returns {{searchInput: HTMLInputElement, list: HTMLDivElement}}
+ */
+function createSearchableIconList({ getSelected, fallback, onPick }) {
+	const searchInput = document.createElement('input');
+	searchInput.type = 'text';
+	searchInput.className = 'tui-icon-search';
+	searchInput.placeholder = 'Search icons…';
+
+	const list = document.createElement('div');
+	list.className = 'tui-icon-list tui-scroll';
+
+	let matches = [];
+	let hiIndex = 0;
+
+	const renderList = () => {
+		list.innerHTML = '';
+		const q = searchInput.value.trim().toLowerCase();
+		const selected = getSelected();
+
+		matches = getSelectableIcons().filter((item) =>
+			!q ||
+			item.label.toLowerCase().includes(q) ||
+			item.value.toLowerCase().includes(q) ||
+			item.keywords.includes(q)
+		);
+		if (hiIndex >= matches.length) hiIndex = Math.max(0, matches.length - 1);
+
+		matches.forEach((item, idx) => {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			const isCur = selected === item.value;
+			const isHi = idx === hiIndex;
+			btn.className = `tui-popover-item${isCur ? ' is-selected' : ''}${isHi ? ' is-highlighted' : ''}`;
+			btn.innerHTML = `
+				<span class="tui-popover-item-main">
+					<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
+					<span>${escapeHtml(item.label)}</span>
+				</span>
+			`;
+			btn.addEventListener('click', (clickEv) => {
+				clickEv.preventDefault();
+				clickEv.stopPropagation();
+				onPick(item.value);
+			});
+			list.appendChild(btn);
+		});
+
+		if (q && matches.length === 0) {
+			const raw = searchInput.value.trim();
+			if (isCustomIconToken(raw)) {
+				const customBtn = document.createElement('button');
+				customBtn.type = 'button';
+				customBtn.className = 'tui-popover-item is-highlighted';
+				customBtn.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallback)}</span>
+						<span>Use "${escapeHtml(raw)}"</span>
+					</span>
+				`;
+				customBtn.addEventListener('click', (clickEv) => {
+					clickEv.preventDefault();
+					clickEv.stopPropagation();
+					onPick(raw);
+				});
+				list.appendChild(customBtn);
+			} else {
+				const empty = document.createElement('div');
+				empty.className = 'tui-select-empty';
+				empty.textContent = 'No matching icons';
+				list.appendChild(empty);
+			}
+		}
+	};
+
+	searchInput.addEventListener('input', () => {
+		hiIndex = 0;
+		renderList();
+	});
+	searchInput.addEventListener('keydown', (keyEv) => {
+		if (keyEv.key === 'ArrowDown') {
+			keyEv.preventDefault();
+			keyEv.stopPropagation();
+			if (matches.length > 0) {
+				hiIndex = (hiIndex + 1) % matches.length;
+				renderList();
+				list.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
+			}
+		} else if (keyEv.key === 'ArrowUp') {
+			keyEv.preventDefault();
+			keyEv.stopPropagation();
+			if (matches.length > 0) {
+				hiIndex = (hiIndex - 1 + matches.length) % matches.length;
+				renderList();
+				list.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
+			}
+		} else if (keyEv.key === 'Enter') {
+			keyEv.preventDefault();
+			keyEv.stopPropagation();
+			if (matches[hiIndex]) onPick(matches[hiIndex].value);
+			else if (isCustomIconToken(searchInput.value)) onPick(searchInput.value.trim());
+		}
+	});
+
+	renderList();
+	return { searchInput, list };
+}
+
+/**
  * Create a native Thymer combined `[■ icon]` square picker.
  * Clicking opens a single unified popover with Search icons + Color palette dots + Icon list
  * (matching Thymer's native Choices color/icon picker).
@@ -629,10 +745,22 @@ export function createColorIconPicker({
 		const pop = document.createElement('div');
 		pop.className = 'tui-popover tui-ci-popover';
 
-		const searchInput = document.createElement('input');
-		searchInput.type = 'text';
-		searchInput.className = 'tui-icon-search';
-		searchInput.placeholder = 'Search icons…';
+		const pickIcon = (nextIcon) => {
+			const clean = String(nextIcon || '').trim() || fallbackIcon;
+			const changed = clean !== currentIcon;
+			currentIcon = clean;
+			syncTrigger();
+			closeActivePopover();
+			if (changed && typeof onChange === 'function') {
+				onChange({ color: currentColor, icon: currentIcon });
+			}
+		};
+
+		const { searchInput, list } = createSearchableIconList({
+			getSelected: () => currentIcon,
+			fallback: fallbackIcon,
+			onPick: pickIcon
+		});
 		pop.appendChild(searchInput);
 
 		if (showColor) {
@@ -664,112 +792,7 @@ export function createColorIconPicker({
 			pop.appendChild(palette);
 		}
 
-		const list = document.createElement('div');
-		list.className = 'tui-icon-list tui-scroll';
 		pop.appendChild(list);
-
-		let matches = [];
-		let hiIndex = 0;
-
-		const pickIcon = (nextIcon) => {
-			const clean = String(nextIcon || '').trim() || fallbackIcon;
-			const changed = clean !== currentIcon;
-			currentIcon = clean;
-			syncTrigger();
-			closeActivePopover();
-			if (changed && typeof onChange === 'function') {
-				onChange({ color: currentColor, icon: currentIcon });
-			}
-		};
-
-		const renderList = () => {
-			list.innerHTML = '';
-			const q = searchInput.value.trim().toLowerCase();
-			matches = getSelectableIcons().filter((item) =>
-				!q ||
-				item.label.toLowerCase().includes(q) ||
-				item.value.toLowerCase().includes(q) ||
-				item.keywords.includes(q)
-			);
-			if (hiIndex >= matches.length) hiIndex = Math.max(0, matches.length - 1);
-
-			matches.forEach((item, idx) => {
-				const btn = document.createElement('button');
-				btn.type = 'button';
-				const isCur = currentIcon === item.value;
-				const isHi = idx === hiIndex;
-				btn.className = `tui-popover-item${isCur ? ' is-selected' : ''}${isHi ? ' is-highlighted' : ''}`;
-				btn.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
-						<span>${escapeHtml(item.label)}</span>
-					</span>
-				`;
-				btn.addEventListener('click', (clickEv) => {
-					clickEv.preventDefault();
-					clickEv.stopPropagation();
-					pickIcon(item.value);
-				});
-				list.appendChild(btn);
-			});
-
-			if (q && matches.length === 0) {
-				const raw = searchInput.value.trim();
-				if (isCustomIconToken(raw)) {
-					const customBtn = document.createElement('button');
-					customBtn.type = 'button';
-					customBtn.className = 'tui-popover-item is-highlighted';
-					customBtn.innerHTML = `
-						<span class="tui-popover-item-main">
-							<span class="tui-select-opt-icon">${renderIconHtml(raw, fallbackIcon)}</span>
-							<span>Use "${escapeHtml(raw)}"</span>
-						</span>
-					`;
-					customBtn.addEventListener('click', (clickEv) => {
-						clickEv.preventDefault();
-						clickEv.stopPropagation();
-						pickIcon(raw);
-					});
-					list.appendChild(customBtn);
-				} else {
-					const empty = document.createElement('div');
-					empty.className = 'tui-select-empty';
-					empty.textContent = 'No matching icons';
-					list.appendChild(empty);
-				}
-			}
-		};
-
-		searchInput.addEventListener('input', () => {
-			hiIndex = 0;
-			renderList();
-		});
-		searchInput.addEventListener('keydown', (keyEv) => {
-			if (keyEv.key === 'ArrowDown') {
-				keyEv.preventDefault();
-				keyEv.stopPropagation();
-				if (matches.length > 0) {
-					hiIndex = (hiIndex + 1) % matches.length;
-					renderList();
-					list.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
-				}
-			} else if (keyEv.key === 'ArrowUp') {
-				keyEv.preventDefault();
-				keyEv.stopPropagation();
-				if (matches.length > 0) {
-					hiIndex = (hiIndex - 1 + matches.length) % matches.length;
-					renderList();
-					list.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
-				}
-			} else if (keyEv.key === 'Enter') {
-				keyEv.preventDefault();
-				keyEv.stopPropagation();
-				if (matches[hiIndex]) pickIcon(matches[hiIndex].value);
-				else if (isCustomIconToken(searchInput.value)) pickIcon(searchInput.value.trim());
-			}
-		});
-
-		renderList();
 		mountPopover(pop, trigger, { minWidth: 268 });
 		searchInput.focus();
 	});
@@ -1004,11 +1027,6 @@ export function createIconPicker({ value = '', onChange, title = 'Choose icon', 
 		const pop = document.createElement('div');
 		pop.className = 'tui-popover tui-icon-popover';
 
-		const searchInput = document.createElement('input');
-		searchInput.type = 'text';
-		searchInput.className = 'tui-icon-search';
-		searchInput.placeholder = 'Search icons…';
-
 		const pickValue = (nextVal) => {
 			const clean = String(nextVal || '').trim() || fallback;
 			const changed = clean !== current;
@@ -1018,102 +1036,12 @@ export function createIconPicker({ value = '', onChange, title = 'Choose icon', 
 			if (changed && typeof onChange === 'function') onChange(current);
 		};
 
-		const list = document.createElement('div');
-		list.className = 'tui-icon-list tui-scroll';
-
-		let matches = [];
-		let hiIndex = 0;
-
-		const renderList = () => {
-			list.innerHTML = '';
-			const q = searchInput.value.trim().toLowerCase();
-
-			matches = getSelectableIcons().filter((item) =>
-				!q ||
-				item.label.toLowerCase().includes(q) ||
-				item.value.toLowerCase().includes(q) ||
-				item.keywords.includes(q)
-			);
-			if (hiIndex >= matches.length) hiIndex = Math.max(0, matches.length - 1);
-
-			matches.forEach((item, idx) => {
-				const btn = document.createElement('button');
-				btn.type = 'button';
-				const isCur = current === item.value;
-				const isHi = idx === hiIndex;
-				btn.className = `tui-popover-item${isCur ? ' is-selected' : ''}${isHi ? ' is-highlighted' : ''}`;
-				btn.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
-						<span>${escapeHtml(item.label)}</span>
-					</span>
-				`;
-				btn.addEventListener('click', (clickEv) => {
-					clickEv.preventDefault();
-					clickEv.stopPropagation();
-					pickValue(item.value);
-				});
-				list.appendChild(btn);
-			});
-
-			// Allow applying any custom Tabler class (`ti-*`) or emoji directly if not in list
-			if (q && matches.length === 0) {
-				const raw = searchInput.value.trim();
-				if (isCustomIconToken(raw)) {
-					const customBtn = document.createElement('button');
-					customBtn.type = 'button';
-					customBtn.className = 'tui-popover-item is-highlighted';
-					customBtn.innerHTML = `
-						<span class="tui-popover-item-main">
-							<span class="tui-select-opt-icon">${renderIconHtml(raw, fallback)}</span>
-							<span>Use "${escapeHtml(raw)}"</span>
-						</span>
-					`;
-					customBtn.addEventListener('click', (clickEv) => {
-						clickEv.preventDefault();
-						clickEv.stopPropagation();
-						pickValue(raw);
-					});
-					list.appendChild(customBtn);
-				} else {
-					const empty = document.createElement('div');
-					empty.className = 'tui-select-empty';
-					empty.textContent = 'No matching icons';
-					list.appendChild(empty);
-				}
-			}
-		};
-
-		searchInput.addEventListener('input', () => {
-			hiIndex = 0;
-			renderList();
-		});
-		searchInput.addEventListener('keydown', (keyEv) => {
-			if (keyEv.key === 'ArrowDown') {
-				keyEv.preventDefault();
-				keyEv.stopPropagation();
-				if (matches.length > 0) {
-					hiIndex = (hiIndex + 1) % matches.length;
-					renderList();
-					list.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
-				}
-			} else if (keyEv.key === 'ArrowUp') {
-				keyEv.preventDefault();
-				keyEv.stopPropagation();
-				if (matches.length > 0) {
-					hiIndex = (hiIndex - 1 + matches.length) % matches.length;
-					renderList();
-					list.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
-				}
-			} else if (keyEv.key === 'Enter') {
-				keyEv.preventDefault();
-				keyEv.stopPropagation();
-				if (matches[hiIndex]) pickValue(matches[hiIndex].value);
-				else if (isCustomIconToken(searchInput.value)) pickValue(searchInput.value.trim());
-			}
+		const { searchInput, list } = createSearchableIconList({
+			getSelected: () => current,
+			fallback,
+			onPick: pickValue
 		});
 
-		renderList();
 		pop.append(searchInput, list);
 		mountPopover(pop, trigger, { minWidth: 256 });
 		searchInput.focus();

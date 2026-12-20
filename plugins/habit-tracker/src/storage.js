@@ -134,16 +134,6 @@ export async function writeDayEntry(record, entry, journalCol = null) {
 	return true;
 }
 
-export function readDayValues(record) {
-	return readDayEntry(record).values;
-}
-
-export async function writeDayValues(record, values, journalCol = null) {
-	const entry = readDayEntry(record);
-	entry.values = values;
-	return writeDayEntry(record, entry, journalCol);
-}
-
 /**
  * Load the habit & group catalog from the Global Plugin's synced config (falling back to localStorage/defaults).
  * @param {any} plugin
@@ -228,40 +218,38 @@ export async function saveCatalog(plugin, catalog) {
 	return false;
 }
 
-export function loadSectionCollapsed() {
+function readBoolFlag(key) {
 	try {
-		return typeof localStorage !== 'undefined' && localStorage.getItem(COLLAPSED_KEY) === '1';
+		return typeof localStorage !== 'undefined' && localStorage.getItem(key) === '1';
 	} catch {
 		return false;
 	}
+}
+
+function writeBoolFlag(key, value) {
+	try {
+		if (typeof localStorage !== 'undefined') {
+			localStorage.setItem(key, value ? '1' : '0');
+		}
+	} catch {
+		// Ignore storage errors
+	}
+}
+
+export function loadSectionCollapsed() {
+	return readBoolFlag(COLLAPSED_KEY);
 }
 
 export function saveSectionCollapsed(collapsed) {
-	try {
-		if (typeof localStorage !== 'undefined') {
-			localStorage.setItem(COLLAPSED_KEY, collapsed ? '1' : '0');
-		}
-	} catch {
-		// Ignore storage errors
-	}
+	writeBoolFlag(COLLAPSED_KEY, collapsed);
 }
 
 export function loadActivitiesCollapsed() {
-	try {
-		return typeof localStorage !== 'undefined' && localStorage.getItem(ACTIVITIES_COLLAPSED_KEY) === '1';
-	} catch {
-		return false;
-	}
+	return readBoolFlag(ACTIVITIES_COLLAPSED_KEY);
 }
 
 export function saveActivitiesCollapsed(collapsed) {
-	try {
-		if (typeof localStorage !== 'undefined') {
-			localStorage.setItem(ACTIVITIES_COLLAPSED_KEY, collapsed ? '1' : '0');
-		}
-	} catch {
-		// Ignore storage errors
-	}
+	writeBoolFlag(ACTIVITIES_COLLAPSED_KEY, collapsed);
 }
 
 export function loadCollapsedGroups() {

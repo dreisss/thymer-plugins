@@ -47,6 +47,36 @@ import {
 
 const RESTORE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5"/></svg>';
 
+/**
+ * Shared borderless inline rename input (commits trimmed non-empty changes on blur/Enter,
+ * reverting cleanly if cleared).
+ */
+function createInlineRenameInput({ getValue, onCommit, placeholder = '' }) {
+	const input = document.createElement('input');
+	input.type = 'text';
+	input.className = 'tui-input tui-input-inline';
+	input.value = getValue();
+	if (placeholder) input.placeholder = placeholder;
+
+	const commit = () => {
+		const trimmed = input.value.trim();
+		const current = getValue();
+		if (trimmed && trimmed !== current) {
+			onCommit(trimmed);
+		} else {
+			input.value = current;
+		}
+	};
+	input.addEventListener('blur', commit);
+	input.addEventListener('keydown', (ev) => {
+		if (ev.key === 'Enter') {
+			ev.preventDefault();
+			input.blur();
+		}
+	});
+	return input;
+}
+
 const TYPE_META = {
 	checkbox: { label: 'Checkbox', icon: 'ti-check' },
 	number: { label: 'Number', icon: 'ti-hash' },
@@ -555,22 +585,12 @@ export function openManageHabitsModal({
 					}
 				});
 
-				const rowNameIn = document.createElement('input');
-				rowNameIn.type = 'text';
-				rowNameIn.className = 'tui-input tui-input-inline';
-				rowNameIn.value = h.name;
-				const commitRowName = () => {
-					const trimmed = rowNameIn.value.trim();
-					if (trimmed && trimmed !== h.name) {
+				const rowNameIn = createInlineRenameInput({
+					getValue: () => h.name,
+					onCommit: (trimmed) => {
 						h.name = trimmed;
 						commitCatalog(updateHabit(catalog, h.id, { name: trimmed }), false);
-					} else {
-						rowNameIn.value = h.name;
 					}
-				};
-				rowNameIn.addEventListener('blur', commitRowName);
-				rowNameIn.addEventListener('keydown', (ev) => {
-					if (ev.key === 'Enter') { ev.preventDefault(); rowNameIn.blur(); }
 				});
 
 				const rowTail = document.createElement('div');
@@ -723,22 +743,12 @@ export function openManageHabitsModal({
 				}
 			});
 
-			const nm = document.createElement('input');
-			nm.type = 'text';
-			nm.className = 'tui-input tui-input-inline';
-			nm.value = p.name;
-			const commitPeriodName = () => {
-				const trimmed = nm.value.trim();
-				if (trimmed && trimmed !== p.name) {
+			const nm = createInlineRenameInput({
+				getValue: () => p.name,
+				onCommit: (trimmed) => {
 					p.name = trimmed;
 					commitCatalog(updateActivityPeriod(catalog, p.id, { name: trimmed }), false);
-				} else {
-					nm.value = p.name;
 				}
-			};
-			nm.addEventListener('blur', commitPeriodName);
-			nm.addEventListener('keydown', (ev) => {
-				if (ev.key === 'Enter') { ev.preventDefault(); nm.blur(); }
 			});
 
 			const acts = document.createElement('div');
@@ -835,22 +845,12 @@ export function openManageHabitsModal({
 				}
 			});
 
-			const lblIn = document.createElement('input');
-			lblIn.type = 'text';
-			lblIn.className = 'tui-input tui-input-inline';
-			lblIn.value = tag.label;
-			const commitTagLabel = () => {
-				const trimmed = lblIn.value.trim();
-				if (trimmed && trimmed !== tag.label) {
+			const lblIn = createInlineRenameInput({
+				getValue: () => tag.label,
+				onCommit: (trimmed) => {
 					tag.label = trimmed;
 					commitCatalog(updateActivityTag(catalog, tag.id, { label: trimmed }), false);
-				} else {
-					lblIn.value = tag.label;
 				}
-			};
-			lblIn.addEventListener('blur', commitTagLabel);
-			lblIn.addEventListener('keydown', (ev) => {
-				if (ev.key === 'Enter') { ev.preventDefault(); lblIn.blur(); }
 			});
 
 			const acts = document.createElement('div');
@@ -937,22 +937,12 @@ export function openManageHabitsModal({
 				onChange: ({ icon: nextIcon }) => commitCatalog(updateGroup(catalog, g.id, { icon: nextIcon }), false)
 			});
 
-			const gName = document.createElement('input');
-			gName.type = 'text';
-			gName.className = 'tui-input tui-input-inline';
-			gName.value = g.name;
-			const commitGroupName = () => {
-				const trimmed = gName.value.trim();
-				if (trimmed && trimmed !== g.name) {
+			const gName = createInlineRenameInput({
+				getValue: () => g.name,
+				onCommit: (trimmed) => {
 					g.name = trimmed;
 					commitCatalog(updateGroup(catalog, g.id, { name: trimmed }), false);
-				} else {
-					gName.value = g.name;
 				}
-			};
-			gName.addEventListener('blur', commitGroupName);
-			gName.addEventListener('keydown', (ev) => {
-				if (ev.key === 'Enter') { ev.preventDefault(); gName.blur(); }
 			});
 
 			const acts = document.createElement('div');

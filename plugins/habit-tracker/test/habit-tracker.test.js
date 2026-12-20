@@ -19,9 +19,11 @@ import {
 	setHabitActive,
 	deleteHabit,
 	reorderHabitInGroup,
+	moveHabitInGroup,
 	addGroup,
 	updateGroup,
 	reorderGroup,
+	moveGroup,
 	deleteGroup,
 	addOptionToHabit,
 	getVisiblePeriodsForDay,
@@ -30,6 +32,7 @@ import {
 	updateActivityPeriod,
 	setActivityPeriodActive,
 	deleteActivityPeriod,
+	moveActivityPeriod,
 	addActivityTag,
 	updateActivityTag,
 	deleteActivityTag,
@@ -378,4 +381,21 @@ test('exportReportAsCsv and exportReportAsJson format habits, activities, and me
 	const json = JSON.parse(exportReportAsJson(cat, entries, ['2026-12-20'], 'Dec 2026'));
 	assert.equal(json.period, 'Dec 2026');
 	assert.equal(json.days['2026-12-20'].values.pages_read, 25);
+});
+
+test('drag-and-drop move helpers reorder habits, groups, and periods cleanly', () => {
+	let cat = normalizeCatalog(null);
+	// Move first habit in goals (pages_read) to index 2
+	cat = moveHabitInGroup(cat, 'goals', 0, 2);
+	const goalIds = cat.habits.filter((h) => h.groupId === 'goals').sort((a, b) => a.order - b.order).map((h) => h.id);
+	assert.deepEqual(goalIds, ['stretching', 'exercise', 'pages_read']);
+
+	// Move group 0 (goals) to index 1
+	cat = moveGroup(cat, 0, 1);
+	assert.deepEqual(cat.groups.map((g) => g.id), ['tasks', 'goals']);
+
+	// Move last period (night) to index 0
+	cat = moveActivityPeriod(cat, 3, 0);
+	const orderedPeriods = [...cat.activities.periods].sort((a, b) => a.order - b.order).map((p) => p.id);
+	assert.equal(orderedPeriods[0], 'night');
 });
