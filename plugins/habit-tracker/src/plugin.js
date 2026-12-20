@@ -147,6 +147,9 @@ export class Plugin extends AppPlugin {
 
 	_isJournalRecord(record) {
 		if (!record) return false;
+		if (typeof record.getJournalDetails === 'function') {
+			return Boolean(record.getJournalDetails());
+		}
 		const col = record.collection;
 		if (col && typeof col.isJournalPlugin === 'function') {
 			return Boolean(col.isJournalPlugin());

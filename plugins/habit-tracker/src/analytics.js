@@ -46,6 +46,16 @@ export function addDaysIso(iso, deltaDays) {
 export function extractIsoDateFromRecord(record) {
 	if (!record) return null;
 
+	// Native Thymer SDK API for Journal pages
+	if (typeof record.getJournalDetails === 'function') {
+		try {
+			const details = record.getJournalDetails();
+			if (details?.date instanceof Date && !Number.isNaN(details.date.getTime())) {
+				return toIsoDate(details.date);
+			}
+		} catch {}
+	}
+
 	const candidates = [
 		record.guid,
 		typeof record.getName === 'function' ? record.getName() : record.name,

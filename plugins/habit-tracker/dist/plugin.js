@@ -866,6 +866,15 @@ var plugins = (() => {
   __name(addDaysIso, "addDaysIso");
   function extractIsoDateFromRecord(record) {
     if (!record) return null;
+    if (typeof record.getJournalDetails === "function") {
+      try {
+        const details = record.getJournalDetails();
+        if (details?.date instanceof Date && !Number.isNaN(details.date.getTime())) {
+          return toIsoDate(details.date);
+        }
+      } catch {
+      }
+    }
     const candidates = [
       record.guid,
       typeof record.getName === "function" ? record.getName() : record.name,
@@ -6011,6 +6020,9 @@ var plugins = (() => {
     }
     _isJournalRecord(record) {
       if (!record) return false;
+      if (typeof record.getJournalDetails === "function") {
+        return Boolean(record.getJournalDetails());
+      }
       const col = record.collection;
       if (col && typeof col.isJournalPlugin === "function") {
         return Boolean(col.isJournalPlugin());
