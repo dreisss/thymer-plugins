@@ -211,17 +211,23 @@ var plugins = (() => {
       /* css */
       `
 		/* ====== Shared Backdrop ====== */
+		html.tui-modal-open,
+		body.tui-modal-open {
+			overflow: hidden !important;
+		}
+
 		.tui-backdrop {
 			position: fixed;
 			inset: 0;
 			z-index: 10010;
-			background: color-mix(in srgb, #000 48%, transparent);
+			background: color-mix(in srgb, #000 54%, transparent);
 			backdrop-filter: blur(2px);
 			display: flex;
 			align-items: center;
 			justify-content: center;
-			padding: 24px;
+			padding: 32px;
 			box-sizing: border-box;
+			overscroll-behavior: contain;
 			user-select: none;
 			-webkit-user-select: none;
 			animation: tui-fade-in 95ms ease-out;
@@ -232,17 +238,17 @@ var plugins = (() => {
 			to { opacity: 1; }
 		}
 
-		/* ====== 2-Column Settings Shell (Thymer Native Settings Pattern) ====== */
+		/* ====== 2-Column Settings Shell (matches Thymer's native Settings window size & spacing) ====== */
 		.tui-settings-shell {
-			width: 820px;
-			max-width: 96vw;
-			height: 580px;
-			max-height: 88vh;
+			width: 1120px;
+			max-width: calc(100vw - 64px);
+			height: 760px;
+			max-height: calc(100vh - 64px);
 			display: flex;
 			border-radius: var(--modal-radius, 10px);
 			background: var(--panel-bg-color, var(--cards-bg));
 			border: 1px solid var(--divider-color, var(--cards-border-color));
-			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
+			box-shadow: 0 28px 80px color-mix(in srgb, #000 52%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
 			font-family: var(--font-sans, inherit);
 			font-weight: var(--font-weight-normal, 400);
@@ -250,26 +256,27 @@ var plugins = (() => {
 		}
 
 		.tui-settings-nav {
-			width: 215px;
+			width: 248px;
 			flex-shrink: 0;
 			display: flex;
 			flex-direction: column;
 			background: var(--side-bg-color, var(--cards-bg));
 			color: var(--side-fg-color, var(--text-default));
 			border-right: 1px solid var(--sidebar-divider-color, var(--divider-color));
-			padding: 16px 12px 14px;
+			padding: 20px 14px 16px;
 			box-sizing: border-box;
 			overflow-y: auto;
+			overscroll-behavior: contain;
 		}
 
 		.tui-settings-brand {
 			display: flex;
 			align-items: center;
 			gap: 8px;
-			font-size: 15px;
-			font-weight: 600;
+			font-size: 16px;
+			font-weight: 700;
 			line-height: 1.25;
-			padding: 2px 6px 12px;
+			padding: 2px 6px 14px;
 			color: var(--text-default);
 		}
 		.tui-settings-brand .ti,
@@ -386,7 +393,8 @@ var plugins = (() => {
 		.tui-settings-scroll {
 			flex: 1;
 			overflow-y: auto;
-			padding: 24px 28px 20px;
+			overscroll-behavior: contain;
+			padding: 28px 34px 24px;
 			box-sizing: border-box;
 		}
 
@@ -395,7 +403,7 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: flex-end;
 			gap: 10px;
-			padding: 12px 24px 16px;
+			padding: 14px 28px 18px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
@@ -447,9 +455,9 @@ var plugins = (() => {
 
 		/* ====== Typography & Section Primitives ====== */
 		.tui-page-title {
-			font-size: 20px;
-			font-weight: 600;
-			margin: 0 0 6px;
+			font-size: 22px;
+			font-weight: 700;
+			margin: 0 0 8px;
 			color: var(--text-default);
 		}
 
@@ -1204,6 +1212,52 @@ var plugins = (() => {
   }
   __name(createButton, "createButton");
 
+  // shared/thymer-ui/settings-shell.js
+  var openModalCount = 0;
+  function attachScrollLock(backdropEl) {
+    openModalCount++;
+    try {
+      document.documentElement?.classList?.add("tui-modal-open");
+      document.body?.classList?.add("tui-modal-open");
+    } catch {
+    }
+    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu";
+    const onWheel = /* @__PURE__ */ __name((ev) => {
+      const target = ev.target;
+      const scrollable = target?.closest?.(SCROLLABLE_SELECTOR);
+      if (!scrollable) {
+        ev.preventDefault();
+        return;
+      }
+      const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
+      const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
+      if (atTop || atBottom) {
+        ev.preventDefault();
+      }
+    }, "onWheel");
+    const onTouchMove = /* @__PURE__ */ __name((ev) => {
+      const target = ev.target;
+      if (!target?.closest?.(SCROLLABLE_SELECTOR)) {
+        ev.preventDefault();
+      }
+    }, "onTouchMove");
+    backdropEl.addEventListener("wheel", onWheel, { passive: false });
+    backdropEl.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      backdropEl.removeEventListener?.("wheel", onWheel);
+      backdropEl.removeEventListener?.("touchmove", onTouchMove);
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        try {
+          document.documentElement?.classList?.remove("tui-modal-open");
+          document.body?.classList?.remove("tui-modal-open");
+        } catch {
+        }
+      }
+    };
+  }
+  __name(attachScrollLock, "attachScrollLock");
+
   // shared/thymer-ui/dialog.js
   function openDialog(opts) {
     ensureThymerUIStyles(opts.ui);
@@ -1218,9 +1272,11 @@ var plugins = (() => {
     dialog.setAttribute("role", "dialog");
     dialog.setAttribute("aria-modal", "true");
     dialog.setAttribute("aria-label", opts.title);
+    const releaseScrollLock = attachScrollLock(backdrop);
     const close = /* @__PURE__ */ __name(() => {
       if (closed) return;
       closed = true;
+      releaseScrollLock();
       document.removeEventListener("keydown", onKeyDown, true);
       backdrop.remove();
       opts.onClose?.();
