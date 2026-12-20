@@ -726,8 +726,8 @@ describe('Plugin performance & behavior regression tests', () => {
 	it('includes mobile responsive CSS rules for settings modal and autocomplete', () => {
 		const css = env.getInjectedCSS();
 		assert.ok(css.includes('@media (max-width: 640px)'));
-		assert.ok(css.includes('.teq-settings-shell'));
-		assert.ok(css.includes('.teq-nav-list'));
+		assert.ok(css.includes('.tui-settings-shell'));
+		assert.ok(css.includes('.tui-nav-list'));
 		assert.ok(css.includes('.teq-ac-container'));
 		assert.ok(css.includes('.teq-ac-doc'));
 	});

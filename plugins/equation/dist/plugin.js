@@ -1022,11 +1022,879 @@ var plugins = (() => {
   }
   __name(insertEquationAtOffset, "insertEquationAtOffset");
 
-  // plugins/equation/src/styles.js
-  function buildCSS() {
+  // shared/thymer-ui/styles.js
+  var STYLE_ELEMENT_ID = "thymer-shared-ui-styles-v1";
+  function buildThymerUICSS() {
     return (
       /* css */
       `
+		/* ====== Shared Backdrop ====== */
+		.tui-backdrop {
+			position: fixed;
+			inset: 0;
+			z-index: 10010;
+			background: color-mix(in srgb, #000 48%, transparent);
+			backdrop-filter: blur(2px);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: 24px;
+			box-sizing: border-box;
+			user-select: none;
+			-webkit-user-select: none;
+			animation: tui-fade-in 95ms ease-out;
+		}
+
+		@keyframes tui-fade-in {
+			from { opacity: 0; }
+			to { opacity: 1; }
+		}
+
+		/* ====== 2-Column Settings Shell (Thymer Native Settings Pattern) ====== */
+		.tui-settings-shell {
+			width: 820px;
+			max-width: 96vw;
+			height: 580px;
+			max-height: 88vh;
+			display: flex;
+			border-radius: var(--modal-radius, 10px);
+			background: var(--panel-bg-color, var(--cards-bg));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			font-weight: var(--font-weight-normal, 400);
+			overflow: hidden;
+		}
+
+		.tui-settings-nav {
+			width: 215px;
+			flex-shrink: 0;
+			display: flex;
+			flex-direction: column;
+			background: var(--side-bg-color, var(--cards-bg));
+			color: var(--side-fg-color, var(--text-default));
+			border-right: 1px solid var(--sidebar-divider-color, var(--divider-color));
+			padding: 16px 12px 14px;
+			box-sizing: border-box;
+			overflow-y: auto;
+		}
+
+		.tui-settings-brand {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 15px;
+			font-weight: 600;
+			padding: 2px 6px 12px;
+			color: var(--text-default);
+		}
+
+		.tui-settings-search {
+			width: 100%;
+			padding: 6px 9px;
+			margin-bottom: 14px;
+			border-radius: var(--radius-normal, 5px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--panel-bg-color));
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 12.5px;
+			box-sizing: border-box;
+			outline: none;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+		.tui-settings-search:focus {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, none);
+		}
+		.tui-settings-search::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-nav-group {
+			font-size: 11px;
+			font-weight: 500;
+			color: var(--text-muted);
+			padding: 8px 8px 4px;
+		}
+
+		.tui-nav-btn {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			width: 100%;
+			padding: 6px 8px;
+			margin-bottom: 2px;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--side-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			text-align: left;
+			cursor: pointer;
+			transition: background-color 80ms ease, color 80ms ease;
+		}
+		.tui-nav-btn-main {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			min-width: 0;
+		}
+		.tui-nav-badge {
+			font-size: 11px;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-muted);
+		}
+		.tui-nav-btn:hover {
+			background: var(--sidebar-bg-hover, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--sidebar-fg-hover, var(--text-default));
+		}
+		.tui-nav-btn.tui-nav-active {
+			background: var(--sidebar-bg-hover, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent)));
+			color: var(--text-default);
+			font-weight: 500;
+		}
+
+		.tui-settings-main {
+			flex: 1;
+			min-width: 0;
+			display: flex;
+			flex-direction: column;
+			position: relative;
+			background: var(--panel-bg-color, var(--cards-bg));
+		}
+
+		.tui-close-btn {
+			position: absolute;
+			top: 12px;
+			right: 12px;
+			width: 28px;
+			height: 28px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 14px;
+			cursor: pointer;
+		}
+		.tui-close-btn:hover {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tui-settings-scroll {
+			flex: 1;
+			overflow-y: auto;
+			padding: 24px 28px 20px;
+			box-sizing: border-box;
+		}
+
+		.tui-settings-foot {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 10px;
+			padding: 12px 24px 16px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-settings-foot-note {
+			margin-right: auto;
+			font-size: 12px;
+			color: var(--text-muted);
+		}
+
+		/* ====== Compact Dialog Shell (e.g. URL prompts, confirmations) ====== */
+		.tui-dialog {
+			position: relative;
+			width: 520px;
+			max-width: calc(100vw - 32px);
+			padding: 18px 20px 16px;
+			border-radius: var(--modal-radius, 10px);
+			background: var(--panel-bg-color, var(--cards-bg, #1e1e22));
+			border: 1px solid var(--divider-color, var(--cards-border-color, rgba(255, 255, 255, 0.14)));
+			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			font-weight: var(--font-weight-normal, 400);
+			box-sizing: border-box;
+		}
+
+		.tui-dialog-title {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 15px;
+			font-weight: 600;
+			margin: 0 28px 12px 0;
+			color: var(--text-default);
+		}
+
+		.tui-dialog-body {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.tui-dialog-actions {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 8px;
+			margin-top: 14px;
+		}
+
+		/* ====== Typography & Section Primitives ====== */
+		.tui-page-title {
+			font-size: 20px;
+			font-weight: 600;
+			margin: 0 0 6px;
+			color: var(--text-default);
+		}
+
+		.tui-page-desc {
+			font-size: 13px;
+			line-height: 1.5;
+			color: var(--text-muted);
+			margin: 0 0 20px;
+		}
+
+		.tui-field-label {
+			font-size: 12.5px;
+			font-weight: 500;
+			color: var(--text-default);
+			margin: 0 0 8px;
+		}
+
+		.tui-field-block {
+			margin-bottom: 20px;
+		}
+
+		.tui-section-card {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			padding: 12px;
+			margin-bottom: 14px;
+			border-radius: var(--radius-normal, 7px);
+			background: var(--cards-bg, rgba(128, 128, 128, 0.05));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.tui-row-wrap {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+
+		.tui-list {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.tui-list-item {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding: 8px 10px;
+			border-radius: var(--radius-normal, 6px);
+			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			font-size: 13px;
+		}
+
+		.tui-empty-hint {
+			padding: 16px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px dashed var(--divider-color);
+			color: var(--text-muted);
+			font-size: 12.5px;
+			line-height: 1.5;
+			margin-bottom: 10px;
+		}
+
+		/* ====== Radio / Option Cards ====== */
+		.tui-option-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 8px;
+		}
+
+		.tui-option-card {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			padding: 10px 12px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			background: var(--cards-bg, transparent);
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 13px;
+			text-align: left;
+			cursor: pointer;
+			transition: border-color 90ms ease, background-color 90ms ease;
+		}
+
+		.tui-option-card:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
+		}
+
+		.tui-option-card.tui-option-active {
+			border-color: var(--color-primary-500);
+			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-500) 40%, transparent);
+		}
+
+		.tui-radio-dot {
+			width: 14px;
+			height: 14px;
+			border-radius: 50%;
+			border: 1.5px solid var(--text-muted);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			box-sizing: border-box;
+		}
+
+		.tui-option-card.tui-option-active .tui-radio-dot {
+			border-color: var(--color-primary-500);
+		}
+
+		.tui-option-card.tui-option-active .tui-radio-dot::after {
+			content: '';
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: var(--color-primary-500);
+		}
+
+		/* ====== Inputs & Buttons ====== */
+		.tui-input,
+		.tui-select {
+			flex: 1;
+			min-width: 0;
+			padding: 7px 10px;
+			border-radius: var(--radius-normal, 3px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			accent-color: var(--color-primary-500);
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-select option {
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, #1e1e22));
+			color: var(--text-default, #ffffff);
+		}
+
+		.tui-select option:checked {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
+			color: var(--cmdpal-selected-fg-color, #ffffff);
+		}
+
+		.tui-input.tui-mono {
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 12.5px;
+		}
+
+		.tui-input:focus,
+		.tui-select:focus {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, none);
+		}
+
+		.tui-input::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-input:disabled,
+		.tui-select:disabled {
+			opacity: 0.55;
+			cursor: not-allowed;
+		}
+
+		.tui-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 5px;
+			padding: 6px 12px;
+			border-radius: var(--button-radius, var(--radius-normal, 5px));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			background: var(--cards-bg, transparent);
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			cursor: pointer;
+			white-space: nowrap;
+			transition: background-color 80ms ease, border-color 80ms ease, opacity 80ms ease;
+		}
+
+		.tui-btn:hover:not(:disabled) {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+		}
+
+		.tui-btn:disabled {
+			opacity: 0.42;
+			cursor: not-allowed;
+		}
+
+		.tui-btn-primary {
+			height: 30px;
+			padding: 0 13px;
+			background: var(--button-primary-bg-color, var(--color-primary-500));
+			color: var(--button-primary-fg-color, var(--color-primary-text-100, #ffffff));
+			border-color: var(--button-primary-border-color, transparent);
+		}
+
+		.tui-btn-primary:hover:not(:disabled) {
+			background: var(--button-primary-bg-hover-color, var(--color-primary-400, var(--button-primary-bg-color)));
+			border-color: var(--button-primary-border-hover-color, var(--button-primary-border-color, transparent));
+		}
+
+		.tui-btn-ghost {
+			border-color: transparent;
+			background: transparent;
+			color: var(--text-muted);
+		}
+
+		.tui-btn-ghost:hover:not(:disabled) {
+			color: var(--text-default);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 6%, transparent));
+		}
+
+		.tui-error {
+			margin: 2px 0 0;
+			font-size: 12px;
+			color: var(--enum-red-fg, #e5484d);
+		}
+
+		.tui-hint {
+			margin: 2px 0 0;
+			font-size: 12px;
+			color: var(--text-muted);
+		}
+
+		/* ====== Code Editor with Line Gutter ====== */
+		.tui-code-editor {
+			display: flex;
+			border-radius: var(--radius-normal, 6px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			overflow: hidden;
+			min-height: 290px;
+		}
+		.tui-code-editor:focus-within {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+		}
+		.tui-code-gutter {
+			width: 38px;
+			padding: 10px 8px 10px 0;
+			text-align: right;
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 12.5px;
+			line-height: 1.55;
+			color: var(--text-muted);
+			opacity: 0.6;
+			border-right: 1px solid var(--thin-divider-color, var(--divider-color));
+			user-select: none;
+			flex-shrink: 0;
+			box-sizing: border-box;
+		}
+		.tui-code-textarea {
+			flex: 1;
+			width: 100%;
+			min-height: 290px;
+			padding: 10px 12px;
+			border: none;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 12.5px;
+			line-height: 1.55;
+			resize: none;
+			box-sizing: border-box;
+			outline: none;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		/* ====== Thymer-native ASCII Shade (\u2591) Scrollbar ====== */
+		.tui-scroll::-webkit-scrollbar,
+		.tui-settings-nav::-webkit-scrollbar,
+		.tui-settings-scroll::-webkit-scrollbar,
+		.tui-code-textarea::-webkit-scrollbar {
+			width: 14px;
+			height: 14px;
+		}
+
+		.tui-scroll::-webkit-scrollbar-track,
+		.tui-settings-nav::-webkit-scrollbar-track,
+		.tui-settings-scroll::-webkit-scrollbar-track,
+		.tui-code-textarea::-webkit-scrollbar-track {
+			background: transparent;
+		}
+
+		.tui-scroll::-webkit-scrollbar-thumb,
+		.tui-settings-nav::-webkit-scrollbar-thumb,
+		.tui-settings-scroll::-webkit-scrollbar-thumb,
+		.tui-code-textarea::-webkit-scrollbar-thumb {
+			background-color: transparent;
+			background-image: url("data:image/svg+xml;utf8,<svg width='10' height='10' xmlns='http://www.w3.org/2000/svg'><text x='0' y='10' font-size='14' fill='rgba(128,142,160,0.55)'>%E2%96%91</text></svg>");
+			background-repeat: repeat;
+			border-radius: 1px;
+		}
+
+		.tui-scroll::-webkit-scrollbar-thumb:hover,
+		.tui-settings-nav::-webkit-scrollbar-thumb:hover,
+		.tui-settings-scroll::-webkit-scrollbar-thumb:hover,
+		.tui-code-textarea::-webkit-scrollbar-thumb:hover {
+			background-image: url("data:image/svg+xml;utf8,<svg width='10' height='10' xmlns='http://www.w3.org/2000/svg'><text x='0' y='10' font-size='14' fill='rgba(148,163,184,0.92)'>%E2%96%91</text></svg>");
+		}
+
+		.tui-scroll::-webkit-scrollbar-corner,
+		.tui-settings-nav::-webkit-scrollbar-corner,
+		.tui-settings-scroll::-webkit-scrollbar-corner,
+		.tui-code-textarea::-webkit-scrollbar-corner {
+			background: transparent;
+		}
+
+		@supports not selector(::-webkit-scrollbar) {
+			.tui-scroll,
+			.tui-settings-nav,
+			.tui-settings-scroll,
+			.tui-code-textarea {
+				scrollbar-width: thin;
+				scrollbar-color: color-mix(in srgb, var(--text-muted, currentColor) 45%, transparent) transparent;
+			}
+		}
+
+		/* ====== Mobile Responsive (<= 640px) ====== */
+		@media (max-width: 640px) {
+			.tui-backdrop {
+				padding: 12px;
+			}
+			.tui-settings-shell {
+				flex-direction: column;
+				width: 100%;
+				max-width: 100%;
+				height: 86vh;
+				max-height: 86vh;
+			}
+			.tui-settings-nav {
+				width: 100%;
+				border-right: none;
+				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
+				padding: 12px 12px 8px;
+				max-height: 36%;
+			}
+			.tui-settings-brand {
+				padding: 0 4px 8px;
+			}
+			.tui-settings-search {
+				margin-bottom: 8px;
+			}
+			.tui-nav-list {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 4px;
+			}
+			.tui-nav-group {
+				display: none;
+			}
+			.tui-nav-btn {
+				width: auto;
+				margin-bottom: 0;
+				padding: 5px 9px;
+				font-size: 12px;
+			}
+			.tui-settings-scroll {
+				padding: 16px 16px 14px;
+			}
+			.tui-option-grid {
+				grid-template-columns: 1fr;
+			}
+			.tui-row {
+				flex-wrap: wrap;
+			}
+			.tui-settings-foot {
+				padding: 10px 16px 12px;
+			}
+		}
+	`
+    );
+  }
+  __name(buildThymerUICSS, "buildThymerUICSS");
+  function ensureThymerUIStyles(ui = null) {
+    if (typeof document !== "undefined") {
+      const css = buildThymerUICSS();
+      let style = document.getElementById(STYLE_ELEMENT_ID);
+      if (!style) {
+        style = document.createElement("style");
+        style.id = STYLE_ELEMENT_ID;
+        document.head?.appendChild?.(style);
+      }
+      if (style.textContent !== css) {
+        style.textContent = css;
+      }
+      return;
+    }
+    if (ui && typeof ui.injectCSS === "function") {
+      ui.injectCSS(buildThymerUICSS());
+    }
+  }
+  __name(ensureThymerUIStyles, "ensureThymerUIStyles");
+
+  // shared/thymer-ui/components.js
+  function escapeHtml2(str) {
+    return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  __name(escapeHtml2, "escapeHtml");
+  function createPageHeader(title, description = "") {
+    const frag = document.createDocumentFragment();
+    const h = document.createElement("h2");
+    h.className = "tui-page-title";
+    h.textContent = title;
+    frag.appendChild(h);
+    if (description) {
+      const p = document.createElement("p");
+      p.className = "tui-page-desc";
+      p.textContent = description;
+      frag.appendChild(p);
+    }
+    return frag;
+  }
+  __name(createPageHeader, "createPageHeader");
+  function createRadioGroup({ title, description = "", value, options, onChange }) {
+    const block = document.createElement("div");
+    block.className = "tui-field-block";
+    const label = document.createElement("div");
+    label.className = "tui-field-label";
+    label.textContent = title;
+    block.appendChild(label);
+    const grid = document.createElement("div");
+    grid.className = "tui-option-grid";
+    for (const opt of options) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `tui-option-card${value === opt.value ? " tui-option-active" : ""}`;
+      btn.innerHTML = `<span class="tui-radio-dot"></span><span>${escapeHtml2(opt.label)}</span>`;
+      btn.addEventListener("click", () => onChange(opt.value));
+      grid.appendChild(btn);
+    }
+    block.appendChild(grid);
+    if (description) {
+      const desc = document.createElement("div");
+      desc.className = "tui-page-desc";
+      desc.style.marginTop = "8px";
+      desc.style.marginBottom = "0";
+      desc.textContent = description;
+      block.appendChild(desc);
+    }
+    return block;
+  }
+  __name(createRadioGroup, "createRadioGroup");
+  function createButton({ label, variant = "default", onClick, title, disabled = false }) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : "tui-btn";
+    btn.textContent = label;
+    if (title) btn.title = title;
+    if (disabled) btn.disabled = true;
+    if (typeof onClick === "function") btn.addEventListener("click", onClick);
+    return btn;
+  }
+  __name(createButton, "createButton");
+  function createCodeEditor({ value = "", placeholder = "", onInput }) {
+    const wrap = document.createElement("div");
+    wrap.className = "tui-code-editor";
+    const gutter = document.createElement("div");
+    gutter.className = "tui-code-gutter";
+    const ta = document.createElement("textarea");
+    ta.className = "tui-code-textarea";
+    ta.value = value;
+    ta.placeholder = placeholder;
+    ta.spellcheck = false;
+    const syncGutter = /* @__PURE__ */ __name(() => {
+      const count = Math.max(12, ta.value.split("\n").length + 1);
+      gutter.textContent = Array.from({ length: count }, (_, i) => String(i + 1)).join("\n");
+    }, "syncGutter");
+    syncGutter();
+    ta.addEventListener("input", () => {
+      syncGutter();
+      if (typeof onInput === "function") onInput(ta.value);
+    });
+    ta.addEventListener("scroll", () => {
+      gutter.scrollTop = ta.scrollTop;
+    });
+    wrap.append(gutter, ta);
+    return wrap;
+  }
+  __name(createCodeEditor, "createCodeEditor");
+
+  // shared/thymer-ui/settings-shell.js
+  function openSettingsModal(opts) {
+    ensureThymerUIStyles(opts.ui);
+    let activeTab = opts.initialTab || opts.navItems?.[0]?.id || "";
+    let searchQuery = "";
+    let closed = false;
+    const backdrop = document.createElement("div");
+    backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : "tui-backdrop";
+    const shell = document.createElement("div");
+    shell.className = "tui-settings-shell";
+    shell.setAttribute("role", "dialog");
+    shell.setAttribute("aria-modal", "true");
+    shell.setAttribute("aria-label", opts.title);
+    backdrop.appendChild(shell);
+    const navCol = document.createElement("div");
+    navCol.className = "tui-settings-nav";
+    const brand = document.createElement("div");
+    brand.className = "tui-settings-brand";
+    const brandIcon = opts.iconHtml ? opts.iconHtml : opts.iconClass ? `<i class="ti ${escapeHtml2(opts.iconClass)}" aria-hidden="true"></i>` : "";
+    brand.innerHTML = `${brandIcon}<span>${escapeHtml2(opts.title)}</span>`;
+    const searchInput = document.createElement("input");
+    searchInput.className = "tui-settings-search";
+    searchInput.type = "text";
+    searchInput.placeholder = opts.searchPlaceholder || "Search settings...";
+    const navList = document.createElement("div");
+    navList.className = "tui-nav-list";
+    navCol.append(brand, searchInput, navList);
+    const mainCol = document.createElement("div");
+    mainCol.className = "tui-settings-main";
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "tui-close-btn";
+    closeBtn.setAttribute("aria-label", "Close");
+    closeBtn.textContent = "\u2715";
+    const scrollPane = document.createElement("div");
+    scrollPane.className = "tui-settings-scroll";
+    const footer = document.createElement("div");
+    footer.className = "tui-settings-foot";
+    if (opts.footerNote) {
+      const note = document.createElement("span");
+      note.className = "tui-settings-foot-note";
+      note.textContent = opts.footerNote;
+      footer.appendChild(note);
+    }
+    const close = /* @__PURE__ */ __name(() => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", onKeyDown, true);
+      backdrop.remove();
+      opts.onClose?.();
+    }, "close");
+    const renderNav = /* @__PURE__ */ __name(() => {
+      navList.innerHTML = "";
+      const q = searchQuery.trim().toLowerCase();
+      const filtered = (opts.navItems || []).filter((item) => {
+        if (!q) return true;
+        const hay = `${item.label || ""} ${item.group || ""} ${item.keywords || ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+      let lastGroup = null;
+      for (const item of filtered) {
+        if (item.group && item.group !== lastGroup) {
+          const g = document.createElement("div");
+          g.className = "tui-nav-group";
+          g.textContent = item.group;
+          navList.appendChild(g);
+          lastGroup = item.group;
+        }
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `tui-nav-btn${activeTab === item.id ? " tui-nav-active" : ""}`;
+        const iconPart = item.icon ? `<i class="ti ${escapeHtml2(item.icon)}" aria-hidden="true"></i>` : "";
+        const badgeVal = typeof item.badge === "function" ? item.badge() : item.badge;
+        const badgePart = badgeVal !== void 0 && badgeVal !== null && badgeVal !== "" ? `<span class="tui-nav-badge">${escapeHtml2(badgeVal)}</span>` : "";
+        btn.innerHTML = `<span class="tui-nav-btn-main">${iconPart}<span>${escapeHtml2(item.label)}</span></span>${badgePart}`;
+        btn.addEventListener("click", () => {
+          activeTab = item.id;
+          rerender();
+        });
+        navList.appendChild(btn);
+      }
+    }, "renderNav");
+    const ctx = {
+      setTab: /* @__PURE__ */ __name((id) => {
+        activeTab = id;
+        rerender();
+      }, "setTab"),
+      rerender: /* @__PURE__ */ __name(() => rerender(), "rerender"),
+      close
+    };
+    const rerender = /* @__PURE__ */ __name(() => {
+      renderNav();
+      scrollPane.innerHTML = "";
+      opts.renderPage(activeTab, scrollPane, ctx);
+    }, "rerender");
+    for (const act of opts.footerActions || []) {
+      footer.appendChild(
+        createButton({
+          label: act.label,
+          variant: act.variant || "default",
+          onClick: /* @__PURE__ */ __name(() => act.onClick(ctx), "onClick")
+        })
+      );
+    }
+    closeBtn.addEventListener("click", close);
+    searchInput.addEventListener("input", () => {
+      searchQuery = searchInput.value;
+      renderNav();
+    });
+    backdrop.addEventListener("mousedown", (ev) => {
+      if (ev.target === backdrop) close();
+    });
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        close();
+      }
+    }, "onKeyDown");
+    document.addEventListener("keydown", onKeyDown, true);
+    mainCol.append(closeBtn, scrollPane);
+    if (opts.footerNote || opts.footerActions && opts.footerActions.length > 0) {
+      mainCol.appendChild(footer);
+    }
+    shell.append(navCol, mainCol);
+    document.body.appendChild(backdrop);
+    rerender();
+    return {
+      backdrop,
+      close,
+      rerender,
+      setTab: ctx.setTab
+    };
+  }
+  __name(openSettingsModal, "openSettingsModal");
+
+  // plugins/equation/src/styles.js
+  function buildCSS() {
+    return buildThymerUICSS() + /* css */
+    `
 		body.teq-editing-active .listview-caret-self {
 			opacity: 0 !important;
 			visibility: hidden !important;
@@ -1511,368 +2379,7 @@ var plugins = (() => {
 			word-break: break-all;
 		}
 
-		/* ====== Modal de Configura\xE7\xF5es (Layout 2 colunas fiel ao Settings do Thymer) ====== */
-		.teq-modal-backdrop {
-			position: fixed;
-			inset: 0;
-			z-index: 10010;
-			background: color-mix(in srgb, #000 48%, transparent);
-			backdrop-filter: blur(2px);
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			padding: 24px;
-			box-sizing: border-box;
-			user-select: none;
-			-webkit-user-select: none;
-		}
-
-		.teq-settings-shell {
-			width: 820px;
-			max-width: 96vw;
-			height: 580px;
-			max-height: 88vh;
-			display: flex;
-			border-radius: var(--modal-radius, 10px);
-			background: var(--panel-bg-color, var(--cards-bg));
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
-			color: var(--text-default, var(--panel-fg-color));
-			font-family: var(--font-sans, inherit);
-			font-weight: var(--font-weight-normal, 400);
-			overflow: hidden;
-		}
-
-		/* Coluna esquerda: Sidebar de navega\xE7\xE3o igual ao Settings nativo */
-		.teq-settings-nav {
-			width: 215px;
-			flex-shrink: 0;
-			display: flex;
-			flex-direction: column;
-			background: var(--side-bg-color, var(--cards-bg));
-			color: var(--side-fg-color, var(--text-default));
-			border-right: 1px solid var(--sidebar-divider-color, var(--divider-color));
-			padding: 16px 12px 14px;
-			box-sizing: border-box;
-			overflow-y: auto;
-		}
-
-		.teq-settings-brand {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			font-size: 15px;
-			font-weight: 600;
-			padding: 2px 6px 12px;
-			color: var(--text-default);
-		}
-
-		.teq-settings-search {
-			width: 100%;
-			padding: 6px 9px;
-			margin-bottom: 14px;
-			border-radius: var(--radius-normal, 5px);
-			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
-			background: var(--input-bg-color, var(--panel-bg-color));
-			color: var(--input-fg-color, var(--text-default));
-			font-family: inherit;
-			font-size: 12.5px;
-			box-sizing: border-box;
-			outline: none;
-			user-select: text;
-			-webkit-user-select: text;
-		}
-		.teq-settings-search:focus {
-			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-		}
-		.teq-settings-search::placeholder {
-			color: var(--text-muted);
-		}
-
-		.teq-nav-group {
-			font-size: 11px;
-			font-weight: 500;
-			color: var(--text-muted);
-			padding: 8px 8px 4px;
-		}
-
-		.teq-nav-btn {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			width: 100%;
-			padding: 6px 8px;
-			margin-bottom: 2px;
-			border: none;
-			border-radius: var(--radius-normal, 5px);
-			background: transparent;
-			color: var(--side-fg-color, var(--text-default));
-			font-family: inherit;
-			font-size: 13px;
-			text-align: left;
-			cursor: pointer;
-			transition: background-color 80ms ease, color 80ms ease;
-		}
-
-		.teq-nav-btn:hover {
-			background: var(--sidebar-bg-hover, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
-			color: var(--sidebar-fg-hover, var(--text-default));
-		}
-
-		.teq-nav-btn.teq-nav-active {
-			background: var(--sidebar-bg-hover, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent)));
-			color: var(--text-default);
-			font-weight: 500;
-		}
-
-		/* Coluna direita: \xC1rea de conte\xFAdo + footer fixo */
-		.teq-settings-main {
-			flex: 1;
-			min-width: 0;
-			display: flex;
-			flex-direction: column;
-			position: relative;
-			background: var(--panel-bg-color, var(--cards-bg));
-		}
-
-		.teq-settings-close {
-			position: absolute;
-			top: 12px;
-			right: 12px;
-			width: 28px;
-			height: 28px;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			border: none;
-			border-radius: var(--radius-normal, 5px);
-			background: transparent;
-			color: var(--text-muted);
-			font-size: 14px;
-			cursor: pointer;
-		}
-		.teq-settings-close:hover {
-			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
-			color: var(--text-default);
-		}
-
-		.teq-settings-scroll {
-			flex: 1;
-			overflow-y: auto;
-			padding: 24px 28px 20px;
-			box-sizing: border-box;
-		}
-
-		.teq-page-title {
-			font-size: 20px;
-			font-weight: 600;
-			margin: 0 0 6px;
-			color: var(--text-default);
-		}
-
-		.teq-page-desc {
-			font-size: 13px;
-			line-height: 1.5;
-			color: var(--text-muted);
-			margin: 0 0 20px;
-		}
-
-		.teq-field-label {
-			font-size: 12.5px;
-			font-weight: 500;
-			color: var(--text-default);
-			margin: 0 0 8px;
-		}
-
-		.teq-field-block {
-			margin-bottom: 20px;
-		}
-
-		/* Radio/Option Cards (estilo Auto / Light / Dark e Minimal / Medium / High do Settings nativo) */
-		.teq-option-grid {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 8px;
-		}
-
-		.teq-option-card {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-			padding: 10px 12px;
-			border-radius: var(--radius-normal, 6px);
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			background: var(--cards-bg, transparent);
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 13px;
-			text-align: left;
-			cursor: pointer;
-			transition: border-color 90ms ease, background-color 90ms ease;
-		}
-
-		.teq-option-card:hover {
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
-		}
-
-		.teq-option-card.teq-option-active {
-			border-color: var(--color-primary-500);
-			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-500) 40%, transparent);
-		}
-
-		.teq-radio-dot {
-			width: 14px;
-			height: 14px;
-			border-radius: 50%;
-			border: 1.5px solid var(--text-muted);
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			flex-shrink: 0;
-			box-sizing: border-box;
-		}
-
-		.teq-option-card.teq-option-active .teq-radio-dot {
-			border-color: var(--color-primary-500);
-		}
-
-		.teq-option-card.teq-option-active .teq-radio-dot::after {
-			content: '';
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: var(--color-primary-500);
-		}
-
-		.teq-list-rows {
-			display: flex;
-			flex-direction: column;
-			gap: 8px;
-		}
-
-		.teq-kv-row {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-		}
-
-		.teq-input {
-			flex: 1;
-			min-width: 0;
-			padding: 7px 10px;
-			border-radius: var(--radius-normal, 5px);
-			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
-			background: var(--input-bg-color, var(--cards-bg));
-			color: var(--input-fg-color, var(--text-default));
-			font-family: var(--font-mono, ui-monospace, monospace);
-			font-size: 12.5px;
-			outline: none;
-			user-select: text;
-			-webkit-user-select: text;
-		}
-		.teq-input:focus {
-			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-		}
-		.teq-input::placeholder {
-			color: var(--text-muted);
-		}
-
-		.teq-small-btn {
-			padding: 6px 11px;
-			border-radius: var(--button-radius, var(--radius-normal, 5px));
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			background: var(--cards-bg, transparent);
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 12.5px;
-			cursor: pointer;
-			transition: background-color 80ms ease;
-		}
-		.teq-small-btn:hover {
-			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
-		}
-
-		.teq-link-btn {
-			padding: 6px 10px;
-			border: none;
-			border-radius: var(--button-radius, var(--radius-normal, 5px));
-			background: transparent;
-			color: var(--text-muted);
-			font-family: inherit;
-			font-size: 12.5px;
-			cursor: pointer;
-		}
-		.teq-link-btn:hover {
-			color: var(--text-default);
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 6%, transparent));
-		}
-
-		/* Editor de Pre\xE2mbulo com gutter de n\xFAmeros de linha (igual ao Keyboard Shortcuts em 00:21) */
-		.teq-code-editor {
-			display: flex;
-			border-radius: var(--radius-normal, 6px);
-			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
-			background: var(--input-bg-color, var(--cards-bg));
-			overflow: hidden;
-			min-height: 290px;
-		}
-		.teq-code-editor:focus-within {
-			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-		}
-
-		.teq-code-gutter {
-			width: 38px;
-			padding: 10px 8px 10px 0;
-			text-align: right;
-			font-family: var(--font-mono, ui-monospace, monospace);
-			font-size: 12.5px;
-			line-height: 1.55;
-			color: var(--text-muted);
-			opacity: 0.6;
-			border-right: 1px solid var(--thin-divider-color, var(--divider-color));
-			user-select: none;
-			flex-shrink: 0;
-			box-sizing: border-box;
-		}
-
-		.teq-preamble-ta {
-			flex: 1;
-			width: 100%;
-			min-height: 290px;
-			padding: 10px 12px;
-			border: none;
-			background: transparent;
-			color: var(--input-fg-color, var(--text-default));
-			font-family: var(--font-mono, ui-monospace, monospace);
-			font-size: 12.5px;
-			line-height: 1.55;
-			resize: none;
-			box-sizing: border-box;
-			outline: none;
-			user-select: text;
-			-webkit-user-select: text;
-		}
-
-		.teq-empty-hint {
-			padding: 16px;
-			border-radius: var(--radius-normal, 6px);
-			border: 1px dashed var(--divider-color);
-			color: var(--text-muted);
-			font-size: 12.5px;
-			line-height: 1.5;
-			margin-bottom: 10px;
-		}
-
-		.teq-settings-foot {
-			display: flex;
-			align-items: center;
-			justify-content: flex-end;
-			gap: 10px;
-			padding: 12px 24px 16px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
-		}
-
-		/* ====== Responsividade Mobile (<= 640px) ====== */
+		/* ====== Responsividade Mobile do Autocomplete (<= 640px) ====== */
 		@media (max-width: 640px) {
 			.teq-ac-container {
 				flex-direction: column;
@@ -1887,58 +2394,8 @@ var plugins = (() => {
 				max-height: 160px;
 				overflow-y: auto;
 			}
-			.teq-modal-backdrop {
-				padding: 12px;
-			}
-			.teq-settings-shell {
-				flex-direction: column;
-				width: 100%;
-				max-width: 100%;
-				height: 86vh;
-				max-height: 86vh;
-			}
-			.teq-settings-nav {
-				width: 100%;
-				border-right: none;
-				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
-				padding: 12px 12px 8px;
-				max-height: 36%;
-			}
-			.teq-settings-brand {
-				padding: 0 4px 8px;
-			}
-			.teq-settings-search {
-				margin-bottom: 8px;
-			}
-			.teq-nav-list {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 4px;
-			}
-			.teq-nav-group {
-				display: none;
-			}
-			.teq-nav-btn {
-				width: auto;
-				margin-bottom: 0;
-				padding: 5px 9px;
-				font-size: 12px;
-			}
-			.teq-settings-scroll {
-				padding: 16px 16px 14px;
-			}
-			.teq-option-grid {
-				grid-template-columns: 1fr;
-			}
-			.teq-kv-row {
-				flex-wrap: wrap;
-			}
-			.teq-settings-foot {
-				padding: 10px 16px 12px;
-			}
 		}
-	`
-    );
+	`;
   }
   __name(buildCSS, "buildCSS");
 
@@ -1995,7 +2452,7 @@ var plugins = (() => {
       backdrop.className = "teq-hl-backdrop";
       backdrop.setAttribute("aria-hidden", "true");
       const textarea = document.createElement("textarea");
-      textarea.className = "teq-textarea";
+      textarea.className = "teq-textarea tui-scroll";
       textarea.rows = 1;
       textarea.placeholder = "E = mc^2";
       textarea.spellcheck = false;
@@ -2113,7 +2570,7 @@ var plugins = (() => {
         }
         cont.innerHTML = "";
         const menu = document.createElement("div");
-        menu.className = "teq-ac-menu";
+        menu.className = "teq-ac-menu tui-scroll";
         const head = document.createElement("div");
         head.className = "teq-ac-head";
         head.innerHTML = "<span>Suggestions</span><span>Tab / \u21B5</span>";
@@ -2121,7 +2578,7 @@ var plugins = (() => {
         let docEl = null;
         if (this.settings.showAutocompleteDocs !== false) {
           docEl = document.createElement("div");
-          docEl.className = "teq-ac-doc";
+          docEl.className = "teq-ac-doc tui-scroll";
           renderDocPanel(docEl, items[this.activeSession.acIndex] || items[0]);
         }
         const showHints = this.settings.showInputHints !== false;
@@ -2800,7 +3257,7 @@ var plugins = (() => {
   // plugins/equation/src/settings-modal.js
   var settingsModalMethods = {
     // =========================================================================
-    // 7. MODAL DE CONFIGURAÇÕES (ESTILO NATIVO 2 COLUNAS DO THYMER)
+    // 7. MODAL DE CONFIGURAÇÕES (USANDO @shared/thymer-ui)
     // =========================================================================
     openSettingsModal() {
       this.closeSettingsModal();
@@ -2814,371 +3271,275 @@ var plugins = (() => {
         customPreamble: this.settings.customPreamble || ""
       }), "cloneDraftFromSettings");
       let draft = cloneDraftFromSettings();
-      let activeTab = "general";
-      let searchQuery = "";
-      const backdrop = document.createElement("div");
-      backdrop.className = "teq-modal-backdrop";
-      const shell = document.createElement("div");
-      shell.className = "teq-settings-shell";
-      backdrop.appendChild(shell);
-      const navCol = document.createElement("div");
-      navCol.className = "teq-settings-nav";
-      const brand = document.createElement("div");
-      brand.className = "teq-settings-brand";
-      brand.innerHTML = `${SQRT_X_SVG}<span>Equation Settings</span>`;
-      const searchInput = document.createElement("input");
-      searchInput.className = "teq-settings-search";
-      searchInput.type = "text";
-      searchInput.placeholder = "Search settings...";
-      const navList = document.createElement("div");
-      navList.className = "teq-nav-list";
-      navCol.append(brand, searchInput, navList);
-      const mainCol = document.createElement("div");
-      mainCol.className = "teq-settings-main";
-      const closeBtn = document.createElement("button");
-      closeBtn.type = "button";
-      closeBtn.className = "teq-settings-close";
-      closeBtn.textContent = "\u2715";
-      closeBtn.addEventListener("click", () => this.closeSettingsModal());
-      const scrollPane = document.createElement("div");
-      scrollPane.className = "teq-settings-scroll";
-      const footer = document.createElement("div");
-      footer.className = "teq-settings-foot";
-      const revertBtn = document.createElement("button");
-      revertBtn.type = "button";
-      revertBtn.className = "teq-link-btn";
-      revertBtn.textContent = "Revert changes";
-      revertBtn.addEventListener("click", () => {
-        draft = cloneDraftFromSettings();
-        renderContent();
-      });
-      const saveBtn = document.createElement("button");
-      saveBtn.type = "button";
-      saveBtn.className = "teq-done-btn";
-      saveBtn.textContent = "Save";
-      saveBtn.addEventListener("click", async () => {
-        const macrosObj = {};
-        for (const m of draft.macros) {
-          const k = (m.key || "").trim();
-          if (k && k !== "\\" && m.val) macrosObj[k.startsWith("\\") ? k : `\\${k}`] = m.val;
-        }
-        await this.saveSettings({
-          showAutocompleteDocs: draft.showAutocompleteDocs,
-          showInputHints: draft.showInputHints,
-          macros: macrosObj,
-          environments: draft.environments.filter((e) => e.name && e.name.trim()),
-          counters: draft.counters.filter((c) => c.name && c.name.trim()),
-          customPreamble: draft.customPreamble
-        });
-        this.closeSettingsModal();
-        this.ui.addToaster({
-          title: "Equation Settings saved",
-          dismissible: true,
-          autoDestroyTime: 2e3
-        });
-      });
-      footer.append(revertBtn, saveBtn);
-      mainCol.append(closeBtn, scrollPane, footer);
-      shell.append(navCol, mainCol);
-      const renderNav = /* @__PURE__ */ __name(() => {
-        navList.innerHTML = "";
-        const q = searchQuery.trim().toLowerCase();
-        const filtered = SETTINGS_NAV.filter(
-          (item) => !q || item.label.toLowerCase().includes(q) || item.keywords.includes(q)
-        );
-        let lastGroup = null;
-        for (const item of filtered) {
-          if (item.group !== lastGroup) {
-            const g = document.createElement("div");
-            g.className = "teq-nav-group";
-            g.textContent = item.group;
-            navList.appendChild(g);
-            lastGroup = item.group;
+      const handle = openSettingsModal({
+        title: "Equation Settings",
+        iconHtml: SQRT_X_SVG,
+        navItems: SETTINGS_NAV,
+        initialTab: "general",
+        searchPlaceholder: "Search settings...",
+        backdropClass: "teq-modal-backdrop",
+        ui: this.ui,
+        onClose: /* @__PURE__ */ __name(() => {
+          this.settingsModalHandle = null;
+          this.settingsModalEl = null;
+        }, "onClose"),
+        footerActions: [
+          {
+            label: "Revert changes",
+            variant: "ghost",
+            onClick: /* @__PURE__ */ __name(({ rerender }) => {
+              draft = cloneDraftFromSettings();
+              rerender();
+            }, "onClick")
+          },
+          {
+            label: "Save",
+            variant: "primary",
+            onClick: /* @__PURE__ */ __name(async () => {
+              const macrosObj = {};
+              for (const m of draft.macros) {
+                const k = (m.key || "").trim();
+                if (k && k !== "\\" && m.val) macrosObj[k.startsWith("\\") ? k : `\\${k}`] = m.val;
+              }
+              await this.saveSettings({
+                showAutocompleteDocs: draft.showAutocompleteDocs,
+                showInputHints: draft.showInputHints,
+                macros: macrosObj,
+                environments: draft.environments.filter((e) => e.name && e.name.trim()),
+                counters: draft.counters.filter((c) => c.name && c.name.trim()),
+                customPreamble: draft.customPreamble
+              });
+              this.closeSettingsModal();
+              this.ui.addToaster({
+                title: "Equation Settings saved",
+                dismissible: true,
+                autoDestroyTime: 2e3
+              });
+            }, "onClick")
           }
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = `teq-nav-btn${activeTab === item.id ? " teq-nav-active" : ""}`;
-          btn.innerHTML = `<i class="ti ${item.icon}"></i><span>${item.label}</span>`;
-          btn.addEventListener("click", () => {
-            activeTab = item.id;
-            renderNav();
-            renderContent();
-          });
-          navList.appendChild(btn);
-        }
-      }, "renderNav");
-      const makeRadioPair = /* @__PURE__ */ __name((title, desc, currentBool, onLabel, offLabel, onChange) => {
-        const block = document.createElement("div");
-        block.className = "teq-field-block";
-        block.innerHTML = `<div class="teq-field-label">${escapeHtml(title)}</div>`;
-        const grid = document.createElement("div");
-        grid.className = "teq-option-grid";
-        const mkCard = /* @__PURE__ */ __name((label, val) => {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = `teq-option-card${currentBool === val ? " teq-option-active" : ""}`;
-          btn.innerHTML = `<span class="teq-radio-dot"></span><span>${escapeHtml(label)}</span>`;
-          btn.addEventListener("click", () => {
-            onChange(val);
-            renderContent();
-          });
-          return btn;
-        }, "mkCard");
-        grid.append(mkCard(onLabel, true), mkCard(offLabel, false));
-        block.appendChild(grid);
-        if (desc) {
-          const d = document.createElement("div");
-          d.className = "teq-page-desc";
-          d.style.marginTop = "8px";
-          d.style.marginBottom = "0";
-          d.textContent = desc;
-          block.appendChild(d);
-        }
-        return block;
-      }, "makeRadioPair");
-      const renderContent = /* @__PURE__ */ __name(() => {
-        scrollPane.innerHTML = "";
-        if (activeTab === "general") {
+        ],
+        renderPage: /* @__PURE__ */ __name((activeTab, scrollPane, { rerender }) => {
+          if (activeTab === "general") {
+            scrollPane.appendChild(
+              createPageHeader(
+                "Autocomplete",
+                "Configure how LaTeX command suggestions, argument hints, and inline documentation behave inside the equation popover."
+              )
+            );
+            scrollPane.appendChild(
+              createRadioGroup({
+                title: "Side documentation panel",
+                description: "Displays command descriptions, argument signatures, and a live KaTeX preview next to autocomplete suggestions.",
+                value: draft.showAutocompleteDocs,
+                options: [
+                  { label: "Shown", value: true },
+                  { label: "Hidden", value: false }
+                ],
+                onChange: /* @__PURE__ */ __name((v) => {
+                  draft.showAutocompleteDocs = v;
+                  rerender();
+                }, "onChange")
+              })
+            );
+            scrollPane.appendChild(
+              createRadioGroup({
+                title: "Command argument hints",
+                description: "Shows inline parameter placeholders such as {num}{den} and _{lower}^{upper} beside each LaTeX command.",
+                value: draft.showInputHints,
+                options: [
+                  { label: "Enabled", value: true },
+                  { label: "Disabled", value: false }
+                ],
+                onChange: /* @__PURE__ */ __name((v) => {
+                  draft.showInputHints = v;
+                  rerender();
+                }, "onChange")
+              })
+            );
+            return;
+          }
+          if (activeTab === "macros") {
+            scrollPane.appendChild(
+              createPageHeader(
+                "Macros",
+                "Define reusable LaTeX commands applied globally across every equation on all pages. Arguments like #1 and #2 are supported."
+              )
+            );
+            const list = document.createElement("div");
+            list.className = "tui-list";
+            if (draft.macros.length === 0) {
+              list.innerHTML = '<div class="tui-empty-hint">No custom macros yet. Example: <code>\\R</code> \u2192 <code>\\mathbb{R}</code> or <code>\\norm</code> \u2192 <code>\\left\\|#1\\right\\|</code>.</div>';
+            }
+            draft.macros.forEach((m, idx) => {
+              const r = document.createElement("div");
+              r.className = "tui-row";
+              const kIn = document.createElement("input");
+              kIn.className = "tui-input tui-mono";
+              kIn.style.maxWidth = "150px";
+              kIn.placeholder = "\\R";
+              kIn.value = m.key;
+              kIn.addEventListener("input", () => {
+                m.key = kIn.value;
+              });
+              const vIn = document.createElement("input");
+              vIn.className = "tui-input tui-mono";
+              vIn.placeholder = "\\mathbb{R}";
+              vIn.value = m.val;
+              vIn.addEventListener("input", () => {
+                m.val = vIn.value;
+              });
+              const del = createButton({
+                label: "\u2715",
+                onClick: /* @__PURE__ */ __name(() => {
+                  draft.macros.splice(idx, 1);
+                  rerender();
+                }, "onClick")
+              });
+              r.append(kIn, vIn, del);
+              list.appendChild(r);
+            });
+            const addBtn = createButton({
+              label: "+ Add macro",
+              onClick: /* @__PURE__ */ __name(() => {
+                draft.macros.push({ key: "\\", val: "" });
+                rerender();
+              }, "onClick")
+            });
+            addBtn.style.marginTop = "10px";
+            scrollPane.append(list, addBtn);
+            return;
+          }
+          if (activeTab === "environments") {
+            scrollPane.innerHTML = `
+						<h2 class="tui-page-title">Environments</h2>
+						<p class="tui-page-desc">Create custom <code>\\begin{name}...\\end{name}</code> environments by specifying the LaTeX wrapper inserted before and after the body.</p>
+					`;
+            const list = document.createElement("div");
+            list.className = "tui-list";
+            if (draft.environments.length === 0) {
+              list.innerHTML = '<div class="tui-empty-hint">No custom environments yet. Example: name <code>box</code>, before <code>\\boxed{</code>, after <code>}</code>.</div>';
+            }
+            draft.environments.forEach((env, idx) => {
+              const r = document.createElement("div");
+              r.className = "tui-row";
+              const nIn = document.createElement("input");
+              nIn.className = "tui-input tui-mono";
+              nIn.style.maxWidth = "120px";
+              nIn.placeholder = "name";
+              nIn.value = env.name || "";
+              nIn.addEventListener("input", () => {
+                env.name = nIn.value;
+              });
+              const bIn = document.createElement("input");
+              bIn.className = "tui-input tui-mono";
+              bIn.placeholder = "before (\\boxed{)";
+              bIn.value = env.before || "";
+              bIn.addEventListener("input", () => {
+                env.before = bIn.value;
+              });
+              const aIn = document.createElement("input");
+              aIn.className = "tui-input tui-mono";
+              aIn.placeholder = "after (})";
+              aIn.value = env.after || "";
+              aIn.addEventListener("input", () => {
+                env.after = aIn.value;
+              });
+              const del = createButton({
+                label: "\u2715",
+                onClick: /* @__PURE__ */ __name(() => {
+                  draft.environments.splice(idx, 1);
+                  rerender();
+                }, "onClick")
+              });
+              r.append(nIn, bIn, aIn, del);
+              list.appendChild(r);
+            });
+            const addBtn = createButton({
+              label: "+ Add environment",
+              onClick: /* @__PURE__ */ __name(() => {
+                draft.environments.push({ name: "", args: 0, before: "", after: "" });
+                rerender();
+              }, "onClick")
+            });
+            addBtn.style.marginTop = "10px";
+            scrollPane.append(list, addBtn);
+            return;
+          }
+          if (activeTab === "counters") {
+            scrollPane.innerHTML = `
+						<h2 class="tui-page-title">Counters</h2>
+						<p class="tui-page-desc">Define page-scoped counters usable with <code>\\stepcounter{name}</code>, <code>\\setcounter{name}{n}</code>, <code>\\addtocounter</code>, <code>\\arabic</code>, <code>\\roman</code>, <code>\\Roman</code>, and <code>\\the&lt;name&gt;</code>.</p>
+					`;
+            const list = document.createElement("div");
+            list.className = "tui-list";
+            if (draft.counters.length === 0) {
+              list.innerHTML = '<div class="tui-empty-hint">No custom counters yet. Example: name <code>eq</code> with initial value <code>0</code>.</div>';
+            }
+            draft.counters.forEach((c, idx) => {
+              const r = document.createElement("div");
+              r.className = "tui-row";
+              const nIn = document.createElement("input");
+              nIn.className = "tui-input tui-mono";
+              nIn.placeholder = "counter name (ex: eq)";
+              nIn.value = c.name || "";
+              nIn.addEventListener("input", () => {
+                c.name = nIn.value;
+              });
+              const iIn = document.createElement("input");
+              iIn.type = "number";
+              iIn.className = "tui-input tui-mono";
+              iIn.style.maxWidth = "100px";
+              iIn.placeholder = "0";
+              iIn.value = String(c.initial ?? 0);
+              iIn.addEventListener("input", () => {
+                c.initial = Number(iIn.value) || 0;
+              });
+              const del = createButton({
+                label: "\u2715",
+                onClick: /* @__PURE__ */ __name(() => {
+                  draft.counters.splice(idx, 1);
+                  rerender();
+                }, "onClick")
+              });
+              r.append(nIn, iIn, del);
+              list.appendChild(r);
+            });
+            const addBtn = createButton({
+              label: "+ Add counter",
+              onClick: /* @__PURE__ */ __name(() => {
+                draft.counters.push({ name: "", initial: 0 });
+                rerender();
+              }, "onClick")
+            });
+            addBtn.style.marginTop = "10px";
+            scrollPane.append(list, addBtn);
+            return;
+          }
           scrollPane.innerHTML = `
-					<h2 class="teq-page-title">Autocomplete</h2>
-					<p class="teq-page-desc">Configure how LaTeX command suggestions, argument hints, and inline documentation behave inside the equation popover.</p>
+					<h2 class="tui-page-title">Global Preamble</h2>
+					<p class="tui-page-desc">Custom LaTeX code applied to every equation across all pages. Supports <code>\\newcommand</code>, <code>\\DeclareMathOperator</code>, <code>\\def</code>, <code>\\newenvironment</code>, and <code>\\newcounter</code>.</p>
 				`;
           scrollPane.appendChild(
-            makeRadioPair(
-              "Side documentation panel",
-              "Displays command descriptions, argument signatures, and a live KaTeX preview next to autocomplete suggestions.",
-              draft.showAutocompleteDocs,
-              "Shown",
-              "Hidden",
-              (v) => {
-                draft.showAutocompleteDocs = v;
-              }
-            )
+            createCodeEditor({
+              value: draft.customPreamble,
+              placeholder: "% Example global LaTeX preamble:\n\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}\n\\newcounter{eq}",
+              onInput: /* @__PURE__ */ __name((val) => {
+                draft.customPreamble = val;
+              }, "onInput")
+            })
           );
-          scrollPane.appendChild(
-            makeRadioPair(
-              "Command argument hints",
-              "Shows inline parameter placeholders such as {num}{den} and _{lower}^{upper} beside each LaTeX command.",
-              draft.showInputHints,
-              "Enabled",
-              "Disabled",
-              (v) => {
-                draft.showInputHints = v;
-              }
-            )
-          );
-          return;
-        }
-        if (activeTab === "macros") {
-          scrollPane.innerHTML = `
-					<h2 class="teq-page-title">Macros</h2>
-					<p class="teq-page-desc">Define reusable LaTeX commands applied globally across every equation on all pages. Arguments like #1 and #2 are supported.</p>
-				`;
-          const list = document.createElement("div");
-          list.className = "teq-list-rows";
-          if (draft.macros.length === 0) {
-            list.innerHTML = '<div class="teq-empty-hint">No custom macros yet. Example: <code>\\R</code> \u2192 <code>\\mathbb{R}</code> or <code>\\norm</code> \u2192 <code>\\left\\|#1\\right\\|</code>.</div>';
-          }
-          draft.macros.forEach((m, idx) => {
-            const r = document.createElement("div");
-            r.className = "teq-kv-row";
-            const kIn = document.createElement("input");
-            kIn.className = "teq-input";
-            kIn.style.maxWidth = "150px";
-            kIn.placeholder = "\\R";
-            kIn.value = m.key;
-            kIn.addEventListener("input", () => {
-              m.key = kIn.value;
-            });
-            const vIn = document.createElement("input");
-            vIn.className = "teq-input";
-            vIn.placeholder = "\\mathbb{R}";
-            vIn.value = m.val;
-            vIn.addEventListener("input", () => {
-              m.val = vIn.value;
-            });
-            const del = document.createElement("button");
-            del.type = "button";
-            del.className = "teq-small-btn";
-            del.textContent = "\u2715";
-            del.addEventListener("click", () => {
-              draft.macros.splice(idx, 1);
-              renderContent();
-            });
-            r.append(kIn, vIn, del);
-            list.appendChild(r);
-          });
-          const addBtn = document.createElement("button");
-          addBtn.type = "button";
-          addBtn.className = "teq-small-btn";
-          addBtn.style.marginTop = "10px";
-          addBtn.textContent = "+ Add macro";
-          addBtn.addEventListener("click", () => {
-            draft.macros.push({ key: "\\", val: "" });
-            renderContent();
-          });
-          scrollPane.append(list, addBtn);
-          return;
-        }
-        if (activeTab === "environments") {
-          scrollPane.innerHTML = `
-					<h2 class="teq-page-title">Environments</h2>
-					<p class="teq-page-desc">Create custom <code>\\begin{name}...\\end{name}</code> environments by specifying the LaTeX wrapper inserted before and after the body.</p>
-				`;
-          const list = document.createElement("div");
-          list.className = "teq-list-rows";
-          if (draft.environments.length === 0) {
-            list.innerHTML = '<div class="teq-empty-hint">No custom environments yet. Example: name <code>box</code>, before <code>\\boxed{</code>, after <code>}</code>.</div>';
-          }
-          draft.environments.forEach((env, idx) => {
-            const r = document.createElement("div");
-            r.className = "teq-kv-row";
-            const nIn = document.createElement("input");
-            nIn.className = "teq-input";
-            nIn.style.maxWidth = "120px";
-            nIn.placeholder = "name";
-            nIn.value = env.name || "";
-            nIn.addEventListener("input", () => {
-              env.name = nIn.value;
-            });
-            const bIn = document.createElement("input");
-            bIn.className = "teq-input";
-            bIn.placeholder = "before (\\boxed{)";
-            bIn.value = env.before || "";
-            bIn.addEventListener("input", () => {
-              env.before = bIn.value;
-            });
-            const aIn = document.createElement("input");
-            aIn.className = "teq-input";
-            aIn.placeholder = "after (})";
-            aIn.value = env.after || "";
-            aIn.addEventListener("input", () => {
-              env.after = aIn.value;
-            });
-            const del = document.createElement("button");
-            del.type = "button";
-            del.className = "teq-small-btn";
-            del.textContent = "\u2715";
-            del.addEventListener("click", () => {
-              draft.environments.splice(idx, 1);
-              renderContent();
-            });
-            r.append(nIn, bIn, aIn, del);
-            list.appendChild(r);
-          });
-          const addBtn = document.createElement("button");
-          addBtn.type = "button";
-          addBtn.className = "teq-small-btn";
-          addBtn.style.marginTop = "10px";
-          addBtn.textContent = "+ Add environment";
-          addBtn.addEventListener("click", () => {
-            draft.environments.push({ name: "", args: 0, before: "", after: "" });
-            renderContent();
-          });
-          scrollPane.append(list, addBtn);
-          return;
-        }
-        if (activeTab === "counters") {
-          scrollPane.innerHTML = `
-					<h2 class="teq-page-title">Counters</h2>
-					<p class="teq-page-desc">Define page-scoped counters usable with <code>\\stepcounter{name}</code>, <code>\\setcounter{name}{n}</code>, <code>\\addtocounter</code>, <code>\\arabic</code>, <code>\\roman</code>, <code>\\Roman</code>, and <code>\\the&lt;name&gt;</code>.</p>
-				`;
-          const list = document.createElement("div");
-          list.className = "teq-list-rows";
-          if (draft.counters.length === 0) {
-            list.innerHTML = '<div class="teq-empty-hint">No custom counters yet. Example: name <code>eq</code> with initial value <code>0</code>.</div>';
-          }
-          draft.counters.forEach((c, idx) => {
-            const r = document.createElement("div");
-            r.className = "teq-kv-row";
-            const nIn = document.createElement("input");
-            nIn.className = "teq-input";
-            nIn.placeholder = "counter name (ex: eq)";
-            nIn.value = c.name || "";
-            nIn.addEventListener("input", () => {
-              c.name = nIn.value;
-            });
-            const iIn = document.createElement("input");
-            iIn.type = "number";
-            iIn.className = "teq-input";
-            iIn.style.maxWidth = "100px";
-            iIn.placeholder = "0";
-            iIn.value = String(c.initial ?? 0);
-            iIn.addEventListener("input", () => {
-              c.initial = Number(iIn.value) || 0;
-            });
-            const del = document.createElement("button");
-            del.type = "button";
-            del.className = "teq-small-btn";
-            del.textContent = "\u2715";
-            del.addEventListener("click", () => {
-              draft.counters.splice(idx, 1);
-              renderContent();
-            });
-            r.append(nIn, iIn, del);
-            list.appendChild(r);
-          });
-          const addBtn = document.createElement("button");
-          addBtn.type = "button";
-          addBtn.className = "teq-small-btn";
-          addBtn.style.marginTop = "10px";
-          addBtn.textContent = "+ Add counter";
-          addBtn.addEventListener("click", () => {
-            draft.counters.push({ name: "", initial: 0 });
-            renderContent();
-          });
-          scrollPane.append(list, addBtn);
-          return;
-        }
-        scrollPane.innerHTML = `
-				<h2 class="teq-page-title">Global Preamble</h2>
-				<p class="teq-page-desc">Custom LaTeX code applied to every equation across all pages. Supports <code>\\newcommand</code>, <code>\\DeclareMathOperator</code>, <code>\\def</code>, <code>\\newenvironment</code>, and <code>\\newcounter</code>.</p>
-			`;
-        const editorBox = document.createElement("div");
-        editorBox.className = "teq-code-editor";
-        const gutter = document.createElement("div");
-        gutter.className = "teq-code-gutter";
-        const preTa = document.createElement("textarea");
-        preTa.className = "teq-preamble-ta";
-        preTa.spellcheck = false;
-        preTa.placeholder = "% Example global LaTeX preamble:\n\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}\n\\newcounter{eq}";
-        preTa.value = draft.customPreamble;
-        const updateGutter = /* @__PURE__ */ __name(() => {
-          const lines = Math.max(12, preTa.value.split("\n").length);
-          gutter.innerHTML = Array.from({ length: lines }, (_, i) => i + 1).join("<br>");
-        }, "updateGutter");
-        preTa.addEventListener("input", () => {
-          draft.customPreamble = preTa.value;
-          updateGutter();
-        });
-        preTa.addEventListener("scroll", () => {
-          gutter.scrollTop = preTa.scrollTop;
-        });
-        updateGutter();
-        editorBox.append(gutter, preTa);
-        scrollPane.appendChild(editorBox);
-      }, "renderContent");
-      searchInput.addEventListener("input", () => {
-        searchQuery = searchInput.value;
-        renderNav();
+        }, "renderPage")
       });
-      backdrop.addEventListener("mousedown", (e) => {
-        if (e.target === backdrop) this.closeSettingsModal();
-      });
-      backdrop.addEventListener("keydown", (e) => {
-        e.stopPropagation();
-        if (e.key === "Escape") {
-          e.preventDefault();
-          this.closeSettingsModal();
-        }
-      });
-      renderNav();
-      renderContent();
-      document.body.appendChild(backdrop);
-      this.settingsModalEl = backdrop;
+      this.settingsModalHandle = handle;
+      this.settingsModalEl = handle.backdrop;
     },
     closeSettingsModal() {
-      if (this.settingsModalEl) {
+      if (this.settingsModalHandle) {
+        const h = this.settingsModalHandle;
+        this.settingsModalHandle = null;
+        this.settingsModalEl = null;
+        h.close();
+      } else if (this.settingsModalEl) {
         this.settingsModalEl.remove();
         this.settingsModalEl = null;
       }

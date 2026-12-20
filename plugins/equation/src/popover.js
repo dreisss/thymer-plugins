@@ -72,7 +72,7 @@ export const popoverMethods = {
 		backdrop.setAttribute('aria-hidden', 'true');
 
 		const textarea = document.createElement('textarea');
-		textarea.className = 'teq-textarea';
+		textarea.className = 'teq-textarea tui-scroll';
 		textarea.rows = 1;
 		textarea.placeholder = 'E = mc^2';
 		textarea.spellcheck = false;
@@ -203,7 +203,7 @@ export const popoverMethods = {
 			cont.innerHTML = '';
 
 			const menu = document.createElement('div');
-			menu.className = 'teq-ac-menu';
+			menu.className = 'teq-ac-menu tui-scroll';
 
 			const head = document.createElement('div');
 			head.className = 'teq-ac-head';
@@ -213,7 +213,7 @@ export const popoverMethods = {
 			let docEl = null;
 			if (this.settings.showAutocompleteDocs !== false) {
 				docEl = document.createElement('div');
-				docEl.className = 'teq-ac-doc';
+				docEl.className = 'teq-ac-doc tui-scroll';
 				renderDocPanel(docEl, items[this.activeSession.acIndex] || items[0]);
 			}
 
