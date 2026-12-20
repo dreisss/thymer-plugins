@@ -1057,6 +1057,33 @@ export function buildStyles() {
 			box-shadow: var(--input-border-shadow, none);
 		}
 
+		.tht-dropdown-add-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 26px;
+			height: 26px;
+			padding: 0;
+			flex-shrink: 0;
+			border-radius: var(--radius-normal, 3px);
+			border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.24));
+			background: var(--cards-bg, transparent);
+			color: var(--text-muted, currentColor);
+			cursor: pointer;
+			transition: background-color 90ms ease, color 90ms ease, border-color 90ms ease;
+		}
+
+		.tht-dropdown-add-btn svg {
+			width: 13px;
+			height: 13px;
+		}
+
+		.tht-dropdown-add-btn:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			border-color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
 		.tht-empty-hint {
 			padding: 6px 2px;
 			font-size: 0.88em;

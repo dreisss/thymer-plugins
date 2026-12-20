@@ -215,39 +215,58 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 	addInput.placeholder = 'Add option…';
 	addInput.autocomplete = 'off';
 
+	const addBtn = document.createElement('button');
+	addBtn.type = 'button';
+	addBtn.className = 'tht-dropdown-add-btn';
+	addBtn.title = 'Add option';
+	addBtn.setAttribute('aria-label', 'Add option');
+	addBtn.innerHTML = PLUS_SVG;
+
+	let adding = false;
 	const commitAdd = async () => {
+		if (adding) return;
 		const label = addInput.value.trim();
 		if (!label) return;
-		const created = await onAddOption(habit.id, label);
-		addInput.value = '';
-		if (!created) return;
-		if (!habit.options) habit.options = [];
-		if (!habit.options.some((o) => o.id === created.id)) {
-			habit.options.push(created);
-		}
-		if (habit.type === 'multiselect') {
-			const cur = Array.isArray(getValue()) ? getValue() : [];
-			if (!cur.includes(created.id)) onChangeValue([...cur, created.id]);
-			renderOptions();
-		} else {
-			onChangeValue(created.id);
-			closeActiveTrackerDropdown();
+		adding = true;
+		try {
+			const created = await onAddOption(habit.id, label);
+			addInput.value = '';
+			if (!created) return;
+			if (!habit.options) habit.options = [];
+			if (!habit.options.some((o) => o.id === created.id)) {
+				habit.options.push(created);
+			}
+			if (habit.type === 'multiselect') {
+				const cur = Array.isArray(getValue()) ? getValue() : [];
+				if (!cur.includes(created.id)) onChangeValue([...cur, created.id]);
+				renderOptions();
+			} else {
+				onChangeValue(created.id);
+				closeActiveTrackerDropdown();
+			}
+		} finally {
+			adding = false;
 		}
 	};
 
+	addBtn.addEventListener('click', (ev) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+		commitAdd();
+	});
+
 	addInput.addEventListener('keydown', (ev) => {
+		ev.stopPropagation();
 		if (ev.key === 'Enter') {
 			ev.preventDefault();
-			ev.stopPropagation();
 			commitAdd();
 		} else if (ev.key === 'Escape') {
 			ev.preventDefault();
-			ev.stopPropagation();
 			closeActiveTrackerDropdown();
 		}
 	});
 
-	addRow.appendChild(addInput);
+	addRow.append(addInput, addBtn);
 	menu.append(list, addRow);
 	document.body.appendChild(menu);
 	renderOptions();

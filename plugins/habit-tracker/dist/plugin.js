@@ -2369,6 +2369,33 @@ var plugins = (() => {
 			box-shadow: var(--input-border-shadow, none);
 		}
 
+		.tht-dropdown-add-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 26px;
+			height: 26px;
+			padding: 0;
+			flex-shrink: 0;
+			border-radius: var(--radius-normal, 3px);
+			border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.24));
+			background: var(--cards-bg, transparent);
+			color: var(--text-muted, currentColor);
+			cursor: pointer;
+			transition: background-color 90ms ease, color 90ms ease, border-color 90ms ease;
+		}
+
+		.tht-dropdown-add-btn svg {
+			width: 13px;
+			height: 13px;
+		}
+
+		.tht-dropdown-add-btn:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			border-color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
 		.tht-empty-hint {
 			padding: 6px 2px;
 			font-size: 0.88em;
@@ -5598,37 +5625,54 @@ var plugins = (() => {
     addInput.className = "tht-dropdown-input";
     addInput.placeholder = "Add option\u2026";
     addInput.autocomplete = "off";
+    const addBtn = document.createElement("button");
+    addBtn.type = "button";
+    addBtn.className = "tht-dropdown-add-btn";
+    addBtn.title = "Add option";
+    addBtn.setAttribute("aria-label", "Add option");
+    addBtn.innerHTML = PLUS_SVG;
+    let adding = false;
     const commitAdd = /* @__PURE__ */ __name(async () => {
+      if (adding) return;
       const label = addInput.value.trim();
       if (!label) return;
-      const created = await onAddOption(habit.id, label);
-      addInput.value = "";
-      if (!created) return;
-      if (!habit.options) habit.options = [];
-      if (!habit.options.some((o) => o.id === created.id)) {
-        habit.options.push(created);
-      }
-      if (habit.type === "multiselect") {
-        const cur = Array.isArray(getValue()) ? getValue() : [];
-        if (!cur.includes(created.id)) onChangeValue([...cur, created.id]);
-        renderOptions();
-      } else {
-        onChangeValue(created.id);
-        closeActiveTrackerDropdown();
+      adding = true;
+      try {
+        const created = await onAddOption(habit.id, label);
+        addInput.value = "";
+        if (!created) return;
+        if (!habit.options) habit.options = [];
+        if (!habit.options.some((o) => o.id === created.id)) {
+          habit.options.push(created);
+        }
+        if (habit.type === "multiselect") {
+          const cur = Array.isArray(getValue()) ? getValue() : [];
+          if (!cur.includes(created.id)) onChangeValue([...cur, created.id]);
+          renderOptions();
+        } else {
+          onChangeValue(created.id);
+          closeActiveTrackerDropdown();
+        }
+      } finally {
+        adding = false;
       }
     }, "commitAdd");
+    addBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      commitAdd();
+    });
     addInput.addEventListener("keydown", (ev) => {
+      ev.stopPropagation();
       if (ev.key === "Enter") {
         ev.preventDefault();
-        ev.stopPropagation();
         commitAdd();
       } else if (ev.key === "Escape") {
         ev.preventDefault();
-        ev.stopPropagation();
         closeActiveTrackerDropdown();
       }
     });
-    addRow.appendChild(addInput);
+    addRow.append(addInput, addBtn);
     menu.append(list, addRow);
     document.body.appendChild(menu);
     renderOptions();
@@ -7952,7 +7996,11 @@ var plugins = (() => {
             if (!option) return null;
             this._catalog = nextCatalog;
             this._catalogVersion++;
-            await saveCatalog(this, this._catalog);
+            cacheCatalogLocally(this._catalog);
+            const snapshot = this._catalog;
+            setTimeout(() => {
+              if (!this._unloaded) saveCatalog(this, snapshot);
+            }, 60);
             return option;
           }, "onAddOption"),
           onResetQuit: /* @__PURE__ */ __name(async (habitId, atIso) => {
@@ -7986,7 +8034,11 @@ var plugins = (() => {
             if (!tag) return null;
             this._catalog = nextCatalog;
             this._catalogVersion++;
-            await saveCatalog(this, this._catalog);
+            cacheCatalogLocally(this._catalog);
+            const snapshot = this._catalog;
+            setTimeout(() => {
+              if (!this._unloaded) saveCatalog(this, snapshot);
+            }, 60);
             return tag;
           }, "onAddActivityTag"),
           onOpenManage: /* @__PURE__ */ __name(() => this._openManageModal("activities"), "onOpenManage"),

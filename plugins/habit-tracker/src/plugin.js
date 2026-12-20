@@ -311,7 +311,13 @@ export class Plugin extends AppPlugin {
 					if (!option) return null;
 					this._catalog = nextCatalog;
 					this._catalogVersion++;
-					await saveCatalog(this, this._catalog);
+					cacheCatalogLocally(this._catalog);
+					// Defer saveConfiguration slightly so commitAdd writes the selected value
+					// to the day record BEFORE Thymer's saveConfiguration reload runs.
+					const snapshot = this._catalog;
+					setTimeout(() => {
+						if (!this._unloaded) saveCatalog(this, snapshot);
+					}, 60);
 					return option;
 				},
 				onResetQuit: async (habitId, atIso) => {
@@ -346,7 +352,11 @@ export class Plugin extends AppPlugin {
 					if (!tag) return null;
 					this._catalog = nextCatalog;
 					this._catalogVersion++;
-					await saveCatalog(this, this._catalog);
+					cacheCatalogLocally(this._catalog);
+					const snapshot = this._catalog;
+					setTimeout(() => {
+						if (!this._unloaded) saveCatalog(this, snapshot);
+					}, 60);
 					return tag;
 				},
 				onOpenManage: () => this._openManageModal('activities'),
