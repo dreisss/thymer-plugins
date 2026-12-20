@@ -3,7 +3,7 @@
  * for the Habit Tracker plugin.
  */
 
-export const HABIT_TYPES = ['checkbox', 'number', 'select', 'multiselect', 'text'];
+export const HABIT_TYPES = ['checkbox', 'number', 'select', 'multiselect', 'text', 'quit'];
 
 export const OPTION_COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'cyan', 'yellow', 'red'];
 
@@ -338,6 +338,14 @@ export function normalizeCatalog(raw) {
 			if (Number.isFinite(targetNum) && targetNum > 0) normalized.target = targetNum;
 			if (typeof h.unit === 'string' && h.unit.trim()) normalized.unit = h.unit.trim();
 		}
+		if (type === 'quit') {
+			const ts = typeof h.quitStartedAt === 'string' && !Number.isNaN(Date.parse(h.quitStartedAt))
+				? h.quitStartedAt
+				: new Date().toISOString();
+			normalized.quitStartedAt = ts;
+			const targetDays = Number(h.target);
+			if (Number.isFinite(targetDays) && targetDays > 0) normalized.target = targetDays;
+		}
 		if (type === 'select' || type === 'multiselect') {
 			normalized.options = normalizeOptions(h.options);
 		}
@@ -441,22 +449,80 @@ export function hasRecordedValue(habit, value) {
 			return Array.isArray(value) && value.length > 0;
 		case 'text':
 			return typeof value === 'string' && value.trim().length > 0;
+		case 'quit':
+			return value === 'slipped' || value?.slipped === true;
 		default:
 			return Boolean(value);
 	}
 }
 
 /**
- * Check whether a habit is fully completed for the day (for numeric habits with a target, requires value >= target).
+ * Check whether a habit is fully completed for the day (for numeric habits with a target, requires value >= target;
+ * for quit habits, completed means NO slip recorded on that day).
  * @param {{type: string, target?: number}} habit
  * @param {any} value
  * @returns {boolean}
  */
 export function isHabitCompleted(habit, value) {
+	if (habit?.type === 'quit') {
+		return !(value === 'slipped' || value?.slipped === true);
+	}
 	if (habit?.type === 'number' && typeof habit.target === 'number' && habit.target > 0) {
 		return typeof value === 'number' && Number.isFinite(value) && value >= habit.target;
 	}
 	return hasRecordedValue(habit, value);
+}
+
+/**
+ * Format elapsed abstinence duration for a `quit` habit (matching `35d, 2h` / `15m, 33s` or `18h, 30m` / `23s`).
+ * @param {string} startIso
+ * @param {number} [targetDays=0]
+ * @param {number} [nowMs=Date.now()]
+ * @returns {{line1: string, line2: string, days: number, totalMs: number, pct: number}}
+ */
+export function formatQuitElapsed(startIso, targetDays = 0, nowMs = Date.now()) {
+	const startMs = Date.parse(startIso || '');
+	const totalMs = Number.isFinite(startMs) ? Math.max(0, nowMs - startMs) : 0;
+	const totalSec = Math.floor(totalMs / 1000);
+	const days = Math.floor(totalSec / 86400);
+	const hours = Math.floor((totalSec % 86400) / 3600);
+	const mins = Math.floor((totalSec % 3600) / 60);
+	const secs = totalSec % 60;
+
+	let line1 = '';
+	let line2 = '';
+	if (days > 0) {
+		line1 = `${days}d, ${hours}h`;
+		line2 = `${mins}m, ${secs}s`;
+	} else if (hours > 0) {
+		line1 = `${hours}h, ${mins}m`;
+		line2 = `${secs}s`;
+	} else {
+		line1 = `${mins}m, ${secs}s`;
+		line2 = '';
+	}
+
+	const elapsedDays = totalMs / 86400000;
+	const goalDays = targetDays > 0
+		? targetDays
+		: (elapsedDays < 1 ? 1 : elapsedDays < 7 ? 7 : elapsedDays < 30 ? 30 : elapsedDays < 90 ? 90 : 365);
+	const pct = Math.min(100, Math.round((elapsedDays / goalDays) * 100));
+
+	return { line1, line2, days, totalMs, pct };
+}
+
+/**
+ * Reset a `quit` habit's abstinence start timestamp (pure, returns new catalog).
+ * @param {any} catalog
+ * @param {string} habitId
+ * @param {string} [atIso]
+ */
+export function resetQuitHabit(catalog, habitId, atIso = new Date().toISOString()) {
+	const next = normalizeCatalog(catalog);
+	const habit = next.habits.find((h) => h.id === habitId);
+	if (!habit || habit.type !== 'quit') return next;
+	habit.quitStartedAt = atIso;
+	return next;
 }
 
 /**
@@ -548,6 +614,13 @@ export function addHabit(catalog, input) {
 		if (Number.isFinite(targetNum) && targetNum > 0) habit.target = targetNum;
 		if (typeof input.unit === 'string' && input.unit.trim()) habit.unit = input.unit.trim();
 	}
+	if (type === 'quit') {
+		habit.quitStartedAt = (typeof input.quitStartedAt === 'string' && !Number.isNaN(Date.parse(input.quitStartedAt)))
+			? input.quitStartedAt
+			: new Date().toISOString();
+		const targetDays = Number(input.target);
+		if (Number.isFinite(targetDays) && targetDays > 0) habit.target = targetDays;
+	}
 	if (type === 'select' || type === 'multiselect') {
 		habit.options = normalizeOptions(input.options);
 	}
@@ -585,6 +658,16 @@ export function updateHabit(catalog, habitId, patch) {
 			const cleanUnit = String(patch.unit || '').trim();
 			if (cleanUnit) habit.unit = cleanUnit;
 			else delete habit.unit;
+		}
+	}
+	if (habit.type === 'quit' || patch.type === 'quit') {
+		if (typeof patch.quitStartedAt === 'string' && !Number.isNaN(Date.parse(patch.quitStartedAt))) {
+			habit.quitStartedAt = patch.quitStartedAt;
+		}
+		if (patch.target !== undefined) {
+			const tDays = Number(patch.target);
+			if (Number.isFinite(tDays) && tDays > 0) habit.target = tDays;
+			else delete habit.target;
 		}
 	}
 	if (typeof patch.type === 'string' && HABIT_TYPES.includes(patch.type)) {

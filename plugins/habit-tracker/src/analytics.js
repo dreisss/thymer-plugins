@@ -191,6 +191,12 @@ export function shiftPeriodAnchor(mode, anchorIso, delta) {
  * @returns {{current: number, best: number}}
  */
 export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate()) {
+	if (habit?.type === 'quit') {
+		const startMs = Date.parse(habit.quitStartedAt || '');
+		const days = Number.isFinite(startMs) ? Math.max(0, Math.floor((Date.now() - startMs) / 86400000)) : 0;
+		return { current: days, best: days };
+	}
+
 	const doneDates = [];
 	for (const [iso, entry] of Object.entries(entriesByDate || {})) {
 		if (isHabitCompleted(habit, entry?.values?.[habit.id])) {

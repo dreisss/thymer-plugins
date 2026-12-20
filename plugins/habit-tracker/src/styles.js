@@ -338,6 +338,81 @@ export function buildStyles() {
 			opacity: 0.85;
 		}
 
+		.tht-card-quit-badge {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			flex-shrink: 0;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.24)));
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-muted, currentColor);
+		}
+
+		.tht-card-quit-badge svg {
+			width: 13px;
+			height: 13px;
+		}
+
+		.tht-quit-timer {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-end;
+			justify-content: center;
+			font-variant-numeric: tabular-nums;
+			line-height: 1.2;
+			user-select: none;
+		}
+
+		.tht-quit-line1 {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: var(--text-default, currentColor);
+		}
+
+		.tht-quit-line2 {
+			font-size: 11px;
+			color: var(--text-muted, currentColor);
+		}
+
+		.tht-card-reset-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 28px;
+			height: 28px;
+			padding: 0 6px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.28)));
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-muted, currentColor);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 600;
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+		}
+
+		.tht-card-reset-btn svg {
+			width: 14px;
+			height: 14px;
+		}
+
+		.tht-card-reset-btn:hover {
+			color: var(--text-default, currentColor);
+			border-color: var(--hab-fg);
+			background: var(--hab-bg);
+		}
+
+		.tht-card-reset-btn.is-confirming {
+			border-color: var(--enum-red-fg, #e5484d);
+			background: var(--enum-red-bg, rgba(229, 72, 77, 0.16));
+			color: var(--enum-red-fg, #e5484d);
+		}
+
 		.tht-card-streak {
 			display: inline-flex;
 			align-items: center;
@@ -1534,7 +1609,82 @@ export function buildStyles() {
 				font-size: 14px;
 				padding: 5px 10px;
 			}
-			.tht-card-streak {
+			.tht-card-quit-badge {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			flex-shrink: 0;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.24)));
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-muted, currentColor);
+		}
+
+		.tht-card-quit-badge svg {
+			width: 13px;
+			height: 13px;
+		}
+
+		.tht-quit-timer {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-end;
+			justify-content: center;
+			font-variant-numeric: tabular-nums;
+			line-height: 1.2;
+			user-select: none;
+		}
+
+		.tht-quit-line1 {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: var(--text-default, currentColor);
+		}
+
+		.tht-quit-line2 {
+			font-size: 11px;
+			color: var(--text-muted, currentColor);
+		}
+
+		.tht-card-reset-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 28px;
+			height: 28px;
+			padding: 0 6px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.28)));
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-muted, currentColor);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 600;
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+		}
+
+		.tht-card-reset-btn svg {
+			width: 14px;
+			height: 14px;
+		}
+
+		.tht-card-reset-btn:hover {
+			color: var(--text-default, currentColor);
+			border-color: var(--hab-fg);
+			background: var(--hab-bg);
+		}
+
+		.tht-card-reset-btn.is-confirming {
+			border-color: var(--enum-red-fg, #e5484d);
+			background: var(--enum-red-bg, rgba(229, 72, 77, 0.16));
+			color: var(--enum-red-fg, #e5484d);
+		}
+
+		.tht-card-streak {
 				height: 26px;
 				font-size: 12.5px;
 				padding: 0 8px;

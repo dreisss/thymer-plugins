@@ -1,4 +1,4 @@
-import { addOptionToHabit, addActivityTag, getLocalIsoDate } from './schema.js';
+import { addOptionToHabit, addActivityTag, resetQuitHabit, getLocalIsoDate } from './schema.js';
 import {
 	findJournalCollection,
 	ensureTrackerField,
@@ -21,7 +21,8 @@ import {
 import { buildStyles } from './styles.js';
 import {
 	createTrackerSection,
-	closeActiveTrackerDropdown
+	closeActiveTrackerDropdown,
+	stopQuitTimers
 } from './tracker-section.js';
 import { createActivitiesSection } from './activities-section.js';
 import {
@@ -69,6 +70,7 @@ export class Plugin extends AppPlugin {
 		closeActiveTrackerDropdown();
 		closeActiveManageModal();
 		closeActiveReportsModal();
+		stopQuitTimers();
 
 		for (const id of this._rafIds || []) {
 			if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id);
@@ -291,6 +293,11 @@ export class Plugin extends AppPlugin {
 					this._catalogVersion++;
 					await saveCatalog(this, this._catalog);
 					return option;
+				},
+				onResetQuit: async (habitId, atIso) => {
+					this._catalog = resetQuitHabit(this._catalog, habitId, atIso);
+					this._catalogVersion++;
+					await saveCatalog(this, this._catalog);
 				},
 				onOpenManage: () => this._openManageModal('active'),
 				onOpenReports: () => this._openReportsModal('overview')

@@ -10,6 +10,8 @@ import {
 	isHabitCompleted,
 	isHabitScheduledForDate,
 	formatScheduleLabel,
+	formatQuitElapsed,
+	resetQuitHabit,
 	getVisibleGroupsForDay,
 	computeDayProgress,
 	addHabit,
@@ -307,4 +309,19 @@ test('daysOfWeek hides rest-day habits and preserves streaks across unscheduled 
 	const pagesHabit = cat.habits.find((h) => h.id === 'pages_read');
 	assert.equal(isHabitCompleted(pagesHabit, 10), false);
 	assert.equal(isHabitCompleted(pagesHabit, 20), true);
+
+	// Quit / Limit habit elapsed formatting & reset
+	const startIso = '2026-12-01T10:00:00.000Z';
+	cat = addHabit(cat, { name: 'Limit Caffeine', groupId: 'goals', type: 'quit', quitStartedAt: startIso, target: 30 });
+	const quitHabit = cat.habits.find((h) => h.name === 'Limit Caffeine');
+	assert.equal(quitHabit.type, 'quit');
+	const nowMs = Date.parse('2026-12-16T12:15:33.000Z');
+	const elapsed = formatQuitElapsed(quitHabit.quitStartedAt, quitHabit.target, nowMs);
+	assert.equal(elapsed.days, 15);
+	assert.equal(elapsed.line1, '15d, 2h');
+	assert.equal(elapsed.line2, '15m, 33s');
+	assert.equal(elapsed.pct, 50);
+
+	const resetCat = resetQuitHabit(cat, quitHabit.id, '2026-12-20T00:00:00.000Z');
+	assert.equal(resetCat.habits.find((h) => h.id === quitHabit.id).quitStartedAt, '2026-12-20T00:00:00.000Z');
 });

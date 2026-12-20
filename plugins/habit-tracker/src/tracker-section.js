@@ -6,12 +6,46 @@
 import {
 	computeDayProgress,
 	getVisibleGroupsForDay,
-	isHabitCompleted
+	isHabitCompleted,
+	formatQuitElapsed
 } from './schema.js';
 import { setIconContent, renderIconHtml } from '../../../shared/thymer-ui/index.js';
 
 const CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>';
+const RESET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>';
+
+const quitTickers = new Set();
+let quitIntervalId = null;
+
+function registerQuitTicker(el, fn) {
+	const entry = { el, fn };
+	quitTickers.add(entry);
+	if (!quitIntervalId && typeof setInterval === 'function') {
+		quitIntervalId = setInterval(() => {
+			for (const item of [...quitTickers]) {
+				if (!item.el?.isConnected) {
+					quitTickers.delete(item);
+				} else {
+					item.fn();
+				}
+			}
+			if (quitTickers.size === 0) {
+				clearInterval(quitIntervalId);
+				quitIntervalId = null;
+			}
+		}, 1000);
+	}
+}
+
+export function stopQuitTimers() {
+	quitTickers.clear();
+	if (quitIntervalId) {
+		clearInterval(quitIntervalId);
+		quitIntervalId = null;
+	}
+}
 
 function buildProgressRingSvg(pct) {
 	const clamped = Math.max(0, Math.min(100, pct));
@@ -286,6 +320,7 @@ export function createTrackerSection(opts) {
 		onToggleGroup,
 		onValueChange,
 		onAddOption,
+		onResetQuit,
 		onOpenManage,
 		onOpenReports
 	} = opts;
@@ -445,7 +480,7 @@ export function createTrackerSection(opts) {
 			rowsEl.className = 'tht-group-rows';
 
 			for (const habit of habits) {
-				rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, streaks[habit.id] || 0));
+				rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, streaks[habit.id] || 0, onResetQuit));
 			}
 
 			groupEl.append(groupBtn, rowsEl);
@@ -457,7 +492,7 @@ export function createTrackerSection(opts) {
 	return container;
 }
 
-function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) {
+function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0, onResetQuit = null) {
 	const card = document.createElement('div');
 	card.className = 'tht-card';
 	card.dataset.color = habit.color || 'blue';
@@ -488,7 +523,13 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) 
 	pill.append(icon, name);
 	left.appendChild(pill);
 
-	if (streakCount > 0 && habit.active) {
+	if (habit.type === 'quit') {
+		const banBadge = document.createElement('span');
+		banBadge.className = 'tht-card-quit-badge';
+		banBadge.title = 'Quit / Limit habit';
+		banBadge.innerHTML = BAN_SVG;
+		left.appendChild(banBadge);
+	} else if (streakCount > 0 && habit.active) {
 		const streakEl = document.createElement('span');
 		streakEl.className = 'tht-card-streak';
 		streakEl.title = `${streakCount}-day streak`;
@@ -640,6 +681,64 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) 
 		wrap.append(decBtn, input);
 		if (goalSpan.textContent) wrap.appendChild(goalSpan);
 		right.append(wrap, ringBtn);
+	} else if (habit.type === 'quit') {
+		let startIso = habit.quitStartedAt || new Date().toISOString();
+		const targetDays = typeof habit.target === 'number' && habit.target > 0 ? habit.target : 0;
+
+		const timerEl = document.createElement('div');
+		timerEl.className = 'tht-quit-timer';
+
+		const line1El = document.createElement('div');
+		line1El.className = 'tht-quit-line1';
+		const line2El = document.createElement('div');
+		line2El.className = 'tht-quit-line2';
+		timerEl.append(line1El, line2El);
+
+		const syncTimer = () => {
+			const info = formatQuitElapsed(startIso, targetDays, Date.now());
+			line1El.textContent = info.line1;
+			line2El.textContent = info.line2;
+			line2El.style.display = info.line2 ? '' : 'none';
+			applyProgress(info.pct, false);
+		};
+		syncTimer();
+		registerQuitTicker(card, syncTimer);
+
+		let confirmResetTimer = null;
+		const resetBtn = document.createElement('button');
+		resetBtn.type = 'button';
+		resetBtn.className = 'tht-card-reset-btn';
+		resetBtn.title = 'Reset timer (log slip)';
+		resetBtn.setAttribute('aria-label', `Reset ${habit.name} timer`);
+		resetBtn.innerHTML = RESET_SVG;
+
+		resetBtn.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			ev.stopPropagation();
+			if (!resetBtn.classList.contains('is-confirming')) {
+				resetBtn.classList.add('is-confirming');
+				resetBtn.title = 'Click again to confirm reset';
+				resetBtn.textContent = 'Reset?';
+				confirmResetTimer = setTimeout(() => {
+					confirmResetTimer = null;
+					resetBtn.classList.remove('is-confirming');
+					resetBtn.title = 'Reset timer (log slip)';
+					resetBtn.innerHTML = RESET_SVG;
+				}, 3000);
+				return;
+			}
+			if (confirmResetTimer) { clearTimeout(confirmResetTimer); confirmResetTimer = null; }
+			resetBtn.classList.remove('is-confirming');
+			resetBtn.title = 'Reset timer (log slip)';
+			resetBtn.innerHTML = RESET_SVG;
+			startIso = new Date().toISOString();
+			habit.quitStartedAt = startIso;
+			syncTimer();
+			emitChange(habit.id, 'slipped');
+			if (typeof onResetQuit === 'function') onResetQuit(habit.id, startIso);
+		});
+
+		right.append(timerEl, resetBtn);
 	} else if (habit.type === 'select' || habit.type === 'multiselect') {
 		const trigger = document.createElement('button');
 		trigger.type = 'button';

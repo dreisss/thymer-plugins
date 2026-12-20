@@ -51,7 +51,8 @@ const TYPE_META = {
 	number: { label: 'Number', icon: 'ti-hash' },
 	select: { label: 'Select', icon: 'ti-circle-dot' },
 	multiselect: { label: 'Multi-select', icon: 'ti-tag' },
-	text: { label: 'Text', icon: 'ti-align-left' }
+	text: { label: 'Text', icon: 'ti-align-left' },
+	quit: { label: 'Quit / Limit', icon: 'ti-circle' }
 };
 
 let activeModalHandle = null;
@@ -237,6 +238,35 @@ export function openManageHabitsModal({
 
 		numGoalRow.append(targetInput, unitInput);
 
+		// Quit / Limit habit start date & goal days
+		const quitRow = document.createElement('div');
+		quitRow.className = 'tui-row-wrap';
+
+		const toLocalInputVal = (isoStr) => {
+			const d = isoStr ? new Date(isoStr) : new Date();
+			if (Number.isNaN(d.getTime())) return '';
+			const pad = (n) => String(n).padStart(2, '0');
+			return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+		};
+
+		const quitStartInput = document.createElement('input');
+		quitStartInput.type = 'datetime-local';
+		quitStartInput.className = 'tui-input';
+		quitStartInput.style.maxWidth = '210px';
+		quitStartInput.title = 'Abstinence start date & time';
+		quitStartInput.value = toLocalInputVal(editing?.quitStartedAt);
+
+		const quitGoalInput = document.createElement('input');
+		quitGoalInput.type = 'number';
+		quitGoalInput.min = '0';
+		quitGoalInput.step = '1';
+		quitGoalInput.className = 'tui-input';
+		quitGoalInput.style.maxWidth = '150px';
+		quitGoalInput.placeholder = 'Goal days (optional)';
+		quitGoalInput.value = editing?.type === 'quit' && editing?.target ? String(editing.target) : '';
+
+		quitRow.append(quitStartInput, quitGoalInput);
+
 		// Active days of the week selector (rest days don't break streaks)
 		const selectedDays = new Set(normalizeDaysOfWeek(editing?.daysOfWeek));
 		const daysRow = document.createElement('div');
@@ -380,6 +410,8 @@ export function openManageHabitsModal({
 			const needsOpts = curType === 'select' || curType === 'multiselect';
 			optionsEditor.style.display = needsOpts ? '' : 'none';
 			numGoalRow.style.display = curType === 'number' ? '' : 'none';
+			quitRow.style.display = curType === 'quit' ? '' : 'none';
+			daysRow.style.display = curType === 'quit' ? 'none' : '';
 		};
 		syncTypeFields();
 
@@ -412,6 +444,11 @@ export function openManageHabitsModal({
 				const parsedTarget = Number(targetInput.value);
 				payload.target = Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : 0;
 				payload.unit = unitInput.value.trim();
+			} else if (resolvedType === 'quit') {
+				const parsedDate = quitStartInput.value ? new Date(quitStartInput.value) : new Date();
+				payload.quitStartedAt = !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : new Date().toISOString();
+				const parsedGoalDays = Number(quitGoalInput.value);
+				payload.target = Number.isFinite(parsedGoalDays) && parsedGoalDays > 0 ? parsedGoalDays : 0;
 			}
 
 			if (editing) {
@@ -447,7 +484,7 @@ export function openManageHabitsModal({
 			);
 		}
 
-		form.append(row1, numGoalRow, daysRow, optionsEditor, row2);
+		form.append(row1, numGoalRow, quitRow, daysRow, optionsEditor, row2);
 		pane.appendChild(form);
 
 		if (focusEditName && editing) {

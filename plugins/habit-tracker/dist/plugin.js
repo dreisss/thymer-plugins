@@ -25,7 +25,7 @@ var plugins = (() => {
   });
 
   // plugins/habit-tracker/src/schema.js
-  var HABIT_TYPES = ["checkbox", "number", "select", "multiselect", "text"];
+  var HABIT_TYPES = ["checkbox", "number", "select", "multiselect", "text", "quit"];
   var OPTION_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
   var ALL_DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6];
   function normalizeDaysOfWeek(raw) {
@@ -277,6 +277,12 @@ var plugins = (() => {
         if (Number.isFinite(targetNum) && targetNum > 0) normalized.target = targetNum;
         if (typeof h.unit === "string" && h.unit.trim()) normalized.unit = h.unit.trim();
       }
+      if (type === "quit") {
+        const ts = typeof h.quitStartedAt === "string" && !Number.isNaN(Date.parse(h.quitStartedAt)) ? h.quitStartedAt : (/* @__PURE__ */ new Date()).toISOString();
+        normalized.quitStartedAt = ts;
+        const targetDays = Number(h.target);
+        if (Number.isFinite(targetDays) && targetDays > 0) normalized.target = targetDays;
+      }
       if (type === "select" || type === "multiselect") {
         normalized.options = normalizeOptions(h.options);
       }
@@ -354,18 +360,57 @@ var plugins = (() => {
         return Array.isArray(value) && value.length > 0;
       case "text":
         return typeof value === "string" && value.trim().length > 0;
+      case "quit":
+        return value === "slipped" || value?.slipped === true;
       default:
         return Boolean(value);
     }
   }
   __name(hasRecordedValue, "hasRecordedValue");
   function isHabitCompleted(habit, value) {
+    if (habit?.type === "quit") {
+      return !(value === "slipped" || value?.slipped === true);
+    }
     if (habit?.type === "number" && typeof habit.target === "number" && habit.target > 0) {
       return typeof value === "number" && Number.isFinite(value) && value >= habit.target;
     }
     return hasRecordedValue(habit, value);
   }
   __name(isHabitCompleted, "isHabitCompleted");
+  function formatQuitElapsed(startIso, targetDays = 0, nowMs = Date.now()) {
+    const startMs = Date.parse(startIso || "");
+    const totalMs = Number.isFinite(startMs) ? Math.max(0, nowMs - startMs) : 0;
+    const totalSec = Math.floor(totalMs / 1e3);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor(totalSec % 86400 / 3600);
+    const mins = Math.floor(totalSec % 3600 / 60);
+    const secs = totalSec % 60;
+    let line1 = "";
+    let line2 = "";
+    if (days > 0) {
+      line1 = `${days}d, ${hours}h`;
+      line2 = `${mins}m, ${secs}s`;
+    } else if (hours > 0) {
+      line1 = `${hours}h, ${mins}m`;
+      line2 = `${secs}s`;
+    } else {
+      line1 = `${mins}m, ${secs}s`;
+      line2 = "";
+    }
+    const elapsedDays = totalMs / 864e5;
+    const goalDays = targetDays > 0 ? targetDays : elapsedDays < 1 ? 1 : elapsedDays < 7 ? 7 : elapsedDays < 30 ? 30 : elapsedDays < 90 ? 90 : 365;
+    const pct = Math.min(100, Math.round(elapsedDays / goalDays * 100));
+    return { line1, line2, days, totalMs, pct };
+  }
+  __name(formatQuitElapsed, "formatQuitElapsed");
+  function resetQuitHabit(catalog, habitId, atIso = (/* @__PURE__ */ new Date()).toISOString()) {
+    const next = normalizeCatalog(catalog);
+    const habit = next.habits.find((h) => h.id === habitId);
+    if (!habit || habit.type !== "quit") return next;
+    habit.quitStartedAt = atIso;
+    return next;
+  }
+  __name(resetQuitHabit, "resetQuitHabit");
   function getVisibleGroupsForDay(catalog, values = {}, dayIso = null) {
     const byGroup = /* @__PURE__ */ new Map();
     for (const g of catalog.groups) {
@@ -427,6 +472,11 @@ var plugins = (() => {
       if (Number.isFinite(targetNum) && targetNum > 0) habit.target = targetNum;
       if (typeof input.unit === "string" && input.unit.trim()) habit.unit = input.unit.trim();
     }
+    if (type === "quit") {
+      habit.quitStartedAt = typeof input.quitStartedAt === "string" && !Number.isNaN(Date.parse(input.quitStartedAt)) ? input.quitStartedAt : (/* @__PURE__ */ new Date()).toISOString();
+      const targetDays = Number(input.target);
+      if (Number.isFinite(targetDays) && targetDays > 0) habit.target = targetDays;
+    }
     if (type === "select" || type === "multiselect") {
       habit.options = normalizeOptions(input.options);
     }
@@ -457,6 +507,16 @@ var plugins = (() => {
         const cleanUnit = String(patch.unit || "").trim();
         if (cleanUnit) habit.unit = cleanUnit;
         else delete habit.unit;
+      }
+    }
+    if (habit.type === "quit" || patch.type === "quit") {
+      if (typeof patch.quitStartedAt === "string" && !Number.isNaN(Date.parse(patch.quitStartedAt))) {
+        habit.quitStartedAt = patch.quitStartedAt;
+      }
+      if (patch.target !== void 0) {
+        const tDays = Number(patch.target);
+        if (Number.isFinite(tDays) && tDays > 0) habit.target = tDays;
+        else delete habit.target;
       }
     }
     if (typeof patch.type === "string" && HABIT_TYPES.includes(patch.type)) {
@@ -1017,6 +1077,11 @@ var plugins = (() => {
   }
   __name(shiftPeriodAnchor, "shiftPeriodAnchor");
   function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate()) {
+    if (habit?.type === "quit") {
+      const startMs = Date.parse(habit.quitStartedAt || "");
+      const days = Number.isFinite(startMs) ? Math.max(0, Math.floor((Date.now() - startMs) / 864e5)) : 0;
+      return { current: days, best: days };
+    }
     const doneDates = [];
     for (const [iso, entry] of Object.entries(entriesByDate || {})) {
       if (isHabitCompleted(habit, entry?.values?.[habit.id])) {
@@ -1496,6 +1561,81 @@ var plugins = (() => {
 		.tht-card.is-complete .tht-habit-pill .tht-habit-name {
 			text-decoration: line-through;
 			opacity: 0.85;
+		}
+
+		.tht-card-quit-badge {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			flex-shrink: 0;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.24)));
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-muted, currentColor);
+		}
+
+		.tht-card-quit-badge svg {
+			width: 13px;
+			height: 13px;
+		}
+
+		.tht-quit-timer {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-end;
+			justify-content: center;
+			font-variant-numeric: tabular-nums;
+			line-height: 1.2;
+			user-select: none;
+		}
+
+		.tht-quit-line1 {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: var(--text-default, currentColor);
+		}
+
+		.tht-quit-line2 {
+			font-size: 11px;
+			color: var(--text-muted, currentColor);
+		}
+
+		.tht-card-reset-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 28px;
+			height: 28px;
+			padding: 0 6px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.28)));
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-muted, currentColor);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 600;
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+		}
+
+		.tht-card-reset-btn svg {
+			width: 14px;
+			height: 14px;
+		}
+
+		.tht-card-reset-btn:hover {
+			color: var(--text-default, currentColor);
+			border-color: var(--hab-fg);
+			background: var(--hab-bg);
+		}
+
+		.tht-card-reset-btn.is-confirming {
+			border-color: var(--enum-red-fg, #e5484d);
+			background: var(--enum-red-bg, rgba(229, 72, 77, 0.16));
+			color: var(--enum-red-fg, #e5484d);
 		}
 
 		.tht-card-streak {
@@ -2694,7 +2834,82 @@ var plugins = (() => {
 				font-size: 14px;
 				padding: 5px 10px;
 			}
-			.tht-card-streak {
+			.tht-card-quit-badge {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			flex-shrink: 0;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.24)));
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-muted, currentColor);
+		}
+
+		.tht-card-quit-badge svg {
+			width: 13px;
+			height: 13px;
+		}
+
+		.tht-quit-timer {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-end;
+			justify-content: center;
+			font-variant-numeric: tabular-nums;
+			line-height: 1.2;
+			user-select: none;
+		}
+
+		.tht-quit-line1 {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: var(--text-default, currentColor);
+		}
+
+		.tht-quit-line2 {
+			font-size: 11px;
+			color: var(--text-muted, currentColor);
+		}
+
+		.tht-card-reset-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			min-width: 28px;
+			height: 28px;
+			padding: 0 6px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.28)));
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-muted, currentColor);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 600;
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+		}
+
+		.tht-card-reset-btn svg {
+			width: 14px;
+			height: 14px;
+		}
+
+		.tht-card-reset-btn:hover {
+			color: var(--text-default, currentColor);
+			border-color: var(--hab-fg);
+			background: var(--hab-bg);
+		}
+
+		.tht-card-reset-btn.is-confirming {
+			border-color: var(--enum-red-fg, #e5484d);
+			background: var(--enum-red-bg, rgba(229, 72, 77, 0.16));
+			color: var(--enum-red-fg, #e5484d);
+		}
+
+		.tht-card-streak {
 				height: 26px;
 				font-size: 12.5px;
 				padding: 0 8px;
@@ -2793,17 +3008,23 @@ var plugins = (() => {
       /* css */
       `
 		/* ====== Shared Backdrop ====== */
+		html.tui-modal-open,
+		body.tui-modal-open {
+			overflow: hidden !important;
+		}
+
 		.tui-backdrop {
 			position: fixed;
 			inset: 0;
 			z-index: 10010;
-			background: color-mix(in srgb, #000 48%, transparent);
+			background: color-mix(in srgb, #000 54%, transparent);
 			backdrop-filter: blur(2px);
 			display: flex;
 			align-items: center;
 			justify-content: center;
-			padding: 24px;
+			padding: 32px;
 			box-sizing: border-box;
+			overscroll-behavior: contain;
 			user-select: none;
 			-webkit-user-select: none;
 			animation: tui-fade-in 95ms ease-out;
@@ -2814,17 +3035,17 @@ var plugins = (() => {
 			to { opacity: 1; }
 		}
 
-		/* ====== 2-Column Settings Shell (Thymer Native Settings Pattern) ====== */
+		/* ====== 2-Column Settings Shell (matches Thymer's native Settings window size & spacing) ====== */
 		.tui-settings-shell {
-			width: 820px;
-			max-width: 96vw;
-			height: 580px;
-			max-height: 88vh;
+			width: 1120px;
+			max-width: calc(100vw - 64px);
+			height: 760px;
+			max-height: calc(100vh - 64px);
 			display: flex;
 			border-radius: var(--modal-radius, 10px);
 			background: var(--panel-bg-color, var(--cards-bg));
 			border: 1px solid var(--divider-color, var(--cards-border-color));
-			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
+			box-shadow: 0 28px 80px color-mix(in srgb, #000 52%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
 			font-family: var(--font-sans, inherit);
 			font-weight: var(--font-weight-normal, 400);
@@ -2832,26 +3053,27 @@ var plugins = (() => {
 		}
 
 		.tui-settings-nav {
-			width: 215px;
+			width: 248px;
 			flex-shrink: 0;
 			display: flex;
 			flex-direction: column;
 			background: var(--side-bg-color, var(--cards-bg));
 			color: var(--side-fg-color, var(--text-default));
 			border-right: 1px solid var(--sidebar-divider-color, var(--divider-color));
-			padding: 16px 12px 14px;
+			padding: 20px 14px 16px;
 			box-sizing: border-box;
 			overflow-y: auto;
+			overscroll-behavior: contain;
 		}
 
 		.tui-settings-brand {
 			display: flex;
 			align-items: center;
 			gap: 8px;
-			font-size: 15px;
-			font-weight: 600;
+			font-size: 16px;
+			font-weight: 700;
 			line-height: 1.25;
-			padding: 2px 6px 12px;
+			padding: 2px 6px 14px;
 			color: var(--text-default);
 		}
 		.tui-settings-brand .ti,
@@ -2968,7 +3190,8 @@ var plugins = (() => {
 		.tui-settings-scroll {
 			flex: 1;
 			overflow-y: auto;
-			padding: 24px 28px 20px;
+			overscroll-behavior: contain;
+			padding: 28px 34px 24px;
 			box-sizing: border-box;
 		}
 
@@ -2977,7 +3200,7 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: flex-end;
 			gap: 10px;
-			padding: 12px 24px 16px;
+			padding: 14px 28px 18px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
@@ -3029,9 +3252,9 @@ var plugins = (() => {
 
 		/* ====== Typography & Section Primitives ====== */
 		.tui-page-title {
-			font-size: 20px;
-			font-weight: 600;
-			margin: 0 0 6px;
+			font-size: 22px;
+			font-weight: 700;
+			margin: 0 0 8px;
 			color: var(--text-default);
 		}
 
@@ -4330,6 +4553,50 @@ var plugins = (() => {
   __name(createIconPicker, "createIconPicker");
 
   // shared/thymer-ui/settings-shell.js
+  var openModalCount = 0;
+  function attachScrollLock(backdropEl) {
+    openModalCount++;
+    try {
+      document.documentElement?.classList?.add("tui-modal-open");
+      document.body?.classList?.add("tui-modal-open");
+    } catch {
+    }
+    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu";
+    const onWheel = /* @__PURE__ */ __name((ev) => {
+      const target = ev.target;
+      const scrollable = target?.closest?.(SCROLLABLE_SELECTOR);
+      if (!scrollable) {
+        ev.preventDefault();
+        return;
+      }
+      const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
+      const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
+      if (atTop || atBottom) {
+        ev.preventDefault();
+      }
+    }, "onWheel");
+    const onTouchMove = /* @__PURE__ */ __name((ev) => {
+      const target = ev.target;
+      if (!target?.closest?.(SCROLLABLE_SELECTOR)) {
+        ev.preventDefault();
+      }
+    }, "onTouchMove");
+    backdropEl.addEventListener("wheel", onWheel, { passive: false });
+    backdropEl.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      backdropEl.removeEventListener?.("wheel", onWheel);
+      backdropEl.removeEventListener?.("touchmove", onTouchMove);
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        try {
+          document.documentElement?.classList?.remove("tui-modal-open");
+          document.body?.classList?.remove("tui-modal-open");
+        } catch {
+        }
+      }
+    };
+  }
+  __name(attachScrollLock, "attachScrollLock");
   function openSettingsModal(opts) {
     ensureThymerUIStyles(opts.ui);
     let activeTab = opts.initialTab || opts.navItems?.[0]?.id || "";
@@ -4373,10 +4640,12 @@ var plugins = (() => {
       note.textContent = opts.footerNote;
       footer.appendChild(note);
     }
+    const releaseScrollLock = attachScrollLock(backdrop);
     const close = /* @__PURE__ */ __name(() => {
       if (closed) return;
       closed = true;
       closeActivePopover();
+      releaseScrollLock();
       document.removeEventListener("keydown", onKeyDown, true);
       backdrop.remove();
       opts.onClose?.();
@@ -4469,6 +4738,38 @@ var plugins = (() => {
   // plugins/habit-tracker/src/tracker-section.js
   var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>';
+  var RESET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>';
+  var quitTickers = /* @__PURE__ */ new Set();
+  var quitIntervalId = null;
+  function registerQuitTicker(el, fn) {
+    const entry = { el, fn };
+    quitTickers.add(entry);
+    if (!quitIntervalId && typeof setInterval === "function") {
+      quitIntervalId = setInterval(() => {
+        for (const item of [...quitTickers]) {
+          if (!item.el?.isConnected) {
+            quitTickers.delete(item);
+          } else {
+            item.fn();
+          }
+        }
+        if (quitTickers.size === 0) {
+          clearInterval(quitIntervalId);
+          quitIntervalId = null;
+        }
+      }, 1e3);
+    }
+  }
+  __name(registerQuitTicker, "registerQuitTicker");
+  function stopQuitTimers() {
+    quitTickers.clear();
+    if (quitIntervalId) {
+      clearInterval(quitIntervalId);
+      quitIntervalId = null;
+    }
+  }
+  __name(stopQuitTimers, "stopQuitTimers");
   function buildProgressRingSvg(pct) {
     const clamped = Math.max(0, Math.min(100, pct));
     const perimeter = 92;
@@ -4679,6 +4980,7 @@ var plugins = (() => {
       onToggleGroup,
       onValueChange,
       onAddOption,
+      onResetQuit,
       onOpenManage,
       onOpenReports
     } = opts;
@@ -4810,7 +5112,7 @@ var plugins = (() => {
         const rowsEl = document.createElement("div");
         rowsEl.className = "tht-group-rows";
         for (const habit of habits) {
-          rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, streaks[habit.id] || 0));
+          rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, streaks[habit.id] || 0, onResetQuit));
         }
         groupEl.append(groupBtn, rowsEl);
         body.appendChild(groupEl);
@@ -4820,7 +5122,7 @@ var plugins = (() => {
     return container;
   }
   __name(createTrackerSection, "createTrackerSection");
-  function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) {
+  function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0, onResetQuit = null) {
     const card = document.createElement("div");
     card.className = "tht-card";
     card.dataset.color = habit.color || "blue";
@@ -4843,7 +5145,13 @@ var plugins = (() => {
     name.title = habit.name;
     pill.append(icon, name);
     left.appendChild(pill);
-    if (streakCount > 0 && habit.active) {
+    if (habit.type === "quit") {
+      const banBadge = document.createElement("span");
+      banBadge.className = "tht-card-quit-badge";
+      banBadge.title = "Quit / Limit habit";
+      banBadge.innerHTML = BAN_SVG;
+      left.appendChild(banBadge);
+    } else if (streakCount > 0 && habit.active) {
       const streakEl = document.createElement("span");
       streakEl.className = "tht-card-streak";
       streakEl.title = `${streakCount}-day streak`;
@@ -4978,6 +5286,61 @@ var plugins = (() => {
       wrap.append(decBtn, input);
       if (goalSpan.textContent) wrap.appendChild(goalSpan);
       right.append(wrap, ringBtn);
+    } else if (habit.type === "quit") {
+      let startIso = habit.quitStartedAt || (/* @__PURE__ */ new Date()).toISOString();
+      const targetDays = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
+      const timerEl = document.createElement("div");
+      timerEl.className = "tht-quit-timer";
+      const line1El = document.createElement("div");
+      line1El.className = "tht-quit-line1";
+      const line2El = document.createElement("div");
+      line2El.className = "tht-quit-line2";
+      timerEl.append(line1El, line2El);
+      const syncTimer = /* @__PURE__ */ __name(() => {
+        const info = formatQuitElapsed(startIso, targetDays, Date.now());
+        line1El.textContent = info.line1;
+        line2El.textContent = info.line2;
+        line2El.style.display = info.line2 ? "" : "none";
+        applyProgress(info.pct, false);
+      }, "syncTimer");
+      syncTimer();
+      registerQuitTicker(card, syncTimer);
+      let confirmResetTimer = null;
+      const resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "tht-card-reset-btn";
+      resetBtn.title = "Reset timer (log slip)";
+      resetBtn.setAttribute("aria-label", `Reset ${habit.name} timer`);
+      resetBtn.innerHTML = RESET_SVG;
+      resetBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!resetBtn.classList.contains("is-confirming")) {
+          resetBtn.classList.add("is-confirming");
+          resetBtn.title = "Click again to confirm reset";
+          resetBtn.textContent = "Reset?";
+          confirmResetTimer = setTimeout(() => {
+            confirmResetTimer = null;
+            resetBtn.classList.remove("is-confirming");
+            resetBtn.title = "Reset timer (log slip)";
+            resetBtn.innerHTML = RESET_SVG;
+          }, 3e3);
+          return;
+        }
+        if (confirmResetTimer) {
+          clearTimeout(confirmResetTimer);
+          confirmResetTimer = null;
+        }
+        resetBtn.classList.remove("is-confirming");
+        resetBtn.title = "Reset timer (log slip)";
+        resetBtn.innerHTML = RESET_SVG;
+        startIso = (/* @__PURE__ */ new Date()).toISOString();
+        habit.quitStartedAt = startIso;
+        syncTimer();
+        emitChange(habit.id, "slipped");
+        if (typeof onResetQuit === "function") onResetQuit(habit.id, startIso);
+      });
+      right.append(timerEl, resetBtn);
     } else if (habit.type === "select" || habit.type === "multiselect") {
       const trigger = document.createElement("button");
       trigger.type = "button";
@@ -5270,7 +5633,8 @@ var plugins = (() => {
     number: { label: "Number", icon: "ti-hash" },
     select: { label: "Select", icon: "ti-circle-dot" },
     multiselect: { label: "Multi-select", icon: "ti-tag" },
-    text: { label: "Text", icon: "ti-align-left" }
+    text: { label: "Text", icon: "ti-align-left" },
+    quit: { label: "Quit / Limit", icon: "ti-circle" }
   };
   var activeModalHandle = null;
   function closeActiveManageModal() {
@@ -5417,6 +5781,29 @@ var plugins = (() => {
       unitInput.placeholder = "Unit (e.g. pages, min)";
       unitInput.value = editing?.unit || "";
       numGoalRow.append(targetInput, unitInput);
+      const quitRow = document.createElement("div");
+      quitRow.className = "tui-row-wrap";
+      const toLocalInputVal = /* @__PURE__ */ __name((isoStr) => {
+        const d = isoStr ? new Date(isoStr) : /* @__PURE__ */ new Date();
+        if (Number.isNaN(d.getTime())) return "";
+        const pad = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad");
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }, "toLocalInputVal");
+      const quitStartInput = document.createElement("input");
+      quitStartInput.type = "datetime-local";
+      quitStartInput.className = "tui-input";
+      quitStartInput.style.maxWidth = "210px";
+      quitStartInput.title = "Abstinence start date & time";
+      quitStartInput.value = toLocalInputVal(editing?.quitStartedAt);
+      const quitGoalInput = document.createElement("input");
+      quitGoalInput.type = "number";
+      quitGoalInput.min = "0";
+      quitGoalInput.step = "1";
+      quitGoalInput.className = "tui-input";
+      quitGoalInput.style.maxWidth = "150px";
+      quitGoalInput.placeholder = "Goal days (optional)";
+      quitGoalInput.value = editing?.type === "quit" && editing?.target ? String(editing.target) : "";
+      quitRow.append(quitStartInput, quitGoalInput);
       const selectedDays = new Set(normalizeDaysOfWeek(editing?.daysOfWeek));
       const daysRow = document.createElement("div");
       daysRow.className = "tht-days-row";
@@ -5543,6 +5930,8 @@ var plugins = (() => {
         const needsOpts = curType === "select" || curType === "multiselect";
         optionsEditor.style.display = needsOpts ? "" : "none";
         numGoalRow.style.display = curType === "number" ? "" : "none";
+        quitRow.style.display = curType === "quit" ? "" : "none";
+        daysRow.style.display = curType === "quit" ? "none" : "";
       }, "syncTypeFields");
       syncTypeFields();
       const row2 = document.createElement("div");
@@ -5569,6 +5958,11 @@ var plugins = (() => {
           const parsedTarget = Number(targetInput.value);
           payload.target = Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : 0;
           payload.unit = unitInput.value.trim();
+        } else if (resolvedType === "quit") {
+          const parsedDate = quitStartInput.value ? new Date(quitStartInput.value) : /* @__PURE__ */ new Date();
+          payload.quitStartedAt = !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : (/* @__PURE__ */ new Date()).toISOString();
+          const parsedGoalDays = Number(quitGoalInput.value);
+          payload.target = Number.isFinite(parsedGoalDays) && parsedGoalDays > 0 ? parsedGoalDays : 0;
         }
         if (editing) {
           editingHabitId = null;
@@ -5603,7 +5997,7 @@ var plugins = (() => {
           })
         );
       }
-      form.append(row1, numGoalRow, daysRow, optionsEditor, row2);
+      form.append(row1, numGoalRow, quitRow, daysRow, optionsEditor, row2);
       pane.appendChild(form);
       if (focusEditName && editing) {
         focusEditName = false;
@@ -6533,6 +6927,7 @@ var plugins = (() => {
       closeActiveTrackerDropdown();
       closeActiveManageModal();
       closeActiveReportsModal();
+      stopQuitTimers();
       for (const id of this._rafIds || []) {
         if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
       }
@@ -6724,6 +7119,11 @@ var plugins = (() => {
             await saveCatalog(this, this._catalog);
             return option;
           }, "onAddOption"),
+          onResetQuit: /* @__PURE__ */ __name(async (habitId, atIso) => {
+            this._catalog = resetQuitHabit(this._catalog, habitId, atIso);
+            this._catalogVersion++;
+            await saveCatalog(this, this._catalog);
+          }, "onResetQuit"),
           onOpenManage: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenManage"),
           onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports")
         });
