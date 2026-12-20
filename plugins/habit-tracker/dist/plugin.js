@@ -1341,6 +1341,7 @@ var plugins = (() => {
 			border-bottom: 1px solid var(--divider-color, rgba(128, 128, 128, 0.18));
 			color: var(--text-default, inherit);
 			font-family: inherit;
+			font-size: var(--text-size-small, 14px);
 		}
 
 		.tht-header {
@@ -1625,8 +1626,8 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
-			min-height: 38px;
-			padding: 5px 8px;
+			min-height: 34px;
+			padding: 4px 8px;
 			box-sizing: border-box;
 		}
 
@@ -1792,32 +1793,34 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 28px;
-			height: 28px;
+			width: 15px;
+			height: 15px;
 			padding: 0;
-			border-radius: var(--radius-normal, 6px);
-			border: 1.5px solid color-mix(in srgb, var(--hab-fg) 65%, var(--divider-color, transparent));
-			background: var(--panel-bg-color, transparent);
+			margin: 0 4px;
+			box-sizing: border-box;
+			border-radius: 2px;
+			border: 2px solid var(--hab-fg);
+			background: transparent;
 			color: transparent;
 			cursor: pointer;
 			flex-shrink: 0;
-			transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+			transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
 		}
 
 		.tht-card-action-btn svg {
-			width: 13px;
-			height: 13px;
+			width: 10px;
+			height: 10px;
 		}
 
 		.tht-card-action-btn:hover {
 			border-color: var(--hab-fg);
-			background: var(--hab-bg);
+			background: color-mix(in srgb, var(--hab-fg) 16%, transparent);
 		}
 
 		.tht-card.is-complete .tht-card-action-btn {
 			background: var(--hab-fg);
 			border-color: var(--hab-fg);
-			color: var(--button-primary-fg-color, var(--panel-bg-color, #ffffff));
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, var(--panel-bg-color, #ffffff)));
 		}
 
 		.tht-card-num-input {
@@ -1866,11 +1869,11 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 28px;
-			height: 28px;
+			width: 24px;
+			height: 24px;
 			padding: 0;
 			border: none;
-			border-radius: var(--radius-normal, 6px);
+			border-radius: var(--radius-normal, 5px);
 			background: var(--panel-bg-color, transparent);
 			color: var(--text-default, currentColor);
 			cursor: pointer;
@@ -1890,8 +1893,8 @@ var plugins = (() => {
 		.tht-ring-svg {
 			position: absolute;
 			inset: 0;
-			width: 28px;
-			height: 28px;
+			width: 24px;
+			height: 24px;
 			pointer-events: none;
 		}
 
@@ -1926,6 +1929,7 @@ var plugins = (() => {
 		.tht-card-select {
 			justify-content: flex-end;
 			margin-left: 0;
+			white-space: nowrap;
 		}
 
 		.tht-card-text {
@@ -2204,6 +2208,7 @@ var plugins = (() => {
 		.tht-placeholder {
 			color: var(--text-muted, currentColor);
 			opacity: 0.6;
+			white-space: nowrap;
 		}
 
 		.tht-pill {
@@ -2281,6 +2286,26 @@ var plugins = (() => {
 			background: var(--input-bg-color, var(--panel-bg-color));
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
 			box-shadow: var(--input-border-shadow, none);
+		}
+
+		.tht-memory-row {
+			align-items: start;
+		}
+
+		.tht-memory-row .tht-label {
+			padding-top: 4px;
+		}
+
+		.tht-memory-textarea {
+			height: auto;
+			min-height: 26px;
+			padding: 4px 6px;
+			line-height: 1.45;
+			resize: none;
+			overflow: hidden;
+			white-space: pre-wrap;
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 
 		/* ====== Select / Multiselect Floating Popover (matches Thymer's native cmdpal/choice menu) ====== */
@@ -3096,14 +3121,21 @@ var plugins = (() => {
 				height: 30px;
 				font-size: 16px;
 			}
-			.tht-card-action-btn,
+			.tht-card-action-btn {
+				width: 18px;
+				height: 18px;
+			}
+			.tht-card-action-btn svg {
+				width: 11px;
+				height: 11px;
+			}
 			.tht-card-ring-btn {
-				width: 32px;
-				height: 32px;
+				width: 30px;
+				height: 30px;
 			}
 			.tht-ring-svg {
-				width: 32px;
-				height: 32px;
+				width: 30px;
+				height: 30px;
 			}
 			.tht-row {
 				font-size: 15px;
@@ -3134,6 +3166,10 @@ var plugins = (() => {
 			.tht-text-input {
 				height: 32px;
 				font-size: 16px;
+			}
+			.tht-memory-textarea {
+				height: auto;
+				min-height: 32px;
 			}
 			.tht-select-trigger {
 				min-height: 32px;
@@ -6344,40 +6380,50 @@ var plugins = (() => {
       }
       if (catalog?.activities?.showMemory !== false) {
         const memRow = document.createElement("div");
-        memRow.className = "tht-row";
+        memRow.className = "tht-row tht-memory-row";
         const label = document.createElement("div");
         label.className = "tht-label";
         label.innerHTML = '<span class="tht-habit-icon"><i class="ti ti-sparkles" aria-hidden="true"></i></span><span class="tht-habit-name">Memory</span>';
         const control = document.createElement("div");
         control.className = "tht-control";
-        const input = document.createElement("input");
-        input.type = "text";
-        input.className = "tht-text-input";
-        input.placeholder = "Enter text";
-        input.value = typeof opts.memory === "string" ? opts.memory : "";
-        input.setAttribute("aria-label", "Memory");
+        const textarea = document.createElement("textarea");
+        textarea.className = "tht-text-input tht-memory-textarea";
+        textarea.rows = 1;
+        textarea.placeholder = "Write a memory\u2026";
+        textarea.value = typeof opts.memory === "string" ? opts.memory : "";
+        textarea.setAttribute("aria-label", "Memory");
+        const autoResize = /* @__PURE__ */ __name(() => {
+          textarea.style.height = "auto";
+          if (textarea.scrollHeight > 0) {
+            textarea.style.height = `${textarea.scrollHeight}px`;
+          }
+        }, "autoResize");
         let memTimer = null;
-        input.addEventListener("input", () => {
+        textarea.addEventListener("input", () => {
+          autoResize();
           if (memTimer) clearTimeout(memTimer);
           memTimer = setTimeout(() => {
             memTimer = null;
-            onMemoryChange(input.value);
+            onMemoryChange(textarea.value);
           }, 250);
         });
-        input.addEventListener("blur", () => {
+        textarea.addEventListener("blur", () => {
           if (memTimer) {
             clearTimeout(memTimer);
             memTimer = null;
           }
-          onMemoryChange(input.value);
+          onMemoryChange(textarea.value);
         });
-        input.addEventListener("keydown", (ev) => {
+        textarea.addEventListener("keydown", (ev) => {
           ev.stopPropagation();
-          if (ev.key === "Enter") input.blur();
+          if (ev.key === "Escape") textarea.blur();
         });
-        control.appendChild(input);
+        control.appendChild(textarea);
         memRow.append(label, control);
         rowsWrap.appendChild(memRow);
+        if (typeof requestAnimationFrame === "function") {
+          requestAnimationFrame(autoResize);
+        }
       }
       body.appendChild(rowsWrap);
     }

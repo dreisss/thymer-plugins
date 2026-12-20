@@ -224,10 +224,10 @@ export function createActivitiesSection(opts) {
 			rowsWrap.appendChild(row);
 		}
 
-		// Optional daily Memory row
+		// Optional daily Memory row (auto-growing multiline textarea)
 		if (catalog?.activities?.showMemory !== false) {
 			const memRow = document.createElement('div');
-			memRow.className = 'tht-row';
+			memRow.className = 'tht-row tht-memory-row';
 
 			const label = document.createElement('div');
 			label.className = 'tht-label';
@@ -236,33 +236,45 @@ export function createActivitiesSection(opts) {
 			const control = document.createElement('div');
 			control.className = 'tht-control';
 
-			const input = document.createElement('input');
-			input.type = 'text';
-			input.className = 'tht-text-input';
-			input.placeholder = 'Enter text';
-			input.value = typeof opts.memory === 'string' ? opts.memory : '';
-			input.setAttribute('aria-label', 'Memory');
+			const textarea = document.createElement('textarea');
+			textarea.className = 'tht-text-input tht-memory-textarea';
+			textarea.rows = 1;
+			textarea.placeholder = 'Write a memory…';
+			textarea.value = typeof opts.memory === 'string' ? opts.memory : '';
+			textarea.setAttribute('aria-label', 'Memory');
+
+			const autoResize = () => {
+				textarea.style.height = 'auto';
+				if (textarea.scrollHeight > 0) {
+					textarea.style.height = `${textarea.scrollHeight}px`;
+				}
+			};
 
 			let memTimer = null;
-			input.addEventListener('input', () => {
+			textarea.addEventListener('input', () => {
+				autoResize();
 				if (memTimer) clearTimeout(memTimer);
 				memTimer = setTimeout(() => {
 					memTimer = null;
-					onMemoryChange(input.value);
+					onMemoryChange(textarea.value);
 				}, 250);
 			});
-			input.addEventListener('blur', () => {
+			textarea.addEventListener('blur', () => {
 				if (memTimer) { clearTimeout(memTimer); memTimer = null; }
-				onMemoryChange(input.value);
+				onMemoryChange(textarea.value);
 			});
-			input.addEventListener('keydown', (ev) => {
+			textarea.addEventListener('keydown', (ev) => {
 				ev.stopPropagation();
-				if (ev.key === 'Enter') input.blur();
+				if (ev.key === 'Escape') textarea.blur();
 			});
 
-			control.appendChild(input);
+			control.appendChild(textarea);
 			memRow.append(label, control);
 			rowsWrap.appendChild(memRow);
+
+			if (typeof requestAnimationFrame === 'function') {
+				requestAnimationFrame(autoResize);
+			}
 		}
 
 		body.appendChild(rowsWrap);

@@ -19,6 +19,7 @@ export function buildStyles() {
 			border-bottom: 1px solid var(--divider-color, rgba(128, 128, 128, 0.18));
 			color: var(--text-default, inherit);
 			font-family: inherit;
+			font-size: var(--text-size-small, 14px);
 		}
 
 		.tht-header {
@@ -303,8 +304,8 @@ export function buildStyles() {
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
-			min-height: 38px;
-			padding: 5px 8px;
+			min-height: 34px;
+			padding: 4px 8px;
 			box-sizing: border-box;
 		}
 
@@ -470,32 +471,34 @@ export function buildStyles() {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 28px;
-			height: 28px;
+			width: 15px;
+			height: 15px;
 			padding: 0;
-			border-radius: var(--radius-normal, 6px);
-			border: 1.5px solid color-mix(in srgb, var(--hab-fg) 65%, var(--divider-color, transparent));
-			background: var(--panel-bg-color, transparent);
+			margin: 0 4px;
+			box-sizing: border-box;
+			border-radius: 2px;
+			border: 2px solid var(--hab-fg);
+			background: transparent;
 			color: transparent;
 			cursor: pointer;
 			flex-shrink: 0;
-			transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+			transition: background-color 110ms ease, border-color 110ms ease, color 110ms ease;
 		}
 
 		.tht-card-action-btn svg {
-			width: 13px;
-			height: 13px;
+			width: 10px;
+			height: 10px;
 		}
 
 		.tht-card-action-btn:hover {
 			border-color: var(--hab-fg);
-			background: var(--hab-bg);
+			background: color-mix(in srgb, var(--hab-fg) 16%, transparent);
 		}
 
 		.tht-card.is-complete .tht-card-action-btn {
 			background: var(--hab-fg);
 			border-color: var(--hab-fg);
-			color: var(--button-primary-fg-color, var(--panel-bg-color, #ffffff));
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, var(--panel-bg-color, #ffffff)));
 		}
 
 		.tht-card-num-input {
@@ -544,11 +547,11 @@ export function buildStyles() {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 28px;
-			height: 28px;
+			width: 24px;
+			height: 24px;
 			padding: 0;
 			border: none;
-			border-radius: var(--radius-normal, 6px);
+			border-radius: var(--radius-normal, 5px);
 			background: var(--panel-bg-color, transparent);
 			color: var(--text-default, currentColor);
 			cursor: pointer;
@@ -568,8 +571,8 @@ export function buildStyles() {
 		.tht-ring-svg {
 			position: absolute;
 			inset: 0;
-			width: 28px;
-			height: 28px;
+			width: 24px;
+			height: 24px;
 			pointer-events: none;
 		}
 
@@ -604,6 +607,7 @@ export function buildStyles() {
 		.tht-card-select {
 			justify-content: flex-end;
 			margin-left: 0;
+			white-space: nowrap;
 		}
 
 		.tht-card-text {
@@ -882,6 +886,7 @@ export function buildStyles() {
 		.tht-placeholder {
 			color: var(--text-muted, currentColor);
 			opacity: 0.6;
+			white-space: nowrap;
 		}
 
 		.tht-pill {
@@ -959,6 +964,26 @@ export function buildStyles() {
 			background: var(--input-bg-color, var(--panel-bg-color));
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
 			box-shadow: var(--input-border-shadow, none);
+		}
+
+		.tht-memory-row {
+			align-items: start;
+		}
+
+		.tht-memory-row .tht-label {
+			padding-top: 4px;
+		}
+
+		.tht-memory-textarea {
+			height: auto;
+			min-height: 26px;
+			padding: 4px 6px;
+			line-height: 1.45;
+			resize: none;
+			overflow: hidden;
+			white-space: pre-wrap;
+			word-wrap: break-word;
+			overflow-wrap: break-word;
 		}
 
 		/* ====== Select / Multiselect Floating Popover (matches Thymer's native cmdpal/choice menu) ====== */
@@ -1774,14 +1799,21 @@ export function buildStyles() {
 				height: 30px;
 				font-size: 16px;
 			}
-			.tht-card-action-btn,
+			.tht-card-action-btn {
+				width: 18px;
+				height: 18px;
+			}
+			.tht-card-action-btn svg {
+				width: 11px;
+				height: 11px;
+			}
 			.tht-card-ring-btn {
-				width: 32px;
-				height: 32px;
+				width: 30px;
+				height: 30px;
 			}
 			.tht-ring-svg {
-				width: 32px;
-				height: 32px;
+				width: 30px;
+				height: 30px;
 			}
 			.tht-row {
 				font-size: 15px;
@@ -1812,6 +1844,10 @@ export function buildStyles() {
 			.tht-text-input {
 				height: 32px;
 				font-size: 16px;
+			}
+			.tht-memory-textarea {
+				height: auto;
+				min-height: 32px;
 			}
 			.tht-select-trigger {
 				min-height: 32px;
