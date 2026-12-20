@@ -1,0 +1,186 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+	DEFAULT_CATALOG,
+	normalizeCatalog,
+	parseDailyEntry,
+	serializeDailyEntry,
+	hasRecordedValue,
+	getVisibleGroupsForDay,
+	computeDayProgress,
+	addHabit,
+	updateHabit,
+	setHabitActive,
+	reorderHabitInGroup,
+	addGroup,
+	updateGroup,
+	addOptionToHabit,
+	getVisiblePeriodsForDay,
+	computeActivitiesProgress,
+	addActivityPeriod,
+	updateActivityPeriod,
+	setActivityPeriodActive,
+	addActivityTag,
+	updateActivityTag
+} from '../src/schema.js';
+
+test('normalizeCatalog falls back to DEFAULT_CATALOG and preserves valid groups/habits', () => {
+	const def = normalizeCatalog(null);
+	assert.equal(def.groups.length, DEFAULT_CATALOG.groups.length);
+	assert.equal(def.habits.length, DEFAULT_CATALOG.habits.length);
+
+	const custom = normalizeCatalog({
+		groups: [{ id: 'g1', name: 'Health', icon: '💚', order: 0 }],
+		habits: [
+			{ id: 'water', groupId: 'g1', name: 'Drink Water', type: 'number', active: true, order: 0 },
+			{ id: 'bad_group', groupId: 'missing', name: 'Stretch', type: 'checkbox', active: true, order: 1 }
+		]
+	});
+	assert.equal(custom.groups.length, 1);
+	assert.equal(custom.habits[1].groupId, 'g1');
+});
+
+test('daily entry codec round-trips all 5 types and strips empty values', () => {
+	const raw = serializeDailyEntry({
+		values: {
+			read: true,
+			stretching: false,
+			pages_read: 32,
+			exercise: ['gym', 'walk'],
+			empty_multi: [],
+			go_work: 'bus',
+			memory: 'Great day',
+			empty_text: ''
+		}
+	});
+	const parsed = parseDailyEntry(raw);
+	assert.deepEqual(parsed.values, {
+		read: true,
+		pages_read: 32,
+		exercise: ['gym', 'walk'],
+		go_work: 'bus',
+		memory: 'Great day'
+	});
+
+	assert.equal(serializeDailyEntry({ values: { read: false, empty_text: '', arr: [] } }), '');
+	assert.deepEqual(parseDailyEntry('not-json'), { v: 1, values: {}, activities: {}, memory: '' });
+
+	const withActivities = serializeDailyEntry({
+		values: { read: true },
+		activities: { morning: ['coding', 'reading'], night: [] },
+		memory: 'Finished habit tracker'
+	});
+	assert.deepEqual(parseDailyEntry(withActivities), {
+		v: 1,
+		values: { read: true },
+		activities: { morning: ['coding', 'reading'] },
+		memory: 'Finished habit tracker'
+	});
+});
+
+test('deactivating a habit hides it on new days while preserving visibility on past days with history', () => {
+	let cat = normalizeCatalog(DEFAULT_CATALOG);
+	cat = setHabitActive(cat, 'stretching', false);
+
+	const stretching = cat.habits.find((h) => h.id === 'stretching');
+	assert.equal(stretching.active, false);
+	assert.ok(stretching.archivedAt);
+
+	// New day (no value recorded for stretching): should be hidden
+	const newDayGroups = getVisibleGroupsForDay(cat, {});
+	const newDayIds = newDayGroups.flatMap((g) => g.habits.map((h) => h.id));
+	assert.equal(newDayIds.includes('stretching'), false);
+
+	// Past day (had stretching: true): must still be visible so history is never lost
+	const pastDayGroups = getVisibleGroupsForDay(cat, { stretching: true });
+	const pastDayIds = pastDayGroups.flatMap((g) => g.habits.map((h) => h.id));
+	assert.equal(pastDayIds.includes('stretching'), true);
+
+	// Progress only counts active habits
+	const progress = computeDayProgress(cat, { read: true, stretching: true });
+	const activeCount = cat.habits.filter((h) => h.active).length;
+	assert.equal(progress.total, activeCount);
+	assert.equal(progress.done, 1);
+});
+
+test('CRUD helpers add, edit, reorder, and add options without mutating habit IDs', () => {
+	let cat = normalizeCatalog(DEFAULT_CATALOG);
+	const initialCount = cat.habits.length;
+
+	cat = addHabit(cat, {
+		name: 'Meditation',
+		groupId: 'goals',
+		icon: '🧘',
+		type: 'select',
+		options: ['10 min', '20 min']
+	});
+	assert.equal(cat.habits.length, initialCount + 1);
+	const med = cat.habits.find((h) => h.name === 'Meditation');
+	assert.ok(med);
+	assert.equal(med.type, 'select');
+	assert.equal(med.options.length, 2);
+
+	const { catalog: cat2, option } = addOptionToHabit(cat, med.id, '30 min');
+	assert.ok(option);
+	assert.equal(cat2.habits.find((h) => h.id === med.id).options.length, 3);
+
+	const cat3 = updateHabit(cat2, med.id, {
+		name: 'Daily Meditation',
+		options: cat2.habits.find((h) => h.id === med.id).options.map((o, idx) =>
+			idx === 0 ? { ...o, label: 'Morning 10m' } : o
+		)
+	});
+	const updatedMed = cat3.habits.find((h) => h.id === med.id);
+	assert.equal(updatedMed.name, 'Daily Meditation');
+	assert.equal(updatedMed.id, med.id);
+	assert.equal(updatedMed.options[0].id, med.options[0].id);
+	assert.equal(updatedMed.options[0].label, 'Morning 10m');
+
+	const cat4 = reorderHabitInGroup(cat3, med.id, -1);
+	const goalHabits = cat4.habits.filter((h) => h.groupId === 'goals').sort((a, b) => a.order - b.order);
+	assert.equal(goalHabits[goalHabits.length - 2].id, med.id);
+
+	let cat5 = addGroup(cat4, { name: 'health', icon: '💪' });
+	const healthGroup = cat5.groups.find((g) => g.name === 'health');
+	assert.ok(healthGroup);
+	cat5 = updateGroup(cat5, healthGroup.id, { name: 'wellness' });
+	assert.equal(cat5.groups.find((g) => g.id === healthGroup.id).name, 'wellness');
+});
+
+test('hasRecordedValue evaluates all 5 habit types accurately', () => {
+	assert.equal(hasRecordedValue({ type: 'checkbox' }, true), true);
+	assert.equal(hasRecordedValue({ type: 'checkbox' }, false), false);
+	assert.equal(hasRecordedValue({ type: 'number' }, 5), true);
+	assert.equal(hasRecordedValue({ type: 'number' }, 0), false);
+	assert.equal(hasRecordedValue({ type: 'select' }, 'bus'), true);
+	assert.equal(hasRecordedValue({ type: 'select' }, ''), false);
+	assert.equal(hasRecordedValue({ type: 'multiselect' }, ['gym']), true);
+	assert.equal(hasRecordedValue({ type: 'multiselect' }, []), false);
+	assert.equal(hasRecordedValue({ type: 'text' }, 'note'), true);
+	assert.equal(hasRecordedValue({ type: 'text' }, '   '), false);
+});
+
+test('activities periods and shared tags preserve IDs on rename and history on deactivation', () => {
+	let cat = normalizeCatalog(DEFAULT_CATALOG);
+	cat = addActivityPeriod(cat, { name: 'Late night', icon: '🌙' });
+	const late = cat.activities.periods.find((p) => p.name === 'Late night');
+	assert.ok(late);
+
+	cat = updateActivityPeriod(cat, late.id, { name: 'Before sleep' });
+	assert.equal(cat.activities.periods.find((p) => p.id === late.id).name, 'Before sleep');
+
+	cat = setActivityPeriodActive(cat, late.id, false);
+	// Hidden on empty day, visible on past day with logged activities
+	assert.equal(getVisiblePeriodsForDay(cat, {}).some((p) => p.id === late.id), false);
+	assert.equal(getVisiblePeriodsForDay(cat, { [late.id]: ['reading'] }).some((p) => p.id === late.id), true);
+
+	const { catalog: cat2, tag } = addActivityTag(cat, 'Gaming', 'pink');
+	assert.ok(tag);
+	const cat3 = updateActivityTag(cat2, tag.id, { label: 'Video Games' });
+	assert.equal(cat3.activities.tags.find((t) => t.id === tag.id).label, 'Video Games');
+
+	const prog = computeActivitiesProgress(cat3, { morning: ['coding'], night: [tag.id] });
+	assert.equal(prog.filled, 2);
+	assert.equal(prog.total, 4);
+});

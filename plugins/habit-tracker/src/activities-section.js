@@ -1,0 +1,243 @@
+/**
+ * Renders and manages the dedicated collapsible "Activities" section inside each
+ * daily Journal (BuJo) page — organized by periods of the day (e.g. Morning,
+ * After lunch, Before night, Night) sharing a unified Activity Tag pool + daily Memory.
+ */
+
+import {
+	getVisiblePeriodsForDay,
+	computeActivitiesProgress
+} from './schema.js';
+import {
+	renderSelectTriggerContent,
+	openSelectDropdown
+} from './tracker-section.js';
+
+/**
+ * Create the collapsible Activities DOM section for a Journal day record.
+ *
+ * @param {{
+ *   recordGuid: string,
+ *   catalog: any,
+ *   activities: Record<string, string[]>,
+ *   memory: string,
+ *   collapsed: boolean,
+ *   onToggleSection: () => void,
+ *   onPeriodChange: (periodId: string, tagIds: string[]) => void,
+ *   onMemoryChange: (nextMemory: string) => void,
+ *   onAddActivityTag: (label: string) => Promise<{id: string, label: string, color: string} | null>,
+ *   onOpenManage: () => void
+ * }} opts
+ * @returns {HTMLElement}
+ */
+export function createActivitiesSection(opts) {
+	const {
+		recordGuid,
+		catalog,
+		collapsed,
+		onToggleSection,
+		onPeriodChange,
+		onMemoryChange,
+		onAddActivityTag,
+		onOpenManage
+	} = opts;
+
+	const activitiesMap = {};
+	for (const [k, v] of Object.entries(opts.activities || {})) {
+		if (Array.isArray(v)) activitiesMap[k] = [...v];
+	}
+
+	const container = document.createElement('div');
+	container.className = 'tht-container tht-activities-container';
+	if (collapsed) container.classList.add('is-collapsed');
+	container.dataset.recordGuid = recordGuid;
+
+	// Header matching Tracker & Upcoming
+	const header = document.createElement('div');
+	header.className = 'tht-header';
+
+	const toggleBtn = document.createElement('button');
+	toggleBtn.type = 'button';
+	toggleBtn.className = 'tht-toggle';
+
+	const caret = document.createElement('span');
+	caret.className = 'tht-caret';
+	caret.setAttribute('aria-hidden', 'true');
+
+	const titleSpan = document.createElement('span');
+	titleSpan.textContent = 'Activities';
+
+	const badge = document.createElement('span');
+	badge.className = 'tht-badge';
+
+	const refreshBadge = () => {
+		const { filled, total } = computeActivitiesProgress(catalog, activitiesMap);
+		if (total === 0) {
+			badge.style.display = 'none';
+			return;
+		}
+		badge.style.display = '';
+		badge.textContent = `${filled}/${total}`;
+		badge.classList.toggle('is-complete', filled === total && total > 0);
+	};
+	refreshBadge();
+
+	toggleBtn.append(caret, titleSpan, badge);
+	toggleBtn.addEventListener('click', (ev) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+		container.classList.toggle('is-collapsed');
+		onToggleSection();
+	});
+
+	const actions = document.createElement('div');
+	actions.className = 'tht-header-actions';
+
+	const manageBtn = document.createElement('button');
+	manageBtn.type = 'button';
+	manageBtn.className = 'tht-icon-btn';
+	manageBtn.title = 'Manage periods & activities';
+	manageBtn.setAttribute('aria-label', 'Manage periods & activities');
+	manageBtn.innerHTML = '<i class="ti ti-settings" aria-hidden="true"></i>';
+	manageBtn.addEventListener('click', (ev) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+		onOpenManage();
+	});
+
+	actions.appendChild(manageBtn);
+	header.append(toggleBtn, actions);
+
+	const body = document.createElement('div');
+	body.className = 'tht-body';
+
+	const periods = getVisiblePeriodsForDay(catalog, activitiesMap);
+	const allTags = catalog?.activities?.tags || [];
+	// Shared pseudo-habit descriptor for reusing the multiselect dropdown across all periods
+	const getActiveTags = () => allTags.filter((t) => t.active !== false);
+
+	if (periods.length === 0 && !catalog?.activities?.showMemory) {
+		const empty = document.createElement('div');
+		empty.className = 'tht-empty-hint';
+		empty.textContent = 'No active periods yet. Click the gear icon to configure periods and activities.';
+		body.appendChild(empty);
+	} else {
+		const rowsWrap = document.createElement('div');
+		rowsWrap.className = 'tht-group-rows';
+		rowsWrap.style.paddingLeft = '6px';
+
+		for (const period of periods) {
+			const row = document.createElement('div');
+			row.className = 'tht-row';
+			if (!period.active) row.classList.add('is-archived');
+
+			const label = document.createElement('div');
+			label.className = 'tht-label';
+
+			const icon = document.createElement('span');
+			icon.className = 'tht-habit-icon';
+			icon.textContent = period.icon;
+
+			const name = document.createElement('span');
+			name.className = 'tht-habit-name';
+			name.textContent = period.name;
+			name.title = period.name;
+
+			label.append(icon, name);
+			if (!period.active) {
+				const archived = document.createElement('span');
+				archived.className = 'tht-archived-tag';
+				archived.textContent = 'archived';
+				label.appendChild(archived);
+			}
+
+			const control = document.createElement('div');
+			control.className = 'tht-control';
+
+			const trigger = document.createElement('button');
+			trigger.type = 'button';
+			trigger.className = 'tht-select-trigger';
+
+			const displayDescriptor = { type: 'multiselect', options: allTags };
+			renderSelectTriggerContent(trigger, displayDescriptor, activitiesMap[period.id] || []);
+
+			trigger.addEventListener('click', (ev) => {
+				ev.preventDefault();
+				ev.stopPropagation();
+				const dropdownDescriptor = {
+					id: period.id,
+					type: 'multiselect',
+					options: getActiveTags()
+				};
+				openSelectDropdown({
+					triggerEl: trigger,
+					habit: dropdownDescriptor,
+					getValue: () => activitiesMap[period.id] || [],
+					onChangeValue: (nextIds) => {
+						activitiesMap[period.id] = nextIds;
+						refreshBadge();
+						renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, nextIds);
+						onPeriodChange(period.id, nextIds);
+					},
+					onAddOption: async (_id, labelText) => {
+						const created = await onAddActivityTag(labelText);
+						if (created && !allTags.some((t) => t.id === created.id)) {
+							allTags.push(created);
+						}
+						return created;
+					}
+				});
+			});
+
+			control.appendChild(trigger);
+			row.append(label, control);
+			rowsWrap.appendChild(row);
+		}
+
+		// Optional daily Memory row
+		if (catalog?.activities?.showMemory !== false) {
+			const memRow = document.createElement('div');
+			memRow.className = 'tht-row';
+
+			const label = document.createElement('div');
+			label.className = 'tht-label';
+			label.innerHTML = '<span class="tht-habit-icon">🎞️</span><span class="tht-habit-name">Memory</span>';
+
+			const control = document.createElement('div');
+			control.className = 'tht-control';
+
+			const input = document.createElement('input');
+			input.type = 'text';
+			input.className = 'tht-text-input';
+			input.placeholder = 'Enter text';
+			input.value = typeof opts.memory === 'string' ? opts.memory : '';
+			input.setAttribute('aria-label', 'Memory');
+
+			let memTimer = null;
+			input.addEventListener('input', () => {
+				if (memTimer) clearTimeout(memTimer);
+				memTimer = setTimeout(() => {
+					memTimer = null;
+					onMemoryChange(input.value);
+				}, 250);
+			});
+			input.addEventListener('blur', () => {
+				if (memTimer) { clearTimeout(memTimer); memTimer = null; }
+				onMemoryChange(input.value);
+			});
+			input.addEventListener('keydown', (ev) => {
+				ev.stopPropagation();
+				if (ev.key === 'Enter') input.blur();
+			});
+
+			control.appendChild(input);
+			memRow.append(label, control);
+			rowsWrap.appendChild(memRow);
+		}
+
+		body.appendChild(rowsWrap);
+	}
+
+	container.append(header, body);
+	return container;
+}

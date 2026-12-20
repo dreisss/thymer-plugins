@@ -1,0 +1,670 @@
+/**
+ * Pure data model, defaults, validation, CRUD helpers, and daily entry codec
+ * for the Habit Tracker plugin.
+ */
+
+export const HABIT_TYPES = ['checkbox', 'number', 'select', 'multiselect', 'text'];
+
+export const OPTION_COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'cyan', 'yellow', 'red'];
+
+export const TRACKER_FIELD_ID = 'tracker_data';
+export const TRACKER_FIELD_LABEL = 'Tracker Data';
+
+export const DEFAULT_ACTIVITIES_CONFIG = {
+	periods: [
+		{ id: 'morning', name: 'Morning free time', icon: '🌅', active: true, order: 0 },
+		{ id: 'after_lunch', name: 'After lunch free time', icon: '🏙️', active: true, order: 1 },
+		{ id: 'before_night', name: 'Before night free time', icon: '🌆', active: true, order: 2 },
+		{ id: 'night', name: 'Night free time', icon: '🌃', active: true, order: 3 }
+	],
+	tags: [
+		{ id: 'reading', label: 'Reading', color: 'blue', active: true },
+		{ id: 'study', label: 'Study', color: 'purple', active: true },
+		{ id: 'coding', label: 'Coding', color: 'cyan', active: true },
+		{ id: 'exercise', label: 'Exercise', color: 'green', active: true },
+		{ id: 'rest', label: 'Rest', color: 'orange', active: true }
+	],
+	showMemory: true
+};
+
+export const DEFAULT_CATALOG = {
+	version: 1,
+	groups: [
+		{ id: 'goals', name: 'goals', icon: '🎯', order: 0 },
+		{ id: 'tasks', name: 'tasks', icon: '📝', order: 1 }
+	],
+	habits: [
+		{ id: 'read', groupId: 'goals', name: 'Read', icon: '📄', type: 'checkbox', active: true, order: 0 },
+		{ id: 'pages_read', groupId: 'goals', name: 'Pages Read', icon: '📖', type: 'number', active: true, order: 1 },
+		{ id: 'stretching', groupId: 'goals', name: 'Stretching', icon: '🤸', type: 'checkbox', active: true, order: 2 },
+		{
+			id: 'exercise',
+			groupId: 'goals',
+			name: 'Exercise',
+			icon: '🚴',
+			type: 'multiselect',
+			options: [
+				{ id: 'gym', label: 'Gym', color: 'blue' },
+				{ id: 'run', label: 'Run', color: 'green' },
+				{ id: 'walk', label: 'Walk', color: 'orange' }
+			],
+			active: true,
+			order: 3
+		},
+		{ id: 'wake_up', groupId: 'tasks', name: 'Wake up in time', icon: '⏰', type: 'checkbox', active: true, order: 0 },
+		{ id: 'make_bed', groupId: 'tasks', name: 'Make the bed', icon: '🛏️', type: 'checkbox', active: true, order: 1 },
+		{ id: 'breakfast', groupId: 'tasks', name: 'Breakfast', icon: '🍳', type: 'checkbox', active: true, order: 2 },
+		{ id: 'lunch', groupId: 'tasks', name: 'Lunch', icon: '🍗', type: 'checkbox', active: true, order: 3 }
+	],
+	activities: DEFAULT_ACTIVITIES_CONFIG
+};
+
+/**
+ * Generate a stable URL/key-safe ID from a label, guaranteed unique against `existingIds`.
+ * @param {string} label
+ * @param {Iterable<string>} existingIds
+ * @param {string} [fallbackPrefix='item']
+ * @returns {string}
+ */
+export function generateUniqueId(label, existingIds = [], fallbackPrefix = 'item') {
+	const used = new Set(existingIds);
+	const base = String(label || '')
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '_')
+		.replace(/^_+|_+$/g, '') || fallbackPrefix;
+
+	if (!used.has(base)) return base;
+	let n = 2;
+	while (used.has(`${base}_${n}`)) n++;
+	return `${base}_${n}`;
+}
+
+/**
+ * Return today's date as YYYY-MM-DD in local time.
+ * @param {Date} [now]
+ * @returns {string}
+ */
+export function getLocalIsoDate(now = new Date()) {
+	const y = now.getFullYear();
+	const m = String(now.getMonth() + 1).padStart(2, '0');
+	const d = String(now.getDate()).padStart(2, '0');
+	return `${y}-${m}-${d}`;
+}
+
+/**
+ * Normalize an option list for select / multiselect habits.
+ * @param {any} rawOptions
+ * @returns {Array<{id: string, label: string, color: string}>}
+ */
+export function normalizeOptions(rawOptions) {
+	if (!Array.isArray(rawOptions)) return [];
+	const seen = new Set();
+	const out = [];
+	for (let i = 0; i < rawOptions.length; i++) {
+		const item = rawOptions[i];
+		const label = typeof item === 'string' ? item.trim() : String(item?.label || '').trim();
+		if (!label) continue;
+		const id = (typeof item === 'object' && item?.id && !seen.has(item.id))
+			? String(item.id)
+			: generateUniqueId(label, seen, 'opt');
+		seen.add(id);
+		const color = (typeof item === 'object' && OPTION_COLORS.includes(item.color))
+			? item.color
+			: OPTION_COLORS[out.length % OPTION_COLORS.length];
+		out.push({ id, label, color });
+	}
+	return out;
+}
+
+/**
+ * Normalize the dedicated Activities section configuration (periods of the day + shared activity tags).
+ * @param {any} raw
+ * @returns {{periods: Array<any>, tags: Array<any>, showMemory: boolean}}
+ */
+export function normalizeActivitiesConfig(raw) {
+	const src = (raw && typeof raw === 'object' && Array.isArray(raw.periods))
+		? raw
+		: DEFAULT_ACTIVITIES_CONFIG;
+
+	const periodIds = new Set();
+	const periods = [];
+	for (let i = 0; i < src.periods.length; i++) {
+		const p = src.periods[i];
+		if (!p || typeof p !== 'object') continue;
+		const name = String(p.name || '').trim();
+		if (!name) continue;
+		const id = (p.id && !periodIds.has(String(p.id)))
+			? String(p.id)
+			: generateUniqueId(name, periodIds, 'period');
+		periodIds.add(id);
+		periods.push({
+			id,
+			name,
+			icon: typeof p.icon === 'string' && p.icon.trim() ? p.icon.trim() : '🕒',
+			active: p.active !== false,
+			order: typeof p.order === 'number' && Number.isFinite(p.order) ? p.order : i,
+			archivedAt: typeof p.archivedAt === 'string' ? p.archivedAt : null
+		});
+	}
+	periods.sort((a, b) => a.order - b.order);
+	periods.forEach((p, idx) => { p.order = idx; });
+
+	const rawTags = Array.isArray(src.tags) ? src.tags : DEFAULT_ACTIVITIES_CONFIG.tags;
+	const tagIds = new Set();
+	const tags = [];
+	for (let i = 0; i < rawTags.length; i++) {
+		const t = rawTags[i];
+		const label = typeof t === 'string' ? t.trim() : String(t?.label || '').trim();
+		if (!label) continue;
+		const id = (typeof t === 'object' && t?.id && !tagIds.has(String(t.id)))
+			? String(t.id)
+			: generateUniqueId(label, tagIds, 'act');
+		tagIds.add(id);
+		const color = (typeof t === 'object' && OPTION_COLORS.includes(t.color))
+			? t.color
+			: OPTION_COLORS[tags.length % OPTION_COLORS.length];
+		tags.push({
+			id,
+			label,
+			color,
+			active: typeof t === 'object' ? t.active !== false : true
+		});
+	}
+
+	return {
+		periods,
+		tags,
+		showMemory: src.showMemory !== false
+	};
+}
+
+/**
+ * Deep-clone and normalize a tracker catalog so all fields have safe defaults.
+ * @param {any} raw
+ * @returns {{version: number, groups: Array<any>, habits: Array<any>, activities: {periods: Array<any>, tags: Array<any>, showMemory: boolean}}}
+ */
+export function normalizeCatalog(raw) {
+	const src = (raw && typeof raw === 'object' && Array.isArray(raw.groups) && Array.isArray(raw.habits))
+		? raw
+		: DEFAULT_CATALOG;
+
+	const groupIds = new Set();
+	const groups = [];
+	for (let i = 0; i < src.groups.length; i++) {
+		const g = src.groups[i];
+		if (!g || typeof g !== 'object') continue;
+		const name = String(g.name || '').trim() || `Group ${i + 1}`;
+		const id = (g.id && !groupIds.has(String(g.id)))
+			? String(g.id)
+			: generateUniqueId(name, groupIds, 'group');
+		groupIds.add(id);
+		groups.push({
+			id,
+			name,
+			icon: typeof g.icon === 'string' && g.icon.trim() ? g.icon.trim() : '📌',
+			order: typeof g.order === 'number' && Number.isFinite(g.order) ? g.order : i
+		});
+	}
+
+	if (groups.length === 0) {
+		groups.push({ id: 'general', name: 'general', icon: '📌', order: 0 });
+		groupIds.add('general');
+	}
+	groups.sort((a, b) => a.order - b.order);
+	groups.forEach((g, idx) => { g.order = idx; });
+
+	const fallbackGroupId = groups[0].id;
+	const habitIds = new Set();
+	const habits = [];
+
+	for (let i = 0; i < src.habits.length; i++) {
+		const h = src.habits[i];
+		if (!h || typeof h !== 'object') continue;
+		const name = String(h.name || '').trim();
+		if (!name) continue;
+		const id = (h.id && !habitIds.has(String(h.id)))
+			? String(h.id)
+			: generateUniqueId(name, habitIds, 'habit');
+		habitIds.add(id);
+		const type = HABIT_TYPES.includes(h.type) ? h.type : 'checkbox';
+		const groupId = groupIds.has(h.groupId) ? h.groupId : fallbackGroupId;
+		const normalized = {
+			id,
+			groupId,
+			name,
+			icon: typeof h.icon === 'string' && h.icon.trim() ? h.icon.trim() : '•',
+			type,
+			active: h.active !== false,
+			order: typeof h.order === 'number' && Number.isFinite(h.order) ? h.order : i,
+			createdAt: typeof h.createdAt === 'string' ? h.createdAt : null,
+			archivedAt: typeof h.archivedAt === 'string' ? h.archivedAt : null
+		};
+		if (type === 'select' || type === 'multiselect') {
+			normalized.options = normalizeOptions(h.options);
+		}
+		habits.push(normalized);
+	}
+
+	return {
+		version: 1,
+		groups,
+		habits,
+		activities: normalizeActivitiesConfig(src.activities)
+	};
+}
+
+/**
+ * Parse the JSON string stored in a Journal record's hidden `tracker_data` property.
+ * @param {string|null|undefined} rawText
+ * @returns {{v: number, values: Record<string, any>, activities: Record<string, string[]>, memory: string}}
+ */
+export function parseDailyEntry(rawText) {
+	const empty = { v: 1, values: {}, activities: {}, memory: '' };
+	if (!rawText || typeof rawText !== 'string') return empty;
+	const trimmed = rawText.trim();
+	if (!trimmed) return empty;
+	try {
+		const parsed = JSON.parse(trimmed);
+		if (parsed && typeof parsed === 'object') {
+			const values = (parsed.values && typeof parsed.values === 'object' && !Array.isArray(parsed.values))
+				? { ...parsed.values }
+				: {};
+			const activities = {};
+			if (parsed.activities && typeof parsed.activities === 'object' && !Array.isArray(parsed.activities)) {
+				for (const [pid, arr] of Object.entries(parsed.activities)) {
+					if (Array.isArray(arr)) {
+						const clean = arr.filter((id) => typeof id === 'string' && id.trim().length > 0);
+						if (clean.length > 0) activities[pid] = clean;
+					}
+				}
+			}
+			const memory = typeof parsed.memory === 'string' ? parsed.memory : '';
+			return { v: 1, values, activities, memory };
+		}
+	} catch {
+		// Ignore corrupted JSON and return clean entry
+	}
+	return empty;
+}
+
+/**
+ * Serialize a daily entry to a compact JSON string, omitting empty values.
+ * @param {{v?: number, values?: Record<string, any>, activities?: Record<string, string[]>, memory?: string}} entry
+ * @returns {string}
+ */
+export function serializeDailyEntry(entry) {
+	const cleanValues = {};
+	const values = entry?.values || {};
+	for (const [k, v] of Object.entries(values)) {
+		if (v === undefined || v === null || v === false || v === '') continue;
+		if (Array.isArray(v) && v.length === 0) continue;
+		cleanValues[k] = v;
+	}
+
+	const cleanActivities = {};
+	const activities = entry?.activities || {};
+	for (const [pid, arr] of Object.entries(activities)) {
+		if (!Array.isArray(arr)) continue;
+		const list = arr.filter((id) => typeof id === 'string' && id.trim().length > 0);
+		if (list.length > 0) cleanActivities[pid] = list;
+	}
+
+	const memory = typeof entry?.memory === 'string' ? entry.memory.trim() : '';
+
+	const hasValues = Object.keys(cleanValues).length > 0;
+	const hasActivities = Object.keys(cleanActivities).length > 0;
+	if (!hasValues && !hasActivities && !memory) return '';
+
+	const payload = { v: 1, values: cleanValues };
+	if (hasActivities) payload.activities = cleanActivities;
+	if (memory) payload.memory = memory;
+	return JSON.stringify(payload);
+}
+
+/**
+ * Check whether a habit has a meaningful/completed value for the day.
+ * @param {{type: string}} habit
+ * @param {any} value
+ * @returns {boolean}
+ */
+export function hasRecordedValue(habit, value) {
+	if (value === undefined || value === null) return false;
+	switch (habit?.type) {
+		case 'checkbox':
+			return value === true;
+		case 'number':
+			return typeof value === 'number' && Number.isFinite(value) && value > 0;
+		case 'select':
+			return typeof value === 'string' && value.trim().length > 0;
+		case 'multiselect':
+			return Array.isArray(value) && value.length > 0;
+		case 'text':
+			return typeof value === 'string' && value.trim().length > 0;
+		default:
+			return Boolean(value);
+	}
+}
+
+/**
+ * Return visible habits for a given day, grouped by category.
+ * Active habits always appear; deactivated habits appear ONLY if the day already has a recorded value
+ * (so historical BuJo days preserve their full record without cluttering new days).
+ *
+ * @param {{groups: Array<any>, habits: Array<any>}} catalog
+ * @param {Record<string, any>} values
+ * @returns {Array<{group: any, habits: Array<any>}>}
+ */
+export function getVisibleGroupsForDay(catalog, values = {}) {
+	const byGroup = new Map();
+	for (const g of catalog.groups) {
+		byGroup.set(g.id, []);
+	}
+
+	for (const habit of catalog.habits) {
+		const val = values[habit.id];
+		const isVisible = habit.active || hasRecordedValue(habit, val);
+		if (!isVisible) continue;
+		const bucket = byGroup.get(habit.groupId) || byGroup.get(catalog.groups[0]?.id);
+		if (bucket) bucket.push(habit);
+	}
+
+	const result = [];
+	for (const group of catalog.groups) {
+		const list = byGroup.get(group.id) || [];
+		if (list.length === 0) continue;
+		list.sort((a, b) => a.order - b.order);
+		result.push({ group, habits: list });
+	}
+	return result;
+}
+
+/**
+ * Compute completion progress across active habits for the header pill (e.g. `3/8`).
+ * @param {{habits: Array<any>}} catalog
+ * @param {Record<string, any>} values
+ * @returns {{done: number, total: number}}
+ */
+export function computeDayProgress(catalog, values = {}) {
+	let done = 0;
+	let total = 0;
+	for (const habit of catalog.habits) {
+		if (!habit.active) continue;
+		total++;
+		if (hasRecordedValue(habit, values[habit.id])) done++;
+	}
+	return { done, total };
+}
+
+/**
+ * Add a new habit to a catalog (pure, returns new catalog).
+ * @param {any} catalog
+ * @param {{name: string, groupId: string, icon?: string, type?: string, options?: Array<any>}} input
+ */
+export function addHabit(catalog, input) {
+	const next = normalizeCatalog(catalog);
+	const name = String(input?.name || '').trim();
+	if (!name) return next;
+
+	const id = generateUniqueId(name, next.habits.map((h) => h.id), 'habit');
+	const groupId = next.groups.some((g) => g.id === input.groupId) ? input.groupId : next.groups[0].id;
+	const type = HABIT_TYPES.includes(input.type) ? input.type : 'checkbox';
+	const groupHabits = next.habits.filter((h) => h.groupId === groupId);
+	const order = groupHabits.length > 0 ? Math.max(...groupHabits.map((h) => h.order)) + 1 : 0;
+
+	const habit = {
+		id,
+		groupId,
+		name,
+		icon: String(input.icon || '').trim() || '•',
+		type,
+		active: true,
+		order,
+		createdAt: getLocalIsoDate(),
+		archivedAt: null
+	};
+	if (type === 'select' || type === 'multiselect') {
+		habit.options = normalizeOptions(input.options);
+	}
+	next.habits.push(habit);
+	return next;
+}
+
+/**
+ * Update an existing habit's metadata without changing its stable ID (preserves all history).
+ * @param {any} catalog
+ * @param {string} habitId
+ * @param {Partial<{name: string, groupId: string, icon: string, type: string, options: Array<any>}>} patch
+ */
+export function updateHabit(catalog, habitId, patch) {
+	const next = normalizeCatalog(catalog);
+	const habit = next.habits.find((h) => h.id === habitId);
+	if (!habit || !patch) return next;
+
+	if (typeof patch.name === 'string' && patch.name.trim()) habit.name = patch.name.trim();
+	if (typeof patch.icon === 'string' && patch.icon.trim()) habit.icon = patch.icon.trim();
+	if (typeof patch.groupId === 'string' && next.groups.some((g) => g.id === patch.groupId)) {
+		habit.groupId = patch.groupId;
+	}
+	if (typeof patch.type === 'string' && HABIT_TYPES.includes(patch.type)) {
+		habit.type = patch.type;
+		if (patch.type === 'select' || patch.type === 'multiselect') {
+			habit.options = normalizeOptions(patch.options ?? habit.options);
+		} else {
+			delete habit.options;
+		}
+	} else if (patch.options !== undefined && (habit.type === 'select' || habit.type === 'multiselect')) {
+		habit.options = normalizeOptions(patch.options);
+	}
+	return next;
+}
+
+/**
+ * Deactivate or reactivate a habit without deleting its definition or historical data.
+ * @param {any} catalog
+ * @param {string} habitId
+ * @param {boolean} active
+ */
+export function setHabitActive(catalog, habitId, active) {
+	const next = normalizeCatalog(catalog);
+	const habit = next.habits.find((h) => h.id === habitId);
+	if (!habit) return next;
+	habit.active = Boolean(active);
+	habit.archivedAt = habit.active ? null : getLocalIsoDate();
+	return next;
+}
+
+/**
+ * Move a habit up (-1) or down (+1) within its group.
+ * @param {any} catalog
+ * @param {string} habitId
+ * @param {-1|1} delta
+ */
+export function reorderHabitInGroup(catalog, habitId, delta) {
+	const next = normalizeCatalog(catalog);
+	const target = next.habits.find((h) => h.id === habitId);
+	if (!target) return next;
+
+	const siblings = next.habits
+		.filter((h) => h.groupId === target.groupId && h.active === target.active)
+		.sort((a, b) => a.order - b.order);
+	const idx = siblings.findIndex((h) => h.id === habitId);
+	const swapIdx = idx + delta;
+	if (idx === -1 || swapIdx < 0 || swapIdx >= siblings.length) return next;
+
+	const tmp = siblings[idx];
+	siblings[idx] = siblings[swapIdx];
+	siblings[swapIdx] = tmp;
+	siblings.forEach((h, i) => { h.order = i; });
+	return next;
+}
+
+/**
+ * Add a new category group to the catalog.
+ * @param {any} catalog
+ * @param {{name: string, icon?: string}} input
+ */
+export function addGroup(catalog, input) {
+	const next = normalizeCatalog(catalog);
+	const name = String(input?.name || '').trim();
+	if (!name) return next;
+	const id = generateUniqueId(name, next.groups.map((g) => g.id), 'group');
+	next.groups.push({
+		id,
+		name,
+		icon: String(input.icon || '').trim() || '📌',
+		order: next.groups.length
+	});
+	return next;
+}
+
+/**
+ * Rename or update icon of an existing group.
+ * @param {any} catalog
+ * @param {string} groupId
+ * @param {{name?: string, icon?: string}} patch
+ */
+export function updateGroup(catalog, groupId, patch) {
+	const next = normalizeCatalog(catalog);
+	const group = next.groups.find((g) => g.id === groupId);
+	if (!group || !patch) return next;
+	if (typeof patch.name === 'string' && patch.name.trim()) group.name = patch.name.trim();
+	if (typeof patch.icon === 'string' && patch.icon.trim()) group.icon = patch.icon.trim();
+	return next;
+}
+
+/**
+ * Add a new option to a select/multiselect habit (used for inline "+ Add option").
+ * @param {any} catalog
+ * @param {string} habitId
+ * @param {string} label
+ * @returns {{catalog: any, option: {id: string, label: string, color: string} | null}}
+ */
+export function addOptionToHabit(catalog, habitId, label) {
+	const next = normalizeCatalog(catalog);
+	const habit = next.habits.find((h) => h.id === habitId);
+	const clean = String(label || '').trim();
+	if (!habit || !clean || (habit.type !== 'select' && habit.type !== 'multiselect')) {
+		return { catalog: next, option: null };
+	}
+	habit.options = normalizeOptions(habit.options);
+	const existing = habit.options.find((o) => o.label.toLowerCase() === clean.toLowerCase());
+	if (existing) return { catalog: next, option: existing };
+
+	const id = generateUniqueId(clean, habit.options.map((o) => o.id), 'opt');
+	const color = OPTION_COLORS[habit.options.length % OPTION_COLORS.length];
+	const option = { id, label: clean, color };
+	habit.options.push(option);
+	return { catalog: next, option };
+}
+
+/**
+ * Return visible periods for a day (active periods + archived periods that have recorded activities on that day).
+ * @param {any} catalog
+ * @param {Record<string, string[]>} activitiesMap
+ * @returns {Array<any>}
+ */
+export function getVisiblePeriodsForDay(catalog, activitiesMap = {}) {
+	const periods = catalog?.activities?.periods || [];
+	return periods
+		.filter((p) => p.active || (Array.isArray(activitiesMap[p.id]) && activitiesMap[p.id].length > 0))
+		.sort((a, b) => a.order - b.order);
+}
+
+/**
+ * Count how many active periods have at least one activity logged on a day.
+ * @param {any} catalog
+ * @param {Record<string, string[]>} activitiesMap
+ * @returns {{filled: number, total: number}}
+ */
+export function computeActivitiesProgress(catalog, activitiesMap = {}) {
+	const periods = catalog?.activities?.periods || [];
+	let filled = 0;
+	let total = 0;
+	for (const p of periods) {
+		if (!p.active) continue;
+		total++;
+		if (Array.isArray(activitiesMap[p.id]) && activitiesMap[p.id].length > 0) filled++;
+	}
+	return { filled, total };
+}
+
+export function addActivityPeriod(catalog, input) {
+	const next = normalizeCatalog(catalog);
+	const name = String(input?.name || '').trim();
+	if (!name) return next;
+	const id = generateUniqueId(name, next.activities.periods.map((p) => p.id), 'period');
+	next.activities.periods.push({
+		id,
+		name,
+		icon: String(input.icon || '').trim() || '🕒',
+		active: true,
+		order: next.activities.periods.length,
+		archivedAt: null
+	});
+	return next;
+}
+
+export function updateActivityPeriod(catalog, periodId, patch) {
+	const next = normalizeCatalog(catalog);
+	const period = next.activities.periods.find((p) => p.id === periodId);
+	if (!period || !patch) return next;
+	if (typeof patch.name === 'string' && patch.name.trim()) period.name = patch.name.trim();
+	if (typeof patch.icon === 'string' && patch.icon.trim()) period.icon = patch.icon.trim();
+	return next;
+}
+
+export function setActivityPeriodActive(catalog, periodId, active) {
+	const next = normalizeCatalog(catalog);
+	const period = next.activities.periods.find((p) => p.id === periodId);
+	if (!period) return next;
+	period.active = Boolean(active);
+	period.archivedAt = period.active ? null : getLocalIsoDate();
+	return next;
+}
+
+export function reorderActivityPeriod(catalog, periodId, delta) {
+	const next = normalizeCatalog(catalog);
+	const activeList = next.activities.periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
+	const idx = activeList.findIndex((p) => p.id === periodId);
+	const swapIdx = idx + delta;
+	if (idx === -1 || swapIdx < 0 || swapIdx >= activeList.length) return next;
+	const tmp = activeList[idx];
+	activeList[idx] = activeList[swapIdx];
+	activeList[swapIdx] = tmp;
+	activeList.forEach((p, i) => { p.order = i; });
+	return next;
+}
+
+export function addActivityTag(catalog, label, color = null) {
+	const next = normalizeCatalog(catalog);
+	const clean = String(label || '').trim();
+	if (!clean) return { catalog: next, tag: null };
+
+	const existing = next.activities.tags.find((t) => t.label.toLowerCase() === clean.toLowerCase());
+	if (existing) {
+		existing.active = true;
+		return { catalog: next, tag: existing };
+	}
+
+	const id = generateUniqueId(clean, next.activities.tags.map((t) => t.id), 'act');
+	const tag = {
+		id,
+		label: clean,
+		color: OPTION_COLORS.includes(color) ? color : OPTION_COLORS[next.activities.tags.length % OPTION_COLORS.length],
+		active: true
+	};
+	next.activities.tags.push(tag);
+	return { catalog: next, tag };
+}
+
+export function updateActivityTag(catalog, tagId, patch) {
+	const next = normalizeCatalog(catalog);
+	const tag = next.activities.tags.find((t) => t.id === tagId);
+	if (!tag || !patch) return next;
+	if (typeof patch.label === 'string' && patch.label.trim()) tag.label = patch.label.trim();
+	if (typeof patch.color === 'string' && OPTION_COLORS.includes(patch.color)) tag.color = patch.color;
+	if (typeof patch.active === 'boolean') tag.active = patch.active;
+	return next;
+}
