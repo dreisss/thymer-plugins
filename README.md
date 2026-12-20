@@ -15,7 +15,8 @@ Easy one-click install for any Thymer workspace:
 
 | Plugin | Version | Install URL / Manifest | Summary |
 | --- | --- | --- | --- |
-| [Equation](plugins/equation/) | `1.0.3` | [Manifest](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, live popover editor, autocomplete with docs, Markdown `$...$`/`$$...$$` support, and custom macros/environments/counters. |
+| [Equation](plugins/equation/) | `1.0.4` | [Manifest](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, live popover editor, autocomplete with docs, Markdown `$...$`/`$$...$$` support, and custom macros/environments/counters. |
+| [Habit Tracker](plugins/habit-tracker/) | `1.0.1` | [Manifest](plugins/habit-tracker/thymer-plugin.json) | Bullet Journal-inspired collapsible `Tracker` and `Activities` sections embedded at the top of daily Journal (`BuJo`) pages with groups, 5 tracking types, periods of the day, and non-destructive archiving. |
 
 ### Installing a Global Plugin
 
@@ -32,7 +33,7 @@ Personal plugins and code modifications tied to specific collections. **Do not**
 
 | Name | Kind | Target Collection | Entry / Docs | Summary |
 | --- | --- | --- | --- | --- |
-| [Videos](plugins/videos/) | Collection Plugin (`0.1.0`) | `Videos` | [Manifest](plugins/videos/thymer-plugin.json) · [README](plugins/videos/README.md) | Offline-first WebP thumbnails, `Humans` author matching (with declined-author memory), short `youtu.be` links, default status, cursor ref-link insert, and redirect on create. |
+| [Videos](plugins/videos/) | Collection Plugin (`0.1.1`) | `Videos` | [Manifest](plugins/videos/thymer-plugin.json) · [README](plugins/videos/README.md) | Offline-first WebP thumbnails, `Humans` author matching (with declined-author memory), short `youtu.be` links, default status, cursor ref-link insert, and redirect on create. |
 | [BuJo Upcoming](customizations/bujo-upcoming/) | Journal Code Modification | `BuJo` / `Journal` | [custom-code.js](customizations/bujo-upcoming/custom-code.js) · [README](customizations/bujo-upcoming/README.md) | Makes the built-in `Upcoming` section collapsible (`▾`/`▸`) with persisted state and a subtle task count badge. |
 
 ### Installing a Collection Plugin
@@ -57,6 +58,7 @@ Personal plugins and code modifications tied to specific collections. **Do not**
 thymer-plugins/
 ├─ plugins/
 │  ├─ equation/                 # Global plugin (URL install)
+│  ├─ habit-tracker/            # Global plugin (URL install, BuJo Tracker + Activities)
 │  └─ videos/                   # Collection plugin (personal Videos collection)
 │     ├─ thymer-plugin.json     # Package manifest (name, id, type, version, files)
 │     ├─ plugin.json            # Runtime configuration & defaults
@@ -65,6 +67,8 @@ thymer-plugins/
 │     │  └─ plugin.js           # Entry point (and supporting modules)
 │     └─ dist/
 │        └─ plugin.js           # Production bundle committed for installs
+├─ shared/
+│  └─ thymer-ui/                # Reusable Thymer-native UI library (Settings shell, dialogs, ASCII scrollbar)
 ├─ customizations/
 │  └─ bujo-upcoming/            # Lightweight Journal custom code snippet + docs
 ├─ scripts/
