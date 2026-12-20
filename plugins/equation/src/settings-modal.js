@@ -2,7 +2,7 @@ import { SQRT_X_SVG, SETTINGS_NAV } from './constants.js';
 import {
 	openSettingsModal,
 	createPageHeader,
-	createRadioGroup,
+	createToggleRow,
 	createIconButton,
 	createDragHandle,
 	makeSortableList,
@@ -85,27 +85,19 @@ export const settingsModalMethods = {
 						)
 					);
 					scrollPane.appendChild(
-						createRadioGroup({
+						createToggleRow({
 							title: 'Side documentation panel',
 							description: 'Displays command descriptions, argument signatures, and a live KaTeX preview next to autocomplete suggestions.',
-							value: draft.showAutocompleteDocs,
-							options: [
-								{ label: 'Shown', value: true },
-								{ label: 'Hidden', value: false }
-							],
-							onChange: (v) => { draft.showAutocompleteDocs = v; rerender(); }
+							checked: draft.showAutocompleteDocs,
+							onChange: (v) => { draft.showAutocompleteDocs = v; }
 						})
 					);
 					scrollPane.appendChild(
-						createRadioGroup({
+						createToggleRow({
 							title: 'Command argument hints',
 							description: 'Shows inline parameter placeholders such as {num}{den} and _{lower}^{upper} beside each LaTeX command.',
-							value: draft.showInputHints,
-							options: [
-								{ label: 'Enabled', value: true },
-								{ label: 'Disabled', value: false }
-							],
-							onChange: (v) => { draft.showInputHints = v; rerender(); }
+							checked: draft.showInputHints,
+							onChange: (v) => { draft.showInputHints = v; }
 						})
 					);
 					return;
@@ -129,13 +121,13 @@ export const settingsModalMethods = {
 						r.className = 'tui-list-item';
 						const grip = createDragHandle('Drag to reorder macro');
 						const kIn = document.createElement('input');
-						kIn.className = 'tui-input tui-mono';
+						kIn.className = 'tui-input tui-input-inline tui-mono';
 						kIn.style.maxWidth = '160px';
 						kIn.placeholder = '\\R';
 						kIn.value = m.key;
 						kIn.addEventListener('input', () => { m.key = kIn.value; });
 						const vIn = document.createElement('input');
-						vIn.className = 'tui-input tui-mono';
+						vIn.className = 'tui-input tui-input-inline tui-mono';
 						vIn.placeholder = '\\mathbb{R}';
 						vIn.value = m.val;
 						vIn.addEventListener('input', () => { m.val = vIn.value; });
@@ -185,18 +177,18 @@ export const settingsModalMethods = {
 						r.className = 'tui-list-item';
 						const grip = createDragHandle('Drag to reorder environment');
 						const nIn = document.createElement('input');
-						nIn.className = 'tui-input tui-mono';
+						nIn.className = 'tui-input tui-input-inline tui-mono';
 						nIn.style.maxWidth = '130px';
 						nIn.placeholder = 'name';
 						nIn.value = env.name || '';
 						nIn.addEventListener('input', () => { env.name = nIn.value; });
 						const bIn = document.createElement('input');
-						bIn.className = 'tui-input tui-mono';
+						bIn.className = 'tui-input tui-input-inline tui-mono';
 						bIn.placeholder = 'before (\\boxed{)';
 						bIn.value = env.before || '';
 						bIn.addEventListener('input', () => { env.before = bIn.value; });
 						const aIn = document.createElement('input');
-						aIn.className = 'tui-input tui-mono';
+						aIn.className = 'tui-input tui-input-inline tui-mono';
 						aIn.placeholder = 'after (})';
 						aIn.value = env.after || '';
 						aIn.addEventListener('input', () => { env.after = aIn.value; });
@@ -246,13 +238,13 @@ export const settingsModalMethods = {
 						r.className = 'tui-list-item';
 						const grip = createDragHandle('Drag to reorder counter');
 						const nIn = document.createElement('input');
-						nIn.className = 'tui-input tui-mono';
+						nIn.className = 'tui-input tui-input-inline tui-mono';
 						nIn.placeholder = 'counter name (ex: eq)';
 						nIn.value = c.name || '';
 						nIn.addEventListener('input', () => { c.name = nIn.value; });
 						const iIn = document.createElement('input');
 						iIn.type = 'number';
-						iIn.className = 'tui-input tui-mono';
+						iIn.className = 'tui-input tui-input-inline tui-mono';
 						iIn.style.maxWidth = '110px';
 						iIn.placeholder = '0';
 						iIn.value = String(c.initial ?? 0);

@@ -2,7 +2,7 @@
   "id": "dreisss.equation",
   "name": "Equation",
   "author": "dreisss",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "type": "global",
   "description": "Inline and block LaTeX equations powered by KaTeX with live preview, syntax highlighting, command autocomplete with docs, Markdown conversion, and custom macros.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/equation",
