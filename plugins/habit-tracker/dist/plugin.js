@@ -3030,6 +3030,11 @@ var plugins = (() => {
 			to { opacity: 1; }
 		}
 
+		@keyframes tui-pop-in {
+			from { opacity: 0; transform: scale(0.985) translateY(3px); }
+			to { opacity: 1; transform: scale(1) translateY(0); }
+		}
+
 		/* ====== 2-Column Settings Shell (matches Thymer's native Settings window size & spacing) ====== */
 		.tui-settings-shell {
 			width: 1120px;
@@ -3045,6 +3050,7 @@ var plugins = (() => {
 			font-family: var(--font-sans, inherit);
 			font-weight: var(--font-weight-normal, 400);
 			overflow: hidden;
+			animation: tui-pop-in 125ms cubic-bezier(0.16, 1, 0.3, 1);
 		}
 
 		.tui-settings-nav {
@@ -3100,17 +3106,20 @@ var plugins = (() => {
 		}
 		.tui-settings-search:focus {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-			box-shadow: var(--input-border-shadow, none);
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
 		}
 		.tui-settings-search::placeholder {
 			color: var(--text-muted);
 		}
 
 		.tui-nav-group {
-			font-size: 11px;
+			font-size: 11.5px;
 			font-weight: 500;
 			color: var(--text-muted);
-			padding: 8px 8px 4px;
+			padding: 12px 8px 5px;
+		}
+		.tui-nav-group:first-child {
+			padding-top: 4px;
 		}
 
 		.tui-nav-btn {
@@ -3418,7 +3427,88 @@ var plugins = (() => {
 		.tui-input:focus,
 		.tui-select:focus {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-			box-shadow: var(--input-border-shadow, none);
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+
+		/* Borderless-until-hover/focus inline row input (matches Thymer's native Choices editor) */
+		.tui-input.tui-input-inline {
+			border-color: transparent;
+			background: transparent;
+			transition: border-color 100ms ease, background-color 100ms ease, box-shadow 110ms ease;
+		}
+
+		.tui-input.tui-input-inline:hover {
+			border-color: var(--thin-divider-color, var(--divider-color));
+			background: color-mix(in srgb, var(--input-bg-color, var(--cards-bg)) 55%, transparent);
+		}
+
+		.tui-input.tui-input-inline:focus {
+			background: var(--input-bg-color, var(--panel-bg-color));
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+
+		/* ====== Native Toggle Switch Row ====== */
+		.tui-toggle-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16px;
+			padding: 12px 0;
+			margin-bottom: 10px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-toggle-text {
+			min-width: 0;
+			flex: 1;
+		}
+
+		.tui-toggle-title {
+			font-size: 13.5px;
+			font-weight: 600;
+			color: var(--text-default);
+			line-height: 1.3;
+		}
+
+		.tui-toggle-desc {
+			font-size: 12.5px;
+			color: var(--text-muted);
+			line-height: 1.45;
+			margin-top: 3px;
+		}
+
+		.tui-switch {
+			position: relative;
+			width: 38px;
+			height: 22px;
+			padding: 0;
+			border: none;
+			border-radius: 999px;
+			background: color-mix(in srgb, var(--text-muted, #888) 32%, transparent);
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 150ms ease;
+		}
+
+		.tui-switch.is-on {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+		}
+
+		.tui-switch-thumb {
+			position: absolute;
+			top: 3px;
+			left: 3px;
+			width: 16px;
+			height: 16px;
+			border-radius: 50%;
+			background: var(--button-primary-fg-color, #ffffff);
+			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+			transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1);
+		}
+
+		.tui-switch.is-on .tui-switch-thumb {
+			transform: translateX(16px);
 		}
 
 		.tui-input::placeholder {
@@ -3679,15 +3769,33 @@ var plugins = (() => {
 			overflow: hidden;
 			display: flex;
 			flex-direction: column;
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
 		}
 
-		.tui-select-header {
-			padding: 8px 12px;
-			font-size: 12.5px;
-			font-weight: 500;
-			color: var(--text-muted);
+		.tui-select-search {
+			width: 100%;
+			padding: 9px 12px;
+			border: none;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
-			user-select: none;
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-select-search::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-select-empty {
+			padding: 8px 10px;
+			font-size: 12.5px;
+			color: var(--text-muted);
 		}
 
 		.tui-select-menu {
@@ -3716,6 +3824,7 @@ var plugins = (() => {
 			text-align: left;
 			cursor: pointer;
 			box-sizing: border-box;
+			transition: background-color 75ms ease, color 75ms ease;
 		}
 
 		.tui-popover-item-main {
@@ -3725,14 +3834,19 @@ var plugins = (() => {
 			min-width: 0;
 		}
 
-		/* Matches Thymer's native select: current value = subtle surface, hovered/active = theme accent */
+		/* Matches Thymer's native select: current value = subtle surface, hover = hover surface, keyboard/active = theme accent */
 		.tui-popover-item.is-selected {
 			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 10%, transparent)));
 			color: var(--text-default);
 		}
 
-		.tui-popover-item:hover,
-		.tui-popover-item.is-selected:hover {
+		.tui-popover-item:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent)));
+			color: var(--cmdpal-hover-fg-color, var(--text-default));
+		}
+
+		.tui-popover-item.is-highlighted,
+		.tui-popover-item.is-highlighted:hover {
 			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
 			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 		}
@@ -4083,35 +4197,39 @@ var plugins = (() => {
     return frag;
   }
   __name(createPageHeader, "createPageHeader");
-  function createRadioGroup({ title, description = "", value, options, onChange }) {
-    const block = document.createElement("div");
-    block.className = "tui-field-block";
-    const label = document.createElement("div");
-    label.className = "tui-field-label";
-    label.textContent = title;
-    block.appendChild(label);
-    const grid = document.createElement("div");
-    grid.className = "tui-option-grid";
-    for (const opt of options) {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = `tui-option-card${value === opt.value ? " tui-option-active" : ""}`;
-      btn.innerHTML = `<span class="tui-radio-dot"></span><span>${escapeHtml(opt.label)}</span>`;
-      btn.addEventListener("click", () => onChange(opt.value));
-      grid.appendChild(btn);
-    }
-    block.appendChild(grid);
+  function createToggleRow({ title, description = "", checked = false, onChange }) {
+    const row = document.createElement("div");
+    row.className = "tui-toggle-row";
+    const textWrap = document.createElement("div");
+    textWrap.className = "tui-toggle-text";
+    const titleEl = document.createElement("div");
+    titleEl.className = "tui-toggle-title";
+    titleEl.textContent = title;
+    textWrap.appendChild(titleEl);
     if (description) {
-      const desc = document.createElement("div");
-      desc.className = "tui-page-desc";
-      desc.style.marginTop = "8px";
-      desc.style.marginBottom = "0";
-      desc.textContent = description;
-      block.appendChild(desc);
+      const descEl = document.createElement("div");
+      descEl.className = "tui-toggle-desc";
+      descEl.textContent = description;
+      textWrap.appendChild(descEl);
     }
-    return block;
+    const sw = document.createElement("button");
+    sw.type = "button";
+    sw.className = `tui-switch${checked ? " is-on" : ""}`;
+    sw.setAttribute("role", "switch");
+    sw.setAttribute("aria-checked", String(Boolean(checked)));
+    sw.setAttribute("aria-label", title);
+    sw.innerHTML = '<span class="tui-switch-thumb"></span>';
+    let isOn = Boolean(checked);
+    sw.addEventListener("click", () => {
+      isOn = !isOn;
+      sw.classList.toggle("is-on", isOn);
+      sw.setAttribute("aria-checked", String(isOn));
+      if (typeof onChange === "function") onChange(isOn);
+    });
+    row.append(textWrap, sw);
+    return row;
   }
-  __name(createRadioGroup, "createRadioGroup");
+  __name(createToggleRow, "createToggleRow");
   function createEmptyHint(text) {
     const el = document.createElement("div");
     el.className = "tui-empty-hint";
@@ -4432,40 +4550,88 @@ var plugins = (() => {
       const pop = document.createElement("div");
       pop.className = "tui-popover tui-select-popover";
       pop.setAttribute("role", "listbox");
-      const headingText = header || (title ? `Select ${title.toLowerCase()}` : "");
-      if (headingText) {
-        const headEl = document.createElement("div");
-        headEl.className = "tui-select-header";
-        headEl.textContent = headingText;
-        pop.appendChild(headEl);
-      }
+      const searchInput = document.createElement("input");
+      searchInput.type = "text";
+      searchInput.className = "tui-select-search";
+      searchInput.placeholder = header || (title ? `Select ${title.toLowerCase()}` : "Select\u2026");
+      pop.appendChild(searchInput);
       const menu = document.createElement("div");
       menu.className = "tui-select-menu tui-scroll";
-      for (const opt of options) {
-        const item = document.createElement("button");
-        item.type = "button";
-        item.className = `tui-popover-item${opt.value === current ? " is-selected" : ""}`;
-        item.setAttribute("role", "option");
-        item.setAttribute("aria-selected", String(opt.value === current));
-        item.innerHTML = `
-				<span class="tui-popover-item-main">
-					${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
-					<span>${escapeHtml(opt.label)}</span>
-				</span>
-			`;
-        item.addEventListener("click", (clickEv) => {
-          clickEv.preventDefault();
-          clickEv.stopPropagation();
-          const changed = opt.value !== current;
-          current = opt.value;
-          renderTrigger();
-          closeActivePopover();
-          if (changed && typeof onChange === "function") onChange(current);
-        });
-        menu.appendChild(item);
-      }
       pop.appendChild(menu);
-      mountPopover(pop, trigger, { minWidth });
+      let filtered = [...options];
+      let hiIndex = Math.max(0, filtered.findIndex((o) => o.value === current));
+      const choose = /* @__PURE__ */ __name((opt) => {
+        if (!opt) return;
+        const changed = opt.value !== current;
+        current = opt.value;
+        renderTrigger();
+        closeActivePopover();
+        if (changed && typeof onChange === "function") onChange(current);
+      }, "choose");
+      const renderMenu = /* @__PURE__ */ __name(() => {
+        menu.innerHTML = "";
+        const q = searchInput.value.trim().toLowerCase();
+        filtered = q ? options.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...options];
+        if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
+        if (filtered.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "tui-select-empty";
+          empty.textContent = "No matches";
+          menu.appendChild(empty);
+          return;
+        }
+        filtered.forEach((opt, idx) => {
+          const item = document.createElement("button");
+          item.type = "button";
+          const isCur = opt.value === current;
+          const isHi = idx === hiIndex;
+          item.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
+          item.setAttribute("role", "option");
+          item.setAttribute("aria-selected", String(isCur));
+          item.innerHTML = `
+					<span class="tui-popover-item-main">
+						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
+						<span>${escapeHtml(opt.label)}</span>
+					</span>
+				`;
+          item.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            choose(opt);
+          });
+          menu.appendChild(item);
+        });
+      }, "renderMenu");
+      searchInput.addEventListener("input", () => {
+        hiIndex = 0;
+        renderMenu();
+      });
+      searchInput.addEventListener("keydown", (keyEv) => {
+        if (keyEv.key === "ArrowDown") {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          if (filtered.length > 0) {
+            hiIndex = (hiIndex + 1) % filtered.length;
+            renderMenu();
+            menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
+          }
+        } else if (keyEv.key === "ArrowUp") {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          if (filtered.length > 0) {
+            hiIndex = (hiIndex - 1 + filtered.length) % filtered.length;
+            renderMenu();
+            menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
+          }
+        } else if (keyEv.key === "Enter") {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          if (filtered[hiIndex]) choose(filtered[hiIndex]);
+        }
+      });
+      renderMenu();
+      mountPopover(pop, trigger, { minWidth: Math.max(minWidth, 180) });
+      searchInput.focus();
     });
     return {
       el: trigger,
@@ -6025,7 +6191,7 @@ var plugins = (() => {
           });
           const lblIn = document.createElement("input");
           lblIn.type = "text";
-          lblIn.className = "tui-input";
+          lblIn.className = "tui-input tui-input-inline";
           lblIn.value = opt.label;
           lblIn.placeholder = "Choice label";
           lblIn.addEventListener("input", () => {
@@ -6247,15 +6413,11 @@ var plugins = (() => {
         )
       );
       pane.appendChild(
-        createRadioGroup({
+        createToggleRow({
           title: "Daily Memory field",
           description: 'Displays a quick "Memory" text row at the bottom of the Activities section.',
-          value: catalog.activities?.showMemory !== false,
-          options: [
-            { label: "Shown", value: true },
-            { label: "Hidden", value: false }
-          ],
-          onChange: /* @__PURE__ */ __name((v) => commitCatalog(setActivitiesShowMemory(catalog, v)), "onChange")
+          checked: catalog.activities?.showMemory !== false,
+          onChange: /* @__PURE__ */ __name((v) => commitCatalog(setActivitiesShowMemory(catalog, v), false), "onChange")
         })
       );
       const periods = catalog.activities?.periods || [];
@@ -6317,7 +6479,7 @@ var plugins = (() => {
         });
         const nm = document.createElement("input");
         nm.type = "text";
-        nm.className = "tui-input";
+        nm.className = "tui-input tui-input-inline";
         nm.value = p.name;
         const commitPeriodName = /* @__PURE__ */ __name(() => {
           const trimmed = nm.value.trim();
@@ -6416,7 +6578,7 @@ var plugins = (() => {
         });
         const lblIn = document.createElement("input");
         lblIn.type = "text";
-        lblIn.className = "tui-input";
+        lblIn.className = "tui-input tui-input-inline";
         lblIn.value = tag.label;
         const commitTagLabel = /* @__PURE__ */ __name(() => {
           const trimmed = lblIn.value.trim();
@@ -6513,7 +6675,7 @@ var plugins = (() => {
         });
         const gName = document.createElement("input");
         gName.type = "text";
-        gName.className = "tui-input";
+        gName.className = "tui-input tui-input-inline";
         gName.value = g.name;
         const commitGroupName = /* @__PURE__ */ __name(() => {
           const trimmed = gName.value.trim();

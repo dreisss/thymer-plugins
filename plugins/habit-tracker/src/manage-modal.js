@@ -33,7 +33,7 @@ import {
 import {
 	openSettingsModal,
 	createPageHeader,
-	createRadioGroup,
+	createToggleRow,
 	createEmptyHint,
 	createButton,
 	createIconButton,
@@ -346,7 +346,7 @@ export function openManageHabitsModal({
 
 				const lblIn = document.createElement('input');
 				lblIn.type = 'text';
-				lblIn.className = 'tui-input';
+				lblIn.className = 'tui-input tui-input-inline';
 				lblIn.value = opt.label;
 				lblIn.placeholder = 'Choice label';
 				lblIn.addEventListener('input', () => { opt.label = lblIn.value; });
@@ -597,15 +597,11 @@ export function openManageHabitsModal({
 		);
 
 		pane.appendChild(
-			createRadioGroup({
+			createToggleRow({
 				title: 'Daily Memory field',
 				description: 'Displays a quick "Memory" text row at the bottom of the Activities section.',
-				value: catalog.activities?.showMemory !== false,
-				options: [
-					{ label: 'Shown', value: true },
-					{ label: 'Hidden', value: false }
-				],
-				onChange: (v) => commitCatalog(setActivitiesShowMemory(catalog, v))
+				checked: catalog.activities?.showMemory !== false,
+				onChange: (v) => commitCatalog(setActivitiesShowMemory(catalog, v), false)
 			})
 		);
 
@@ -675,7 +671,7 @@ export function openManageHabitsModal({
 
 			const nm = document.createElement('input');
 			nm.type = 'text';
-			nm.className = 'tui-input';
+			nm.className = 'tui-input tui-input-inline';
 			nm.value = p.name;
 			const commitPeriodName = () => {
 				const trimmed = nm.value.trim();
@@ -778,7 +774,7 @@ export function openManageHabitsModal({
 
 			const lblIn = document.createElement('input');
 			lblIn.type = 'text';
-			lblIn.className = 'tui-input';
+			lblIn.className = 'tui-input tui-input-inline';
 			lblIn.value = tag.label;
 			const commitTagLabel = () => {
 				const trimmed = lblIn.value.trim();
@@ -878,7 +874,7 @@ export function openManageHabitsModal({
 
 			const gName = document.createElement('input');
 			gName.type = 'text';
-			gName.className = 'tui-input';
+			gName.className = 'tui-input tui-input-inline';
 			gName.value = g.name;
 			const commitGroupName = () => {
 				const trimmed = gName.value.trim();

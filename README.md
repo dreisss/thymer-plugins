@@ -11,8 +11,8 @@ Plugins and workspace customizations for [Thymer](https://thymer.com).
 
 | Plugin | Version | Manifest | Description |
 | --- | --- | --- | --- |
-| [Equation](plugins/equation/) | `1.0.8` | [thymer-plugin.json](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, popover editor, command autocomplete with docs, Markdown `$...$`/`$$...$$` conversion, and custom macros/environments/counters. |
-| [Habit Tracker](plugins/habit-tracker/) | `1.2.2` | [thymer-plugin.json](plugins/habit-tracker/thymer-plugin.json) | Collapsible `Tracker` and `Activities` sections at the top of daily Journal pages with progress cards, quit timers, weekday schedules, streaks, goals, overview reports, and non-destructive archiving. |
+| [Equation](plugins/equation/) | `1.0.9` | [thymer-plugin.json](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, popover editor, command autocomplete with docs, Markdown `$...$`/`$$...$$` conversion, and custom macros/environments/counters. |
+| [Habit Tracker](plugins/habit-tracker/) | `1.2.3` | [thymer-plugin.json](plugins/habit-tracker/thymer-plugin.json) | Collapsible `Tracker` and `Activities` sections at the top of daily Journal pages with progress cards, quit timers, weekday schedules, streaks, goals, overview reports, and non-destructive archiving. |
 
 ### Installing a Global Plugin
 
