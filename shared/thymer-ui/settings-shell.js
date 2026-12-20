@@ -1,0 +1,191 @@
+/**
+ * Reusable 2-column Thymer-native Settings Modal Shell
+ * (left searchable grouped sidebar + right scrollable content + fixed footer).
+ */
+
+import { ensureThymerUIStyles } from './styles.js';
+import { escapeHtml, createButton } from './components.js';
+
+/**
+ * Open a 2-column Thymer-native Settings modal.
+ *
+ * @param {{
+ *   title: string,
+ *   iconHtml?: string,
+ *   iconClass?: string,
+ *   navItems: Array<{id: string, group?: string, label: string, icon?: string, keywords?: string, badge?: () => string|number|null}>,
+ *   initialTab?: string,
+ *   searchPlaceholder?: string,
+ *   backdropClass?: string,
+ *   footerNote?: string,
+ *   footerActions?: Array<{label: string, variant?: 'default'|'primary'|'ghost', onClick: (ctx: {close: () => void, rerender: () => void}) => void}>,
+ *   renderPage: (tabId: string, container: HTMLElement, ctx: {setTab: (id: string) => void, rerender: () => void, close: () => void}) => void,
+ *   onClose?: () => void,
+ *   ui?: any
+ * }} opts
+ * @returns {{backdrop: HTMLElement, close: () => void, rerender: () => void, setTab: (id: string) => void}}
+ */
+export function openSettingsModal(opts) {
+	ensureThymerUIStyles(opts.ui);
+
+	let activeTab = opts.initialTab || opts.navItems?.[0]?.id || '';
+	let searchQuery = '';
+	let closed = false;
+
+	const backdrop = document.createElement('div');
+	backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : 'tui-backdrop';
+
+	const shell = document.createElement('div');
+	shell.className = 'tui-settings-shell';
+	shell.setAttribute('role', 'dialog');
+	shell.setAttribute('aria-modal', 'true');
+	shell.setAttribute('aria-label', opts.title);
+	backdrop.appendChild(shell);
+
+	// Left sidebar
+	const navCol = document.createElement('div');
+	navCol.className = 'tui-settings-nav';
+
+	const brand = document.createElement('div');
+	brand.className = 'tui-settings-brand';
+	const brandIcon = opts.iconHtml
+		? opts.iconHtml
+		: (opts.iconClass ? `<i class="ti ${escapeHtml(opts.iconClass)}" aria-hidden="true"></i>` : '');
+	brand.innerHTML = `${brandIcon}<span>${escapeHtml(opts.title)}</span>`;
+
+	const searchInput = document.createElement('input');
+	searchInput.className = 'tui-settings-search';
+	searchInput.type = 'text';
+	searchInput.placeholder = opts.searchPlaceholder || 'Search settings...';
+
+	const navList = document.createElement('div');
+	navList.className = 'tui-nav-list';
+	navCol.append(brand, searchInput, navList);
+
+	// Right main pane
+	const mainCol = document.createElement('div');
+	mainCol.className = 'tui-settings-main';
+
+	const closeBtn = document.createElement('button');
+	closeBtn.type = 'button';
+	closeBtn.className = 'tui-close-btn';
+	closeBtn.setAttribute('aria-label', 'Close');
+	closeBtn.textContent = '✕';
+
+	const scrollPane = document.createElement('div');
+	scrollPane.className = 'tui-settings-scroll';
+
+	const footer = document.createElement('div');
+	footer.className = 'tui-settings-foot';
+
+	if (opts.footerNote) {
+		const note = document.createElement('span');
+		note.className = 'tui-settings-foot-note';
+		note.textContent = opts.footerNote;
+		footer.appendChild(note);
+	}
+
+	const close = () => {
+		if (closed) return;
+		closed = true;
+		document.removeEventListener('keydown', onKeyDown, true);
+		backdrop.remove();
+		opts.onClose?.();
+	};
+
+	const renderNav = () => {
+		navList.innerHTML = '';
+		const q = searchQuery.trim().toLowerCase();
+		const filtered = (opts.navItems || []).filter((item) => {
+			if (!q) return true;
+			const hay = `${item.label || ''} ${item.group || ''} ${item.keywords || ''}`.toLowerCase();
+			return hay.includes(q);
+		});
+
+		let lastGroup = null;
+		for (const item of filtered) {
+			if (item.group && item.group !== lastGroup) {
+				const g = document.createElement('div');
+				g.className = 'tui-nav-group';
+				g.textContent = item.group;
+				navList.appendChild(g);
+				lastGroup = item.group;
+			}
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = `tui-nav-btn${activeTab === item.id ? ' tui-nav-active' : ''}`;
+
+			const iconPart = item.icon ? `<i class="ti ${escapeHtml(item.icon)}" aria-hidden="true"></i>` : '';
+			const badgeVal = typeof item.badge === 'function' ? item.badge() : item.badge;
+			const badgePart = badgeVal !== undefined && badgeVal !== null && badgeVal !== ''
+				? `<span class="tui-nav-badge">${escapeHtml(badgeVal)}</span>`
+				: '';
+
+			btn.innerHTML = `<span class="tui-nav-btn-main">${iconPart}<span>${escapeHtml(item.label)}</span></span>${badgePart}`;
+			btn.addEventListener('click', () => {
+				activeTab = item.id;
+				rerender();
+			});
+			navList.appendChild(btn);
+		}
+	};
+
+	const ctx = {
+		setTab: (id) => {
+			activeTab = id;
+			rerender();
+		},
+		rerender: () => rerender(),
+		close
+	};
+
+	const rerender = () => {
+		renderNav();
+		scrollPane.innerHTML = '';
+		opts.renderPage(activeTab, scrollPane, ctx);
+	};
+
+	for (const act of opts.footerActions || []) {
+		footer.appendChild(
+			createButton({
+				label: act.label,
+				variant: act.variant || 'default',
+				onClick: () => act.onClick(ctx)
+			})
+		);
+	}
+
+	closeBtn.addEventListener('click', close);
+	searchInput.addEventListener('input', () => {
+		searchQuery = searchInput.value;
+		renderNav();
+	});
+	backdrop.addEventListener('mousedown', (ev) => {
+		if (ev.target === backdrop) close();
+	});
+
+	const onKeyDown = (ev) => {
+		if (ev.key === 'Escape') {
+			ev.preventDefault();
+			ev.stopPropagation();
+			close();
+		}
+	};
+	document.addEventListener('keydown', onKeyDown, true);
+
+	mainCol.append(closeBtn, scrollPane);
+	if (opts.footerNote || (opts.footerActions && opts.footerActions.length > 0)) {
+		mainCol.appendChild(footer);
+	}
+	shell.append(navCol, mainCol);
+	document.body.appendChild(backdrop);
+
+	rerender();
+
+	return {
+		backdrop,
+		close,
+		rerender,
+		setTab: ctx.setTab
+	};
+}

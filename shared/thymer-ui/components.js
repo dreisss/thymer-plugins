@@ -1,0 +1,146 @@
+/**
+ * Reusable DOM primitives following Thymer's native Settings aesthetic.
+ */
+
+export function escapeHtml(str) {
+	return String(str ?? '')
+		.replace(/&/g, '&amp;')
+		.replace(/</g, '&lt;')
+		.replace(/>/g, '&gt;');
+}
+
+/**
+ * Create a standard Settings page header (20px title + muted description).
+ * @param {string} title
+ * @param {string} [description]
+ * @returns {DocumentFragment}
+ */
+export function createPageHeader(title, description = '') {
+	const frag = document.createDocumentFragment();
+	const h = document.createElement('h2');
+	h.className = 'tui-page-title';
+	h.textContent = title;
+	frag.appendChild(h);
+
+	if (description) {
+		const p = document.createElement('p');
+		p.className = 'tui-page-desc';
+		p.textContent = description;
+		frag.appendChild(p);
+	}
+	return frag;
+}
+
+/**
+ * Create a 2-column radio card selector (matching Thymer's native Settings option cards).
+ * @param {{
+ *   title: string,
+ *   description?: string,
+ *   value: any,
+ *   options: Array<{label: string, value: any}>,
+ *   onChange: (nextVal: any) => void
+ * }} opts
+ * @returns {HTMLElement}
+ */
+export function createRadioGroup({ title, description = '', value, options, onChange }) {
+	const block = document.createElement('div');
+	block.className = 'tui-field-block';
+
+	const label = document.createElement('div');
+	label.className = 'tui-field-label';
+	label.textContent = title;
+	block.appendChild(label);
+
+	const grid = document.createElement('div');
+	grid.className = 'tui-option-grid';
+
+	for (const opt of options) {
+		const btn = document.createElement('button');
+		btn.type = 'button';
+		btn.className = `tui-option-card${value === opt.value ? ' tui-option-active' : ''}`;
+		btn.innerHTML = `<span class="tui-radio-dot"></span><span>${escapeHtml(opt.label)}</span>`;
+		btn.addEventListener('click', () => onChange(opt.value));
+		grid.appendChild(btn);
+	}
+
+	block.appendChild(grid);
+
+	if (description) {
+		const desc = document.createElement('div');
+		desc.className = 'tui-page-desc';
+		desc.style.marginTop = '8px';
+		desc.style.marginBottom = '0';
+		desc.textContent = description;
+		block.appendChild(desc);
+	}
+
+	return block;
+}
+
+/**
+ * Create a dashed empty-state hint box.
+ * @param {string} text
+ * @returns {HTMLElement}
+ */
+export function createEmptyHint(text) {
+	const el = document.createElement('div');
+	el.className = 'tui-empty-hint';
+	el.textContent = text;
+	return el;
+}
+
+/**
+ * Create a themed button (`default` | `primary` | `ghost`).
+ * @param {{label: string, variant?: 'default'|'primary'|'ghost', onClick?: (ev: MouseEvent) => void, title?: string, disabled?: boolean}} opts
+ * @returns {HTMLButtonElement}
+ */
+export function createButton({ label, variant = 'default', onClick, title, disabled = false }) {
+	const btn = document.createElement('button');
+	btn.type = 'button';
+	btn.className = variant === 'primary'
+		? 'tui-btn tui-btn-primary'
+		: variant === 'ghost'
+			? 'tui-btn tui-btn-ghost'
+			: 'tui-btn';
+	btn.textContent = label;
+	if (title) btn.title = title;
+	if (disabled) btn.disabled = true;
+	if (typeof onClick === 'function') btn.addEventListener('click', onClick);
+	return btn;
+}
+
+/**
+ * Create a line-numbered code editor box.
+ * @param {{value: string, placeholder?: string, onInput?: (val: string) => void}} opts
+ * @returns {HTMLElement}
+ */
+export function createCodeEditor({ value = '', placeholder = '', onInput }) {
+	const wrap = document.createElement('div');
+	wrap.className = 'tui-code-editor';
+
+	const gutter = document.createElement('div');
+	gutter.className = 'tui-code-gutter';
+
+	const ta = document.createElement('textarea');
+	ta.className = 'tui-code-textarea';
+	ta.value = value;
+	ta.placeholder = placeholder;
+	ta.spellcheck = false;
+
+	const syncGutter = () => {
+		const count = Math.max(12, ta.value.split('\n').length + 1);
+		gutter.textContent = Array.from({ length: count }, (_, i) => String(i + 1)).join('\n');
+	};
+	syncGutter();
+
+	ta.addEventListener('input', () => {
+		syncGutter();
+		if (typeof onInput === 'function') onInput(ta.value);
+	});
+	ta.addEventListener('scroll', () => {
+		gutter.scrollTop = ta.scrollTop;
+	});
+
+	wrap.append(gutter, ta);
+	return wrap;
+}
