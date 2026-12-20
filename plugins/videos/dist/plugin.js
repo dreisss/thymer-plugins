@@ -204,194 +204,814 @@ var plugins = (() => {
   }
   __name(fetchVideoMetadata, "fetchVideoMetadata");
 
-  // plugins/videos/src/url-prompt.js
-  var cssInjected = false;
-  var activePromptClose = null;
-  function closeActiveVideoUrlPrompt() {
-    if (typeof activePromptClose === "function") {
-      activePromptClose(null);
-    }
-    cssInjected = false;
-  }
-  __name(closeActiveVideoUrlPrompt, "closeActiveVideoUrlPrompt");
-  function injectVideosCSS(ui) {
-    if (cssInjected || !ui || typeof ui.injectCSS !== "function") return;
-    cssInjected = true;
-    ui.injectCSS(
+  // shared/thymer-ui/styles.js
+  var STYLE_ELEMENT_ID = "thymer-shared-ui-styles-v1";
+  function buildThymerUICSS() {
+    return (
       /* css */
       `
-		.tvid-backdrop {
+		/* ====== Shared Backdrop ====== */
+		.tui-backdrop {
 			position: fixed;
 			inset: 0;
-			z-index: 9998;
-			display: flex;
-			align-items: flex-start;
-			justify-content: center;
-			padding-top: 18vh;
-			background: color-mix(in srgb, #000 38%, transparent);
+			z-index: 10010;
+			background: color-mix(in srgb, #000 48%, transparent);
 			backdrop-filter: blur(2px);
-			animation: tvid-fade 100ms ease-out;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: 24px;
+			box-sizing: border-box;
+			user-select: none;
+			-webkit-user-select: none;
+			animation: tui-fade-in 95ms ease-out;
 		}
-		@keyframes tvid-fade {
+
+		@keyframes tui-fade-in {
 			from { opacity: 0; }
 			to { opacity: 1; }
 		}
-		.tvid-modal {
-			width: 520px;
-			max-width: calc(100vw - 32px);
-			padding: 16px;
+
+		/* ====== 2-Column Settings Shell (Thymer Native Settings Pattern) ====== */
+		.tui-settings-shell {
+			width: 820px;
+			max-width: 96vw;
+			height: 580px;
+			max-height: 88vh;
+			display: flex;
 			border-radius: var(--modal-radius, 10px);
-			background: var(--cards-bg, var(--panel-bg-color, #1e1e22));
-			border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.12));
-			box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4), 0 4px 12px rgba(0, 0, 0, 0.2);
-			color: var(--text-default, #eee);
+			background: var(--panel-bg-color, var(--cards-bg));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
 			font-family: var(--font-sans, inherit);
-			box-sizing: border-box;
+			font-weight: var(--font-weight-normal, 400);
+			overflow: hidden;
 		}
-		.tvid-title {
+
+		.tui-settings-nav {
+			width: 215px;
+			flex-shrink: 0;
+			display: flex;
+			flex-direction: column;
+			background: var(--side-bg-color, var(--cards-bg));
+			color: var(--side-fg-color, var(--text-default));
+			border-right: 1px solid var(--sidebar-divider-color, var(--divider-color));
+			padding: 16px 12px 14px;
+			box-sizing: border-box;
+			overflow-y: auto;
+		}
+
+		.tui-settings-brand {
 			display: flex;
 			align-items: center;
 			gap: 8px;
-			font-size: 14px;
+			font-size: 15px;
 			font-weight: 600;
-			margin: 0 0 10px;
-			color: var(--text-default, #eee);
+			padding: 2px 6px 12px;
+			color: var(--text-default);
 		}
-		.tvid-input {
+
+		.tui-settings-search {
 			width: 100%;
-			height: 36px;
-			padding: 0 10px;
-			border-radius: var(--radius-normal, 6px);
-			background: var(--input-bg-color, var(--panel-bg-color, #141417));
-			border: var(--input-border, 1px solid var(--divider-color, rgba(255, 255, 255, 0.16)));
-			color: var(--input-fg-color, var(--text-default, #eee));
+			padding: 6px 9px;
+			margin-bottom: 14px;
+			border-radius: var(--radius-normal, 5px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--panel-bg-color));
+			color: var(--input-fg-color, var(--text-default));
 			font-family: inherit;
-			font-size: 13.5px;
+			font-size: 12.5px;
+			box-sizing: border-box;
 			outline: none;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+		.tui-settings-search:focus {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, none);
+		}
+		.tui-settings-search::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-nav-group {
+			font-size: 11px;
+			font-weight: 500;
+			color: var(--text-muted);
+			padding: 8px 8px 4px;
+		}
+
+		.tui-nav-btn {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			width: 100%;
+			padding: 6px 8px;
+			margin-bottom: 2px;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--side-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			text-align: left;
+			cursor: pointer;
+			transition: background-color 80ms ease, color 80ms ease;
+		}
+		.tui-nav-btn-main {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			min-width: 0;
+		}
+		.tui-nav-badge {
+			font-size: 11px;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-muted);
+		}
+		.tui-nav-btn:hover {
+			background: var(--sidebar-bg-hover, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--sidebar-fg-hover, var(--text-default));
+		}
+		.tui-nav-btn.tui-nav-active {
+			background: var(--sidebar-bg-hover, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent)));
+			color: var(--text-default);
+			font-weight: 500;
+		}
+
+		.tui-settings-main {
+			flex: 1;
+			min-width: 0;
+			display: flex;
+			flex-direction: column;
+			position: relative;
+			background: var(--panel-bg-color, var(--cards-bg));
+		}
+
+		.tui-close-btn {
+			position: absolute;
+			top: 12px;
+			right: 12px;
+			width: 28px;
+			height: 28px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 14px;
+			cursor: pointer;
+		}
+		.tui-close-btn:hover {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tui-settings-scroll {
+			flex: 1;
+			overflow-y: auto;
+			padding: 24px 28px 20px;
 			box-sizing: border-box;
 		}
-		.tvid-input:focus {
-			border: var(--input-border-focus, 1px solid var(--color-primary-500, #5b8cff));
+
+		.tui-settings-foot {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 10px;
+			padding: 12px 24px 16px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
-		.tvid-hint {
-			margin: 8px 0 12px;
+
+		.tui-settings-foot-note {
+			margin-right: auto;
 			font-size: 12px;
-			color: var(--text-muted, #999);
+			color: var(--text-muted);
 		}
-		.tvid-error {
-			margin: 6px 0 0;
+
+		/* ====== Compact Dialog Shell (e.g. URL prompts, confirmations) ====== */
+		.tui-dialog {
+			position: relative;
+			width: 520px;
+			max-width: calc(100vw - 32px);
+			padding: 18px 20px 16px;
+			border-radius: var(--modal-radius, 10px);
+			background: var(--panel-bg-color, var(--cards-bg, #1e1e22));
+			border: 1px solid var(--divider-color, var(--cards-border-color, rgba(255, 255, 255, 0.14)));
+			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			font-weight: var(--font-weight-normal, 400);
+			box-sizing: border-box;
+		}
+
+		.tui-dialog-title {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 15px;
+			font-weight: 600;
+			margin: 0 28px 12px 0;
+			color: var(--text-default);
+		}
+
+		.tui-dialog-body {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.tui-dialog-actions {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 8px;
+			margin-top: 14px;
+		}
+
+		/* ====== Typography & Section Primitives ====== */
+		.tui-page-title {
+			font-size: 20px;
+			font-weight: 600;
+			margin: 0 0 6px;
+			color: var(--text-default);
+		}
+
+		.tui-page-desc {
+			font-size: 13px;
+			line-height: 1.5;
+			color: var(--text-muted);
+			margin: 0 0 20px;
+		}
+
+		.tui-field-label {
+			font-size: 12.5px;
+			font-weight: 500;
+			color: var(--text-default);
+			margin: 0 0 8px;
+		}
+
+		.tui-field-block {
+			margin-bottom: 20px;
+		}
+
+		.tui-section-card {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			padding: 12px;
+			margin-bottom: 14px;
+			border-radius: var(--radius-normal, 7px);
+			background: var(--cards-bg, rgba(128, 128, 128, 0.05));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.tui-row-wrap {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+
+		.tui-list {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.tui-list-item {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding: 8px 10px;
+			border-radius: var(--radius-normal, 6px);
+			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			font-size: 13px;
+		}
+
+		.tui-empty-hint {
+			padding: 16px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px dashed var(--divider-color);
+			color: var(--text-muted);
+			font-size: 12.5px;
+			line-height: 1.5;
+			margin-bottom: 10px;
+		}
+
+		/* ====== Radio / Option Cards ====== */
+		.tui-option-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 8px;
+		}
+
+		.tui-option-card {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			padding: 10px 12px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			background: var(--cards-bg, transparent);
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 13px;
+			text-align: left;
+			cursor: pointer;
+			transition: border-color 90ms ease, background-color 90ms ease;
+		}
+
+		.tui-option-card:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
+		}
+
+		.tui-option-card.tui-option-active {
+			border-color: var(--color-primary-500);
+			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-500) 40%, transparent);
+		}
+
+		.tui-radio-dot {
+			width: 14px;
+			height: 14px;
+			border-radius: 50%;
+			border: 1.5px solid var(--text-muted);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			box-sizing: border-box;
+		}
+
+		.tui-option-card.tui-option-active .tui-radio-dot {
+			border-color: var(--color-primary-500);
+		}
+
+		.tui-option-card.tui-option-active .tui-radio-dot::after {
+			content: '';
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: var(--color-primary-500);
+		}
+
+		/* ====== Inputs & Buttons ====== */
+		.tui-input,
+		.tui-select {
+			flex: 1;
+			min-width: 0;
+			padding: 7px 10px;
+			border-radius: var(--radius-normal, 3px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			accent-color: var(--color-primary-500);
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-select option {
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, #1e1e22));
+			color: var(--text-default, #ffffff);
+		}
+
+		.tui-select option:checked {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
+			color: var(--cmdpal-selected-fg-color, #ffffff);
+		}
+
+		.tui-input.tui-mono {
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 12.5px;
+		}
+
+		.tui-input:focus,
+		.tui-select:focus {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, none);
+		}
+
+		.tui-input::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-input:disabled,
+		.tui-select:disabled {
+			opacity: 0.55;
+			cursor: not-allowed;
+		}
+
+		.tui-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 5px;
+			padding: 6px 12px;
+			border-radius: var(--button-radius, var(--radius-normal, 5px));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			background: var(--cards-bg, transparent);
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			cursor: pointer;
+			white-space: nowrap;
+			transition: background-color 80ms ease, border-color 80ms ease, opacity 80ms ease;
+		}
+
+		.tui-btn:hover:not(:disabled) {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+		}
+
+		.tui-btn:disabled {
+			opacity: 0.42;
+			cursor: not-allowed;
+		}
+
+		.tui-btn-primary {
+			height: 30px;
+			padding: 0 13px;
+			background: var(--button-primary-bg-color, var(--color-primary-500));
+			color: var(--button-primary-fg-color, var(--color-primary-text-100, #ffffff));
+			border-color: var(--button-primary-border-color, transparent);
+		}
+
+		.tui-btn-primary:hover:not(:disabled) {
+			background: var(--button-primary-bg-hover-color, var(--color-primary-400, var(--button-primary-bg-color)));
+			border-color: var(--button-primary-border-hover-color, var(--button-primary-border-color, transparent));
+		}
+
+		.tui-btn-ghost {
+			border-color: transparent;
+			background: transparent;
+			color: var(--text-muted);
+		}
+
+		.tui-btn-ghost:hover:not(:disabled) {
+			color: var(--text-default);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 6%, transparent));
+		}
+
+		.tui-error {
+			margin: 2px 0 0;
 			font-size: 12px;
 			color: var(--enum-red-fg, #e5484d);
 		}
-		.tvid-actions {
+
+		.tui-hint {
+			margin: 2px 0 0;
+			font-size: 12px;
+			color: var(--text-muted);
+		}
+
+		/* ====== Code Editor with Line Gutter ====== */
+		.tui-code-editor {
 			display: flex;
-			justify-content: flex-end;
-			gap: 8px;
+			border-radius: var(--radius-normal, 6px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			overflow: hidden;
+			min-height: 290px;
 		}
-		.tvid-btn {
-			height: 32px;
-			padding: 0 14px;
-			border-radius: var(--button-radius, var(--radius-normal, 6px));
-			font-family: inherit;
-			font-size: 13px;
-			font-weight: 500;
-			cursor: pointer;
-			border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
+		.tui-code-editor:focus-within {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+		}
+		.tui-code-gutter {
+			width: 38px;
+			padding: 10px 8px 10px 0;
+			text-align: right;
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 12.5px;
+			line-height: 1.55;
+			color: var(--text-muted);
+			opacity: 0.6;
+			border-right: 1px solid var(--thin-divider-color, var(--divider-color));
+			user-select: none;
+			flex-shrink: 0;
+			box-sizing: border-box;
+		}
+		.tui-code-textarea {
+			flex: 1;
+			width: 100%;
+			min-height: 290px;
+			padding: 10px 12px;
+			border: none;
 			background: transparent;
-			color: var(--text-default, #eee);
+			color: var(--input-fg-color, var(--text-default));
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 12.5px;
+			line-height: 1.55;
+			resize: none;
+			box-sizing: border-box;
+			outline: none;
+			user-select: text;
+			-webkit-user-select: text;
 		}
-		.tvid-btn:hover {
-			background: var(--cards-hover-bg, rgba(255, 255, 255, 0.06));
+
+		/* ====== Thymer-native ASCII Shade (\u2591) Scrollbar ====== */
+		.tui-scroll::-webkit-scrollbar,
+		.tui-settings-nav::-webkit-scrollbar,
+		.tui-settings-scroll::-webkit-scrollbar,
+		.tui-code-textarea::-webkit-scrollbar {
+			width: 14px;
+			height: 14px;
 		}
-		.tvid-btn-primary {
-			background: var(--button-primary-bg-color, var(--color-primary-500, #5b8cff));
-			color: var(--button-primary-fg-color, #fff);
-			border-color: var(--button-primary-border-color, transparent);
+
+		.tui-scroll::-webkit-scrollbar-track,
+		.tui-settings-nav::-webkit-scrollbar-track,
+		.tui-settings-scroll::-webkit-scrollbar-track,
+		.tui-code-textarea::-webkit-scrollbar-track {
+			background: transparent;
 		}
-		.tvid-btn-primary:hover {
-			background: var(--button-primary-bg-hover-color, var(--color-primary-400, #4a7be8));
+
+		.tui-scroll::-webkit-scrollbar-thumb,
+		.tui-settings-nav::-webkit-scrollbar-thumb,
+		.tui-settings-scroll::-webkit-scrollbar-thumb,
+		.tui-code-textarea::-webkit-scrollbar-thumb {
+			background-color: transparent;
+			background-image: url("data:image/svg+xml;utf8,<svg width='10' height='10' xmlns='http://www.w3.org/2000/svg'><text x='0' y='10' font-size='14' fill='rgba(128,142,160,0.55)'>%E2%96%91</text></svg>");
+			background-repeat: repeat;
+			border-radius: 1px;
+		}
+
+		.tui-scroll::-webkit-scrollbar-thumb:hover,
+		.tui-settings-nav::-webkit-scrollbar-thumb:hover,
+		.tui-settings-scroll::-webkit-scrollbar-thumb:hover,
+		.tui-code-textarea::-webkit-scrollbar-thumb:hover {
+			background-image: url("data:image/svg+xml;utf8,<svg width='10' height='10' xmlns='http://www.w3.org/2000/svg'><text x='0' y='10' font-size='14' fill='rgba(148,163,184,0.92)'>%E2%96%91</text></svg>");
+		}
+
+		.tui-scroll::-webkit-scrollbar-corner,
+		.tui-settings-nav::-webkit-scrollbar-corner,
+		.tui-settings-scroll::-webkit-scrollbar-corner,
+		.tui-code-textarea::-webkit-scrollbar-corner {
+			background: transparent;
+		}
+
+		@supports not selector(::-webkit-scrollbar) {
+			.tui-scroll,
+			.tui-settings-nav,
+			.tui-settings-scroll,
+			.tui-code-textarea {
+				scrollbar-width: thin;
+				scrollbar-color: color-mix(in srgb, var(--text-muted, currentColor) 45%, transparent) transparent;
+			}
+		}
+
+		/* ====== Mobile Responsive (<= 640px) ====== */
+		@media (max-width: 640px) {
+			.tui-backdrop {
+				padding: 12px;
+			}
+			.tui-settings-shell {
+				flex-direction: column;
+				width: 100%;
+				max-width: 100%;
+				height: 86vh;
+				max-height: 86vh;
+			}
+			.tui-settings-nav {
+				width: 100%;
+				border-right: none;
+				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
+				padding: 12px 12px 8px;
+				max-height: 36%;
+			}
+			.tui-settings-brand {
+				padding: 0 4px 8px;
+			}
+			.tui-settings-search {
+				margin-bottom: 8px;
+			}
+			.tui-nav-list {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 4px;
+			}
+			.tui-nav-group {
+				display: none;
+			}
+			.tui-nav-btn {
+				width: auto;
+				margin-bottom: 0;
+				padding: 5px 9px;
+				font-size: 12px;
+			}
+			.tui-settings-scroll {
+				padding: 16px 16px 14px;
+			}
+			.tui-option-grid {
+				grid-template-columns: 1fr;
+			}
+			.tui-row {
+				flex-wrap: wrap;
+			}
+			.tui-settings-foot {
+				padding: 10px 16px 12px;
+			}
 		}
 	`
     );
   }
-  __name(injectVideosCSS, "injectVideosCSS");
+  __name(buildThymerUICSS, "buildThymerUICSS");
+  function ensureThymerUIStyles(ui = null) {
+    if (typeof document !== "undefined") {
+      const css = buildThymerUICSS();
+      let style = document.getElementById(STYLE_ELEMENT_ID);
+      if (!style) {
+        style = document.createElement("style");
+        style.id = STYLE_ELEMENT_ID;
+        document.head?.appendChild?.(style);
+      }
+      if (style.textContent !== css) {
+        style.textContent = css;
+      }
+      return;
+    }
+    if (ui && typeof ui.injectCSS === "function") {
+      ui.injectCSS(buildThymerUICSS());
+    }
+  }
+  __name(ensureThymerUIStyles, "ensureThymerUIStyles");
+
+  // shared/thymer-ui/components.js
+  function escapeHtml(str) {
+    return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  __name(escapeHtml, "escapeHtml");
+  function createButton({ label, variant = "default", onClick, title, disabled = false }) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : "tui-btn";
+    btn.textContent = label;
+    if (title) btn.title = title;
+    if (disabled) btn.disabled = true;
+    if (typeof onClick === "function") btn.addEventListener("click", onClick);
+    return btn;
+  }
+  __name(createButton, "createButton");
+
+  // shared/thymer-ui/dialog.js
+  function openDialog(opts) {
+    ensureThymerUIStyles(opts.ui);
+    let closed = false;
+    const backdrop = document.createElement("div");
+    backdrop.className = "tui-backdrop";
+    const dialog = document.createElement("div");
+    dialog.className = "tui-dialog";
+    if (typeof opts.width === "number") {
+      dialog.style.width = `${opts.width}px`;
+    }
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-label", opts.title);
+    const close = /* @__PURE__ */ __name(() => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener("keydown", onKeyDown, true);
+      backdrop.remove();
+      opts.onClose?.();
+    }, "close");
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "tui-close-btn";
+    closeBtn.setAttribute("aria-label", "Close");
+    closeBtn.textContent = "\u2715";
+    closeBtn.addEventListener("click", close);
+    const titleEl = document.createElement("div");
+    titleEl.className = "tui-dialog-title";
+    const iconHtml = opts.iconClass ? `<i class="ti ${escapeHtml(opts.iconClass)}" aria-hidden="true"></i>` : "";
+    titleEl.innerHTML = `${iconHtml}<span>${escapeHtml(opts.title)}</span>`;
+    const bodyEl = document.createElement("div");
+    bodyEl.className = "tui-dialog-body";
+    const ctx = { close };
+    opts.renderBody(bodyEl, ctx);
+    const actionsEl = document.createElement("div");
+    actionsEl.className = "tui-dialog-actions";
+    for (const act of opts.actions || []) {
+      actionsEl.appendChild(
+        createButton({
+          label: act.label,
+          variant: act.variant || "default",
+          onClick: /* @__PURE__ */ __name(() => act.onClick(ctx), "onClick")
+        })
+      );
+    }
+    dialog.append(closeBtn, titleEl, bodyEl);
+    if (opts.actions && opts.actions.length > 0) {
+      dialog.appendChild(actionsEl);
+    }
+    backdrop.appendChild(dialog);
+    document.body.appendChild(backdrop);
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        close();
+      }
+    }, "onKeyDown");
+    backdrop.addEventListener("mousedown", (ev) => {
+      if (ev.target === backdrop) close();
+    });
+    document.addEventListener("keydown", onKeyDown, true);
+    return { backdrop, close };
+  }
+  __name(openDialog, "openDialog");
+
+  // plugins/videos/src/url-prompt.js
+  var activePromptClose = null;
+  function closeActiveVideoUrlPrompt() {
+    if (typeof activePromptClose === "function") {
+      const fn = activePromptClose;
+      activePromptClose = null;
+      fn(null);
+    }
+  }
+  __name(closeActiveVideoUrlPrompt, "closeActiveVideoUrlPrompt");
   function promptForVideoUrl(ui) {
-    injectVideosCSS(ui);
+    closeActiveVideoUrlPrompt();
     return new Promise((resolve) => {
-      const backdrop = document.createElement("div");
-      backdrop.className = "tvid-backdrop";
-      const modal = document.createElement("div");
-      modal.className = "tvid-modal";
-      modal.setAttribute("role", "dialog");
-      modal.setAttribute("aria-modal", "true");
-      modal.setAttribute("aria-label", "Add Video from URL");
-      const title = document.createElement("div");
-      title.className = "tvid-title";
-      title.innerHTML = '<i class="ti ti-player-play" aria-hidden="true"></i><span>Add Video from URL</span>';
-      const input = document.createElement("input");
-      input.className = "tvid-input";
-      input.type = "url";
-      input.placeholder = "https://youtu.be/...";
-      input.autocomplete = "off";
-      input.spellcheck = false;
-      const hint = document.createElement("div");
-      hint.className = "tvid-hint";
-      hint.textContent = "Paste a YouTube or Vimeo link. Enter to create, Esc to cancel.";
-      const error = document.createElement("div");
-      error.className = "tvid-error";
-      error.style.display = "none";
-      const actions = document.createElement("div");
-      actions.className = "tvid-actions";
-      const cancelBtn = document.createElement("button");
-      cancelBtn.className = "tvid-btn";
-      cancelBtn.type = "button";
-      cancelBtn.textContent = "Cancel";
-      const submitBtn = document.createElement("button");
-      submitBtn.className = "tvid-btn tvid-btn-primary";
-      submitBtn.type = "button";
-      submitBtn.textContent = "Create Video";
-      actions.append(cancelBtn, submitBtn);
-      modal.append(title, input, error, hint, actions);
-      backdrop.appendChild(modal);
-      document.body.appendChild(backdrop);
-      let closed = false;
-      const close = /* @__PURE__ */ __name((value) => {
-        if (closed) return;
-        closed = true;
-        if (activePromptClose === close) activePromptClose = null;
-        document.removeEventListener("keydown", onKeyDown, true);
-        backdrop.remove();
+      let resolved = false;
+      let inputEl = null;
+      let errorEl = null;
+      const finish = /* @__PURE__ */ __name((value) => {
+        if (resolved) return;
+        resolved = true;
+        if (activePromptClose === finish) activePromptClose = null;
+        handle?.close();
         resolve(value);
-      }, "close");
-      activePromptClose = close;
+      }, "finish");
       const submit = /* @__PURE__ */ __name(() => {
-        const val = input.value.trim();
+        const val = inputEl?.value?.trim() || "";
         if (!val) {
-          error.textContent = "Please paste a video URL.";
-          error.style.display = "block";
-          input.focus();
+          if (errorEl) {
+            errorEl.textContent = "Please paste a video URL.";
+            errorEl.style.display = "block";
+          }
+          inputEl?.focus();
           return;
         }
-        close(val);
+        finish(val);
       }, "submit");
-      const onKeyDown = /* @__PURE__ */ __name((ev) => {
-        if (ev.key === "Escape") {
-          ev.preventDefault();
-          ev.stopPropagation();
-          close(null);
-        } else if (ev.key === "Enter" && document.activeElement === input) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          submit();
-        }
-      }, "onKeyDown");
-      cancelBtn.addEventListener("click", () => close(null));
-      submitBtn.addEventListener("click", submit);
-      backdrop.addEventListener("mousedown", (ev) => {
-        if (ev.target === backdrop) close(null);
+      const handle = openDialog({
+        title: "Add Video from URL",
+        iconClass: "ti-player-play",
+        width: 520,
+        ui,
+        onClose: /* @__PURE__ */ __name(() => finish(null), "onClose"),
+        renderBody: /* @__PURE__ */ __name((bodyEl) => {
+          inputEl = document.createElement("input");
+          inputEl.className = "tui-input";
+          inputEl.type = "url";
+          inputEl.placeholder = "https://youtu.be/...";
+          inputEl.autocomplete = "off";
+          inputEl.spellcheck = false;
+          errorEl = document.createElement("div");
+          errorEl.className = "tui-error";
+          errorEl.style.display = "none";
+          const hint = document.createElement("div");
+          hint.className = "tui-hint";
+          hint.textContent = "Paste a YouTube or Vimeo link. Enter to create, Esc to cancel.";
+          inputEl.addEventListener("keydown", (ev) => {
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              ev.stopPropagation();
+              submit();
+            }
+          });
+          bodyEl.append(inputEl, errorEl, hint);
+          requestAnimationFrame(() => inputEl?.focus());
+        }, "renderBody"),
+        actions: [
+          {
+            label: "Cancel",
+            variant: "ghost",
+            onClick: /* @__PURE__ */ __name(() => finish(null), "onClick")
+          },
+          {
+            label: "Create Video",
+            variant: "primary",
+            onClick: /* @__PURE__ */ __name(() => submit(), "onClick")
+          }
+        ]
       });
-      document.addEventListener("keydown", onKeyDown, true);
-      requestAnimationFrame(() => input.focus());
+      activePromptClose = finish;
     });
   }
   __name(promptForVideoUrl, "promptForVideoUrl");
