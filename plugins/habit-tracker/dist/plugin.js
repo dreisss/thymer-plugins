@@ -2906,7 +2906,7 @@ var plugins = (() => {
       pane.appendChild(
         createPageHeader(
           "Habits",
-          "Add, edit, reorder, or deactivate habits tracked in your daily BuJo. Renaming habits or options always preserves historical data."
+          "Add, edit, reorder, or deactivate habits tracked in your daily Journal. Renaming habits or options always preserves historical data."
         )
       );
       const editing = editingHabitId ? catalog.habits.find((h) => h.id === editingHabitId) : null;
@@ -3370,7 +3370,7 @@ var plugins = (() => {
       pane.appendChild(
         createPageHeader(
           "Archived Habits",
-          "Deactivated habits are hidden from new days while preserving all past records in your BuJo."
+          "Deactivated habits are hidden from new days while preserving all past records in your Journal."
         )
       );
       const archived = catalog.habits.filter((h) => !h.active);

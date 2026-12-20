@@ -4,7 +4,7 @@
   "author": "dreisss",
   "version": "1.0.1",
   "type": "global",
-  "description": "Bullet Journal-inspired collapsible habit tracker and daily activities log embedded directly in daily Journal (BuJo) pages with groups, 5 tracking types, periods of the day, and non-destructive archiving.",
+  "description": "Collapsible habit tracker and daily activities log for Thymer Journal pages, with groups, 5 field types, time-of-day periods, and non-destructive archiving.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/habit-tracker",
   "files": {
     "config": "plugin.json",

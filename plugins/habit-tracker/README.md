@@ -1,34 +1,39 @@
 # Habit Tracker
 
-Bullet Journal-inspired collapsible habit tracker embedded directly at the top of each daily **Journal / BuJo** page in [Thymer](https://thymer.com) (above `Upcoming`).
+Habit tracker and daily activities log for [Thymer](https://thymer.com) Journal pages.
+
+Adds two collapsible sections (`Tracker` and `Activities`) at the top of each daily Journal note, right above `Upcoming`.
 
 ## Features
 
-- **Collapsible `Tracker` section** right above `Upcoming` in every daily Journal page, with a progress badge (`done/total`) and state persisted across reloads.
-- **Collapsible groups** (e.g. `goals`, `tasks`, `activities`) — fully customizable.
-- **5 native-feeling tracking types**:
-  - `Checkbox` — circular toggle
-  - `Number` — inline numeric input with `-` / `+` stepper
-  - `Select` — single-select pill dropdown with theme-adaptive colors
-  - `Multi-select` — multi-select pill dropdown with inline option creation
-  - `Text` — clean inline text note
-- **Non-destructive archiving**: deactivate any habit (`active: false`) without losing historical data. Past days that already recorded a value still display it subtly with an `archived` tag.
-- **Synced & schema-clean**: daily values are stored in a single hidden `tracker_data` text property on each Journal day record (zero schema clutter in `BuJo`, synced across devices by Thymer).
-- **100% theme-native**: adapts automatically to any light or dark Thymer theme using native CSS tokens.
+- **Habit Tracker (`Tracker`):** Organize habits into collapsible groups (such as `goals` and `tasks`) with a daily progress counter (`done/total`).
+  - Supports **Checkbox**, **Number**, **Select**, **Multi-select**, and **Text** fields.
+  - Inline option creation and one-click removal (`×`) on selected pills.
+- **Daily Activities (`Activities`):** Log what you did across customizable periods of the day (e.g. morning, after lunch, before night, night) using a shared pool of activity tags, plus an optional `Memory` line.
+- **History-safe editing & archiving:**
+  - Habits, options, periods, and tags use stable IDs, so renaming them updates past entries without losing data.
+  - Deactivating a habit or period hides it from future days while keeping past days that already have data visible (marked as `archived`).
+- **Synced storage:** Daily data is saved in a single hidden `tracker_data` property on each Journal day record so it syncs across devices without cluttering your Journal properties bar.
 
 ## Install
 
-In Thymer, open **Plugins → Global Plugins → Add plugin → Install from URL** and paste:
+1. Open the Command Palette (`Ctrl+P` / `Cmd+P`) and go to **Plugins → Global Plugins → Add plugin → Install from URL**.
+2. Paste:
 
-```text
-https://github.com/dreisss/thymer-plugins/tree/main/plugins/habit-tracker
-```
+   ```text
+   https://github.com/dreisss/thymer-plugins/tree/main/plugins/habit-tracker
+   ```
 
-## Commands
+3. Click **Load Plugin** and **Install**.
 
-- **Habit Tracker: Settings** — add, edit, reorder, deactivate, or reactivate habits, activities, periods, and groups.
+## Usage
+
+- Open any daily Journal page to view and toggle `Tracker` and `Activities`.
+- Run **Command Palette → `Habit Tracker: Settings`** (or click the gear icon on either section header) to manage habits, activities, periods, groups, and archived items.
 
 ## Development
+
+From the repository root:
 
 ```bash
 bun run dev habit-tracker

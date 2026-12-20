@@ -2,7 +2,7 @@
   "ver": 1,
   "name": "Habit Tracker",
   "icon": "checklist",
-  "description": "Bullet Journal-inspired collapsible habit tracker and daily activities log directly inside Journal (BuJo) pages.",
+  "description": "Collapsible habit tracker and daily activities log for Journal pages.",
   "custom": {
     "tracker": {
       "version": 1,
