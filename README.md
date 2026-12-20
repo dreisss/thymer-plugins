@@ -31,6 +31,7 @@ Do not install these via Global Plugins → Install from URL.
 | --- | --- | --- | --- | --- |
 | [Videos](plugins/videos/) | Personal Collection Plugin (`0.1.1`) | `Videos` | [Manifest](plugins/videos/thymer-plugin.json) · [README](plugins/videos/README.md) | Personal plugin for my `Videos` / `Humans` setup: offline WebP thumbnails, author matching, short `youtu.be` links, default status, and cursor link insertion. |
 | [Journal Upcoming](customizations/bujo-upcoming/) | Journal Customization | Journal | [custom-code.js](customizations/bujo-upcoming/custom-code.js) · [README](customizations/bujo-upcoming/README.md) | Makes the built-in `Upcoming` section collapsible with persisted state and a task count pill. |
+| [Calendar Events](customizations/calendar-events/) | Collection Customization | `Calendar` | [custom-code.js](customizations/calendar-events/custom-code.js) · [README](customizations/calendar-events/README.md) | Adds `Calendar: New Event` modal, auto-fills Date/Calendar/Status defaults, syncs `Title` ↔ `Google Title`, and deduplicates identical event names. |
 
 ---
 
@@ -45,7 +46,8 @@ thymer-plugins/
 ├─ shared/
 │  └─ thymer-ui/                # Shared settings shell, dialogs, and scrollbar styles
 ├─ customizations/
-│  └─ bujo-upcoming/            # Collapsible Upcoming snippet for Journal
+│  ├─ bujo-upcoming/            # Collapsible Upcoming snippet for Journal
+│  └─ calendar-events/          # Calendar event defaults, title sync & deduplication
 ├─ scripts/
 │  ├─ dev.js                    # esbuild bundler + Chrome CDP hot reload
 │  └─ new-plugin.js             # Scaffolds a new plugin under plugins/
