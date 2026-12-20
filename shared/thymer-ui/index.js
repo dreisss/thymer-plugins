@@ -9,3 +9,16 @@ export {
 	createButton,
 	createCodeEditor
 } from './components.js';
+export {
+	NEUTRAL_DEFAULT_ICON,
+	DEFAULT_ENUM_COLORS,
+	CURATED_ICONS,
+	closeActivePopover,
+	isTablerIcon,
+	renderIconHtml,
+	setIconContent,
+	createIconButton,
+	createSelect,
+	createColorPicker,
+	createIconPicker
+} from './pickers.js';

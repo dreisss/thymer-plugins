@@ -1,0 +1,627 @@
+/**
+ * Thymer-native interactive pickers & icon buttons:
+ * - renderIconHtml / setIconContent (supports both Tabler `ti-*` icons and custom emojis)
+ * - createIconButton (compact icon-only or icon+label action button)
+ * - createSelect (themed popover dropdown matching Thymer's `[Choice ↕]` control)
+ * - createColorPicker (themed square swatch + circular palette popover)
+ * - createIconPicker (themed `[icon ↕]` button + searchable Thymer-native Tabler icon popover)
+ */
+
+import { escapeHtml } from './components.js';
+
+const TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
+
+export const NEUTRAL_DEFAULT_ICON = 'ti-circle';
+
+export const DEFAULT_ENUM_COLORS = [
+	'red',
+	'orange',
+	'yellow',
+	'green',
+	'cyan',
+	'blue',
+	'purple',
+	'pink'
+];
+
+/**
+ * Comprehensive alphabetical catalog of Tabler icons shipped natively by Thymer.
+ */
+export const CURATED_ICONS = [
+	{ value: 'ti-activity', label: 'Activity', keywords: 'pulse health heart' },
+	{ value: 'ti-adjustments', label: 'Adjustments / Settings', keywords: 'config options' },
+	{ value: 'ti-alarm', label: 'Alarm', keywords: 'wake clock morning time' },
+	{ value: 'ti-alert-triangle', label: 'Alert', keywords: 'warning important' },
+	{ value: 'ti-ambulance', label: 'Ambulance', keywords: 'emergency medical' },
+	{ value: 'ti-anchor', label: 'Anchor', keywords: 'stable habit' },
+	{ value: 'ti-apple', label: 'Apple / Fruit / Health', keywords: 'food nutrition diet' },
+	{ value: 'ti-archive', label: 'Archive', keywords: 'box store' },
+	{ value: 'ti-article', label: 'Article', keywords: 'read news blog' },
+	{ value: 'ti-atom', label: 'Atom', keywords: 'science physics' },
+	{ value: 'ti-backpack', label: 'Backpack', keywords: 'school travel bag' },
+	{ value: 'ti-badge', label: 'Badge / ID', keywords: 'award' },
+	{ value: 'ti-building-bank', label: 'Bank / Finance', keywords: 'money' },
+	{ value: 'ti-chart-bar', label: 'Bar chart', keywords: 'stats analytics' },
+	{ value: 'ti-barbell', label: 'Barbell / Weight', keywords: 'gym workout exercise fitness' },
+	{ value: 'ti-basket', label: 'Basket', keywords: 'groceries shop' },
+	{ value: 'ti-bath', label: 'Bath', keywords: 'shower relax hygiene' },
+	{ value: 'ti-battery', label: 'Battery', keywords: 'energy charge' },
+	{ value: 'ti-beach', label: 'Beach / Vacation', keywords: 'holiday rest' },
+	{ value: 'ti-bed', label: 'Bed', keywords: 'sleep rest night nap' },
+	{ value: 'ti-beer', label: 'Beer', keywords: 'drink alcohol social' },
+	{ value: 'ti-bell', label: 'Bell', keywords: 'reminder notification' },
+	{ value: 'ti-bike', label: 'Bicycle', keywords: 'cycling exercise ride sport' },
+	{ value: 'ti-bluetooth', label: 'Bluetooth', keywords: 'wireless tech' },
+	{ value: 'ti-book', label: 'Book', keywords: 'read reading pages' },
+	{ value: 'ti-bookmark', label: 'Bookmark', keywords: 'save read' },
+	{ value: 'ti-books', label: 'Books', keywords: 'study library reading' },
+	{ value: 'ti-soup', label: 'Bowl / Soup / Food', keywords: 'meal eat dinner' },
+	{ value: 'ti-box', label: 'Box', keywords: 'package organize' },
+	{ value: 'ti-brain', label: 'Brain / Mental', keywords: 'mind focus think meditation' },
+	{ value: 'ti-brush', label: 'Brush', keywords: 'art paint clean' },
+	{ value: 'ti-bug', label: 'Bug', keywords: 'code debug fix' },
+	{ value: 'ti-bus', label: 'Bus / Transit', keywords: 'commute transport' },
+	{ value: 'ti-building', label: 'Business / Building', keywords: 'office work' },
+	{ value: 'ti-cake', label: 'Cake / Birthday', keywords: 'celebration sweet' },
+	{ value: 'ti-calculator', label: 'Calculator', keywords: 'math budget finance' },
+	{ value: 'ti-calendar', label: 'Calendar', keywords: 'schedule plan date' },
+	{ value: 'ti-calendar-event', label: 'Calendar event', keywords: 'meeting appointment' },
+	{ value: 'ti-camera', label: 'Camera', keywords: 'photo memory' },
+	{ value: 'ti-car', label: 'Car', keywords: 'drive commute' },
+	{ value: 'ti-carrot', label: 'Carrot / Vegetable', keywords: 'healthy food diet' },
+	{ value: 'ti-cash', label: 'Cash', keywords: 'money finance' },
+	{ value: 'ti-cat', label: 'Cat', keywords: 'pet animal' },
+	{ value: 'ti-certificate', label: 'Certificate', keywords: 'course diploma' },
+	{ value: 'ti-chalkboard', label: 'Chalkboard', keywords: 'teach study class' },
+	{ value: 'ti-chart-line', label: 'Chart line', keywords: 'progress trend' },
+	{ value: 'ti-chart-pie', label: 'Chart pie', keywords: 'stats breakdown' },
+	{ value: 'ti-check', label: 'Check', keywords: 'done complete' },
+	{ value: 'ti-list-check', label: 'Checklist / To-do', keywords: 'tasks habit list' },
+	{ value: 'ti-circle', label: 'Circle (Neutral)', keywords: 'default dot neutral' },
+	{ value: 'ti-clipboard', label: 'Clipboard', keywords: 'notes log' },
+	{ value: 'ti-clipboard-check', label: 'Clipboard check', keywords: 'review audit done' },
+	{ value: 'ti-clock', label: 'Clock', keywords: 'time period schedule' },
+	{ value: 'ti-cloud', label: 'Cloud', keywords: 'weather sync' },
+	{ value: 'ti-code', label: 'Code', keywords: 'programming dev' },
+	{ value: 'ti-coffee', label: 'Coffee', keywords: 'morning breakfast cafe' },
+	{ value: 'ti-coin', label: 'Coin', keywords: 'save money' },
+	{ value: 'ti-compass', label: 'Compass', keywords: 'direction goal explore' },
+	{ value: 'ti-confetti', label: 'Confetti / Party', keywords: 'celebrate fun' },
+	{ value: 'ti-credit-card', label: 'Credit card', keywords: 'spend finance' },
+	{ value: 'ti-crown', label: 'Crown', keywords: 'top win goal' },
+	{ value: 'ti-dashboard', label: 'Dashboard', keywords: 'overview metrics' },
+	{ value: 'ti-database', label: 'Database', keywords: 'data storage' },
+	{ value: 'ti-devices', label: 'Devices', keywords: 'screen tech' },
+	{ value: 'ti-diamond', label: 'Diamond', keywords: 'value gem' },
+	{ value: 'ti-dice', label: 'Dice', keywords: 'game board fun' },
+	{ value: 'ti-message-circle', label: 'Discussion / Comment', keywords: 'chat talk' },
+	{ value: 'ti-dna', label: 'DNA', keywords: 'biology health' },
+	{ value: 'ti-stethoscope', label: 'Doctor / Medical', keywords: 'health checkup' },
+	{ value: 'ti-file-text', label: 'Document', keywords: 'write note page' },
+	{ value: 'ti-dog', label: 'Dog', keywords: 'pet walk animal' },
+	{ value: 'ti-currency-dollar', label: 'Dollar', keywords: 'money finance' },
+	{ value: 'ti-glass', label: 'Drink / Beverage', keywords: 'water hydrate' },
+	{ value: 'ti-droplet', label: 'Droplet', keywords: 'water hydration drink' },
+	{ value: 'ti-bolt', label: 'Energy / Bolt / Fuel', keywords: 'focus power' },
+	{ value: 'ti-currency-euro', label: 'Euro', keywords: 'money finance' },
+	{ value: 'ti-eye', label: 'Eye', keywords: 'focus watch review' },
+	{ value: 'ti-feather', label: 'Feather', keywords: 'write light calm' },
+	{ value: 'ti-files', label: 'Files', keywords: 'docs organize' },
+	{ value: 'ti-first-aid-kit', label: 'First Aid', keywords: 'health medicine' },
+	{ value: 'ti-fish', label: 'Fish', keywords: 'food omega diet' },
+	{ value: 'ti-flag', label: 'Flag / Milestone', keywords: 'goal target' },
+	{ value: 'ti-flame', label: 'Flame / Streak', keywords: 'fire habit energy' },
+	{ value: 'ti-flower', label: 'Flower', keywords: 'nature garden calm' },
+	{ value: 'ti-folder', label: 'Folder', keywords: 'group category' },
+	{ value: 'ti-ball-football', label: 'Football', keywords: 'soccer sport exercise' },
+	{ value: 'ti-users', label: 'Friends / Social', keywords: 'people family' },
+	{ value: 'ti-device-gamepad-2', label: 'Gaming', keywords: 'games play fun' },
+	{ value: 'ti-headphones', label: 'Headphones', keywords: 'music podcast audio' },
+	{ value: 'ti-heart', label: 'Heart', keywords: 'health care love wellness' },
+	{ value: 'ti-heartbeat', label: 'Heartbeat', keywords: 'cardio pulse health' },
+	{ value: 'ti-help', label: 'Help', keywords: 'question' },
+	{ value: 'ti-hexagon', label: 'Hexagon', keywords: 'shape neutral' },
+	{ value: 'ti-home', label: 'Home', keywords: 'house chores family' },
+	{ value: 'ti-hourglass', label: 'Hourglass / Time', keywords: 'focus timer' },
+	{ value: 'ti-ice-cream', label: 'Ice cream', keywords: 'treat dessert' },
+	{ value: 'ti-infinity', label: 'Infinity', keywords: 'continuous loop' },
+	{ value: 'ti-tools-kitchen-2', label: 'Knife / Fork / Meals', keywords: 'lunch dinner cook eat' },
+	{ value: 'ti-lamp', label: 'Lamp', keywords: 'desk study evening' },
+	{ value: 'ti-device-laptop', label: 'Laptop', keywords: 'work computer code' },
+	{ value: 'ti-leaf', label: 'Leaf', keywords: 'nature outdoor calm' },
+	{ value: 'ti-bulb', label: 'Lightbulb', keywords: 'idea creative' },
+	{ value: 'ti-link', label: 'Link / URL', keywords: 'web connect' },
+	{ value: 'ti-list', label: 'List', keywords: 'items tasks' },
+	{ value: 'ti-location', label: 'Location', keywords: 'place travel' },
+	{ value: 'ti-luggage', label: 'Luggage', keywords: 'trip travel' },
+	{ value: 'ti-lungs', label: 'Lungs', keywords: 'breathing meditation cardio' },
+	{ value: 'ti-mail', label: 'Mail', keywords: 'email inbox' },
+	{ value: 'ti-map', label: 'Map', keywords: 'explore travel' },
+	{ value: 'ti-math', label: 'Math', keywords: 'study numbers' },
+	{ value: 'ti-award', label: 'Medal / Achievement', keywords: 'reward win' },
+	{ value: 'ti-mood-smile', label: 'Mood', keywords: 'happy feeling' },
+	{ value: 'ti-moon', label: 'Moon / Night', keywords: 'evening sleep' },
+	{ value: 'ti-music', label: 'Music', keywords: 'song instrument play' },
+	{ value: 'ti-notebook', label: 'Notebook / Journal', keywords: 'diary write bujo' },
+	{ value: 'ti-notes', label: 'Notes', keywords: 'write memo' },
+	{ value: 'ti-package', label: 'Package', keywords: 'delivery box' },
+	{ value: 'ti-palette', label: 'Palette / Art', keywords: 'creative draw design' },
+	{ value: 'ti-paperclip', label: 'Paperclip', keywords: 'attachment' },
+	{ value: 'ti-paw', label: 'Paw', keywords: 'pet animal' },
+	{ value: 'ti-pencil', label: 'Pencil', keywords: 'write edit draw' },
+	{ value: 'ti-phone', label: 'Phone call', keywords: 'call family friends' },
+	{ value: 'ti-pill', label: 'Pill / Vitamins', keywords: 'medicine supplement health' },
+	{ value: 'ti-pizza', label: 'Pizza', keywords: 'food meal' },
+	{ value: 'ti-plane', label: 'Plane', keywords: 'flight travel' },
+	{ value: 'ti-plant', label: 'Plant / Garden', keywords: 'water grow nature' },
+	{ value: 'ti-player-play', label: 'Play / Media', keywords: 'video movie watch' },
+	{ value: 'ti-plug', label: 'Plug / Power', keywords: 'disconnect recharge' },
+	{ value: 'ti-presentation', label: 'Presentation', keywords: 'meeting slides work' },
+	{ value: 'ti-puzzle', label: 'Puzzle', keywords: 'problem hobby' },
+	{ value: 'ti-robot', label: 'Robot', keywords: 'ai tech automation' },
+	{ value: 'ti-rocket', label: 'Rocket', keywords: 'launch productivity' },
+	{ value: 'ti-ruler', label: 'Ruler', keywords: 'measure track' },
+	{ value: 'ti-run', label: 'Running', keywords: 'jog cardio exercise' },
+	{ value: 'ti-salad', label: 'Salad / Food', keywords: 'healthy diet greens' },
+	{ value: 'ti-scale', label: 'Scale', keywords: 'weight balance' },
+	{ value: 'ti-school', label: 'School / Education', keywords: 'study class learn' },
+	{ value: 'ti-search', label: 'Search', keywords: 'research find' },
+	{ value: 'ti-shopping-cart', label: 'Shopping Cart', keywords: 'groceries buy' },
+	{ value: 'ti-sparkles', label: 'Sparkles / Memory', keywords: 'highlight special' },
+	{ value: 'ti-stack', label: 'Stack', keywords: 'layers organize' },
+	{ value: 'ti-star', label: 'Star', keywords: 'favorite goal' },
+	{ value: 'ti-sun', label: 'Sun / Day', keywords: 'morning afternoon daytime' },
+	{ value: 'ti-sunrise', label: 'Sunrise', keywords: 'early morning' },
+	{ value: 'ti-sunset', label: 'Sunset', keywords: 'evening dusk' },
+	{ value: 'ti-table', label: 'Table', keywords: 'tracker data' },
+	{ value: 'ti-tag', label: 'Tag', keywords: 'label category' },
+	{ value: 'ti-target', label: 'Target / Goals', keywords: 'aim focus' },
+	{ value: 'ti-users-group', label: 'Team / Group', keywords: 'collaboration people' },
+	{ value: 'ti-tent', label: 'Tent / Camping', keywords: 'outdoor nature' },
+	{ value: 'ti-letter-t', label: 'Text', keywords: 'note write' },
+	{ value: 'ti-ticket', label: 'Ticket', keywords: 'event movie' },
+	{ value: 'ti-tools', label: 'Tools / Project', keywords: 'build fix diy' },
+	{ value: 'ti-train', label: 'Train', keywords: 'commute travel' },
+	{ value: 'ti-tree', label: 'Tree / Park', keywords: 'nature walk' },
+	{ value: 'ti-trending-up', label: 'Trending / Growth', keywords: 'progress habit' },
+	{ value: 'ti-trophy', label: 'Trophy', keywords: 'win achievement goal' },
+	{ value: 'ti-device-tv', label: 'TV / TV Shows', keywords: 'watch series movie' },
+	{ value: 'ti-umbrella', label: 'Umbrella / Rainy Day', keywords: 'weather' },
+	{ value: 'ti-user', label: 'User / Person', keywords: 'self personal' },
+	{ value: 'ti-video', label: 'Video', keywords: 'watch record' },
+	{ value: 'ti-walk', label: 'Walking', keywords: 'steps outdoor exercise' },
+	{ value: 'ti-wallet', label: 'Wallet', keywords: 'finance budget' },
+	{ value: 'ti-wand', label: 'Wand / Magic / AI', keywords: 'creative ai' },
+	{ value: 'ti-wifi', label: 'WiFi / Internet', keywords: 'online network' },
+	{ value: 'ti-world', label: 'World / Earth', keywords: 'language travel' },
+	{ value: 'ti-writing', label: 'Writing / Blog', keywords: 'journal essay' },
+	{ value: 'ti-yoga', label: 'Yoga / Meditation', keywords: 'stretching mobility calm' }
+];
+
+let activePopoverCleanup = null;
+
+export function closeActivePopover() {
+	if (typeof activePopoverCleanup === 'function') {
+		activePopoverCleanup();
+		activePopoverCleanup = null;
+	}
+}
+
+export function isTablerIcon(icon) {
+	return typeof icon === 'string' && TABLER_ICON_RE.test(icon.trim());
+}
+
+/**
+ * Render either a Tabler `<i class="ti ...">` or escaped text/emoji.
+ * Always falls back to the neutral default icon when empty.
+ * @param {string} icon
+ * @param {string} [fallback]
+ * @returns {string}
+ */
+export function renderIconHtml(icon, fallback = NEUTRAL_DEFAULT_ICON) {
+	const clean = String(icon || '').trim() || fallback;
+	if (isTablerIcon(clean)) {
+		return `<i class="ti ${escapeHtml(clean)}" aria-hidden="true"></i>`;
+	}
+	return escapeHtml(clean);
+}
+
+/**
+ * Populate an element with a Tabler icon or emoji safely.
+ * @param {HTMLElement} el
+ * @param {string} icon
+ * @param {string} [fallback]
+ */
+export function setIconContent(el, icon, fallback = NEUTRAL_DEFAULT_ICON) {
+	el.innerHTML = renderIconHtml(icon, fallback);
+}
+
+/**
+ * Position a fixed popover relative to a trigger element with viewport clamping.
+ */
+function positionPopover(popover, triggerEl, minWidth = 0) {
+	const rect = triggerEl.getBoundingClientRect();
+	const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
+	const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+
+	popover.style.minWidth = `${Math.max(minWidth, Math.round(rect.width))}px`;
+	popover.style.left = `${Math.round(rect.left)}px`;
+	popover.style.top = `${Math.round(rect.bottom + 4)}px`;
+
+	const popRect = popover.getBoundingClientRect();
+	let left = rect.left;
+	let top = rect.bottom + 4;
+
+	if (left + popRect.width > vw - 12) {
+		left = Math.max(12, rect.right - popRect.width);
+	}
+	if (top + popRect.height > vh - 12 && rect.top - popRect.height - 4 > 12) {
+		top = rect.top - popRect.height - 4;
+	}
+
+	popover.style.left = `${Math.round(Math.max(12, left))}px`;
+	popover.style.top = `${Math.round(Math.max(12, top))}px`;
+}
+
+/**
+ * Mount a floating popover with automatic outside-click & Escape dismissal.
+ */
+function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
+	closeActivePopover();
+	document.body.appendChild(popover);
+	positionPopover(popover, triggerEl, minWidth);
+
+	const onPointerDown = (ev) => {
+		if (popover.contains(ev.target) || triggerEl.contains(ev.target)) return;
+		closeActivePopover();
+	};
+	const onKeyDown = (ev) => {
+		if (ev.key === 'Escape') {
+			ev.preventDefault();
+			ev.stopPropagation();
+			closeActivePopover();
+			triggerEl.focus?.();
+		}
+	};
+
+	const timerId = setTimeout(() => {
+		document.addEventListener('pointerdown', onPointerDown, true);
+		document.addEventListener('keydown', onKeyDown, true);
+	}, 0);
+
+	activePopoverCleanup = () => {
+		clearTimeout(timerId);
+		document.removeEventListener('pointerdown', onPointerDown, true);
+		document.removeEventListener('keydown', onKeyDown, true);
+		popover.remove();
+	};
+}
+
+/**
+ * Create a compact icon button (icon-only or icon + short label).
+ * @param {{
+ *   icon?: string,
+ *   iconHtml?: string,
+ *   label?: string,
+ *   variant?: 'default'|'primary'|'ghost'|'danger',
+ *   title?: string,
+ *   disabled?: boolean,
+ *   onClick?: (ev: MouseEvent) => void
+ * }} opts
+ * @returns {HTMLButtonElement}
+ */
+export function createIconButton({ icon = '', iconHtml = '', label = '', variant = 'ghost', title = '', disabled = false, onClick }) {
+	const btn = document.createElement('button');
+	btn.type = 'button';
+	const variantCls = variant === 'primary'
+		? ' tui-btn-primary'
+		: variant === 'ghost'
+			? ' tui-btn-ghost'
+			: variant === 'danger'
+				? ' tui-btn-danger'
+				: '';
+	btn.className = `tui-btn tui-icon-btn${label ? ' tui-icon-btn-labeled' : ''}${variantCls}`;
+	const glyph = iconHtml || renderIconHtml(icon);
+	btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml(label)}</span>` : ''}`;
+	if (title) {
+		btn.title = title;
+		btn.setAttribute('aria-label', title);
+	}
+	if (disabled) btn.disabled = true;
+	if (typeof onClick === 'function') btn.addEventListener('click', onClick);
+	return btn;
+}
+
+/**
+ * Create a Thymer-native custom dropdown select (`[Label ↕]`).
+ * @param {{
+ *   value: string,
+ *   options: Array<{value: string, label: string, icon?: string}>,
+ *   onChange?: (nextValue: string) => void,
+ *   disabled?: boolean,
+ *   title?: string,
+ *   minWidth?: number
+ * }} opts
+ * @returns {{el: HTMLButtonElement, getValue: () => string, setValue: (v: string) => void}}
+ */
+export function createSelect({ value, options = [], onChange, disabled = false, title = '', minWidth = 140 }) {
+	let current = value;
+
+	const trigger = document.createElement('button');
+	trigger.type = 'button';
+	trigger.className = 'tui-select-btn';
+	if (disabled) trigger.disabled = true;
+	if (title) trigger.title = title;
+
+	const contentSpan = document.createElement('span');
+	contentSpan.className = 'tui-select-btn-label';
+
+	const chevron = document.createElement('i');
+	chevron.className = 'ti ti-selector tui-select-chevron';
+	chevron.setAttribute('aria-hidden', 'true');
+
+	trigger.append(contentSpan, chevron);
+
+	const renderTrigger = () => {
+		const found = options.find((o) => o.value === current) || options[0];
+		if (!found) {
+			contentSpan.textContent = '';
+			return;
+		}
+		current = found.value;
+		contentSpan.innerHTML = found.icon
+			? `<span class="tui-select-opt-icon">${renderIconHtml(found.icon)}</span><span>${escapeHtml(found.label)}</span>`
+			: escapeHtml(found.label);
+	};
+	renderTrigger();
+
+	trigger.addEventListener('click', (ev) => {
+		if (disabled) return;
+		ev.preventDefault();
+		ev.stopPropagation();
+
+		const menu = document.createElement('div');
+		menu.className = 'tui-popover tui-select-menu tui-scroll';
+		menu.setAttribute('role', 'listbox');
+
+		for (const opt of options) {
+			const item = document.createElement('button');
+			item.type = 'button';
+			item.className = `tui-popover-item${opt.value === current ? ' is-selected' : ''}`;
+			item.setAttribute('role', 'option');
+			item.setAttribute('aria-selected', String(opt.value === current));
+			item.innerHTML = `
+				<span class="tui-popover-item-main">
+					${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ''}
+					<span>${escapeHtml(opt.label)}</span>
+				</span>
+				${opt.value === current ? '<i class="ti ti-check tui-popover-check" aria-hidden="true"></i>' : ''}
+			`;
+			item.addEventListener('click', (clickEv) => {
+				clickEv.preventDefault();
+				clickEv.stopPropagation();
+				const changed = opt.value !== current;
+				current = opt.value;
+				renderTrigger();
+				closeActivePopover();
+				if (changed && typeof onChange === 'function') onChange(current);
+			});
+			menu.appendChild(item);
+		}
+
+		mountPopover(menu, trigger, { minWidth });
+	});
+
+	return {
+		el: trigger,
+		getValue: () => current,
+		setValue: (v) => {
+			current = v;
+			renderTrigger();
+		}
+	};
+}
+
+/**
+ * Create a Thymer-native square color swatch button with circular palette popover.
+ * @param {{
+ *   value: string,
+ *   colors?: string[],
+ *   onChange?: (nextColor: string) => void,
+ *   title?: string
+ * }} opts
+ * @returns {{el: HTMLButtonElement, getValue: () => string, setValue: (c: string) => void}}
+ */
+export function createColorPicker({ value = 'blue', colors = DEFAULT_ENUM_COLORS, onChange, title = 'Change color' }) {
+	let current = colors.includes(value) ? value : colors[0];
+
+	const trigger = document.createElement('button');
+	trigger.type = 'button';
+	trigger.className = 'tui-color-swatch-btn';
+	trigger.title = title;
+	trigger.setAttribute('aria-label', title);
+
+	const applySwatch = () => {
+		trigger.dataset.color = current;
+	};
+	applySwatch();
+
+	trigger.addEventListener('click', (ev) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+
+		const pop = document.createElement('div');
+		pop.className = 'tui-popover tui-color-popover';
+
+		const grid = document.createElement('div');
+		grid.className = 'tui-color-grid';
+
+		for (const c of colors) {
+			const dot = document.createElement('button');
+			dot.type = 'button';
+			dot.className = `tui-color-dot${c === current ? ' is-selected' : ''}`;
+			dot.dataset.color = c;
+			dot.title = c;
+			dot.setAttribute('aria-label', c);
+			dot.addEventListener('click', (clickEv) => {
+				clickEv.preventDefault();
+				clickEv.stopPropagation();
+				const changed = c !== current;
+				current = c;
+				applySwatch();
+				closeActivePopover();
+				if (changed && typeof onChange === 'function') onChange(current);
+			});
+			grid.appendChild(dot);
+		}
+
+		pop.appendChild(grid);
+		mountPopover(pop, trigger, { minWidth: 168 });
+	});
+
+	return {
+		el: trigger,
+		getValue: () => current,
+		setValue: (c) => {
+			if (colors.includes(c)) {
+				current = c;
+				applySwatch();
+			}
+		}
+	};
+}
+
+/**
+ * Create a Thymer-native `[icon ↕]` picker with searchable Tabler icons.
+ * Always keeps a neutral default icon (no blank/None state).
+ * @param {{
+ *   value?: string,
+ *   onChange?: (nextIcon: string) => void,
+ *   title?: string,
+ *   fallback?: string
+ * }} opts
+ * @returns {{el: HTMLButtonElement, getValue: () => string, setValue: (v: string) => void}}
+ */
+export function createIconPicker({ value = '', onChange, title = 'Choose icon', fallback = NEUTRAL_DEFAULT_ICON }) {
+	let current = String(value || '').trim() || fallback;
+
+	const trigger = document.createElement('button');
+	trigger.type = 'button';
+	trigger.className = 'tui-icon-picker-btn';
+	trigger.title = title;
+	trigger.setAttribute('aria-label', title);
+
+	const preview = document.createElement('span');
+	preview.className = 'tui-icon-picker-preview';
+
+	const chevron = document.createElement('i');
+	chevron.className = 'ti ti-selector tui-select-chevron';
+	chevron.setAttribute('aria-hidden', 'true');
+
+	trigger.append(preview, chevron);
+
+	const renderPreview = () => {
+		setIconContent(preview, current, fallback);
+	};
+	renderPreview();
+
+	trigger.addEventListener('click', (ev) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+
+		const pop = document.createElement('div');
+		pop.className = 'tui-popover tui-icon-popover';
+
+		const searchInput = document.createElement('input');
+		searchInput.type = 'text';
+		searchInput.className = 'tui-icon-search';
+		searchInput.placeholder = 'Search icons…';
+
+		const pickValue = (nextVal) => {
+			const clean = String(nextVal || '').trim() || fallback;
+			const changed = clean !== current;
+			current = clean;
+			renderPreview();
+			closeActivePopover();
+			if (changed && typeof onChange === 'function') onChange(current);
+		};
+
+		const list = document.createElement('div');
+		list.className = 'tui-icon-list tui-scroll';
+
+		const renderList = () => {
+			list.innerHTML = '';
+			const q = searchInput.value.trim().toLowerCase();
+
+			const matches = CURATED_ICONS.filter((item) =>
+				!q ||
+				item.label.toLowerCase().includes(q) ||
+				item.value.toLowerCase().includes(q) ||
+				item.keywords.includes(q)
+			);
+
+			for (const item of matches) {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = `tui-popover-item${current === item.value ? ' is-selected' : ''}`;
+				btn.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
+						<span>${escapeHtml(item.label)}</span>
+					</span>
+				`;
+				btn.addEventListener('click', (clickEv) => {
+					clickEv.preventDefault();
+					clickEv.stopPropagation();
+					pickValue(item.value);
+				});
+				list.appendChild(btn);
+			}
+
+			// Allow applying any custom Tabler class (`ti-*`) or symbol directly if not in list
+			if (q && matches.length === 0) {
+				const raw = searchInput.value.trim();
+				const customBtn = document.createElement('button');
+				customBtn.type = 'button';
+				customBtn.className = 'tui-popover-item is-selected';
+				customBtn.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallback)}</span>
+						<span>Use "${escapeHtml(raw)}"</span>
+					</span>
+				`;
+				customBtn.addEventListener('click', (clickEv) => {
+					clickEv.preventDefault();
+					clickEv.stopPropagation();
+					pickValue(raw);
+				});
+				list.appendChild(customBtn);
+			}
+		};
+
+		searchInput.addEventListener('input', renderList);
+		searchInput.addEventListener('keydown', (keyEv) => {
+			if (keyEv.key === 'Enter') {
+				keyEv.preventDefault();
+				keyEv.stopPropagation();
+				const first = list.querySelector('.tui-popover-item');
+				if (first) first.click();
+				else if (searchInput.value.trim()) pickValue(searchInput.value.trim());
+			}
+		});
+
+		renderList();
+		pop.append(searchInput, list);
+		mountPopover(pop, trigger, { minWidth: 256 });
+		searchInput.focus();
+	});
+
+	return {
+		el: trigger,
+		getValue: () => current || fallback,
+		setValue: (v) => {
+			current = String(v || '').trim() || fallback;
+			renderPreview();
+		}
+	};
+}

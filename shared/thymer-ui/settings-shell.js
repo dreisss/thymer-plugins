@@ -5,6 +5,7 @@
 
 import { ensureThymerUIStyles } from './styles.js';
 import { escapeHtml, createButton } from './components.js';
+import { closeActivePopover } from './pickers.js';
 
 /**
  * Open a 2-column Thymer-native Settings modal.
@@ -88,6 +89,7 @@ export function openSettingsModal(opts) {
 	const close = () => {
 		if (closed) return;
 		closed = true;
+		closeActivePopover();
 		document.removeEventListener('keydown', onKeyDown, true);
 		backdrop.remove();
 		opts.onClose?.();

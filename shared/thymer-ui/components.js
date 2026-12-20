@@ -90,8 +90,8 @@ export function createEmptyHint(text) {
 }
 
 /**
- * Create a themed button (`default` | `primary` | `ghost`).
- * @param {{label: string, variant?: 'default'|'primary'|'ghost', onClick?: (ev: MouseEvent) => void, title?: string, disabled?: boolean}} opts
+ * Create a themed button (`default` | `primary` | `ghost` | `danger`).
+ * @param {{label: string, variant?: 'default'|'primary'|'ghost'|'danger', onClick?: (ev: MouseEvent) => void, title?: string, disabled?: boolean}} opts
  * @returns {HTMLButtonElement}
  */
 export function createButton({ label, variant = 'default', onClick, title, disabled = false }) {
@@ -101,7 +101,9 @@ export function createButton({ label, variant = 'default', onClick, title, disab
 		? 'tui-btn tui-btn-primary'
 		: variant === 'ghost'
 			? 'tui-btn tui-btn-ghost'
-			: 'tui-btn';
+			: variant === 'danger'
+				? 'tui-btn tui-btn-danger'
+				: 'tui-btn';
 	btn.textContent = label;
 	if (title) btn.title = title;
 	if (disabled) btn.disabled = true;

@@ -6,7 +6,13 @@ import {
 	ensureThymerUIStyles,
 	escapeHtml,
 	openSettingsModal,
-	openDialog
+	openDialog,
+	isTablerIcon,
+	renderIconHtml,
+	createIconButton,
+	createSelect,
+	createColorPicker,
+	createIconPicker
 } from '../index.js';
 
 function installMinimalDom() {
@@ -182,6 +188,49 @@ test('openDialog mounts dialog and closes cleanly on Escape', () => {
 	});
 	assert.equal(closedFlag, true);
 	assert.equal(bodyChildren.length, 0);
+
+	delete globalThis.document;
+});
+
+test('pickers and icon helpers render Tabler icons, emojis, selects, and color swatches', () => {
+	installMinimalDom();
+	// Add dataset support for minimal DOM elements
+	const origCreate = globalThis.document.createElement;
+	globalThis.document.createElement = (tag) => {
+		const el = origCreate(tag);
+		el.dataset = {};
+		return el;
+	};
+
+	assert.equal(isTablerIcon('ti-pencil'), true);
+	assert.equal(isTablerIcon('🎯'), false);
+	assert.ok(renderIconHtml('ti-trash').includes('class="ti ti-trash"'));
+	assert.equal(renderIconHtml('🎯'), '🎯');
+
+	const btn = createIconButton({ icon: 'ti-pencil', title: 'Edit' });
+	assert.ok(btn.innerHTML.includes('ti-pencil'));
+
+	const sel = createSelect({
+		value: 'number',
+		options: [
+			{ value: 'checkbox', label: 'Checkbox' },
+			{ value: 'number', label: 'Number' }
+		]
+	});
+	assert.equal(sel.getValue(), 'number');
+	sel.setValue('checkbox');
+	assert.equal(sel.getValue(), 'checkbox');
+
+	const cp = createColorPicker({ value: 'green' });
+	assert.equal(cp.getValue(), 'green');
+	assert.equal(cp.el.dataset.color, 'green');
+	cp.setValue('purple');
+	assert.equal(cp.getValue(), 'purple');
+
+	const ip = createIconPicker({ value: 'ti-book' });
+	assert.equal(ip.getValue(), 'ti-book');
+	ip.setValue('🎯');
+	assert.equal(ip.getValue(), '🎯');
 
 	delete globalThis.document;
 });
