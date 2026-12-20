@@ -3453,18 +3453,18 @@ var plugins = (() => {
       this._unloaded = true;
       closeActiveTrackerDropdown();
       closeActiveManageModal();
-      for (const id of this._rafIds) {
+      for (const id of this._rafIds || []) {
         if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
       }
-      this._rafIds.clear();
-      for (const id of this._eventIds) {
+      this._rafIds?.clear?.();
+      for (const id of this._eventIds || []) {
         try {
           this.events.off(id);
         } catch {
         }
       }
       this._eventIds = [];
-      for (const handle of this._uiHandles) {
+      for (const handle of this._uiHandles || []) {
         try {
           handle?.remove?.();
         } catch {
