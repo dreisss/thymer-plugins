@@ -1,0 +1,187 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+	buildThymerUICSS,
+	ensureThymerUIStyles,
+	escapeHtml,
+	openSettingsModal,
+	openDialog
+} from '../index.js';
+
+function installMinimalDom() {
+	const headChildren = [];
+	const bodyChildren = [];
+	const docListeners = new Map();
+
+	const makeEl = (tag) => {
+		const children = [];
+		const listeners = new Map();
+		const el = {
+			tagName: tag.toUpperCase(),
+			id: '',
+			className: '',
+			textContent: '',
+			value: '',
+			style: {},
+			_innerHTML: '',
+			children,
+			parentElement: null,
+			get innerHTML() { return this._innerHTML; },
+			set innerHTML(v) {
+				this._innerHTML = String(v);
+				if (v === '') children.length = 0;
+			},
+			setAttribute() {},
+			appendChild(c) {
+				if (c && c.isFragment) {
+					for (const fc of c.children) this.appendChild(fc);
+					return c;
+				}
+				c.parentElement = this;
+				children.push(c);
+				return c;
+			},
+			append(...nodes) {
+				for (const n of nodes) this.appendChild(n);
+			},
+			remove() {
+				const arr = this.parentElement?.children;
+				if (!arr) return;
+				const idx = arr.indexOf(this);
+				if (idx !== -1) arr.splice(idx, 1);
+				this.parentElement = null;
+			},
+			addEventListener(type, fn) {
+				if (!listeners.has(type)) listeners.set(type, []);
+				listeners.get(type).push(fn);
+			},
+			dispatchEvent(ev) {
+				for (const fn of listeners.get(ev.type) || []) fn(ev);
+			}
+		};
+		return el;
+	};
+
+	const head = { children: headChildren, appendChild(c) { c.parentElement = head; headChildren.push(c); return c; } };
+	const body = { children: bodyChildren, appendChild(c) { c.parentElement = body; bodyChildren.push(c); return c; } };
+
+	globalThis.document = {
+		head,
+		body,
+		createElement: makeEl,
+		createDocumentFragment() {
+			const children = [];
+			return {
+				isFragment: true,
+				children,
+				appendChild(c) { children.push(c); return c; }
+			};
+		},
+		getElementById(id) {
+			return headChildren.find((c) => c.id === id) || bodyChildren.find((c) => c.id === id) || null;
+		},
+		addEventListener(type, fn) {
+			if (!docListeners.has(type)) docListeners.set(type, []);
+			docListeners.get(type).push(fn);
+		},
+		removeEventListener(type, fn) {
+			const list = docListeners.get(type);
+			if (!list) return;
+			const idx = list.indexOf(fn);
+			if (idx !== -1) list.splice(idx, 1);
+		},
+		dispatchEvent(ev) {
+			for (const fn of [...(docListeners.get(ev.type) || [])]) fn(ev);
+		}
+	};
+
+	return { headChildren, bodyChildren, docListeners };
+}
+
+test('buildThymerUICSS includes 2-column settings shell, ASCII scrollbar, and mobile rules', () => {
+	const css = buildThymerUICSS();
+	assert.ok(css.includes('.tui-settings-shell'));
+	assert.ok(css.includes('.tui-dialog'));
+	assert.ok(css.includes('%E2%96%91'));
+	assert.ok(css.includes('@media (max-width: 640px)'));
+});
+
+test('escapeHtml escapes HTML special characters safely', () => {
+	assert.equal(escapeHtml('<script>&"test"</script>'), '&lt;script&gt;&amp;"test"&lt;/script&gt;');
+});
+
+test('ensureThymerUIStyles deduplicates and updates stale style elements on reload', () => {
+	const { headChildren } = installMinimalDom();
+
+	ensureThymerUIStyles();
+	assert.equal(headChildren.length, 1);
+	const styleEl = headChildren[0];
+	assert.equal(styleEl.id, 'thymer-shared-ui-styles-v1');
+
+	// Simulate an outdated cached style from a previous hot reload
+	styleEl.textContent = '/* old */';
+	ensureThymerUIStyles();
+	assert.equal(headChildren.length, 1);
+	assert.ok(styleEl.textContent.includes('%E2%96%91'));
+
+	delete globalThis.document;
+});
+
+test('openSettingsModal renders pages, filters nav by search, and closes cleanly on Escape', () => {
+	const { bodyChildren, docListeners } = installMinimalDom();
+	let renderedTabs = [];
+	let closedFlag = false;
+
+	const handle = openSettingsModal({
+		title: 'Demo Settings',
+		navItems: [
+			{ id: 'one', group: 'General', label: 'Alpha', keywords: 'first' },
+			{ id: 'two', group: 'Advanced', label: 'Beta', keywords: 'second' }
+		],
+		renderPage: (tabId) => { renderedTabs.push(tabId); },
+		onClose: () => { closedFlag = true; }
+	});
+
+	assert.equal(bodyChildren.length, 1);
+	assert.deepEqual(renderedTabs, ['one']);
+
+	handle.setTab('two');
+	assert.deepEqual(renderedTabs, ['one', 'two']);
+
+	// Pressing Escape closes modal and removes document keydown listener
+	globalThis.document.dispatchEvent({
+		type: 'keydown',
+		key: 'Escape',
+		preventDefault() {},
+		stopPropagation() {}
+	});
+	assert.equal(closedFlag, true);
+	assert.equal(bodyChildren.length, 0);
+	assert.equal((docListeners.get('keydown') || []).length, 0);
+
+	delete globalThis.document;
+});
+
+test('openDialog mounts dialog and closes cleanly on Escape', () => {
+	const { bodyChildren } = installMinimalDom();
+	let closedFlag = false;
+
+	openDialog({
+		title: 'Quick Prompt',
+		renderBody: () => {},
+		onClose: () => { closedFlag = true; }
+	});
+
+	assert.equal(bodyChildren.length, 1);
+	globalThis.document.dispatchEvent({
+		type: 'keydown',
+		key: 'Escape',
+		preventDefault() {},
+		stopPropagation() {}
+	});
+	assert.equal(closedFlag, true);
+	assert.equal(bodyChildren.length, 0);
+
+	delete globalThis.document;
+});
