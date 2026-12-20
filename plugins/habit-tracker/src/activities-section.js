@@ -145,14 +145,16 @@ export function createActivitiesSection(opts) {
 
 		for (const period of periods) {
 			const row = document.createElement('div');
-			row.className = 'tht-row';
+			row.className = 'tht-row tht-period-row';
+			row.dataset.color = period.color || 'blue';
 			if (!period.active) row.classList.add('is-archived');
 
 			const label = document.createElement('div');
 			label.className = 'tht-label';
 
 			const icon = document.createElement('span');
-			icon.className = 'tht-habit-icon';
+			icon.className = 'tht-period-icon';
+			icon.dataset.color = period.color || 'blue';
 			setIconContent(icon, period.icon);
 
 			const name = document.createElement('span');

@@ -76,7 +76,7 @@ export const CURATED_ICONS = [
 	{ value: 'ti-chart-line', label: 'Chart line', keywords: 'progress trend' },
 	{ value: 'ti-chart-pie', label: 'Chart pie', keywords: 'stats breakdown' },
 	{ value: 'ti-check', label: 'Check', keywords: 'done complete' },
-	{ value: 'ti-list-check', label: 'Checklist / To-do', keywords: 'tasks habit list' },
+	{ value: 'ti-checkbox', label: 'Checklist / To-do', keywords: 'tasks habit list checkbox' },
 	{ value: 'ti-circle', label: 'Circle (Neutral)', keywords: 'default dot neutral' },
 	{ value: 'ti-clipboard', label: 'Clipboard', keywords: 'notes log' },
 	{ value: 'ti-clipboard-check', label: 'Clipboard check', keywords: 'review audit done' },

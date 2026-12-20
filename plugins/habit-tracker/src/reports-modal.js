@@ -443,7 +443,7 @@ export function openReportsModal({
 				card.className = 'tht-rep-kpi';
 				card.innerHTML = `
 					<div class="tht-rep-kpi-val">${p.daysLogged}</div>
-					<div class="tht-rep-kpi-lbl"><span class="tht-habit-icon" style="display:inline-flex;vertical-align:middle;margin-right:4px;">${renderIconHtml(p.icon)}</span>${escapeHtml(p.name)}</div>
+					<div class="tht-rep-kpi-lbl"><span class="tht-period-icon" data-color="${escapeHtml(p.color || 'blue')}" style="margin-right:6px;">${renderIconHtml(p.icon)}</span>${escapeHtml(p.name)}</div>
 				`;
 				pGrid.appendChild(card);
 			}

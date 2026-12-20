@@ -266,14 +266,14 @@ export function buildStyles() {
 			transition: border-color 120ms ease, background-color 120ms ease;
 		}
 
-		.tht-card[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
-		.tht-card[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
-		.tht-card[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
-		.tht-card[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
-		.tht-card[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
-		.tht-card[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
-		.tht-card[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
-		.tht-card[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
+		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
+		.tht-card[data-color="green"], .tht-period-icon[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
+		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
+		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
+		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
+		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
+		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
+		.tht-card[data-color="red"], .tht-period-icon[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
 
 		.tht-card:hover {
 			border-color: color-mix(in srgb, var(--hab-fg) 42%, var(--divider-color, transparent));
@@ -698,6 +698,28 @@ export function buildStyles() {
 			width: 16px;
 			height: 16px;
 			font-size: 15px;
+			line-height: 1;
+		}
+
+		.tht-period-icon {
+			--hab-fg: var(--enum-blue-fg, #60a5fa);
+			--hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2));
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			width: 22px;
+			height: 22px;
+			border-radius: var(--radius-normal, 5px);
+			background: var(--hab-bg);
+			color: var(--hab-fg);
+			border: 1px solid color-mix(in srgb, var(--hab-fg) 26%, transparent);
+			font-size: 13.5px;
+			line-height: 1;
+			vertical-align: middle;
+		}
+
+		.tht-period-icon .ti {
 			line-height: 1;
 		}
 

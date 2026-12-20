@@ -100,7 +100,7 @@ export function openManageHabitsModal({
 			id: 'active',
 			group: 'Tracking',
 			label: 'Habits',
-			icon: 'ti-list-check',
+			icon: 'ti-checkbox',
 			keywords: 'habits tracker checkbox number select multiselect text',
 			badge: () => catalog.habits.filter((h) => h.active).length
 		},
@@ -663,10 +663,12 @@ export function openManageHabitsModal({
 		const pRow = document.createElement('div');
 		pRow.className = 'tui-row';
 
-		const pIconPicker = createIconPicker({
-			value: 'ti-clock',
-			fallback: 'ti-clock',
-			title: 'Period icon'
+		const pColorIconPicker = createColorIconPicker({
+			color: OPTION_COLORS[periods.length % OPTION_COLORS.length],
+			icon: 'ti-clock',
+			colors: OPTION_COLORS,
+			fallbackIcon: 'ti-clock',
+			title: 'Period color & icon'
 		});
 
 		const pName = document.createElement('input');
@@ -677,14 +679,18 @@ export function openManageHabitsModal({
 		const submitPeriod = () => {
 			const clean = pName.value.trim();
 			if (!clean) { pName.focus(); return; }
-			commitCatalog(addActivityPeriod(catalog, { name: clean, icon: pIconPicker.getValue() || '🕒' }));
+			commitCatalog(addActivityPeriod(catalog, {
+				name: clean,
+				icon: pColorIconPicker.getIcon() || 'ti-clock',
+				color: pColorIconPicker.getColor()
+			}));
 		};
 		pName.addEventListener('keydown', (ev) => {
 			if (ev.key === 'Enter') { ev.preventDefault(); submitPeriod(); }
 		});
 
 		pRow.append(
-			pIconPicker.el,
+			pColorIconPicker.el,
 			pName,
 			createIconButton({ icon: 'ti-plus', variant: 'primary', title: 'Add period', onClick: submitPeriod })
 		);
@@ -707,11 +713,16 @@ export function openManageHabitsModal({
 			const grip = createDragHandle('Drag to reorder period');
 
 			const icPicker = createColorIconPicker({
+				color: p.color,
 				icon: p.icon,
-				showColor: false,
+				colors: OPTION_COLORS,
 				fallbackIcon: 'ti-clock',
-				title: 'Change period icon',
-				onChange: ({ icon: nextIcon }) => commitCatalog(updateActivityPeriod(catalog, p.id, { icon: nextIcon }), false)
+				title: 'Change period color & icon',
+				onChange: ({ color: nextColor, icon: nextIcon }) => {
+					p.color = nextColor;
+					p.icon = nextIcon;
+					commitCatalog(updateActivityPeriod(catalog, p.id, { color: nextColor, icon: nextIcon }), false);
+				}
 			});
 
 			const nm = document.createElement('input');
@@ -752,7 +763,7 @@ export function openManageHabitsModal({
 			item.className = 'tui-list-item';
 			const main = document.createElement('div');
 			main.className = 'tht-list-item-main';
-			main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(p.icon)}</span><span class="tht-list-item-name">${escapeHtml(p.name)}</span><span class="tht-type-chip">archived</span>`;
+			main.innerHTML = `<span class="tht-period-icon" data-color="${escapeHtml(p.color || 'blue')}">${renderIconHtml(p.icon)}</span><span class="tht-list-item-name">${escapeHtml(p.name)}</span><span class="tht-type-chip">archived</span>`;
 			const acts = document.createElement('div');
 			acts.className = 'tht-list-actions';
 			acts.append(
@@ -1028,7 +1039,7 @@ export function openManageHabitsModal({
 
 	handle = openSettingsModal({
 		title: 'Habit Tracker',
-		iconClass: 'ti-list-check',
+		iconClass: 'ti-checkbox',
 		navItems,
 		initialTab,
 		searchPlaceholder: 'Search tracker settings...',

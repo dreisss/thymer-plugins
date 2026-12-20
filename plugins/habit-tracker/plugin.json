@@ -1,14 +1,14 @@
 {
   "ver": 1,
   "name": "Habit Tracker",
-  "icon": "list-check",
+  "icon": "checkbox",
   "description": "Collapsible habit tracker and daily activities log for Journal pages.",
   "custom": {
     "tracker": {
       "version": 1,
       "groups": [
         { "id": "goals", "name": "goals", "icon": "ti-target", "order": 0 },
-        { "id": "tasks", "name": "tasks", "icon": "ti-list-check", "order": 1 }
+        { "id": "tasks", "name": "tasks", "icon": "ti-checkbox", "order": 1 }
       ],
       "habits": [
         { "id": "pages_read", "groupId": "goals", "name": "Pages Read", "icon": "ti-books", "color": "green", "type": "number", "target": 20, "unit": "pages", "active": true, "order": 0 },
@@ -35,10 +35,10 @@
       ],
       "activities": {
         "periods": [
-          { "id": "morning", "name": "Morning free time", "icon": "ti-sunrise", "active": true, "order": 0 },
-          { "id": "after_lunch", "name": "After lunch free time", "icon": "ti-sun", "active": true, "order": 1 },
-          { "id": "before_night", "name": "Before night free time", "icon": "ti-sunset", "active": true, "order": 2 },
-          { "id": "night", "name": "Night free time", "icon": "ti-moon", "active": true, "order": 3 }
+          { "id": "morning", "name": "Morning free time", "icon": "ti-sunrise", "color": "orange", "active": true, "order": 0 },
+          { "id": "after_lunch", "name": "After lunch free time", "icon": "ti-sun", "color": "yellow", "active": true, "order": 1 },
+          { "id": "before_night", "name": "Before night free time", "icon": "ti-sunset", "color": "purple", "active": true, "order": 2 },
+          { "id": "night", "name": "Night free time", "icon": "ti-moon", "color": "blue", "active": true, "order": 3 }
         ],
         "tags": [
           { "id": "reading", "label": "Reading", "color": "blue", "icon": "ti-book", "active": true },

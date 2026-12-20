@@ -77,8 +77,9 @@ var plugins = (() => {
   var TRACKER_FIELD_LABEL = "Tracker Data";
   var LEGACY_DEFAULT_ICONS = {
     "\u{1F3AF}": "ti-target",
-    "\u{1F4DD}": "ti-list-check",
-    "ti-checklist": "ti-list-check",
+    "\u{1F4DD}": "ti-checkbox",
+    "ti-checklist": "ti-checkbox",
+    "ti-list-check": "ti-checkbox",
     "\u{1F4C4}": "ti-book",
     "\u{1F4D6}": "ti-books",
     "\u{1F938}": "ti-activity",
@@ -102,12 +103,18 @@ var plugins = (() => {
     return LEGACY_DEFAULT_ICONS[raw] || raw;
   }
   __name(normalizeIcon, "normalizeIcon");
+  var DEFAULT_PERIOD_COLORS = {
+    morning: "orange",
+    after_lunch: "yellow",
+    before_night: "purple",
+    night: "blue"
+  };
   var DEFAULT_ACTIVITIES_CONFIG = {
     periods: [
-      { id: "morning", name: "Morning free time", icon: "ti-sunrise", active: true, order: 0 },
-      { id: "after_lunch", name: "After lunch free time", icon: "ti-sun", active: true, order: 1 },
-      { id: "before_night", name: "Before night free time", icon: "ti-sunset", active: true, order: 2 },
-      { id: "night", name: "Night free time", icon: "ti-moon", active: true, order: 3 }
+      { id: "morning", name: "Morning free time", icon: "ti-sunrise", color: "orange", active: true, order: 0 },
+      { id: "after_lunch", name: "After lunch free time", icon: "ti-sun", color: "yellow", active: true, order: 1 },
+      { id: "before_night", name: "Before night free time", icon: "ti-sunset", color: "purple", active: true, order: 2 },
+      { id: "night", name: "Night free time", icon: "ti-moon", color: "blue", active: true, order: 3 }
     ],
     tags: [
       { id: "reading", label: "Reading", color: "blue", icon: "ti-book", active: true },
@@ -122,7 +129,7 @@ var plugins = (() => {
     version: 1,
     groups: [
       { id: "goals", name: "goals", icon: "ti-target", order: 0 },
-      { id: "tasks", name: "tasks", icon: "ti-list-check", order: 1 }
+      { id: "tasks", name: "tasks", icon: "ti-checkbox", order: 1 }
     ],
     habits: [
       { id: "pages_read", groupId: "goals", name: "Pages Read", icon: "ti-books", color: "green", type: "number", target: 20, unit: "pages", active: true, order: 0 },
@@ -195,10 +202,12 @@ var plugins = (() => {
       if (!name) continue;
       const id = p.id && !periodIds.has(String(p.id)) ? String(p.id) : generateUniqueId(name, periodIds, "period");
       periodIds.add(id);
+      const color = OPTION_COLORS.includes(p.color) ? p.color : DEFAULT_PERIOD_COLORS[id] || OPTION_COLORS[periods.length % OPTION_COLORS.length];
       periods.push({
         id,
         name,
         icon: normalizeIcon(p.icon, "ti-clock"),
+        color,
         active: p.active !== false,
         order: typeof p.order === "number" && Number.isFinite(p.order) ? p.order : i,
         archivedAt: typeof p.archivedAt === "string" ? p.archivedAt : null
@@ -676,10 +685,12 @@ var plugins = (() => {
     const name = String(input?.name || "").trim();
     if (!name) return next;
     const id = generateUniqueId(name, next.activities.periods.map((p) => p.id), "period");
+    const color = OPTION_COLORS.includes(input?.color) ? input.color : OPTION_COLORS[next.activities.periods.length % OPTION_COLORS.length];
     next.activities.periods.push({
       id,
       name,
       icon: normalizeIcon(input.icon, "ti-clock"),
+      color,
       active: true,
       order: next.activities.periods.length,
       archivedAt: null
@@ -693,6 +704,7 @@ var plugins = (() => {
     if (!period || !patch) return next;
     if (typeof patch.name === "string" && patch.name.trim()) period.name = patch.name.trim();
     if (typeof patch.icon === "string" && patch.icon.trim()) period.icon = patch.icon.trim();
+    if (typeof patch.color === "string" && OPTION_COLORS.includes(patch.color)) period.color = patch.color;
     return next;
   }
   __name(updateActivityPeriod, "updateActivityPeriod");
@@ -802,7 +814,7 @@ var plugins = (() => {
         id: TRACKER_FIELD_ID,
         label: TRACKER_FIELD_LABEL,
         type: "text",
-        icon: "ti-list-check",
+        icon: "ti-checkbox",
         active: true,
         many: false,
         read_only: false
@@ -1227,6 +1239,7 @@ var plugins = (() => {
       id: p.id,
       name: p.name,
       icon: p.icon,
+      color: p.color || "blue",
       daysLogged: periodCounts.get(p.id) || 0
     }));
     memories.reverse();
@@ -1500,14 +1513,14 @@ var plugins = (() => {
 			transition: border-color 120ms ease, background-color 120ms ease;
 		}
 
-		.tht-card[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
-		.tht-card[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
-		.tht-card[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
-		.tht-card[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
-		.tht-card[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
-		.tht-card[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
-		.tht-card[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
-		.tht-card[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
+		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
+		.tht-card[data-color="green"], .tht-period-icon[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
+		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
+		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
+		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
+		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
+		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
+		.tht-card[data-color="red"], .tht-period-icon[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
 
 		.tht-card:hover {
 			border-color: color-mix(in srgb, var(--hab-fg) 42%, var(--divider-color, transparent));
@@ -1932,6 +1945,28 @@ var plugins = (() => {
 			width: 16px;
 			height: 16px;
 			font-size: 15px;
+			line-height: 1;
+		}
+
+		.tht-period-icon {
+			--hab-fg: var(--enum-blue-fg, #60a5fa);
+			--hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2));
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			width: 22px;
+			height: 22px;
+			border-radius: var(--radius-normal, 5px);
+			background: var(--hab-bg);
+			color: var(--hab-fg);
+			border: 1px solid color-mix(in srgb, var(--hab-fg) 26%, transparent);
+			font-size: 13.5px;
+			line-height: 1;
+			vertical-align: middle;
+		}
+
+		.tht-period-icon .ti {
 			line-height: 1;
 		}
 
@@ -4482,7 +4517,7 @@ var plugins = (() => {
     { value: "ti-chart-line", label: "Chart line", keywords: "progress trend" },
     { value: "ti-chart-pie", label: "Chart pie", keywords: "stats breakdown" },
     { value: "ti-check", label: "Check", keywords: "done complete" },
-    { value: "ti-list-check", label: "Checklist / To-do", keywords: "tasks habit list" },
+    { value: "ti-checkbox", label: "Checklist / To-do", keywords: "tasks habit list checkbox" },
     { value: "ti-circle", label: "Circle (Neutral)", keywords: "default dot neutral" },
     { value: "ti-clipboard", label: "Clipboard", keywords: "notes log" },
     { value: "ti-clipboard-check", label: "Clipboard check", keywords: "review audit done" },
@@ -6127,12 +6162,14 @@ var plugins = (() => {
       rowsWrap.style.paddingLeft = "6px";
       for (const period of periods) {
         const row = document.createElement("div");
-        row.className = "tht-row";
+        row.className = "tht-row tht-period-row";
+        row.dataset.color = period.color || "blue";
         if (!period.active) row.classList.add("is-archived");
         const label = document.createElement("div");
         label.className = "tht-label";
         const icon = document.createElement("span");
-        icon.className = "tht-habit-icon";
+        icon.className = "tht-period-icon";
+        icon.dataset.color = period.color || "blue";
         setIconContent(icon, period.icon);
         const name = document.createElement("span");
         name.className = "tht-habit-name";
@@ -6274,7 +6311,7 @@ var plugins = (() => {
         id: "active",
         group: "Tracking",
         label: "Habits",
-        icon: "ti-list-check",
+        icon: "ti-checkbox",
         keywords: "habits tracker checkbox number select multiselect text",
         badge: /* @__PURE__ */ __name(() => catalog.habits.filter((h) => h.active).length, "badge")
       },
@@ -6752,10 +6789,12 @@ var plugins = (() => {
       pForm.className = "tui-section-card";
       const pRow = document.createElement("div");
       pRow.className = "tui-row";
-      const pIconPicker = createIconPicker({
-        value: "ti-clock",
-        fallback: "ti-clock",
-        title: "Period icon"
+      const pColorIconPicker = createColorIconPicker({
+        color: OPTION_COLORS[periods.length % OPTION_COLORS.length],
+        icon: "ti-clock",
+        colors: OPTION_COLORS,
+        fallbackIcon: "ti-clock",
+        title: "Period color & icon"
       });
       const pName = document.createElement("input");
       pName.type = "text";
@@ -6767,7 +6806,11 @@ var plugins = (() => {
           pName.focus();
           return;
         }
-        commitCatalog(addActivityPeriod(catalog, { name: clean, icon: pIconPicker.getValue() || "\u{1F552}" }));
+        commitCatalog(addActivityPeriod(catalog, {
+          name: clean,
+          icon: pColorIconPicker.getIcon() || "ti-clock",
+          color: pColorIconPicker.getColor()
+        }));
       }, "submitPeriod");
       pName.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
@@ -6776,7 +6819,7 @@ var plugins = (() => {
         }
       });
       pRow.append(
-        pIconPicker.el,
+        pColorIconPicker.el,
         pName,
         createIconButton({ icon: "ti-plus", variant: "primary", title: "Add period", onClick: submitPeriod })
       );
@@ -6794,11 +6837,16 @@ var plugins = (() => {
         item.className = "tui-native-row";
         const grip = createDragHandle("Drag to reorder period");
         const icPicker = createColorIconPicker({
+          color: p.color,
           icon: p.icon,
-          showColor: false,
+          colors: OPTION_COLORS,
           fallbackIcon: "ti-clock",
-          title: "Change period icon",
-          onChange: /* @__PURE__ */ __name(({ icon: nextIcon }) => commitCatalog(updateActivityPeriod(catalog, p.id, { icon: nextIcon }), false), "onChange")
+          title: "Change period color & icon",
+          onChange: /* @__PURE__ */ __name(({ color: nextColor, icon: nextIcon }) => {
+            p.color = nextColor;
+            p.icon = nextIcon;
+            commitCatalog(updateActivityPeriod(catalog, p.id, { color: nextColor, icon: nextIcon }), false);
+          }, "onChange")
         });
         const nm = document.createElement("input");
         nm.type = "text";
@@ -6838,7 +6886,7 @@ var plugins = (() => {
         item.className = "tui-list-item";
         const main = document.createElement("div");
         main.className = "tht-list-item-main";
-        main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(p.icon)}</span><span class="tht-list-item-name">${escapeHtml(p.name)}</span><span class="tht-type-chip">archived</span>`;
+        main.innerHTML = `<span class="tht-period-icon" data-color="${escapeHtml(p.color || "blue")}">${renderIconHtml(p.icon)}</span><span class="tht-list-item-name">${escapeHtml(p.name)}</span><span class="tht-type-chip">archived</span>`;
         const acts = document.createElement("div");
         acts.className = "tht-list-actions";
         acts.append(
@@ -7096,7 +7144,7 @@ var plugins = (() => {
     });
     handle = openSettingsModal({
       title: "Habit Tracker",
-      iconClass: "ti-list-check",
+      iconClass: "ti-checkbox",
       navItems,
       initialTab,
       searchPlaceholder: "Search tracker settings...",
@@ -7491,7 +7539,7 @@ var plugins = (() => {
           card.className = "tht-rep-kpi";
           card.innerHTML = `
 					<div class="tht-rep-kpi-val">${p.daysLogged}</div>
-					<div class="tht-rep-kpi-lbl"><span class="tht-habit-icon" style="display:inline-flex;vertical-align:middle;margin-right:4px;">${renderIconHtml(p.icon)}</span>${escapeHtml(p.name)}</div>
+					<div class="tht-rep-kpi-lbl"><span class="tht-period-icon" data-color="${escapeHtml(p.color || "blue")}" style="margin-right:6px;">${renderIconHtml(p.icon)}</span>${escapeHtml(p.name)}</div>
 				`;
           pGrid.appendChild(card);
         }

@@ -329,3 +329,27 @@ test('daysOfWeek hides rest-day habits and preserves streaks across unscheduled 
 	const resetCat = resetQuitHabit(cat, quitHabit.id, '2026-12-20T00:00:00.000Z');
 	assert.equal(resetCat.habits.find((h) => h.id === quitHabit.id).quitStartedAt, '2026-12-20T00:00:00.000Z');
 });
+
+test('period colors & legacy ti-list-check icon migration', () => {
+	let cat = normalizeCatalog({
+		groups: [{ id: 'tasks', name: 'tasks', icon: 'ti-list-check', order: 0 }],
+		habits: [],
+		activities: {
+			periods: [
+				{ id: 'morning', name: 'Morning', icon: 'ti-sunrise', active: true, order: 0 },
+				{ id: 'custom', name: 'Custom', icon: 'ti-clock', active: true, order: 1 }
+			],
+			tags: []
+		}
+	});
+	assert.equal(cat.groups[0].icon, 'ti-checkbox');
+	assert.equal(cat.activities.periods[0].color, 'orange');
+	assert.ok(cat.activities.periods[1].color);
+
+	cat = addActivityPeriod(cat, { name: 'Late night', icon: 'ti-moon', color: 'purple' });
+	const added = cat.activities.periods.find((p) => p.name === 'Late night');
+	assert.equal(added.color, 'purple');
+
+	cat = updateActivityPeriod(cat, added.id, { color: 'cyan' });
+	assert.equal(cat.activities.periods.find((p) => p.id === added.id).color, 'cyan');
+});

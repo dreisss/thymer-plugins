@@ -2,7 +2,7 @@
   "id": "dreisss.habit-tracker",
   "name": "Habit Tracker",
   "author": "dreisss",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "type": "global",
   "description": "Collapsible habit tracker and daily activities log for Thymer Journal pages, with groups, 5 field types, time-of-day periods, and non-destructive archiving.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/habit-tracker",

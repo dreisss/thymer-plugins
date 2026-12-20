@@ -81,8 +81,9 @@ export const TRACKER_FIELD_LABEL = 'Tracker Data';
 
 export const LEGACY_DEFAULT_ICONS = {
 	'🎯': 'ti-target',
-	'📝': 'ti-list-check',
-	'ti-checklist': 'ti-list-check',
+	'📝': 'ti-checkbox',
+	'ti-checklist': 'ti-checkbox',
+	'ti-list-check': 'ti-checkbox',
 	'📄': 'ti-book',
 	'📖': 'ti-books',
 	'🤸': 'ti-activity',
@@ -107,12 +108,19 @@ function normalizeIcon(icon, fallback) {
 	return LEGACY_DEFAULT_ICONS[raw] || raw;
 }
 
+const DEFAULT_PERIOD_COLORS = {
+	morning: 'orange',
+	after_lunch: 'yellow',
+	before_night: 'purple',
+	night: 'blue'
+};
+
 export const DEFAULT_ACTIVITIES_CONFIG = {
 	periods: [
-		{ id: 'morning', name: 'Morning free time', icon: 'ti-sunrise', active: true, order: 0 },
-		{ id: 'after_lunch', name: 'After lunch free time', icon: 'ti-sun', active: true, order: 1 },
-		{ id: 'before_night', name: 'Before night free time', icon: 'ti-sunset', active: true, order: 2 },
-		{ id: 'night', name: 'Night free time', icon: 'ti-moon', active: true, order: 3 }
+		{ id: 'morning', name: 'Morning free time', icon: 'ti-sunrise', color: 'orange', active: true, order: 0 },
+		{ id: 'after_lunch', name: 'After lunch free time', icon: 'ti-sun', color: 'yellow', active: true, order: 1 },
+		{ id: 'before_night', name: 'Before night free time', icon: 'ti-sunset', color: 'purple', active: true, order: 2 },
+		{ id: 'night', name: 'Night free time', icon: 'ti-moon', color: 'blue', active: true, order: 3 }
 	],
 	tags: [
 		{ id: 'reading', label: 'Reading', color: 'blue', icon: 'ti-book', active: true },
@@ -128,7 +136,7 @@ export const DEFAULT_CATALOG = {
 	version: 1,
 	groups: [
 		{ id: 'goals', name: 'goals', icon: 'ti-target', order: 0 },
-		{ id: 'tasks', name: 'tasks', icon: 'ti-list-check', order: 1 }
+		{ id: 'tasks', name: 'tasks', icon: 'ti-checkbox', order: 1 }
 	],
 	habits: [
 		{ id: 'pages_read', groupId: 'goals', name: 'Pages Read', icon: 'ti-books', color: 'green', type: 'number', target: 20, unit: 'pages', active: true, order: 0 },
@@ -241,10 +249,14 @@ export function normalizeActivitiesConfig(raw) {
 			? String(p.id)
 			: generateUniqueId(name, periodIds, 'period');
 		periodIds.add(id);
+		const color = OPTION_COLORS.includes(p.color)
+			? p.color
+			: (DEFAULT_PERIOD_COLORS[id] || OPTION_COLORS[periods.length % OPTION_COLORS.length]);
 		periods.push({
 			id,
 			name,
 			icon: normalizeIcon(p.icon, 'ti-clock'),
+			color,
 			active: p.active !== false,
 			order: typeof p.order === 'number' && Number.isFinite(p.order) ? p.order : i,
 			archivedAt: typeof p.archivedAt === 'string' ? p.archivedAt : null
@@ -928,10 +940,14 @@ export function addActivityPeriod(catalog, input) {
 	const name = String(input?.name || '').trim();
 	if (!name) return next;
 	const id = generateUniqueId(name, next.activities.periods.map((p) => p.id), 'period');
+	const color = OPTION_COLORS.includes(input?.color)
+		? input.color
+		: OPTION_COLORS[next.activities.periods.length % OPTION_COLORS.length];
 	next.activities.periods.push({
 		id,
 		name,
 		icon: normalizeIcon(input.icon, 'ti-clock'),
+		color,
 		active: true,
 		order: next.activities.periods.length,
 		archivedAt: null
@@ -945,6 +961,7 @@ export function updateActivityPeriod(catalog, periodId, patch) {
 	if (!period || !patch) return next;
 	if (typeof patch.name === 'string' && patch.name.trim()) period.name = patch.name.trim();
 	if (typeof patch.icon === 'string' && patch.icon.trim()) period.icon = patch.icon.trim();
+	if (typeof patch.color === 'string' && OPTION_COLORS.includes(patch.color)) period.color = patch.color;
 	return next;
 }
 

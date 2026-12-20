@@ -370,6 +370,7 @@ export function computeActivitiesBreakdown(catalog, entriesByDate, dates) {
 			id: p.id,
 			name: p.name,
 			icon: p.icon,
+			color: p.color || 'blue',
 			daysLogged: periodCounts.get(p.id) || 0
 		}));
 

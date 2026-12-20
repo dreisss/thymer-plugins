@@ -63,7 +63,7 @@ export async function ensureTrackerField(journalCol) {
 				id: TRACKER_FIELD_ID,
 				label: TRACKER_FIELD_LABEL,
 				type: 'text',
-				icon: 'ti-list-check',
+				icon: 'ti-checkbox',
 				active: true,
 				many: false,
 				read_only: false
