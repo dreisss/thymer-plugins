@@ -213,6 +213,7 @@ class Plugin extends CollectionPlugin {
 	}
 
 	async _getCalendarCollection() {
+		if (this.collection) return this.collection;
 		return (
 			this.data?.getCollectionByGuid?.(this.getGuid()) ||
 			(await this.data?.getAllCollections?.())?.find((c) => c.getGuid?.() === this.getGuid()) ||
@@ -222,7 +223,7 @@ class Plugin extends CollectionPlugin {
 
 	_getDefaultCalendarChoiceId(col) {
 		try {
-			const cfg = col?.getConfiguration?.();
+			const cfg = col?.getConfiguration?.() || this.getConfiguration?.();
 			const field = cfg?.fields?.find((f) => f.id === 'FGCALCALEND0001' || f.label === 'Calendar');
 			const choices = (field?.choices || []).filter((c) => c.active !== false);
 			const personal = choices.find((c) => /personal/i.test(c.label || ''));
@@ -239,14 +240,12 @@ class Plugin extends CollectionPlugin {
 		if (typeof this._activeModalCleanup === 'function') this._activeModalCleanup();
 
 		const col = await this._getCalendarCollection();
-		if (!col || typeof col.createRecord !== 'function') return;
-
 		const defaultYmd = this._resolveCreationYmd();
 		const defaultIso = defaultYmd.length === 8
 			? `${defaultYmd.slice(0, 4)}-${defaultYmd.slice(4, 6)}-${defaultYmd.slice(6, 8)}`
 			: '';
 
-		const cfg = col.getConfiguration?.();
+		const cfg = col?.getConfiguration?.() || this.getConfiguration?.();
 		const calField = cfg?.fields?.find((f) => f.id === 'FGCALCALEND0001' || f.label === 'Calendar');
 		const calChoices = (calField?.choices || []).filter((c) => c.active !== false);
 		const defaultCalId = this._getDefaultCalendarChoiceId(col);
@@ -261,7 +260,7 @@ class Plugin extends CollectionPlugin {
 			<div class="tcal-title"><i class="ti ti-calendar-event" aria-hidden="true"></i><span>New Calendar Event</span></div>
 			<div class="tcal-field">
 				<label>Event title</label>
-				<input type="text" class="tcal-input tcal-in-title" placeholder="e.g. Dentist, Team call…" />
+				<input type="text" class="tcal-input tcal-in-title" placeholder="e.g. Dentist, Team call…" autocomplete="off" />
 			</div>
 			<div class="tcal-row">
 				<div class="tcal-field">
@@ -324,46 +323,64 @@ class Plugin extends CollectionPlugin {
 			const calId = calSelect.value || defaultCalId;
 			close();
 
+			const targetCol = col || (await this._getCalendarCollection());
+			if (!targetCol || typeof targetCol.createRecord !== 'function') {
+				this.ui?.addToaster?.({
+					title: 'Failed to create event',
+					message: 'Calendar collection is not available.',
+					dismissible: true,
+					autoDestroyTime: 4000
+				});
+				return;
+			}
+
 			this._running = true;
 			try {
-				const rec = col.createRecord(title);
-				if (!rec) return;
+				const created = targetCol.createRecord(title);
+				const newGuid = typeof created === 'string' ? created : created?.guid;
+				if (!newGuid) return;
 
-				const gProp = rec.prop?.('FGCALGTITLE0001') || rec.prop?.('Google Title');
-				if (gProp && typeof gProp.set === 'function') gProp.set(title);
+				const rec = typeof created === 'object' && created?.prop
+					? created
+					: this.data?.getRecord?.(newGuid);
 
-				const calProp = rec.prop?.('FGCALCALEND0001') || rec.prop?.('Calendar');
-				if (calProp && calId) {
-					if (typeof calProp.setChoice === 'function') {
-						try { calProp.setChoice(calId); } catch { calProp.set?.(calId); }
-					} else if (typeof calProp.set === 'function') {
-						calProp.set(calId);
+				if (rec) {
+					const gProp = rec.prop?.('FGCALGTITLE0001') || rec.prop?.('Google Title');
+					if (gProp && typeof gProp.set === 'function') gProp.set(title);
+
+					const calProp = rec.prop?.('FGCALCALEND0001') || rec.prop?.('Calendar');
+					if (calProp && calId) {
+						if (typeof calProp.setChoice === 'function') {
+							try { calProp.setChoice(calId); } catch { calProp.set?.(calId); }
+						} else if (typeof calProp.set === 'function') {
+							calProp.set(calId);
+						}
 					}
-				}
 
-				const statusProp = rec.prop?.('FGCALSTATUS0001') || rec.prop?.('Event Status');
-				if (statusProp) {
-					if (typeof statusProp.setChoice === 'function') {
-						try { statusProp.setChoice('CGCALSCONFIR001'); } catch { statusProp.set?.('CGCALSCONFIR001'); }
-					} else if (typeof statusProp.set === 'function') {
-						statusProp.set('CGCALSCONFIR001');
+					const statusProp = rec.prop?.('FGCALSTATUS0001') || rec.prop?.('Event Status');
+					if (statusProp) {
+						if (typeof statusProp.setChoice === 'function') {
+							try { statusProp.setChoice('CGCALSCONFIR001'); } catch { statusProp.set?.('CGCALSCONFIR001'); }
+						} else if (typeof statusProp.set === 'function') {
+							statusProp.set('CGCALSCONFIR001');
+						}
 					}
-				}
 
-				if (iso) {
-					this._setDateProperty(rec, iso, timeStr);
-				}
+					if (iso) {
+						this._setDateProperty(rec, iso, timeStr);
+					}
 
-				this._lastTitles.set(rec.guid, title);
-				this._lastGoogleTitles.set(rec.guid, title);
+					this._lastTitles.set(newGuid, title);
+					this._lastGoogleTitles.set(newGuid, title);
+				}
 
 				const panel = this.ui?.getActivePanel?.();
-				if (panel && typeof panel.navigateTo === 'function' && rec.guid) {
+				if (panel && typeof panel.navigateTo === 'function') {
 					panel.navigateTo({
-						type: 'edit_panel',
-						rootId: rec.guid,
+						type: typeof NAVIGATION_PANEL_EDITOR !== 'undefined' ? NAVIGATION_PANEL_EDITOR : 'edit_panel',
+						rootId: newGuid,
 						subId: null,
-						workspaceGuid: this.getWorkspaceGuid?.()
+						workspaceGuid: null
 					});
 				}
 			} finally {
@@ -380,6 +397,20 @@ class Plugin extends CollectionPlugin {
 				submit();
 			}
 		});
+		dateIn.addEventListener('keydown', (ev) => {
+			ev.stopPropagation();
+			if (ev.key === 'Enter') {
+				ev.preventDefault();
+				submit();
+			}
+		});
+		timeIn.addEventListener('keydown', (ev) => {
+			ev.stopPropagation();
+			if (ev.key === 'Enter') {
+				ev.preventDefault();
+				submit();
+			}
+		});
 		backdrop.addEventListener('mousedown', (ev) => {
 			if (ev.target === backdrop) close();
 		});
@@ -387,7 +418,11 @@ class Plugin extends CollectionPlugin {
 
 		backdrop.appendChild(dialog);
 		document.body.appendChild(backdrop);
-		titleIn.focus();
+		if (typeof requestAnimationFrame === 'function') {
+			requestAnimationFrame(() => titleIn.focus());
+		} else {
+			titleIn.focus();
+		}
 	}
 
 	_setDateProperty(rec, isoDate, timeStr = '') {
