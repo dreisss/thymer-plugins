@@ -344,7 +344,7 @@ export function createIconButton({ icon = '', iconHtml = '', label = '', variant
  * }} opts
  * @returns {{el: HTMLButtonElement, getValue: () => string, setValue: (v: string) => void}}
  */
-export function createSelect({ value, options = [], onChange, disabled = false, title = '', minWidth = 140 }) {
+export function createSelect({ value, options = [], onChange, disabled = false, title = '', header = '', minWidth = 160 }) {
 	let current = value;
 
 	const trigger = document.createElement('button');
@@ -380,9 +380,20 @@ export function createSelect({ value, options = [], onChange, disabled = false, 
 		ev.preventDefault();
 		ev.stopPropagation();
 
+		const pop = document.createElement('div');
+		pop.className = 'tui-popover tui-select-popover';
+		pop.setAttribute('role', 'listbox');
+
+		const headingText = header || (title ? `Select ${title.toLowerCase()}` : '');
+		if (headingText) {
+			const headEl = document.createElement('div');
+			headEl.className = 'tui-select-header';
+			headEl.textContent = headingText;
+			pop.appendChild(headEl);
+		}
+
 		const menu = document.createElement('div');
-		menu.className = 'tui-popover tui-select-menu tui-scroll';
-		menu.setAttribute('role', 'listbox');
+		menu.className = 'tui-select-menu tui-scroll';
 
 		for (const opt of options) {
 			const item = document.createElement('button');
@@ -395,7 +406,6 @@ export function createSelect({ value, options = [], onChange, disabled = false, 
 					${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ''}
 					<span>${escapeHtml(opt.label)}</span>
 				</span>
-				${opt.value === current ? '<i class="ti ti-check tui-popover-check" aria-hidden="true"></i>' : ''}
 			`;
 			item.addEventListener('click', (clickEv) => {
 				clickEv.preventDefault();
@@ -409,7 +419,8 @@ export function createSelect({ value, options = [], onChange, disabled = false, 
 			menu.appendChild(item);
 		}
 
-		mountPopover(menu, trigger, { minWidth });
+		pop.appendChild(menu);
+		mountPopover(pop, trigger, { minWidth });
 	});
 
 	return {
@@ -420,6 +431,99 @@ export function createSelect({ value, options = [], onChange, disabled = false, 
 			renderTrigger();
 		}
 	};
+}
+
+const GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
+
+/**
+ * Create a native 6-dot drag handle (`⋮⋮`) matching Thymer's Choices / list editor.
+ * @param {string} [title='Drag to reorder']
+ * @returns {HTMLSpanElement}
+ */
+export function createDragHandle(title = 'Drag to reorder') {
+	const handle = document.createElement('span');
+	handle.className = 'tui-drag-handle';
+	handle.title = title;
+	handle.setAttribute('aria-label', title);
+	handle.innerHTML = GRIP_SVG;
+	return handle;
+}
+
+/**
+ * Enable HTML5 drag-and-drop reordering on a list of items (only dragging from handle or non-input areas).
+ * @param {HTMLElement} containerEl
+ * @param {{
+ *   items: HTMLElement[],
+ *   onReorder: (fromIndex: number, toIndex: number) => void
+ * }} opts
+ */
+export function makeSortableList(containerEl, { items, onReorder }) {
+	if (!containerEl || !Array.isArray(items) || items.length < 2) return;
+	let dragFromIdx = -1;
+	let dropTargetIdx = -1;
+	let dropAfter = false;
+
+	const clearIndicators = () => {
+		for (const el of items) {
+			el.classList.remove('tui-drop-before', 'tui-drop-after', 'is-dragging');
+		}
+	};
+
+	items.forEach((item, idx) => {
+		item.classList.add('tui-sortable-item');
+		item.draggable = false;
+
+		const handle = item.querySelector('.tui-drag-handle') || item;
+		handle.addEventListener('pointerdown', () => {
+			item.draggable = true;
+		});
+		const disableDrag = () => { item.draggable = false; };
+		item.addEventListener('pointerup', disableDrag);
+		item.addEventListener('dragend', () => {
+			disableDrag();
+			clearIndicators();
+			dragFromIdx = -1;
+			dropTargetIdx = -1;
+		});
+
+		item.addEventListener('dragstart', (ev) => {
+			dragFromIdx = idx;
+			item.classList.add('is-dragging');
+			if (ev.dataTransfer) {
+				ev.dataTransfer.effectAllowed = 'move';
+				try { ev.dataTransfer.setData('text/plain', String(idx)); } catch {}
+			}
+		});
+
+		item.addEventListener('dragover', (ev) => {
+			if (dragFromIdx === -1 || dragFromIdx === idx) return;
+			ev.preventDefault();
+			if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+
+			const rect = item.getBoundingClientRect();
+			const after = ev.clientY > rect.top + rect.height / 2;
+			if (dropTargetIdx !== idx || dropAfter !== after) {
+				for (const el of items) el.classList.remove('tui-drop-before', 'tui-drop-after');
+				dropTargetIdx = idx;
+				dropAfter = after;
+				item.classList.add(after ? 'tui-drop-after' : 'tui-drop-before');
+			}
+		});
+
+		item.addEventListener('drop', (ev) => {
+			if (dragFromIdx === -1) return;
+			ev.preventDefault();
+			const from = dragFromIdx;
+			let to = idx + (dropAfter ? 1 : 0);
+			if (from < to) to -= 1;
+			clearIndicators();
+			dragFromIdx = -1;
+			dropTargetIdx = -1;
+			if (from !== to && to >= 0 && to < items.length && typeof onReorder === 'function') {
+				onReorder(from, to);
+			}
+		});
+	});
 }
 
 /**

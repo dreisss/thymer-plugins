@@ -682,9 +682,25 @@ export function buildThymerUICSS() {
 			animation: tui-fade-in 75ms ease-out;
 		}
 
+		.tui-select-popover {
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.tui-select-header {
+			padding: 8px 12px;
+			font-size: 12.5px;
+			font-weight: 500;
+			color: var(--text-muted);
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			user-select: none;
+		}
+
 		.tui-select-menu {
-			padding: 4px;
-			max-height: 240px;
+			padding: 5px;
+			max-height: 260px;
 			overflow-y: auto;
 			display: flex;
 			flex-direction: column;
@@ -697,7 +713,7 @@ export function buildThymerUICSS() {
 			justify-content: space-between;
 			gap: 10px;
 			width: 100%;
-			padding: 6px 9px;
+			padding: 7px 10px;
 			border: none;
 			border-radius: var(--radius-normal, 5px);
 			background: transparent;
@@ -717,15 +733,75 @@ export function buildThymerUICSS() {
 			min-width: 0;
 		}
 
-		.tui-popover-item:hover {
-			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
-			color: var(--cmdpal-hover-fg-color, var(--text-default));
+		/* Matches Thymer's native select: current value = subtle surface, hovered/active = theme accent */
+		.tui-popover-item.is-selected {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 10%, transparent)));
+			color: var(--text-default);
 		}
 
-		.tui-popover-item.is-selected,
+		.tui-popover-item:hover,
 		.tui-popover-item.is-selected:hover {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
 			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		/* ====== Drag-and-Drop Reorder Handle & Drop Indicators ====== */
+		.tui-drag-handle {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 18px;
+			height: 24px;
+			color: var(--text-muted);
+			opacity: 0.5;
+			cursor: grab;
+			flex-shrink: 0;
+			user-select: none;
+			transition: opacity 90ms ease, color 90ms ease;
+		}
+
+		.tui-drag-handle svg {
+			width: 11px;
+			height: 15px;
+			display: block;
+		}
+
+		.tui-sortable-item:hover .tui-drag-handle,
+		.tui-drag-handle:hover {
+			opacity: 1;
+			color: var(--text-default);
+		}
+
+		.tui-drag-handle:active {
+			cursor: grabbing;
+		}
+
+		.tui-sortable-item {
+			position: relative;
+		}
+
+		.tui-sortable-item.is-dragging {
+			opacity: 0.42;
+		}
+
+		.tui-sortable-item.tui-drop-before::before,
+		.tui-sortable-item.tui-drop-after::after {
+			content: '';
+			position: absolute;
+			left: 6px;
+			right: 6px;
+			height: 2px;
+			border-radius: 2px;
+			background: var(--color-primary-500, var(--cmdpal-selected-bg-color, #5b8cff));
+			pointer-events: none;
+		}
+
+		.tui-sortable-item.tui-drop-before::before {
+			top: -5px;
+		}
+
+		.tui-sortable-item.tui-drop-after::after {
+			bottom: -5px;
 		}
 
 		.tui-popover-check {
