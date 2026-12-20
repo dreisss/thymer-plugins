@@ -377,3 +377,89 @@ export function computeActivitiesBreakdown(catalog, entriesByDate, dates) {
 	memories.reverse(); // newest first
 	return { tags, periods, memories };
 }
+
+function escapeCsvCell(val) {
+	const s = String(val ?? '');
+	if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+	return s;
+}
+
+/**
+ * Export the selected period's habit values, activities, and daily memories as RFC-4180 CSV.
+ * @param {any} catalog
+ * @param {Record<string, any>} entriesByDate
+ * @param {string[]} dates
+ * @returns {string}
+ */
+export function exportReportAsCsv(catalog, entriesByDate, dates) {
+	const habits = (catalog?.habits || []).filter((h) => h.active);
+	const periods = (catalog?.activities?.periods || []).filter((p) => p.active);
+	const tagLabels = new Map((catalog?.activities?.tags || []).map((t) => [t.id, t.label]));
+
+	const header = [
+		'Date',
+		...habits.map((h) => h.name),
+		...periods.map((p) => p.name),
+		'Memory'
+	];
+	const rows = [header.map(escapeCsvCell).join(',')];
+
+	for (const iso of dates) {
+		const entry = entriesByDate?.[iso] || {};
+		const values = entry.values || {};
+		const activities = entry.activities || {};
+
+		const habitCells = habits.map((h) => {
+			const v = values[h.id];
+			if (h.type === 'checkbox') return v === true ? '1' : '';
+			if (h.type === 'number') return typeof v === 'number' && Number.isFinite(v) ? String(v) : '';
+			if (h.type === 'select') {
+				const opt = (h.options || []).find((o) => o.id === v);
+				return opt ? opt.label : (v || '');
+			}
+			if (h.type === 'multiselect' && Array.isArray(v)) {
+				return v.map((id) => (h.options || []).find((o) => o.id === id)?.label || id).join('; ');
+			}
+			if (h.type === 'text') return typeof v === 'string' ? v : '';
+			if (h.type === 'quit') return h.quitStartedAt || '';
+			return '';
+		});
+
+		const periodCells = periods.map((p) => {
+			const ids = activities[p.id];
+			if (!Array.isArray(ids) || ids.length === 0) return '';
+			return ids.map((id) => tagLabels.get(id) || id).join('; ');
+		});
+
+		rows.push([iso, ...habitCells, ...periodCells, entry.memory || ''].map(escapeCsvCell).join(','));
+	}
+
+	return rows.join('\n');
+}
+
+/**
+ * Export the selected period's tracker data as pretty-printed JSON.
+ * @param {any} catalog
+ * @param {Record<string, any>} entriesByDate
+ * @param {string[]} dates
+ * @param {string} [periodLabel]
+ * @returns {string}
+ */
+export function exportReportAsJson(catalog, entriesByDate, dates, periodLabel = '') {
+	const days = {};
+	for (const iso of dates) {
+		if (entriesByDate?.[iso]) days[iso] = entriesByDate[iso];
+	}
+	return JSON.stringify(
+		{
+			exportedAt: new Date().toISOString(),
+			period: periodLabel,
+			range: { start: dates[0] || null, end: dates[dates.length - 1] || null },
+			habits: catalog?.habits || [],
+			activities: catalog?.activities || {},
+			days
+		},
+		null,
+		2
+	);
+}

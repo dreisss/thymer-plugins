@@ -46,6 +46,7 @@ export class Plugin extends AppPlugin {
 		this._manageModalOpen = false;
 		this._catalogDirty = false;
 		this._streaksByHabitId = {};
+		this._historyByDate = {};
 
 		this._catalog = loadCatalog(this);
 		this._collapsed = loadSectionCollapsed();
@@ -192,6 +193,7 @@ export class Plugin extends AppPlugin {
 
 	async _refreshStreaks() {
 		const { entriesByDate } = await this._collectJournalHistory();
+		this._historyByDate = entriesByDate;
 		const todayIso = getLocalIsoDate();
 		const streaks = {};
 		for (const habit of this._catalog.habits) {
@@ -199,6 +201,23 @@ export class Plugin extends AppPlugin {
 			streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso).current;
 		}
 		this._streaksByHabitId = streaks;
+	}
+
+	_updateHabitStreakLive(habitId, dayIso, dayEntry) {
+		if (!dayIso) return;
+		this._historyByDate[dayIso] = dayEntry;
+		const habit = this._catalog.habits.find((h) => h.id === habitId);
+		if (!habit || !habit.active || habit.type === 'quit') return;
+		const count = computeHabitStreak(habit, this._historyByDate, getLocalIsoDate()).current;
+		this._streaksByHabitId[habitId] = count;
+		if (typeof document !== 'undefined') {
+			document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
+				el.style.display = count > 0 ? '' : 'none';
+				el.title = `${count}-day streak`;
+				const num = el.querySelector('span');
+				if (num) num.textContent = String(count);
+			});
+		}
 	}
 
 	_findMountTarget(panelEl) {
@@ -285,6 +304,7 @@ export class Plugin extends AppPlugin {
 					const current = readDayEntry(record);
 					current.values[habitId] = nextVal;
 					writeDayEntry(record, current, this._journalCol);
+					this._updateHabitStreakLive(habitId, dayIso, current);
 				},
 				onAddOption: async (habitId, label) => {
 					const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);

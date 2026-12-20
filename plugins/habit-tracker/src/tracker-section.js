@@ -529,9 +529,11 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0, 
 		banBadge.title = 'Quit / Limit habit';
 		banBadge.innerHTML = BAN_SVG;
 		left.appendChild(banBadge);
-	} else if (streakCount > 0 && habit.active) {
+	} else if (habit.active) {
 		const streakEl = document.createElement('span');
 		streakEl.className = 'tht-card-streak';
+		streakEl.dataset.habitStreak = habit.id;
+		streakEl.style.display = streakCount > 0 ? '' : 'none';
 		streakEl.title = `${streakCount}-day streak`;
 		streakEl.innerHTML = `<span>${streakCount}</span><i class="ti ti-flame" aria-hidden="true"></i>`;
 		left.appendChild(streakEl);

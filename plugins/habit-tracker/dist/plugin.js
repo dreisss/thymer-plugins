@@ -1246,6 +1246,71 @@ var plugins = (() => {
     return { tags, periods, memories };
   }
   __name(computeActivitiesBreakdown, "computeActivitiesBreakdown");
+  function escapeCsvCell(val) {
+    const s = String(val ?? "");
+    if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    return s;
+  }
+  __name(escapeCsvCell, "escapeCsvCell");
+  function exportReportAsCsv(catalog, entriesByDate, dates) {
+    const habits = (catalog?.habits || []).filter((h) => h.active);
+    const periods = (catalog?.activities?.periods || []).filter((p) => p.active);
+    const tagLabels = new Map((catalog?.activities?.tags || []).map((t) => [t.id, t.label]));
+    const header = [
+      "Date",
+      ...habits.map((h) => h.name),
+      ...periods.map((p) => p.name),
+      "Memory"
+    ];
+    const rows = [header.map(escapeCsvCell).join(",")];
+    for (const iso of dates) {
+      const entry = entriesByDate?.[iso] || {};
+      const values = entry.values || {};
+      const activities = entry.activities || {};
+      const habitCells = habits.map((h) => {
+        const v = values[h.id];
+        if (h.type === "checkbox") return v === true ? "1" : "";
+        if (h.type === "number") return typeof v === "number" && Number.isFinite(v) ? String(v) : "";
+        if (h.type === "select") {
+          const opt = (h.options || []).find((o) => o.id === v);
+          return opt ? opt.label : v || "";
+        }
+        if (h.type === "multiselect" && Array.isArray(v)) {
+          return v.map((id) => (h.options || []).find((o) => o.id === id)?.label || id).join("; ");
+        }
+        if (h.type === "text") return typeof v === "string" ? v : "";
+        if (h.type === "quit") return h.quitStartedAt || "";
+        return "";
+      });
+      const periodCells = periods.map((p) => {
+        const ids = activities[p.id];
+        if (!Array.isArray(ids) || ids.length === 0) return "";
+        return ids.map((id) => tagLabels.get(id) || id).join("; ");
+      });
+      rows.push([iso, ...habitCells, ...periodCells, entry.memory || ""].map(escapeCsvCell).join(","));
+    }
+    return rows.join("\n");
+  }
+  __name(exportReportAsCsv, "exportReportAsCsv");
+  function exportReportAsJson(catalog, entriesByDate, dates, periodLabel = "") {
+    const days = {};
+    for (const iso of dates) {
+      if (entriesByDate?.[iso]) days[iso] = entriesByDate[iso];
+    }
+    return JSON.stringify(
+      {
+        exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        period: periodLabel,
+        range: { start: dates[0] || null, end: dates[dates.length - 1] || null },
+        habits: catalog?.habits || [],
+        activities: catalog?.activities || {},
+        days
+      },
+      null,
+      2
+    );
+  }
+  __name(exportReportAsJson, "exportReportAsJson");
 
   // plugins/habit-tracker/src/styles.js
   function buildStyles() {
@@ -4759,15 +4824,24 @@ var plugins = (() => {
         closeActivePopover({ restoreFocus: true });
       }
     }, "onKeyDown");
+    const onResize = /* @__PURE__ */ __name(() => {
+      closeActivePopover();
+    }, "onResize");
     const timerId = setTimeout(() => {
       document.addEventListener("pointerdown", onPointerDown, true);
       document.addEventListener("keydown", onKeyDown, true);
+      if (typeof window !== "undefined") {
+        window.addEventListener("resize", onResize, { passive: true });
+      }
     }, 0);
     activePopoverTrigger = triggerEl;
     activePopoverCleanup = /* @__PURE__ */ __name(() => {
       clearTimeout(timerId);
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
+      if (typeof window !== "undefined") {
+        window.removeEventListener("resize", onResize);
+      }
       popover.remove();
     }, "activePopoverCleanup");
   }
@@ -5774,9 +5848,11 @@ var plugins = (() => {
       banBadge.title = "Quit / Limit habit";
       banBadge.innerHTML = BAN_SVG;
       left.appendChild(banBadge);
-    } else if (streakCount > 0 && habit.active) {
+    } else if (habit.active) {
       const streakEl = document.createElement("span");
       streakEl.className = "tht-card-streak";
+      streakEl.dataset.habitStreak = habit.id;
+      streakEl.style.display = streakCount > 0 ? "" : "none";
       streakEl.title = `${streakCount}-day streak`;
       streakEl.innerHTML = `<span>${streakCount}</span><i class="ti ti-flame" aria-hidden="true"></i>`;
       left.appendChild(streakEl);
@@ -7560,7 +7636,41 @@ var plugins = (() => {
         pane.appendChild(mList);
       }
     }, "renderActivitiesTab");
-    const footerActions = [];
+    const downloadTextFile = /* @__PURE__ */ __name((filename, content, mimeType) => {
+      try {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1e3);
+      } catch (err) {
+        console.error("[Habit Tracker] Failed to export report:", err);
+      }
+    }, "downloadTextFile");
+    const footerActions = [
+      {
+        label: "Export CSV",
+        variant: "ghost",
+        onClick: /* @__PURE__ */ __name(() => {
+          const p = getPeriod();
+          const slug = `${mode}-${p.dates[0] || todayIso}`;
+          downloadTextFile(`habit-tracker-${slug}.csv`, exportReportAsCsv(catalog, entriesByDate, p.dates), "text/csv;charset=utf-8");
+        }, "onClick")
+      },
+      {
+        label: "Export JSON",
+        variant: "ghost",
+        onClick: /* @__PURE__ */ __name(() => {
+          const p = getPeriod();
+          const slug = `${mode}-${p.dates[0] || todayIso}`;
+          downloadTextFile(`habit-tracker-${slug}.json`, exportReportAsJson(catalog, entriesByDate, p.dates, p.label), "application/json;charset=utf-8");
+        }, "onClick")
+      }
+    ];
     if (typeof onOpenSettings === "function") {
       footerActions.push({
         label: "Settings",
@@ -7614,6 +7724,7 @@ var plugins = (() => {
       this._manageModalOpen = false;
       this._catalogDirty = false;
       this._streaksByHabitId = {};
+      this._historyByDate = {};
       this._catalog = loadCatalog(this);
       this._collapsed = loadSectionCollapsed();
       this._activitiesCollapsed = loadActivitiesCollapsed();
@@ -7745,6 +7856,7 @@ var plugins = (() => {
     }
     async _refreshStreaks() {
       const { entriesByDate } = await this._collectJournalHistory();
+      this._historyByDate = entriesByDate;
       const todayIso = getLocalIsoDate();
       const streaks = {};
       for (const habit of this._catalog.habits) {
@@ -7752,6 +7864,22 @@ var plugins = (() => {
         streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso).current;
       }
       this._streaksByHabitId = streaks;
+    }
+    _updateHabitStreakLive(habitId, dayIso, dayEntry) {
+      if (!dayIso) return;
+      this._historyByDate[dayIso] = dayEntry;
+      const habit = this._catalog.habits.find((h) => h.id === habitId);
+      if (!habit || !habit.active || habit.type === "quit") return;
+      const count = computeHabitStreak(habit, this._historyByDate, getLocalIsoDate()).current;
+      this._streaksByHabitId[habitId] = count;
+      if (typeof document !== "undefined") {
+        document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
+          el.style.display = count > 0 ? "" : "none";
+          el.title = `${count}-day streak`;
+          const num = el.querySelector("span");
+          if (num) num.textContent = String(count);
+        });
+      }
     }
     _findMountTarget(panelEl) {
       if (!panelEl) return null;
@@ -7817,6 +7945,7 @@ var plugins = (() => {
             const current = readDayEntry(record);
             current.values[habitId] = nextVal;
             writeDayEntry(record, current, this._journalCol);
+            this._updateHabitStreakLive(habitId, dayIso, current);
           }, "onValueChange"),
           onAddOption: /* @__PURE__ */ __name(async (habitId, label) => {
             const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);

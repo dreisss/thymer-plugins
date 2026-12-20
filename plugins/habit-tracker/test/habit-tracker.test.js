@@ -40,7 +40,9 @@ import {
 	buildPeriodDates,
 	computeHabitStreak,
 	computeHabitStats,
-	computeActivitiesBreakdown
+	computeActivitiesBreakdown,
+	exportReportAsCsv,
+	exportReportAsJson
 } from '../src/analytics.js';
 
 test('normalizeCatalog falls back to DEFAULT_CATALOG and preserves valid groups/habits', () => {
@@ -352,4 +354,28 @@ test('period colors & legacy ti-list-check icon migration', () => {
 
 	cat = updateActivityPeriod(cat, added.id, { color: 'cyan' });
 	assert.equal(cat.activities.periods.find((p) => p.id === added.id).color, 'cyan');
+});
+
+test('exportReportAsCsv and exportReportAsJson format habits, activities, and memories safely', () => {
+	const cat = normalizeCatalog(null);
+	const entries = {
+		'2026-12-20': {
+			values: { pages_read: 25, wake_up: true, exercise: ['gym', 'run'] },
+			activities: { morning: ['reading', 'coding'] },
+			memory: 'Great day, "productive"!'
+		}
+	};
+
+	const csv = exportReportAsCsv(cat, entries, ['2026-12-20']);
+	const lines = csv.split('\n');
+	assert.equal(lines.length, 2);
+	assert.ok(lines[0].startsWith('Date,Pages Read,'));
+	assert.ok(lines[1].includes('2026-12-20,25,'));
+	assert.ok(lines[1].includes('Gym; Run'));
+	assert.ok(lines[1].includes('Reading; Coding'));
+	assert.ok(lines[1].includes('"Great day, ""productive""!"'));
+
+	const json = JSON.parse(exportReportAsJson(cat, entries, ['2026-12-20'], 'Dec 2026'));
+	assert.equal(json.period, 'Dec 2026');
+	assert.equal(json.days['2026-12-20'].values.pages_read, 25);
 });
