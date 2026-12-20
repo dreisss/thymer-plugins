@@ -38,6 +38,11 @@ export function buildThymerUICSS() {
 			to { opacity: 1; }
 		}
 
+		@keyframes tui-pop-in {
+			from { opacity: 0; transform: scale(0.985) translateY(3px); }
+			to { opacity: 1; transform: scale(1) translateY(0); }
+		}
+
 		/* ====== 2-Column Settings Shell (matches Thymer's native Settings window size & spacing) ====== */
 		.tui-settings-shell {
 			width: 1120px;
@@ -53,6 +58,7 @@ export function buildThymerUICSS() {
 			font-family: var(--font-sans, inherit);
 			font-weight: var(--font-weight-normal, 400);
 			overflow: hidden;
+			animation: tui-pop-in 125ms cubic-bezier(0.16, 1, 0.3, 1);
 		}
 
 		.tui-settings-nav {
@@ -108,17 +114,20 @@ export function buildThymerUICSS() {
 		}
 		.tui-settings-search:focus {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-			box-shadow: var(--input-border-shadow, none);
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
 		}
 		.tui-settings-search::placeholder {
 			color: var(--text-muted);
 		}
 
 		.tui-nav-group {
-			font-size: 11px;
+			font-size: 11.5px;
 			font-weight: 500;
 			color: var(--text-muted);
-			padding: 8px 8px 4px;
+			padding: 12px 8px 5px;
+		}
+		.tui-nav-group:first-child {
+			padding-top: 4px;
 		}
 
 		.tui-nav-btn {
@@ -426,7 +435,88 @@ export function buildThymerUICSS() {
 		.tui-input:focus,
 		.tui-select:focus {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-			box-shadow: var(--input-border-shadow, none);
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+
+		/* Borderless-until-hover/focus inline row input (matches Thymer's native Choices editor) */
+		.tui-input.tui-input-inline {
+			border-color: transparent;
+			background: transparent;
+			transition: border-color 100ms ease, background-color 100ms ease, box-shadow 110ms ease;
+		}
+
+		.tui-input.tui-input-inline:hover {
+			border-color: var(--thin-divider-color, var(--divider-color));
+			background: color-mix(in srgb, var(--input-bg-color, var(--cards-bg)) 55%, transparent);
+		}
+
+		.tui-input.tui-input-inline:focus {
+			background: var(--input-bg-color, var(--panel-bg-color));
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+
+		/* ====== Native Toggle Switch Row ====== */
+		.tui-toggle-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16px;
+			padding: 12px 0;
+			margin-bottom: 10px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-toggle-text {
+			min-width: 0;
+			flex: 1;
+		}
+
+		.tui-toggle-title {
+			font-size: 13.5px;
+			font-weight: 600;
+			color: var(--text-default);
+			line-height: 1.3;
+		}
+
+		.tui-toggle-desc {
+			font-size: 12.5px;
+			color: var(--text-muted);
+			line-height: 1.45;
+			margin-top: 3px;
+		}
+
+		.tui-switch {
+			position: relative;
+			width: 38px;
+			height: 22px;
+			padding: 0;
+			border: none;
+			border-radius: 999px;
+			background: color-mix(in srgb, var(--text-muted, #888) 32%, transparent);
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 150ms ease;
+		}
+
+		.tui-switch.is-on {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+		}
+
+		.tui-switch-thumb {
+			position: absolute;
+			top: 3px;
+			left: 3px;
+			width: 16px;
+			height: 16px;
+			border-radius: 50%;
+			background: var(--button-primary-fg-color, #ffffff);
+			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+			transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1);
+		}
+
+		.tui-switch.is-on .tui-switch-thumb {
+			transform: translateX(16px);
 		}
 
 		.tui-input::placeholder {
@@ -687,15 +777,33 @@ export function buildThymerUICSS() {
 			overflow: hidden;
 			display: flex;
 			flex-direction: column;
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
 		}
 
-		.tui-select-header {
-			padding: 8px 12px;
-			font-size: 12.5px;
-			font-weight: 500;
-			color: var(--text-muted);
+		.tui-select-search {
+			width: 100%;
+			padding: 9px 12px;
+			border: none;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
-			user-select: none;
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-select-search::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-select-empty {
+			padding: 8px 10px;
+			font-size: 12.5px;
+			color: var(--text-muted);
 		}
 
 		.tui-select-menu {
@@ -724,6 +832,7 @@ export function buildThymerUICSS() {
 			text-align: left;
 			cursor: pointer;
 			box-sizing: border-box;
+			transition: background-color 75ms ease, color 75ms ease;
 		}
 
 		.tui-popover-item-main {
@@ -733,14 +842,19 @@ export function buildThymerUICSS() {
 			min-width: 0;
 		}
 
-		/* Matches Thymer's native select: current value = subtle surface, hovered/active = theme accent */
+		/* Matches Thymer's native select: current value = subtle surface, hover = hover surface, keyboard/active = theme accent */
 		.tui-popover-item.is-selected {
 			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 10%, transparent)));
 			color: var(--text-default);
 		}
 
-		.tui-popover-item:hover,
-		.tui-popover-item.is-selected:hover {
+		.tui-popover-item:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent)));
+			color: var(--cmdpal-hover-fg-color, var(--text-default));
+		}
+
+		.tui-popover-item.is-highlighted,
+		.tui-popover-item.is-highlighted:hover {
 			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
 			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 		}

@@ -384,43 +384,98 @@ export function createSelect({ value, options = [], onChange, disabled = false, 
 		pop.className = 'tui-popover tui-select-popover';
 		pop.setAttribute('role', 'listbox');
 
-		const headingText = header || (title ? `Select ${title.toLowerCase()}` : '');
-		if (headingText) {
-			const headEl = document.createElement('div');
-			headEl.className = 'tui-select-header';
-			headEl.textContent = headingText;
-			pop.appendChild(headEl);
-		}
+		const searchInput = document.createElement('input');
+		searchInput.type = 'text';
+		searchInput.className = 'tui-select-search';
+		searchInput.placeholder = header || (title ? `Select ${title.toLowerCase()}` : 'Select…');
+		pop.appendChild(searchInput);
 
 		const menu = document.createElement('div');
 		menu.className = 'tui-select-menu tui-scroll';
-
-		for (const opt of options) {
-			const item = document.createElement('button');
-			item.type = 'button';
-			item.className = `tui-popover-item${opt.value === current ? ' is-selected' : ''}`;
-			item.setAttribute('role', 'option');
-			item.setAttribute('aria-selected', String(opt.value === current));
-			item.innerHTML = `
-				<span class="tui-popover-item-main">
-					${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ''}
-					<span>${escapeHtml(opt.label)}</span>
-				</span>
-			`;
-			item.addEventListener('click', (clickEv) => {
-				clickEv.preventDefault();
-				clickEv.stopPropagation();
-				const changed = opt.value !== current;
-				current = opt.value;
-				renderTrigger();
-				closeActivePopover();
-				if (changed && typeof onChange === 'function') onChange(current);
-			});
-			menu.appendChild(item);
-		}
-
 		pop.appendChild(menu);
-		mountPopover(pop, trigger, { minWidth });
+
+		let filtered = [...options];
+		let hiIndex = Math.max(0, filtered.findIndex((o) => o.value === current));
+
+		const choose = (opt) => {
+			if (!opt) return;
+			const changed = opt.value !== current;
+			current = opt.value;
+			renderTrigger();
+			closeActivePopover();
+			if (changed && typeof onChange === 'function') onChange(current);
+		};
+
+		const renderMenu = () => {
+			menu.innerHTML = '';
+			const q = searchInput.value.trim().toLowerCase();
+			filtered = q
+				? options.filter((o) => String(o.label || '').toLowerCase().includes(q))
+				: [...options];
+			if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
+
+			if (filtered.length === 0) {
+				const empty = document.createElement('div');
+				empty.className = 'tui-select-empty';
+				empty.textContent = 'No matches';
+				menu.appendChild(empty);
+				return;
+			}
+
+			filtered.forEach((opt, idx) => {
+				const item = document.createElement('button');
+				item.type = 'button';
+				const isCur = opt.value === current;
+				const isHi = idx === hiIndex;
+				item.className = `tui-popover-item${isCur ? ' is-selected' : ''}${isHi ? ' is-highlighted' : ''}`;
+				item.setAttribute('role', 'option');
+				item.setAttribute('aria-selected', String(isCur));
+				item.innerHTML = `
+					<span class="tui-popover-item-main">
+						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ''}
+						<span>${escapeHtml(opt.label)}</span>
+					</span>
+				`;
+				item.addEventListener('click', (clickEv) => {
+					clickEv.preventDefault();
+					clickEv.stopPropagation();
+					choose(opt);
+				});
+				menu.appendChild(item);
+			});
+		};
+
+		searchInput.addEventListener('input', () => {
+			hiIndex = 0;
+			renderMenu();
+		});
+		searchInput.addEventListener('keydown', (keyEv) => {
+			if (keyEv.key === 'ArrowDown') {
+				keyEv.preventDefault();
+				keyEv.stopPropagation();
+				if (filtered.length > 0) {
+					hiIndex = (hiIndex + 1) % filtered.length;
+					renderMenu();
+					menu.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
+				}
+			} else if (keyEv.key === 'ArrowUp') {
+				keyEv.preventDefault();
+				keyEv.stopPropagation();
+				if (filtered.length > 0) {
+					hiIndex = (hiIndex - 1 + filtered.length) % filtered.length;
+					renderMenu();
+					menu.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
+				}
+			} else if (keyEv.key === 'Enter') {
+				keyEv.preventDefault();
+				keyEv.stopPropagation();
+				if (filtered[hiIndex]) choose(filtered[hiIndex]);
+			}
+		});
+
+		renderMenu();
+		mountPopover(pop, trigger, { minWidth: Math.max(minWidth, 180) });
+		searchInput.focus();
 	});
 
 	return {

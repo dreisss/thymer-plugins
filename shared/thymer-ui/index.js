@@ -5,6 +5,7 @@ export {
 	escapeHtml,
 	createPageHeader,
 	createRadioGroup,
+	createToggleRow,
 	createEmptyHint,
 	createButton,
 	createCodeEditor

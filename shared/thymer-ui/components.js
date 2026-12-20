@@ -78,6 +78,55 @@ export function createRadioGroup({ title, description = '', value, options, onCh
 }
 
 /**
+ * Create a native Thymer toggle switch row (title + muted description on left, pill switch on right).
+ * @param {{
+ *   title: string,
+ *   description?: string,
+ *   checked: boolean,
+ *   onChange: (nextVal: boolean) => void
+ * }} opts
+ * @returns {HTMLElement}
+ */
+export function createToggleRow({ title, description = '', checked = false, onChange }) {
+	const row = document.createElement('div');
+	row.className = 'tui-toggle-row';
+
+	const textWrap = document.createElement('div');
+	textWrap.className = 'tui-toggle-text';
+
+	const titleEl = document.createElement('div');
+	titleEl.className = 'tui-toggle-title';
+	titleEl.textContent = title;
+	textWrap.appendChild(titleEl);
+
+	if (description) {
+		const descEl = document.createElement('div');
+		descEl.className = 'tui-toggle-desc';
+		descEl.textContent = description;
+		textWrap.appendChild(descEl);
+	}
+
+	const sw = document.createElement('button');
+	sw.type = 'button';
+	sw.className = `tui-switch${checked ? ' is-on' : ''}`;
+	sw.setAttribute('role', 'switch');
+	sw.setAttribute('aria-checked', String(Boolean(checked)));
+	sw.setAttribute('aria-label', title);
+	sw.innerHTML = '<span class="tui-switch-thumb"></span>';
+
+	let isOn = Boolean(checked);
+	sw.addEventListener('click', () => {
+		isOn = !isOn;
+		sw.classList.toggle('is-on', isOn);
+		sw.setAttribute('aria-checked', String(isOn));
+		if (typeof onChange === 'function') onChange(isOn);
+	});
+
+	row.append(textWrap, sw);
+	return row;
+}
+
+/**
  * Create a dashed empty-state hint box.
  * @param {string} text
  * @returns {HTMLElement}
