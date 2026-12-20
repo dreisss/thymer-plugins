@@ -34,11 +34,12 @@ thymer-plugins/
 - Every surface, border, text color, accent, selection, and enum badge **must** use Thymer CSS variables (`--panel-bg-color`, `--cmdpal-bg-color`, `--cards-bg`, `--text-default`, `--text-muted`, `--divider-color`, `--thin-divider-color`, `--input-bg-color`, `--input-border`, `--input-border-focus`, `--button-primary-bg-color`, `--cmdpal-selected-bg-color`, `--enum-*-fg`, `--enum-*-bg`, etc.) with safe fallbacks.
 - Plugins must adapt dynamically to **any** light or dark Thymer theme without theme-specific overrides.
 
-### 2.2 Reuse `shared/thymer-ui`
+### 2.2 Reuse `shared/thymer-ui` & Never Use Raw Browser Controls
 All bundled plugins (`plugins/*`) **must** use `shared/thymer-ui` for modals and interactive controls rather than inventing ad-hoc CSS:
 - **Settings windows**: `openSettingsModal` (2-column searchable sidebar + scrollable content + fixed footer, matching Thymer's native Settings window size and ASCII-style scrollbar).
 - **Compact dialogs**: `openDialog` (quick prompts, confirmations, URL inputs).
 - **Controls**: `createSelect`, `createColorIconPicker`, `createColorPicker`, `createIconButton`, `createToggleRow`, `createDragHandle`, `makeSortableList`, `createCodeEditor`.
+- **No raw browser `<select>`, `<input type="date">`, or `<input type="time">`**: Never render unstyled native browser dropdowns or OS date/time pickers — even in standalone snippets (`customizations/*`). Always render custom Thymer-native popovers (select menus, calendar date grids, color dots, theme-native buttons) styled exclusively with Thymer CSS variables so every control matches Thymer natively and adapts dynamically to the user's active theme.
 
 ### 2.3 Interaction & Layout Standards
 - **Scroll lock**: Background page scrolling must stay locked while any Settings modal or dialog is open (`attachScrollLock`).

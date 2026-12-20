@@ -1,9 +1,9 @@
 /**
  * Calendar collection customization for Thymer (compatible with Google Calendar sync).
  *
- * - Adds a `Calendar: New Event` Command Palette modal to create events with their real
- *   title, date, optional time, calendar, and confirmed status in a single step (avoiding
- *   "Untitled" syncs to Google Calendar).
+ * - Adds a `Calendar: New Event` Command Palette modal with 100% Thymer-native controls
+ *   (custom theme-aware date calendar popover, time picker popover, and calendar select
+ *   popover — no raw browser <select> or <input type="date">).
  * - Auto-fills missing Date, default Calendar, and Event Status on newly created events
  *   using the clicked calendar day or the active Journal daily page.
  * - Keeps `Title` and `Google Title` synchronized while stripping duplicate-name suffixes.
@@ -23,6 +23,7 @@ class Plugin extends CollectionPlugin {
 		this._lastTitles = new Map();
 		this._lastGoogleTitles = new Map();
 		this._activeModalCleanup = null;
+		this._activePopoverCleanup = null;
 
 		this._injectModalCSS();
 
@@ -105,6 +106,7 @@ class Plugin extends CollectionPlugin {
 		this._unloaded = true;
 		if (this._timer) clearTimeout(this._timer);
 		this._timer = null;
+		this._closePopover();
 		if (typeof this._activeModalCleanup === 'function') {
 			this._activeModalCleanup();
 			this._activeModalCleanup = null;
@@ -122,30 +124,112 @@ class Plugin extends CollectionPlugin {
 		this._uiHandles = [];
 	}
 
+	_closePopover() {
+		if (typeof this._activePopoverCleanup === 'function') {
+			const fn = this._activePopoverCleanup;
+			this._activePopoverCleanup = null;
+			fn();
+		}
+	}
+
+	_mountPopover(popEl, triggerEl, minWidth = 220) {
+		this._closePopover();
+		document.body.appendChild(popEl);
+
+		const rect = triggerEl.getBoundingClientRect();
+		const vw = window.innerWidth || 1024;
+		const vh = window.innerHeight || 768;
+		popEl.style.minWidth = `${Math.max(minWidth, Math.round(rect.width))}px`;
+		popEl.style.left = `${Math.round(rect.left)}px`;
+		popEl.style.top = `${Math.round(rect.bottom + 4)}px`;
+
+		const pRect = popEl.getBoundingClientRect();
+		let left = rect.left;
+		let top = rect.bottom + 4;
+		if (left + pRect.width > vw - 12) left = Math.max(12, rect.right - pRect.width);
+		if (top + pRect.height > vh - 12 && rect.top - pRect.height - 4 > 12) {
+			top = rect.top - pRect.height - 4;
+		}
+		popEl.style.left = `${Math.round(Math.max(12, left))}px`;
+		popEl.style.top = `${Math.round(Math.max(12, top))}px`;
+
+		const onOutside = (ev) => {
+			if (popEl.contains(ev.target) || triggerEl.contains(ev.target)) return;
+			this._closePopover();
+		};
+		const onResize = () => this._closePopover();
+
+		const tid = setTimeout(() => {
+			document.addEventListener('pointerdown', onOutside, true);
+			window.addEventListener('resize', onResize, { passive: true });
+		}, 0);
+
+		this._activePopoverCleanup = () => {
+			clearTimeout(tid);
+			document.removeEventListener('pointerdown', onOutside, true);
+			window.removeEventListener('resize', onResize);
+			popEl.remove();
+			triggerEl?.focus?.();
+		};
+	}
+
 	_injectModalCSS() {
 		this.ui?.injectCSS?.(`
 			.tcal-backdrop {
 				position: fixed;
 				inset: 0;
 				z-index: 10020;
-				background: rgba(0, 0, 0, 0.45);
+				background: color-mix(in srgb, #000 46%, transparent);
 				display: flex;
 				align-items: center;
 				justify-content: center;
 				padding: 16px;
+				animation: tcal-fade-in 90ms ease-out;
+			}
+			@keyframes tcal-fade-in {
+				from { opacity: 0; }
+				to { opacity: 1; }
+			}
+			@keyframes tcal-pop-in {
+				from { opacity: 0; transform: translateY(-4px) scale(0.985); }
+				to { opacity: 1; transform: translateY(0) scale(1); }
 			}
 			.tcal-dialog {
+				position: relative;
 				width: 100%;
-				max-width: 420px;
+				max-width: 460px;
 				border-radius: var(--modal-radius, 10px);
-				background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
+				background: var(--panel-bg-color, var(--cmdpal-bg-color, var(--cards-bg)));
 				border: 1px solid var(--divider-color, var(--cards-border-color));
-				box-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+				box-shadow: 0 20px 56px color-mix(in srgb, #000 46%, transparent);
 				color: var(--text-default, var(--panel-fg-color));
 				font-family: var(--font-sans, inherit);
 				font-size: var(--text-size-small, 14px);
-				padding: 18px;
+				padding: 20px 22px 18px;
 				box-sizing: border-box;
+				animation: tcal-pop-in 110ms cubic-bezier(0.16, 1, 0.3, 1);
+			}
+			.tcal-close-x {
+				position: absolute;
+				top: 14px;
+				right: 14px;
+				width: 26px;
+				height: 26px;
+				border: none;
+				border-radius: var(--radius-normal, 5px);
+				background: transparent;
+				color: var(--text-muted);
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				cursor: pointer;
+				font-size: 16px;
+				line-height: 1;
+				transition: background-color 80ms ease, color 80ms ease;
+			}
+			.tcal-close-x:hover {
+				background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+				color: var(--text-default);
 			}
 			.tcal-title {
 				display: flex;
@@ -153,7 +237,13 @@ class Plugin extends CollectionPlugin {
 				gap: 8px;
 				font-size: 15px;
 				font-weight: 600;
-				margin-bottom: 14px;
+				color: var(--text-default);
+				margin-bottom: 16px;
+				padding-right: 28px;
+			}
+			.tcal-title .ti {
+				font-size: 17px;
+				color: var(--text-muted);
 			}
 			.tcal-field {
 				display: flex;
@@ -163,51 +253,286 @@ class Plugin extends CollectionPlugin {
 			}
 			.tcal-field label {
 				font-size: 12px;
+				font-weight: 500;
 				color: var(--text-muted);
 			}
 			.tcal-row {
 				display: grid;
-				grid-template-columns: 1fr 1fr;
+				grid-template-columns: 1.35fr 1fr;
 				gap: 10px;
 			}
-			.tcal-input {
+			.tcal-input,
+			.tcal-trigger {
 				width: 100%;
-				height: 34px;
+				height: 32px;
 				padding: 0 10px;
-				border-radius: var(--radius-normal, 6px);
+				border-radius: var(--radius-normal, 5px);
 				border: var(--input-border, 1px solid var(--divider-color));
-				background: var(--input-bg-color, var(--panel-bg-color));
+				background: var(--input-bg-color, var(--cards-bg, transparent));
 				color: var(--input-fg-color, var(--text-default));
 				font-family: inherit;
-				font-size: inherit;
+				font-size: var(--text-size-small, 13.5px);
 				box-sizing: border-box;
 				outline: none;
+				transition: border-color 90ms ease, background-color 90ms ease;
 			}
-			.tcal-input:focus {
+			.tcal-input::placeholder {
+				color: var(--text-muted);
+				opacity: 0.72;
+			}
+			.tcal-input:focus,
+			.tcal-trigger:focus-visible {
 				border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			}
+			.tcal-trigger {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				cursor: pointer;
+				text-align: left;
+			}
+			.tcal-trigger:hover {
+				background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 6%, transparent));
+			}
+			.tcal-trigger-main {
+				display: inline-flex;
+				align-items: center;
+				gap: 7px;
+				min-width: 0;
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.tcal-trigger-main .ti {
+				font-size: 14px;
+				color: var(--text-muted);
+				flex-shrink: 0;
+			}
+			.tcal-trigger-chevron {
+				font-size: 13px;
+				color: var(--text-muted);
+				flex-shrink: 0;
+			}
+			.tcal-cal-dot {
+				width: 10px;
+				height: 10px;
+				border-radius: 3px;
+				flex-shrink: 0;
+				background: var(--color-primary-500, #5b8cff);
+			}
+			.tcal-hint {
+				font-size: 12px;
+				color: var(--text-muted);
+				margin-top: 2px;
 			}
 			.tcal-actions {
 				display: flex;
 				justify-content: flex-end;
 				gap: 8px;
-				margin-top: 14px;
+				margin-top: 16px;
 			}
 			.tcal-btn {
-				height: 32px;
-				padding: 0 14px;
-				border-radius: var(--button-radius, var(--radius-normal, 6px));
-				border: 1px solid var(--divider-color);
+				height: 30px;
+				padding: 0 13px;
+				border-radius: var(--button-radius, var(--radius-normal, 5px));
+				border: 1px solid var(--divider-color, var(--cards-border-color));
 				background: var(--cards-bg, transparent);
 				color: var(--text-default);
 				font-family: inherit;
-				font-size: inherit;
+				font-size: 12.5px;
 				font-weight: 500;
 				cursor: pointer;
+				transition: background-color 80ms ease, border-color 80ms ease;
+			}
+			.tcal-btn-ghost {
+				border-color: transparent;
+				background: transparent;
+				color: var(--text-muted);
+			}
+			.tcal-btn-ghost:hover {
+				color: var(--text-default);
+				background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 6%, transparent));
 			}
 			.tcal-btn-primary {
 				background: var(--button-primary-bg-color, var(--color-primary-500));
 				color: var(--button-primary-fg-color, #ffffff);
 				border-color: var(--button-primary-border-color, transparent);
+			}
+			.tcal-btn-primary:hover {
+				background: var(--button-primary-bg-hover-color, var(--color-primary-400, var(--button-primary-bg-color)));
+			}
+
+			/* ====== Thymer-native Floating Popovers (Date / Time / Calendar Select) ====== */
+			.tcal-popover {
+				position: fixed;
+				z-index: 10040;
+				border-radius: var(--modal-radius, 8px);
+				background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
+				border: 1px solid var(--divider-color, var(--cards-border-color));
+				box-shadow: 0 12px 32px color-mix(in srgb, #000 36%, transparent);
+				color: var(--text-default, var(--panel-fg-color));
+				font-family: var(--font-sans, inherit);
+				font-size: var(--text-size-small, 13.5px);
+				box-sizing: border-box;
+				animation: tcal-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+				overflow: hidden;
+			}
+			.tcal-pop-list {
+				padding: 5px;
+				max-height: 230px;
+				overflow-y: auto;
+				display: flex;
+				flex-direction: column;
+				gap: 2px;
+			}
+			.tcal-pop-item {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				width: 100%;
+				padding: 6px 9px;
+				border: none;
+				border-radius: var(--radius-normal, 5px);
+				background: transparent;
+				color: var(--text-default);
+				font-family: inherit;
+				font-size: inherit;
+				text-align: left;
+				cursor: pointer;
+				box-sizing: border-box;
+				transition: background-color 75ms ease, color 75ms ease;
+			}
+			.tcal-pop-item:hover {
+				background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+				color: var(--cmdpal-hover-fg-color, var(--text-default));
+			}
+			.tcal-pop-item.is-selected,
+			.tcal-pop-item.is-selected:hover {
+				background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+				color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+			}
+
+			/* Date calendar grid */
+			.tcal-cal-pop {
+				width: 264px;
+				padding: 10px;
+			}
+			.tcal-cal-head {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				margin-bottom: 8px;
+			}
+			.tcal-cal-month {
+				font-size: 13px;
+				font-weight: 600;
+				color: var(--text-default);
+			}
+			.tcal-cal-nav {
+				width: 26px;
+				height: 26px;
+				border: none;
+				border-radius: var(--radius-normal, 5px);
+				background: transparent;
+				color: var(--text-muted);
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				cursor: pointer;
+			}
+			.tcal-cal-nav:hover {
+				background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+				color: var(--text-default);
+			}
+			.tcal-cal-grid {
+				display: grid;
+				grid-template-columns: repeat(7, 1fr);
+				gap: 2px;
+			}
+			.tcal-cal-dow {
+				text-align: center;
+				font-size: 11px;
+				font-weight: 600;
+				color: var(--text-muted);
+				padding: 3px 0;
+				user-select: none;
+			}
+			.tcal-cal-day {
+				height: 28px;
+				border: 1px solid transparent;
+				border-radius: var(--radius-normal, 5px);
+				background: transparent;
+				color: var(--text-default);
+				font-family: inherit;
+				font-size: 12.5px;
+				font-variant-numeric: tabular-nums;
+				cursor: pointer;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				transition: background-color 75ms ease, color 75ms ease, border-color 75ms ease;
+			}
+			.tcal-cal-day:hover {
+				background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+			}
+			.tcal-cal-day.is-out {
+				color: var(--text-muted);
+				opacity: 0.45;
+			}
+			.tcal-cal-day.is-today {
+				border-color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+				font-weight: 600;
+			}
+			.tcal-cal-day.is-selected,
+			.tcal-cal-day.is-selected:hover {
+				background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+				color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+				border-color: transparent;
+				font-weight: 600;
+			}
+			.tcal-cal-quick {
+				display: flex;
+				gap: 6px;
+				margin-top: 8px;
+				padding-top: 8px;
+				border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			}
+			.tcal-cal-quick button {
+				flex: 1;
+				height: 26px;
+				border-radius: var(--radius-normal, 5px);
+				border: 1px solid var(--thin-divider-color, var(--divider-color));
+				background: var(--cards-bg, transparent);
+				color: var(--text-muted);
+				font-family: inherit;
+				font-size: 12px;
+				cursor: pointer;
+			}
+			.tcal-cal-quick button:hover {
+				color: var(--text-default);
+				background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			}
+			.tcal-time-head {
+				padding: 6px;
+				border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			}
+			.tcal-time-head input {
+				width: 100%;
+				height: 28px;
+				padding: 0 8px;
+				border-radius: var(--radius-normal, 4px);
+				border: var(--input-border, 1px solid var(--divider-color));
+				background: var(--input-bg-color, var(--panel-bg-color));
+				color: var(--input-fg-color, var(--text-default));
+				font-family: inherit;
+				font-size: 13px;
+				box-sizing: border-box;
+				outline: none;
+			}
+			.tcal-time-head input:focus {
+				border: var(--input-border-focus, 1px solid var(--color-primary-500));
 			}
 		`);
 	}
@@ -235,20 +560,265 @@ class Plugin extends CollectionPlugin {
 		return '';
 	}
 
+	_formatPrettyDate(iso) {
+		if (!iso) return 'Pick a date';
+		const [y, m, d] = iso.split('-').map(Number);
+		if (!y || !m || !d) return iso;
+		const dt = new Date(y, m - 1, d, 12, 0, 0);
+		try {
+			return dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+		} catch {
+			return iso;
+		}
+	}
+
+	_enumColorVar(colorIdx) {
+		const map = {
+			0: 'var(--enum-red-fg, #e5484d)',
+			1: 'var(--enum-orange-fg, #f76b15)',
+			2: 'var(--enum-green-fg, #30a46c)',
+			3: 'var(--enum-blue-fg, #0090ff)',
+			4: 'var(--enum-cyan-fg, #00a2c7)',
+			5: 'var(--enum-purple-fg, #8e4ec6)',
+			6: 'var(--enum-pink-fg, #d6409f)',
+			7: 'var(--text-muted, #888)',
+			10: 'var(--enum-green-fg, #30a46c)'
+		};
+		return map[Number(colorIdx)] || 'var(--color-primary-500, #5b8cff)';
+	}
+
+	_openDatePopover(triggerEl, currentIso, onPick) {
+		const today = new Date();
+		const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+		const [initY, initM] = (currentIso || todayIso).split('-').map(Number);
+		let viewYear = initY || today.getFullYear();
+		let viewMonth = (initM || today.getMonth() + 1) - 1;
+
+		const pop = document.createElement('div');
+		pop.className = 'tcal-popover tcal-cal-pop';
+
+		const render = () => {
+			pop.innerHTML = '';
+
+			const head = document.createElement('div');
+			head.className = 'tcal-cal-head';
+
+			const prevBtn = document.createElement('button');
+			prevBtn.type = 'button';
+			prevBtn.className = 'tcal-cal-nav';
+			prevBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
+			prevBtn.addEventListener('click', (ev) => {
+				ev.stopPropagation();
+				viewMonth--;
+				if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+				render();
+			});
+
+			const monthLbl = document.createElement('span');
+			monthLbl.className = 'tcal-cal-month';
+			try {
+				monthLbl.textContent = new Date(viewYear, viewMonth, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+			} catch {
+				monthLbl.textContent = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
+			}
+
+			const nextBtn = document.createElement('button');
+			nextBtn.type = 'button';
+			nextBtn.className = 'tcal-cal-nav';
+			nextBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
+			nextBtn.addEventListener('click', (ev) => {
+				ev.stopPropagation();
+				viewMonth++;
+				if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+				render();
+			});
+
+			head.append(prevBtn, monthLbl, nextBtn);
+			pop.appendChild(head);
+
+			const grid = document.createElement('div');
+			grid.className = 'tcal-cal-grid';
+			for (const dName of ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']) {
+				const h = document.createElement('div');
+				h.className = 'tcal-cal-dow';
+				h.textContent = dName;
+				grid.appendChild(h);
+			}
+
+			const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+			const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+			const prevMonthDays = new Date(viewYear, viewMonth, 0).getDate();
+
+			const makeCell = (y, m, d, isOut) => {
+				const iso = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = 'tcal-cal-day';
+				if (isOut) btn.classList.add('is-out');
+				if (iso === todayIso) btn.classList.add('is-today');
+				if (iso === currentIso) btn.classList.add('is-selected');
+				btn.textContent = String(d);
+				btn.addEventListener('click', (ev) => {
+					ev.stopPropagation();
+					onPick(iso);
+					this._closePopover();
+				});
+				return btn;
+			};
+
+			for (let i = firstDay - 1; i >= 0; i--) {
+				const pm = viewMonth === 0 ? 11 : viewMonth - 1;
+				const py = viewMonth === 0 ? viewYear - 1 : viewYear;
+				grid.appendChild(makeCell(py, pm, prevMonthDays - i, true));
+			}
+			for (let d = 1; d <= daysInMonth; d++) {
+				grid.appendChild(makeCell(viewYear, viewMonth, d, false));
+			}
+			const totalCells = firstDay + daysInMonth;
+			const trailing = totalCells % 7 === 0 ? 0 : 7 - (totalCells % 7);
+			for (let d = 1; d <= trailing; d++) {
+				const nm = viewMonth === 11 ? 0 : viewMonth + 1;
+				const ny = viewMonth === 11 ? viewYear + 1 : viewYear;
+				grid.appendChild(makeCell(ny, nm, d, true));
+			}
+			pop.appendChild(grid);
+
+			const quick = document.createElement('div');
+			quick.className = 'tcal-cal-quick';
+
+			const todayBtn = document.createElement('button');
+			todayBtn.type = 'button';
+			todayBtn.textContent = 'Today';
+			todayBtn.addEventListener('click', (ev) => {
+				ev.stopPropagation();
+				onPick(todayIso);
+				this._closePopover();
+			});
+
+			const tom = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+			const tomIso = `${tom.getFullYear()}-${String(tom.getMonth() + 1).padStart(2, '0')}-${String(tom.getDate()).padStart(2, '0')}`;
+			const tomBtn = document.createElement('button');
+			tomBtn.type = 'button';
+			tomBtn.textContent = 'Tomorrow';
+			tomBtn.addEventListener('click', (ev) => {
+				ev.stopPropagation();
+				onPick(tomIso);
+				this._closePopover();
+			});
+
+			quick.append(todayBtn, tomBtn);
+			pop.appendChild(quick);
+		};
+
+		render();
+		this._mountPopover(pop, triggerEl, 264);
+	}
+
+	_openTimePopover(triggerEl, currentTime, onPick) {
+		const pop = document.createElement('div');
+		pop.className = 'tcal-popover';
+
+		const head = document.createElement('div');
+		head.className = 'tcal-time-head';
+		const customIn = document.createElement('input');
+		customIn.type = 'text';
+		customIn.placeholder = 'HH:MM (e.g. 14:30)';
+		customIn.value = currentTime || '';
+		customIn.addEventListener('keydown', (ev) => {
+			ev.stopPropagation();
+			if (ev.key === 'Enter') {
+				ev.preventDefault();
+				const v = customIn.value.trim();
+				if (!v) { onPick(''); this._closePopover(); return; }
+				const m = v.match(/^(\d{1,2}):(\d{2})$/);
+				if (m) {
+					const hh = Math.min(23, Number(m[1]));
+					const mm = Math.min(59, Number(m[2]));
+					onPick(`${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
+					this._closePopover();
+				}
+			}
+		});
+		head.appendChild(customIn);
+		pop.appendChild(head);
+
+		const list = document.createElement('div');
+		list.className = 'tcal-pop-list';
+
+		const addOpt = (val, label) => {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = `tcal-pop-item${val === currentTime ? ' is-selected' : ''}`;
+			btn.innerHTML = `<span>${label}</span>${val === currentTime ? '<i class="ti ti-check" aria-hidden="true"></i>' : ''}`;
+			btn.addEventListener('click', (ev) => {
+				ev.stopPropagation();
+				onPick(val);
+				this._closePopover();
+			});
+			list.appendChild(btn);
+		};
+
+		addOpt('', 'All day');
+		for (let h = 7; h <= 23; h++) {
+			for (const m of [0, 30]) {
+				const t = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+				addOpt(t, t);
+			}
+		}
+
+		pop.appendChild(list);
+		this._mountPopover(pop, triggerEl, 180);
+		customIn.focus();
+	}
+
+	_openCalendarSelectPopover(triggerEl, choices, currentId, onPick) {
+		const pop = document.createElement('div');
+		pop.className = 'tcal-popover';
+
+		const list = document.createElement('div');
+		list.className = 'tcal-pop-list';
+
+		for (const ch of choices) {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			const isSel = ch.id === currentId;
+			btn.className = `tcal-pop-item${isSel ? ' is-selected' : ''}`;
+			const dotColor = this._enumColorVar(ch.color);
+			btn.innerHTML = `
+				<span class="tcal-trigger-main">
+					<span class="tcal-cal-dot" style="background:${dotColor};"></span>
+					<span>${String(ch.label || '').replace(/</g, '&lt;')}</span>
+				</span>
+				${isSel ? '<i class="ti ti-check" aria-hidden="true"></i>' : ''}
+			`;
+			btn.addEventListener('click', (ev) => {
+				ev.stopPropagation();
+				onPick(ch.id);
+				this._closePopover();
+			});
+			list.appendChild(btn);
+		}
+
+		pop.appendChild(list);
+		this._mountPopover(pop, triggerEl, 220);
+	}
+
 	async _openNewEventModal() {
 		if (typeof document === 'undefined') return;
+		this._closePopover();
 		if (typeof this._activeModalCleanup === 'function') this._activeModalCleanup();
 
 		const col = await this._getCalendarCollection();
 		const defaultYmd = this._resolveCreationYmd();
-		const defaultIso = defaultYmd.length === 8
+		let selectedIso = defaultYmd.length === 8
 			? `${defaultYmd.slice(0, 4)}-${defaultYmd.slice(4, 6)}-${defaultYmd.slice(6, 8)}`
 			: '';
+		let selectedTime = '';
 
 		const cfg = col?.getConfiguration?.() || this.getConfiguration?.();
 		const calField = cfg?.fields?.find((f) => f.id === 'FGCALCALEND0001' || f.label === 'Calendar');
 		const calChoices = (calField?.choices || []).filter((c) => c.active !== false);
-		const defaultCalId = this._getDefaultCalendarChoiceId(col);
+		let selectedCalId = this._getDefaultCalendarChoiceId(col);
 
 		const backdrop = document.createElement('div');
 		backdrop.className = 'tcal-backdrop';
@@ -257,6 +827,7 @@ class Plugin extends CollectionPlugin {
 		dialog.className = 'tcal-dialog';
 
 		dialog.innerHTML = `
+			<button type="button" class="tcal-close-x" title="Close" aria-label="Close">×</button>
 			<div class="tcal-title"><i class="ti ti-calendar-event" aria-hidden="true"></i><span>New Calendar Event</span></div>
 			<div class="tcal-field">
 				<label>Event title</label>
@@ -265,40 +836,106 @@ class Plugin extends CollectionPlugin {
 			<div class="tcal-row">
 				<div class="tcal-field">
 					<label>Date</label>
-					<input type="date" class="tcal-input tcal-in-date" value="${defaultIso}" />
+					<button type="button" class="tcal-trigger tcal-date-btn"></button>
 				</div>
 				<div class="tcal-field">
-					<label>Time (optional)</label>
-					<input type="time" class="tcal-input tcal-in-time" />
+					<label>Time</label>
+					<button type="button" class="tcal-trigger tcal-time-btn"></button>
 				</div>
 			</div>
 			<div class="tcal-field">
 				<label>Calendar</label>
-				<select class="tcal-input tcal-in-cal"></select>
+				<button type="button" class="tcal-trigger tcal-cal-btn"></button>
 			</div>
+			<div class="tcal-hint">Enter to create, Esc to close.</div>
 			<div class="tcal-actions">
-				<button type="button" class="tcal-btn tcal-btn-cancel">Cancel</button>
+				<button type="button" class="tcal-btn tcal-btn-ghost tcal-btn-cancel">Cancel</button>
 				<button type="button" class="tcal-btn tcal-btn-primary tcal-btn-create">Create Event</button>
 			</div>
 		`;
 
+		const closeX = dialog.querySelector('.tcal-close-x');
 		const titleIn = dialog.querySelector('.tcal-in-title');
-		const dateIn = dialog.querySelector('.tcal-in-date');
-		const timeIn = dialog.querySelector('.tcal-in-time');
-		const calSelect = dialog.querySelector('.tcal-in-cal');
+		const dateBtn = dialog.querySelector('.tcal-date-btn');
+		const timeBtn = dialog.querySelector('.tcal-time-btn');
+		const calBtn = dialog.querySelector('.tcal-cal-btn');
 		const cancelBtn = dialog.querySelector('.tcal-btn-cancel');
 		const createBtn = dialog.querySelector('.tcal-btn-create');
 
-		for (const ch of calChoices) {
-			const opt = document.createElement('option');
-			opt.value = ch.id;
-			opt.textContent = ch.label;
-			if (ch.id === defaultCalId) opt.selected = true;
-			calSelect.appendChild(opt);
-		}
+		const syncDateBtn = () => {
+			dateBtn.innerHTML = `
+				<span class="tcal-trigger-main">
+					<i class="ti ti-calendar" aria-hidden="true"></i>
+					<span>${this._formatPrettyDate(selectedIso)}</span>
+				</span>
+				<i class="ti ti-selector tcal-trigger-chevron" aria-hidden="true"></i>
+			`;
+		};
+
+		const syncTimeBtn = () => {
+			timeBtn.innerHTML = `
+				<span class="tcal-trigger-main">
+					<i class="ti ti-clock" aria-hidden="true"></i>
+					<span>${selectedTime || 'All day'}</span>
+				</span>
+				<i class="ti ti-selector tcal-trigger-chevron" aria-hidden="true"></i>
+			`;
+		};
+
+		const syncCalBtn = () => {
+			const ch = calChoices.find((c) => c.id === selectedCalId) || calChoices[0];
+			const dotColor = ch ? this._enumColorVar(ch.color) : 'var(--color-primary-500)';
+			const label = ch ? String(ch.label || '').replace(/</g, '&lt;') : 'Select calendar';
+			calBtn.innerHTML = `
+				<span class="tcal-trigger-main">
+					<span class="tcal-cal-dot" style="background:${dotColor};"></span>
+					<span>${label}</span>
+				</span>
+				<i class="ti ti-selector tcal-trigger-chevron" aria-hidden="true"></i>
+			`;
+		};
+
+		syncDateBtn();
+		syncTimeBtn();
+		syncCalBtn();
+
+		dateBtn.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			ev.stopPropagation();
+			this._openDatePopover(dateBtn, selectedIso, (iso) => {
+				selectedIso = iso;
+				syncDateBtn();
+			});
+		});
+
+		timeBtn.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			ev.stopPropagation();
+			this._openTimePopover(timeBtn, selectedTime, (t) => {
+				selectedTime = t;
+				syncTimeBtn();
+			});
+		});
+
+		calBtn.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			ev.stopPropagation();
+			this._openCalendarSelectPopover(calBtn, calChoices, selectedCalId, (id) => {
+				selectedCalId = id;
+				syncCalBtn();
+			});
+		});
+
+		const onWheelLock = (ev) => {
+			if (ev.target?.closest?.('.tcal-pop-list')) return;
+			ev.preventDefault();
+		};
+		backdrop.addEventListener('wheel', onWheelLock, { passive: false });
 
 		const close = () => {
+			this._closePopover();
 			document.removeEventListener('keydown', onKeyDown, true);
+			backdrop.removeEventListener('wheel', onWheelLock);
 			backdrop.remove();
 			if (this._activeModalCleanup === close) this._activeModalCleanup = null;
 		};
@@ -308,6 +945,10 @@ class Plugin extends CollectionPlugin {
 			if (ev.key === 'Escape') {
 				ev.preventDefault();
 				ev.stopPropagation();
+				if (typeof this._activePopoverCleanup === 'function') {
+					this._closePopover();
+					return;
+				}
 				close();
 			}
 		};
@@ -318,9 +959,9 @@ class Plugin extends CollectionPlugin {
 				titleIn.focus();
 				return;
 			}
-			const iso = dateIn.value.trim();
-			const timeStr = timeIn.value.trim();
-			const calId = calSelect.value || defaultCalId;
+			const iso = selectedIso;
+			const timeStr = selectedTime;
+			const calId = selectedCalId;
 			close();
 
 			const targetCol = col || (await this._getCalendarCollection());
@@ -388,6 +1029,7 @@ class Plugin extends CollectionPlugin {
 			}
 		};
 
+		closeX.addEventListener('click', close);
 		cancelBtn.addEventListener('click', close);
 		createBtn.addEventListener('click', submit);
 		titleIn.addEventListener('keydown', (ev) => {
@@ -397,22 +1039,14 @@ class Plugin extends CollectionPlugin {
 				submit();
 			}
 		});
-		dateIn.addEventListener('keydown', (ev) => {
-			ev.stopPropagation();
-			if (ev.key === 'Enter') {
-				ev.preventDefault();
-				submit();
-			}
-		});
-		timeIn.addEventListener('keydown', (ev) => {
-			ev.stopPropagation();
-			if (ev.key === 'Enter') {
-				ev.preventDefault();
-				submit();
-			}
-		});
 		backdrop.addEventListener('mousedown', (ev) => {
-			if (ev.target === backdrop) close();
+			if (ev.target === backdrop) {
+				if (typeof this._activePopoverCleanup === 'function') {
+					this._closePopover();
+					return;
+				}
+				close();
+			}
 		});
 		document.addEventListener('keydown', onKeyDown, true);
 
