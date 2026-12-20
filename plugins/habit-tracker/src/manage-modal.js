@@ -15,16 +15,16 @@ import {
 	updateHabit,
 	setHabitActive,
 	deleteHabit,
-	reorderHabitInGroup,
+	moveHabitInGroup,
 	addGroup,
 	updateGroup,
-	reorderGroup,
+	moveGroup,
 	deleteGroup,
 	addActivityPeriod,
 	updateActivityPeriod,
 	setActivityPeriodActive,
 	deleteActivityPeriod,
-	reorderActivityPeriod,
+	moveActivityPeriod,
 	addActivityTag,
 	updateActivityTag,
 	deleteActivityTag,
@@ -40,6 +40,8 @@ import {
 	createSelect,
 	createColorPicker,
 	createIconPicker,
+	createDragHandle,
+	makeSortableList,
 	renderIconHtml,
 	escapeHtml
 } from '../../../shared/thymer-ui/index.js';
@@ -200,7 +202,8 @@ export function openManageHabitsModal({
 			value: editing ? editing.groupId : catalog.groups[0]?.id,
 			options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
 			title: 'Group',
-			minWidth: 130
+			header: 'Select group',
+			minWidth: 160
 		});
 
 		const typeSelect = createSelect({
@@ -210,7 +213,8 @@ export function openManageHabitsModal({
 			title: editing
 				? 'Habit type is locked to preserve history. Archive this habit and create a new one to change type.'
 				: 'Habit type',
-			minWidth: 140,
+			header: 'Select type',
+			minWidth: 170,
 			onChange: () => syncTypeFields()
 		});
 
@@ -325,10 +329,13 @@ export function openManageHabitsModal({
 
 		const renderOptionRows = () => {
 			optionRowsWrap.innerHTML = '';
+			const optRowEls = [];
 			for (let idx = 0; idx < draftOptions.length; idx++) {
 				const opt = draftOptions[idx];
 				const optRow = document.createElement('div');
 				optRow.className = 'tui-row';
+
+				const grip = createDragHandle('Drag to reorder choice');
 
 				const colorPicker = createColorPicker({
 					value: opt.color,
@@ -354,9 +361,18 @@ export function openManageHabitsModal({
 					}
 				});
 
-				optRow.append(colorPicker.el, lblIn, delBtn);
+				optRow.append(grip, colorPicker.el, lblIn, delBtn);
 				optionRowsWrap.appendChild(optRow);
+				optRowEls.push(optRow);
 			}
+			makeSortableList(optionRowsWrap, {
+				items: optRowEls,
+				onReorder: (from, to) => {
+					const [moved] = draftOptions.splice(from, 1);
+					draftOptions.splice(to, 0, moved);
+					renderOptionRows();
+				}
+			});
 		};
 
 		const addOptRow = document.createElement('div');
@@ -515,10 +531,16 @@ export function openManageHabitsModal({
 			gTitle.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(group.icon)}</span><span>${escapeHtml(group.name)}</span>`;
 			list.appendChild(gTitle);
 
+			const gList = document.createElement('div');
+			gList.className = 'tui-list';
+			const itemEls = [];
+
 			for (let i = 0; i < groupHabits.length; i++) {
 				const h = groupHabits[i];
 				const item = document.createElement('div');
 				item.className = 'tui-list-item';
+
+				const grip = createDragHandle('Drag to reorder habit');
 
 				const schedLbl = formatScheduleLabel(h.daysOfWeek);
 				const schedChip = schedLbl ? `<span class="tht-type-chip">${escapeHtml(schedLbl)}</span>` : '';
@@ -530,20 +552,6 @@ export function openManageHabitsModal({
 				acts.className = 'tht-list-actions';
 
 				acts.append(
-					createIconButton({
-						icon: 'ti-chevron-up',
-						variant: 'ghost',
-						title: 'Move up',
-						disabled: i === 0,
-						onClick: () => commitCatalog(reorderHabitInGroup(catalog, h.id, -1))
-					}),
-					createIconButton({
-						icon: 'ti-chevron-down',
-						variant: 'ghost',
-						title: 'Move down',
-						disabled: i === groupHabits.length - 1,
-						onClick: () => commitCatalog(reorderHabitInGroup(catalog, h.id, 1))
-					}),
 					createIconButton({
 						icon: 'ti-pencil',
 						variant: 'ghost',
@@ -565,9 +573,16 @@ export function openManageHabitsModal({
 					})
 				);
 
-				item.append(main, acts);
-				list.appendChild(item);
+				item.append(grip, main, acts);
+				gList.appendChild(item);
+				itemEls.push(item);
 			}
+
+			makeSortableList(gList, {
+				items: itemEls,
+				onReorder: (from, to) => commitCatalog(moveHabitInGroup(catalog, group.id, from, to))
+			});
+			list.appendChild(gList);
 		}
 
 		pane.appendChild(list);
@@ -643,10 +658,13 @@ export function openManageHabitsModal({
 		const activePeriods = periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
 		const archivedPeriods = periods.filter((p) => !p.active);
 
+		const activePeriodEls = [];
 		for (let i = 0; i < activePeriods.length; i++) {
 			const p = activePeriods[i];
 			const item = document.createElement('div');
 			item.className = 'tui-list-item';
+
+			const grip = createDragHandle('Drag to reorder period');
 
 			const icPicker = createIconPicker({
 				value: p.icon,
@@ -676,14 +694,17 @@ export function openManageHabitsModal({
 			const acts = document.createElement('div');
 			acts.className = 'tht-list-actions';
 			acts.append(
-				createIconButton({ icon: 'ti-chevron-up', variant: 'ghost', title: 'Move up', disabled: i === 0, onClick: () => commitCatalog(reorderActivityPeriod(catalog, p.id, -1)) }),
-				createIconButton({ icon: 'ti-chevron-down', variant: 'ghost', title: 'Move down', disabled: i === activePeriods.length - 1, onClick: () => commitCatalog(reorderActivityPeriod(catalog, p.id, 1)) }),
 				createIconButton({ icon: 'ti-archive', variant: 'ghost', title: 'Archive period', onClick: () => commitCatalog(setActivityPeriodActive(catalog, p.id, false)) })
 			);
 
-			item.append(icPicker.el, nm, acts);
+			item.append(grip, icPicker.el, nm, acts);
 			pList.appendChild(item);
+			activePeriodEls.push(item);
 		}
+		makeSortableList(pList, {
+			items: activePeriodEls,
+			onReorder: (from, to) => commitCatalog(moveActivityPeriod(catalog, from, to))
+		});
 
 		for (const p of archivedPeriods) {
 			const item = document.createElement('div');
@@ -840,10 +861,13 @@ export function openManageHabitsModal({
 
 		const list = document.createElement('div');
 		list.className = 'tui-list';
+		const groupEls = [];
 		for (let i = 0; i < catalog.groups.length; i++) {
 			const g = catalog.groups[i];
 			const item = document.createElement('div');
 			item.className = 'tui-list-item';
+
+			const grip = createDragHandle('Drag to reorder group');
 
 			const gIconPicker = createIconPicker({
 				value: g.icon,
@@ -873,8 +897,6 @@ export function openManageHabitsModal({
 			const acts = document.createElement('div');
 			acts.className = 'tht-list-actions';
 			acts.append(
-				createIconButton({ icon: 'ti-chevron-up', variant: 'ghost', title: 'Move up', disabled: i === 0, onClick: () => commitCatalog(reorderGroup(catalog, g.id, -1)) }),
-				createIconButton({ icon: 'ti-chevron-down', variant: 'ghost', title: 'Move down', disabled: i === catalog.groups.length - 1, onClick: () => commitCatalog(reorderGroup(catalog, g.id, 1)) }),
 				createDeleteButton(
 					`group:${g.id}`,
 					() => commitCatalog(deleteGroup(catalog, g.id)),
@@ -882,9 +904,14 @@ export function openManageHabitsModal({
 				)
 			);
 
-			item.append(gIconPicker.el, gName, acts);
+			item.append(grip, gIconPicker.el, gName, acts);
 			list.appendChild(item);
+			groupEls.push(item);
 		}
+		makeSortableList(list, {
+			items: groupEls,
+			onReorder: (from, to) => commitCatalog(moveGroup(catalog, from, to))
+		});
 		pane.appendChild(list);
 	};
 

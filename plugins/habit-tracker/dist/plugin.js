@@ -547,23 +547,20 @@ var plugins = (() => {
     return next;
   }
   __name(deleteHabit, "deleteHabit");
-  function reorderHabitInGroup(catalog, habitId, delta) {
+  function moveHabitInGroup(catalog, groupId, fromIndex, toIndex) {
     const next = normalizeCatalog(catalog);
-    const target = next.habits.find((h) => h.id === habitId);
-    if (!target) return next;
-    const siblings = next.habits.filter((h) => h.groupId === target.groupId && h.active === target.active).sort((a, b) => a.order - b.order);
-    const idx = siblings.findIndex((h) => h.id === habitId);
-    const swapIdx = idx + delta;
-    if (idx === -1 || swapIdx < 0 || swapIdx >= siblings.length) return next;
-    const tmp = siblings[idx];
-    siblings[idx] = siblings[swapIdx];
-    siblings[swapIdx] = tmp;
+    const siblings = next.habits.filter((h) => h.groupId === groupId && h.active).sort((a, b) => a.order - b.order);
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= siblings.length || toIndex >= siblings.length || fromIndex === toIndex) {
+      return next;
+    }
+    const [moved] = siblings.splice(fromIndex, 1);
+    siblings.splice(toIndex, 0, moved);
     siblings.forEach((h, i) => {
       h.order = i;
     });
     return next;
   }
-  __name(reorderHabitInGroup, "reorderHabitInGroup");
+  __name(moveHabitInGroup, "moveHabitInGroup");
   function addGroup(catalog, input) {
     const next = normalizeCatalog(catalog);
     const name = String(input?.name || "").trim();
@@ -587,20 +584,19 @@ var plugins = (() => {
     return next;
   }
   __name(updateGroup, "updateGroup");
-  function reorderGroup(catalog, groupId, delta) {
+  function moveGroup(catalog, fromIndex, toIndex) {
     const next = normalizeCatalog(catalog);
-    const idx = next.groups.findIndex((g) => g.id === groupId);
-    const swapIdx = idx + delta;
-    if (idx === -1 || swapIdx < 0 || swapIdx >= next.groups.length) return next;
-    const tmp = next.groups[idx];
-    next.groups[idx] = next.groups[swapIdx];
-    next.groups[swapIdx] = tmp;
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= next.groups.length || toIndex >= next.groups.length || fromIndex === toIndex) {
+      return next;
+    }
+    const [moved] = next.groups.splice(fromIndex, 1);
+    next.groups.splice(toIndex, 0, moved);
     next.groups.forEach((g, i) => {
       g.order = i;
     });
     return next;
   }
-  __name(reorderGroup, "reorderGroup");
+  __name(moveGroup, "moveGroup");
   function deleteGroup(catalog, groupId) {
     const next = normalizeCatalog(catalog);
     if (next.groups.length <= 1) return next;
@@ -704,21 +700,20 @@ var plugins = (() => {
     return next;
   }
   __name(deleteActivityPeriod, "deleteActivityPeriod");
-  function reorderActivityPeriod(catalog, periodId, delta) {
+  function moveActivityPeriod(catalog, fromIndex, toIndex) {
     const next = normalizeCatalog(catalog);
     const activeList = next.activities.periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
-    const idx = activeList.findIndex((p) => p.id === periodId);
-    const swapIdx = idx + delta;
-    if (idx === -1 || swapIdx < 0 || swapIdx >= activeList.length) return next;
-    const tmp = activeList[idx];
-    activeList[idx] = activeList[swapIdx];
-    activeList[swapIdx] = tmp;
+    if (fromIndex < 0 || toIndex < 0 || fromIndex >= activeList.length || toIndex >= activeList.length || fromIndex === toIndex) {
+      return next;
+    }
+    const [moved] = activeList.splice(fromIndex, 1);
+    activeList.splice(toIndex, 0, moved);
     activeList.forEach((p, i) => {
       p.order = i;
     });
     return next;
   }
-  __name(reorderActivityPeriod, "reorderActivityPeriod");
+  __name(moveActivityPeriod, "moveActivityPeriod");
   function addActivityTag(catalog, label, color = null) {
     const next = normalizeCatalog(catalog);
     const clean = String(label || "").trim();
@@ -3679,9 +3674,25 @@ var plugins = (() => {
 			animation: tui-fade-in 75ms ease-out;
 		}
 
+		.tui-select-popover {
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.tui-select-header {
+			padding: 8px 12px;
+			font-size: 12.5px;
+			font-weight: 500;
+			color: var(--text-muted);
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			user-select: none;
+		}
+
 		.tui-select-menu {
-			padding: 4px;
-			max-height: 240px;
+			padding: 5px;
+			max-height: 260px;
 			overflow-y: auto;
 			display: flex;
 			flex-direction: column;
@@ -3694,7 +3705,7 @@ var plugins = (() => {
 			justify-content: space-between;
 			gap: 10px;
 			width: 100%;
-			padding: 6px 9px;
+			padding: 7px 10px;
 			border: none;
 			border-radius: var(--radius-normal, 5px);
 			background: transparent;
@@ -3714,15 +3725,75 @@ var plugins = (() => {
 			min-width: 0;
 		}
 
-		.tui-popover-item:hover {
-			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
-			color: var(--cmdpal-hover-fg-color, var(--text-default));
+		/* Matches Thymer's native select: current value = subtle surface, hovered/active = theme accent */
+		.tui-popover-item.is-selected {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 10%, transparent)));
+			color: var(--text-default);
 		}
 
-		.tui-popover-item.is-selected,
+		.tui-popover-item:hover,
 		.tui-popover-item.is-selected:hover {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
 			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		/* ====== Drag-and-Drop Reorder Handle & Drop Indicators ====== */
+		.tui-drag-handle {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 18px;
+			height: 24px;
+			color: var(--text-muted);
+			opacity: 0.5;
+			cursor: grab;
+			flex-shrink: 0;
+			user-select: none;
+			transition: opacity 90ms ease, color 90ms ease;
+		}
+
+		.tui-drag-handle svg {
+			width: 11px;
+			height: 15px;
+			display: block;
+		}
+
+		.tui-sortable-item:hover .tui-drag-handle,
+		.tui-drag-handle:hover {
+			opacity: 1;
+			color: var(--text-default);
+		}
+
+		.tui-drag-handle:active {
+			cursor: grabbing;
+		}
+
+		.tui-sortable-item {
+			position: relative;
+		}
+
+		.tui-sortable-item.is-dragging {
+			opacity: 0.42;
+		}
+
+		.tui-sortable-item.tui-drop-before::before,
+		.tui-sortable-item.tui-drop-after::after {
+			content: '';
+			position: absolute;
+			left: 6px;
+			right: 6px;
+			height: 2px;
+			border-radius: 2px;
+			background: var(--color-primary-500, var(--cmdpal-selected-bg-color, #5b8cff));
+			pointer-events: none;
+		}
+
+		.tui-sortable-item.tui-drop-before::before {
+			top: -5px;
+		}
+
+		.tui-sortable-item.tui-drop-after::after {
+			bottom: -5px;
 		}
 
 		.tui-popover-check {
@@ -4331,7 +4402,7 @@ var plugins = (() => {
     return btn;
   }
   __name(createIconButton, "createIconButton");
-  function createSelect({ value, options = [], onChange, disabled = false, title = "", minWidth = 140 }) {
+  function createSelect({ value, options = [], onChange, disabled = false, title = "", header = "", minWidth = 160 }) {
     let current = value;
     const trigger = document.createElement("button");
     trigger.type = "button";
@@ -4358,9 +4429,18 @@ var plugins = (() => {
       if (disabled) return;
       ev.preventDefault();
       ev.stopPropagation();
+      const pop = document.createElement("div");
+      pop.className = "tui-popover tui-select-popover";
+      pop.setAttribute("role", "listbox");
+      const headingText = header || (title ? `Select ${title.toLowerCase()}` : "");
+      if (headingText) {
+        const headEl = document.createElement("div");
+        headEl.className = "tui-select-header";
+        headEl.textContent = headingText;
+        pop.appendChild(headEl);
+      }
       const menu = document.createElement("div");
-      menu.className = "tui-popover tui-select-menu tui-scroll";
-      menu.setAttribute("role", "listbox");
+      menu.className = "tui-select-menu tui-scroll";
       for (const opt of options) {
         const item = document.createElement("button");
         item.type = "button";
@@ -4372,7 +4452,6 @@ var plugins = (() => {
 					${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
 					<span>${escapeHtml(opt.label)}</span>
 				</span>
-				${opt.value === current ? '<i class="ti ti-check tui-popover-check" aria-hidden="true"></i>' : ""}
 			`;
         item.addEventListener("click", (clickEv) => {
           clickEv.preventDefault();
@@ -4385,7 +4464,8 @@ var plugins = (() => {
         });
         menu.appendChild(item);
       }
-      mountPopover(menu, trigger, { minWidth });
+      pop.appendChild(menu);
+      mountPopover(pop, trigger, { minWidth });
     });
     return {
       el: trigger,
@@ -4397,6 +4477,83 @@ var plugins = (() => {
     };
   }
   __name(createSelect, "createSelect");
+  var GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
+  function createDragHandle(title = "Drag to reorder") {
+    const handle = document.createElement("span");
+    handle.className = "tui-drag-handle";
+    handle.title = title;
+    handle.setAttribute("aria-label", title);
+    handle.innerHTML = GRIP_SVG;
+    return handle;
+  }
+  __name(createDragHandle, "createDragHandle");
+  function makeSortableList(containerEl, { items, onReorder }) {
+    if (!containerEl || !Array.isArray(items) || items.length < 2) return;
+    let dragFromIdx = -1;
+    let dropTargetIdx = -1;
+    let dropAfter = false;
+    const clearIndicators = /* @__PURE__ */ __name(() => {
+      for (const el of items) {
+        el.classList.remove("tui-drop-before", "tui-drop-after", "is-dragging");
+      }
+    }, "clearIndicators");
+    items.forEach((item, idx) => {
+      item.classList.add("tui-sortable-item");
+      item.draggable = false;
+      const handle = item.querySelector(".tui-drag-handle") || item;
+      handle.addEventListener("pointerdown", () => {
+        item.draggable = true;
+      });
+      const disableDrag = /* @__PURE__ */ __name(() => {
+        item.draggable = false;
+      }, "disableDrag");
+      item.addEventListener("pointerup", disableDrag);
+      item.addEventListener("dragend", () => {
+        disableDrag();
+        clearIndicators();
+        dragFromIdx = -1;
+        dropTargetIdx = -1;
+      });
+      item.addEventListener("dragstart", (ev) => {
+        dragFromIdx = idx;
+        item.classList.add("is-dragging");
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = "move";
+          try {
+            ev.dataTransfer.setData("text/plain", String(idx));
+          } catch {
+          }
+        }
+      });
+      item.addEventListener("dragover", (ev) => {
+        if (dragFromIdx === -1 || dragFromIdx === idx) return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+        const rect = item.getBoundingClientRect();
+        const after = ev.clientY > rect.top + rect.height / 2;
+        if (dropTargetIdx !== idx || dropAfter !== after) {
+          for (const el of items) el.classList.remove("tui-drop-before", "tui-drop-after");
+          dropTargetIdx = idx;
+          dropAfter = after;
+          item.classList.add(after ? "tui-drop-after" : "tui-drop-before");
+        }
+      });
+      item.addEventListener("drop", (ev) => {
+        if (dragFromIdx === -1) return;
+        ev.preventDefault();
+        const from = dragFromIdx;
+        let to = idx + (dropAfter ? 1 : 0);
+        if (from < to) to -= 1;
+        clearIndicators();
+        dragFromIdx = -1;
+        dropTargetIdx = -1;
+        if (from !== to && to >= 0 && to < items.length && typeof onReorder === "function") {
+          onReorder(from, to);
+        }
+      });
+    });
+  }
+  __name(makeSortableList, "makeSortableList");
   function createColorPicker({ value = "blue", colors = DEFAULT_ENUM_COLORS, onChange, title = "Change color" }) {
     let current = colors.includes(value) ? value : colors[0];
     const trigger = document.createElement("button");
@@ -5753,14 +5910,16 @@ var plugins = (() => {
         value: editing ? editing.groupId : catalog.groups[0]?.id,
         options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
         title: "Group",
-        minWidth: 130
+        header: "Select group",
+        minWidth: 160
       });
       const typeSelect = createSelect({
         value: editing ? editing.type : "checkbox",
         options: HABIT_TYPES.map((t) => ({ value: t, label: TYPE_META[t].label, icon: TYPE_META[t].icon })),
         disabled: Boolean(editing),
         title: editing ? "Habit type is locked to preserve history. Archive this habit and create a new one to change type." : "Habit type",
-        minWidth: 140,
+        header: "Select type",
+        minWidth: 170,
         onChange: /* @__PURE__ */ __name(() => syncTypeFields(), "onChange")
       });
       row1.append(colorPicker.el, iconPicker.el, nameInput, groupSelect.el, typeSelect.el);
@@ -5850,10 +6009,12 @@ var plugins = (() => {
       optionRowsWrap.className = "tht-options-editor";
       const renderOptionRows = /* @__PURE__ */ __name(() => {
         optionRowsWrap.innerHTML = "";
+        const optRowEls = [];
         for (let idx = 0; idx < draftOptions.length; idx++) {
           const opt = draftOptions[idx];
           const optRow = document.createElement("div");
           optRow.className = "tui-row";
+          const grip = createDragHandle("Drag to reorder choice");
           const colorPicker2 = createColorPicker({
             value: opt.color,
             colors: OPTION_COLORS,
@@ -5879,9 +6040,18 @@ var plugins = (() => {
               renderOptionRows();
             }, "onClick")
           });
-          optRow.append(colorPicker2.el, lblIn, delBtn);
+          optRow.append(grip, colorPicker2.el, lblIn, delBtn);
           optionRowsWrap.appendChild(optRow);
+          optRowEls.push(optRow);
         }
+        makeSortableList(optionRowsWrap, {
+          items: optRowEls,
+          onReorder: /* @__PURE__ */ __name((from, to) => {
+            const [moved] = draftOptions.splice(from, 1);
+            draftOptions.splice(to, 0, moved);
+            renderOptionRows();
+          }, "onReorder")
+        });
       }, "renderOptionRows");
       const addOptRow = document.createElement("div");
       addOptRow.className = "tui-row";
@@ -6021,10 +6191,14 @@ var plugins = (() => {
         gTitle.style.gap = "6px";
         gTitle.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(group.icon)}</span><span>${escapeHtml(group.name)}</span>`;
         list.appendChild(gTitle);
+        const gList = document.createElement("div");
+        gList.className = "tui-list";
+        const itemEls = [];
         for (let i = 0; i < groupHabits.length; i++) {
           const h = groupHabits[i];
           const item = document.createElement("div");
           item.className = "tui-list-item";
+          const grip = createDragHandle("Drag to reorder habit");
           const schedLbl = formatScheduleLabel(h.daysOfWeek);
           const schedChip = schedLbl ? `<span class="tht-type-chip">${escapeHtml(schedLbl)}</span>` : "";
           const main = document.createElement("div");
@@ -6033,20 +6207,6 @@ var plugins = (() => {
           const acts = document.createElement("div");
           acts.className = "tht-list-actions";
           acts.append(
-            createIconButton({
-              icon: "ti-chevron-up",
-              variant: "ghost",
-              title: "Move up",
-              disabled: i === 0,
-              onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderHabitInGroup(catalog, h.id, -1)), "onClick")
-            }),
-            createIconButton({
-              icon: "ti-chevron-down",
-              variant: "ghost",
-              title: "Move down",
-              disabled: i === groupHabits.length - 1,
-              onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderHabitInGroup(catalog, h.id, 1)), "onClick")
-            }),
             createIconButton({
               icon: "ti-pencil",
               variant: "ghost",
@@ -6067,9 +6227,15 @@ var plugins = (() => {
               }, "onClick")
             })
           );
-          item.append(main, acts);
-          list.appendChild(item);
+          item.append(grip, main, acts);
+          gList.appendChild(item);
+          itemEls.push(item);
         }
+        makeSortableList(gList, {
+          items: itemEls,
+          onReorder: /* @__PURE__ */ __name((from, to) => commitCatalog(moveHabitInGroup(catalog, group.id, from, to)), "onReorder")
+        });
+        list.appendChild(gList);
       }
       pane.appendChild(list);
     }, "renderActiveTab");
@@ -6137,10 +6303,12 @@ var plugins = (() => {
       pList.style.marginBottom = "20px";
       const activePeriods = periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
       const archivedPeriods = periods.filter((p) => !p.active);
+      const activePeriodEls = [];
       for (let i = 0; i < activePeriods.length; i++) {
         const p = activePeriods[i];
         const item = document.createElement("div");
         item.className = "tui-list-item";
+        const grip = createDragHandle("Drag to reorder period");
         const icPicker = createIconPicker({
           value: p.icon,
           fallback: "ti-clock",
@@ -6170,13 +6338,16 @@ var plugins = (() => {
         const acts = document.createElement("div");
         acts.className = "tht-list-actions";
         acts.append(
-          createIconButton({ icon: "ti-chevron-up", variant: "ghost", title: "Move up", disabled: i === 0, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderActivityPeriod(catalog, p.id, -1)), "onClick") }),
-          createIconButton({ icon: "ti-chevron-down", variant: "ghost", title: "Move down", disabled: i === activePeriods.length - 1, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderActivityPeriod(catalog, p.id, 1)), "onClick") }),
           createIconButton({ icon: "ti-archive", variant: "ghost", title: "Archive period", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog, p.id, false)), "onClick") })
         );
-        item.append(icPicker.el, nm, acts);
+        item.append(grip, icPicker.el, nm, acts);
         pList.appendChild(item);
+        activePeriodEls.push(item);
       }
+      makeSortableList(pList, {
+        items: activePeriodEls,
+        onReorder: /* @__PURE__ */ __name((from, to) => commitCatalog(moveActivityPeriod(catalog, from, to)), "onReorder")
+      });
       for (const p of archivedPeriods) {
         const item = document.createElement("div");
         item.className = "tui-list-item";
@@ -6328,10 +6499,12 @@ var plugins = (() => {
       pane.appendChild(form);
       const list = document.createElement("div");
       list.className = "tui-list";
+      const groupEls = [];
       for (let i = 0; i < catalog.groups.length; i++) {
         const g = catalog.groups[i];
         const item = document.createElement("div");
         item.className = "tui-list-item";
+        const grip = createDragHandle("Drag to reorder group");
         const gIconPicker = createIconPicker({
           value: g.icon,
           fallback: "ti-folder",
@@ -6361,17 +6534,20 @@ var plugins = (() => {
         const acts = document.createElement("div");
         acts.className = "tht-list-actions";
         acts.append(
-          createIconButton({ icon: "ti-chevron-up", variant: "ghost", title: "Move up", disabled: i === 0, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderGroup(catalog, g.id, -1)), "onClick") }),
-          createIconButton({ icon: "ti-chevron-down", variant: "ghost", title: "Move down", disabled: i === catalog.groups.length - 1, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderGroup(catalog, g.id, 1)), "onClick") }),
           createDeleteButton(
             `group:${g.id}`,
             () => commitCatalog(deleteGroup(catalog, g.id)),
             { disabled: catalog.groups.length <= 1, disabledTitle: "At least one group is required" }
           )
         );
-        item.append(gIconPicker.el, gName, acts);
+        item.append(grip, gIconPicker.el, gName, acts);
         list.appendChild(item);
+        groupEls.push(item);
       }
+      makeSortableList(list, {
+        items: groupEls,
+        onReorder: /* @__PURE__ */ __name((from, to) => commitCatalog(moveGroup(catalog, from, to)), "onReorder")
+      });
       pane.appendChild(list);
     }, "renderGroupsTab");
     const renderArchivedTab = /* @__PURE__ */ __name((pane) => {

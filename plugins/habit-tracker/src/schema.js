@@ -735,6 +735,27 @@ export function reorderHabitInGroup(catalog, habitId, delta) {
 }
 
 /**
+ * Move an active habit within a group from `fromIndex` to `toIndex` (for drag-and-drop).
+ * @param {any} catalog
+ * @param {string} groupId
+ * @param {number} fromIndex
+ * @param {number} toIndex
+ */
+export function moveHabitInGroup(catalog, groupId, fromIndex, toIndex) {
+	const next = normalizeCatalog(catalog);
+	const siblings = next.habits
+		.filter((h) => h.groupId === groupId && h.active)
+		.sort((a, b) => a.order - b.order);
+	if (fromIndex < 0 || toIndex < 0 || fromIndex >= siblings.length || toIndex >= siblings.length || fromIndex === toIndex) {
+		return next;
+	}
+	const [moved] = siblings.splice(fromIndex, 1);
+	siblings.splice(toIndex, 0, moved);
+	siblings.forEach((h, i) => { h.order = i; });
+	return next;
+}
+
+/**
  * Add a new category group to the catalog.
  * @param {any} catalog
  * @param {{name: string, icon?: string}} input
@@ -776,6 +797,17 @@ export function reorderGroup(catalog, groupId, delta) {
 	const tmp = next.groups[idx];
 	next.groups[idx] = next.groups[swapIdx];
 	next.groups[swapIdx] = tmp;
+	next.groups.forEach((g, i) => { g.order = i; });
+	return next;
+}
+
+export function moveGroup(catalog, fromIndex, toIndex) {
+	const next = normalizeCatalog(catalog);
+	if (fromIndex < 0 || toIndex < 0 || fromIndex >= next.groups.length || toIndex >= next.groups.length || fromIndex === toIndex) {
+		return next;
+	}
+	const [moved] = next.groups.splice(fromIndex, 1);
+	next.groups.splice(toIndex, 0, moved);
 	next.groups.forEach((g, i) => { g.order = i; });
 	return next;
 }
@@ -921,6 +953,18 @@ export function reorderActivityPeriod(catalog, periodId, delta) {
 	const tmp = activeList[idx];
 	activeList[idx] = activeList[swapIdx];
 	activeList[swapIdx] = tmp;
+	activeList.forEach((p, i) => { p.order = i; });
+	return next;
+}
+
+export function moveActivityPeriod(catalog, fromIndex, toIndex) {
+	const next = normalizeCatalog(catalog);
+	const activeList = next.activities.periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
+	if (fromIndex < 0 || toIndex < 0 || fromIndex >= activeList.length || toIndex >= activeList.length || fromIndex === toIndex) {
+		return next;
+	}
+	const [moved] = activeList.splice(fromIndex, 1);
+	activeList.splice(toIndex, 0, moved);
 	activeList.forEach((p, i) => { p.order = i; });
 	return next;
 }
