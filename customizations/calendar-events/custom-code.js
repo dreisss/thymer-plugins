@@ -986,9 +986,9 @@ class Plugin extends CollectionPlugin {
 					: this.data?.getRecord?.(newGuid);
 
 				if (rec) {
-					const gProp = rec.prop?.('FGCALGTITLE0001') || rec.prop?.('Google Title');
-					if (gProp && typeof gProp.set === 'function') gProp.set(title);
-
+					// Important: leave `Google Title` empty on newly created events so the
+					// Google Calendar sync plugin recognizes it as a new Thymer event,
+					// creates it in Google Calendar, and populates `Google Link` + `Google Title`.
 					const calProp = rec.prop?.('FGCALCALEND0001') || rec.prop?.('Calendar');
 					if (calProp && calId) {
 						if (typeof calProp.setChoice === 'function') {
@@ -1077,10 +1077,9 @@ class Plugin extends CollectionPlugin {
 
 		try {
 			if (typeof DateTime === 'function') {
-				const dt = new DateTime(dtObj);
-				if (hasTime && typeof dt.setTime === 'function') {
-					dt.setTime({ hour: dtObj.getHours(), minute: dtObj.getMinutes() });
-				}
+				const dt = hasTime
+					? new DateTime(dtObj)
+					: (typeof DateTime.dateOnly === 'function' ? DateTime.dateOnly(y, m - 1, d) : new DateTime(dtObj));
 				prop.set(dt.value());
 				return;
 			}
@@ -1180,6 +1179,12 @@ class Plugin extends CollectionPlugin {
 		if (!rec || this._running) return;
 		const gProp = rec.prop?.('FGCALGTITLE0001') || rec.prop?.('Google Title');
 		if (!gProp) return;
+
+		// Never populate `Google Title` before the event is linked to Google Calendar
+		// (`Google Link` populated), otherwise Google Calendar sync skips creating it.
+		const linkProp = rec.prop?.('FGCALLINK000001') || rec.prop?.('Google Link');
+		const hasGoogleLink = Boolean(String(linkProp?.text?.() || '').trim());
+		if (!hasGoogleLink) return;
 
 		const rawTitle = String(rec.getName?.() || '').trim();
 		const cleanTitle = /^(untitled|new event)$/i.test(rawTitle) ? '' : this._stripDedupeSuffix(rawTitle);
