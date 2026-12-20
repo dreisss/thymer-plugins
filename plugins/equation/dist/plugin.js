@@ -1807,7 +1807,7 @@ var plugins = (() => {
 			background: transparent;
 			color: var(--input-fg-color, var(--text-default));
 			font-family: inherit;
-			font-size: 13px;
+			font-size: var(--text-size-small, 13.5px);
 			outline: none;
 			box-sizing: border-box;
 			user-select: text;
@@ -1845,7 +1845,7 @@ var plugins = (() => {
 			background: transparent;
 			color: var(--text-default);
 			font-family: inherit;
-			font-size: 13px;
+			font-size: var(--text-size-small, 13.5px);
 			line-height: 1.3;
 			text-align: left;
 			cursor: pointer;
@@ -2130,7 +2130,7 @@ var plugins = (() => {
 			background: transparent;
 			color: var(--input-fg-color, var(--text-default));
 			font-family: inherit;
-			font-size: 13px;
+			font-size: var(--text-size-small, 13.5px);
 			outline: none;
 			box-sizing: border-box;
 			user-select: text;
@@ -3030,7 +3030,7 @@ var plugins = (() => {
 			border: none;
 			outline: none;
 			font-family: var(--font-mono, ui-monospace, monospace);
-			font-size: 13.5px;
+			font-size: var(--text-size-small, 14px);
 			line-height: 1.48;
 			letter-spacing: normal;
 			tab-size: 2;
@@ -3093,7 +3093,7 @@ var plugins = (() => {
 			background: var(--button-primary-bg-color, var(--color-primary-500));
 			color: var(--button-primary-fg-color, var(--color-primary-text-100, #ffffff));
 			font-family: inherit;
-			font-size: 12.5px;
+			font-size: var(--text-size-small, 13.5px);
 			font-weight: 500;
 			cursor: pointer;
 			flex-shrink: 0;
@@ -3111,7 +3111,7 @@ var plugins = (() => {
 			margin-top: 6px;
 			padding: 3px 6px 2px;
 			color: var(--enum-red-fg, #e5484d);
-			font-size: 12px;
+			font-size: 13px;
 			line-height: 1.45;
 			word-break: break-word;
 		}
@@ -3153,7 +3153,7 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: space-between;
 			padding: 3px 8px 5px;
-			font-size: 11px;
+			font-size: 12px;
 			color: var(--text-muted);
 		}
 
@@ -3163,12 +3163,12 @@ var plugins = (() => {
 			justify-content: space-between;
 			gap: 8px;
 			width: 100%;
-			padding: 5px 8px;
+			padding: 6px 8px;
 			border: none;
 			border-radius: var(--radius-normal, 5px);
 			background: transparent;
 			color: inherit;
-			font-size: 12.5px;
+			font-size: var(--text-size-small, 14px);
 			cursor: pointer;
 			text-align: left;
 			box-sizing: border-box;
@@ -3180,7 +3180,8 @@ var plugins = (() => {
 		}
 
 		.teq-ac-item.teq-ac-selected {
-			background: var(--color-primary-500, var(--button-primary-bg-color));
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500, var(--button-primary-bg-color)));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 			color: var(--color-primary-text-100, var(--button-primary-fg-color, #ffffff));
 		}
 
@@ -3239,15 +3240,15 @@ var plugins = (() => {
 
 		.teq-doc-sig {
 			font-family: var(--font-mono, ui-monospace, monospace);
-			font-size: 12.5px;
+			font-size: var(--text-size-small, 14px);
 			font-weight: 600;
 			color: var(--color-primary-500, var(--link-color));
 			word-break: break-all;
 		}
 
 		.teq-doc-badge {
-			font-size: 10px;
-			padding: 1px 6px;
+			font-size: 11px;
+			padding: 2px 7px;
 			border-radius: 99px;
 			background: var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 10%, transparent));
 			color: var(--text-muted);
@@ -3255,7 +3256,7 @@ var plugins = (() => {
 		}
 
 		.teq-doc-desc {
-			font-size: 12px;
+			font-size: 13px;
 			line-height: 1.45;
 			color: var(--text-muted);
 			margin-bottom: 8px;
@@ -3276,7 +3277,7 @@ var plugins = (() => {
 
 		.teq-doc-code {
 			font-family: var(--font-mono, ui-monospace, monospace);
-			font-size: 11px;
+			font-size: 12.5px;
 			color: var(--text-muted);
 			word-break: break-all;
 		}

@@ -45,6 +45,8 @@ export class Plugin extends AppPlugin {
 		this._catalogVersion = 0;
 		this._manageModalOpen = false;
 		this._catalogDirty = false;
+		this._pendingInlineSave = false;
+		this._savingCatalog = false;
 		this._streaksByHabitId = {};
 		this._historyByDate = {};
 
@@ -107,6 +109,11 @@ export class Plugin extends AppPlugin {
 				label: 'Habit Tracker: Settings',
 				icon: 'settings',
 				onSelected: () => this._openManageModal('active')
+			}),
+			this.ui.addCommandPaletteCommand({
+				label: 'Habit Tracker: Reports',
+				icon: 'chart-bar',
+				onSelected: () => this._openReportsModal('overview')
 			})
 		);
 	}
@@ -118,7 +125,7 @@ export class Plugin extends AppPlugin {
 			this.events.on('panel.navigated', scheduleSync),
 			this.events.on('panel.focused', scheduleSync),
 			this.events.on('reload', () => {
-				if (this._manageModalOpen) return;
+				if (this._manageModalOpen || this._savingCatalog) return;
 				this._catalog = loadCatalog(this);
 				this._catalogVersion++;
 				scheduleSync();
@@ -309,17 +316,12 @@ export class Plugin extends AppPlugin {
 				onAddOption: async (habitId, label) => {
 					const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
 					if (!option) return null;
-					this._catalog = nextCatalog;
+					this._catalog = cacheCatalogLocally(nextCatalog);
 					this._catalogVersion++;
-					cacheCatalogLocally(this._catalog);
-					// Defer saveConfiguration slightly so commitAdd writes the selected value
-					// to the day record BEFORE Thymer's saveConfiguration reload runs.
-					const snapshot = this._catalog;
-					setTimeout(() => {
-						if (!this._unloaded) saveCatalog(this, snapshot);
-					}, 60);
+					this._pendingInlineSave = true;
 					return option;
 				},
+				onDropdownClose: () => this._flushInlineCatalogSave(),
 				onResetQuit: async (habitId, atIso) => {
 					this._catalog = resetQuitHabit(this._catalog, habitId, atIso);
 					this._catalogVersion++;
@@ -350,15 +352,12 @@ export class Plugin extends AppPlugin {
 				onAddActivityTag: async (label) => {
 					const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
 					if (!tag) return null;
-					this._catalog = nextCatalog;
+					this._catalog = cacheCatalogLocally(nextCatalog);
 					this._catalogVersion++;
-					cacheCatalogLocally(this._catalog);
-					const snapshot = this._catalog;
-					setTimeout(() => {
-						if (!this._unloaded) saveCatalog(this, snapshot);
-					}, 60);
+					this._pendingInlineSave = true;
 					return tag;
 				},
+				onDropdownClose: () => this._flushInlineCatalogSave(),
 				onOpenManage: () => this._openManageModal('activities'),
 				onOpenReports: () => this._openReportsModal('activities')
 			});
@@ -369,6 +368,17 @@ export class Plugin extends AppPlugin {
 		}
 
 		return needsRetry;
+	}
+
+	async _flushInlineCatalogSave() {
+		if (!this._pendingInlineSave || this._unloaded) return;
+		this._pendingInlineSave = false;
+		this._savingCatalog = true;
+		try {
+			await saveCatalog(this, this._catalog);
+		} finally {
+			this._savingCatalog = false;
+		}
 	}
 
 	_toggleSection(syncDom = true) {

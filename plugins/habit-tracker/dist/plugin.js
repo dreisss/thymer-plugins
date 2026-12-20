@@ -787,6 +787,7 @@ var plugins = (() => {
   var ACTIVITIES_COLLAPSED_KEY = "dreisss.habitTracker.activitiesCollapsed.v1";
   var COLLAPSED_GROUPS_KEY = "dreisss.habitTracker.collapsedGroups.v1";
   var CATALOG_CACHE_KEY = "dreisss.habitTracker.catalog.v1";
+  var CATALOG_SAVED_AT_KEY = "dreisss.habitTracker.catalogSavedAt.v1";
   async function findJournalCollection(dataApi) {
     if (!dataApi || typeof dataApi.getAllCollections !== "function") return null;
     try {
@@ -862,34 +863,43 @@ var plugins = (() => {
   }
   __name(writeDayEntry, "writeDayEntry");
   function loadCatalog(plugin) {
-    const fromConfig = plugin?.getConfiguration?.()?.custom?.tracker;
-    if (fromConfig && typeof fromConfig === "object" && Array.isArray(fromConfig.habits)) {
-      const normalized = normalizeCatalog(fromConfig);
-      mirrorCatalogToLocalStorage(normalized);
-      return normalized;
-    }
+    let cached = null;
+    let cachedAt = 0;
     try {
       if (typeof localStorage !== "undefined") {
         const raw = localStorage.getItem(CATALOG_CACHE_KEY);
-        if (raw) {
-          return normalizeCatalog(JSON.parse(raw));
-        }
+        if (raw) cached = normalizeCatalog(JSON.parse(raw));
+        cachedAt = Number(localStorage.getItem(CATALOG_SAVED_AT_KEY) || 0) || 0;
       }
     } catch {
+      cached = null;
     }
+    if (cached && cachedAt > 0 && Date.now() - cachedAt < 4e3) {
+      return cached;
+    }
+    const fromConfig = plugin?.getConfiguration?.()?.custom?.tracker;
+    if (fromConfig && typeof fromConfig === "object" && Array.isArray(fromConfig.habits)) {
+      const normalized = normalizeCatalog(fromConfig);
+      mirrorCatalogToLocalStorage(normalized, false);
+      return normalized;
+    }
+    if (cached) return cached;
     return normalizeCatalog(null);
   }
   __name(loadCatalog, "loadCatalog");
   function cacheCatalogLocally(catalog) {
     const normalized = normalizeCatalog(catalog);
-    mirrorCatalogToLocalStorage(normalized);
+    mirrorCatalogToLocalStorage(normalized, true);
     return normalized;
   }
   __name(cacheCatalogLocally, "cacheCatalogLocally");
-  function mirrorCatalogToLocalStorage(catalog) {
+  function mirrorCatalogToLocalStorage(catalog, stampLocalSave = false) {
     try {
       if (typeof localStorage !== "undefined") {
         localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(catalog));
+        if (stampLocalSave) {
+          localStorage.setItem(CATALOG_SAVED_AT_KEY, String(Date.now()));
+        }
       }
     } catch {
     }
@@ -897,7 +907,7 @@ var plugins = (() => {
   __name(mirrorCatalogToLocalStorage, "mirrorCatalogToLocalStorage");
   async function saveCatalog(plugin, catalog) {
     const normalized = normalizeCatalog(catalog);
-    mirrorCatalogToLocalStorage(normalized);
+    mirrorCatalogToLocalStorage(normalized, true);
     try {
       const guid = plugin?.getGuid?.();
       const pluginApi = guid ? plugin?.data?.getPluginByGuid?.(guid) : null;
@@ -1638,7 +1648,7 @@ var plugins = (() => {
 			background: var(--hab-bg);
 			color: var(--hab-fg);
 			border: 1px solid color-mix(in srgb, var(--hab-fg) 26%, transparent);
-			font-size: 0.88em;
+			font-size: 1em;
 			font-weight: 600;
 			line-height: 1.25;
 			user-select: none;
@@ -1768,7 +1778,7 @@ var plugins = (() => {
 		}
 
 		.tht-card-status {
-			font-size: 12px;
+			font-size: 0.93em;
 			font-variant-numeric: tabular-nums;
 			color: var(--text-muted, currentColor);
 			user-select: none;
@@ -1819,7 +1829,7 @@ var plugins = (() => {
 			background: transparent;
 			color: var(--text-default, inherit);
 			font-family: inherit;
-			font-size: 13px;
+			font-size: 1em;
 			font-weight: 600;
 			font-variant-numeric: tabular-nums;
 			text-align: right;
@@ -1844,7 +1854,7 @@ var plugins = (() => {
 		}
 
 		.tht-card-goal {
-			font-size: 12.5px;
+			font-size: 0.93em;
 			font-variant-numeric: tabular-nums;
 			color: var(--text-muted, currentColor);
 			white-space: nowrap;
@@ -1977,11 +1987,11 @@ var plugins = (() => {
 			grid-template-columns: minmax(140px, 230px) minmax(0, 1fr);
 			align-items: center;
 			gap: 12px;
-			min-height: 28px;
-			padding: 2px 6px;
+			min-height: 30px;
+			padding: 3px 6px;
 			margin: 0 -6px;
 			border-radius: var(--radius-normal, 5px);
-			font-size: 0.9em;
+			font-size: 1em;
 			transition: background-color 90ms ease;
 		}
 
@@ -2199,10 +2209,10 @@ var plugins = (() => {
 		.tht-pill {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
-			padding: 1px 6px;
-			border-radius: var(--radius-normal, 3px);
-			font-size: 0.88em;
+			gap: 5px;
+			padding: 2px 8px;
+			border-radius: var(--radius-normal, 4px);
+			font-size: 0.96em;
 			line-height: 1.35;
 			font-weight: 500;
 			white-space: nowrap;
@@ -2286,7 +2296,7 @@ var plugins = (() => {
 			box-shadow: var(--color-extra-shadow-cards, 0 12px 32px color-mix(in srgb, #000 38%, transparent));
 			color: var(--text-default, inherit);
 			font-family: var(--font-sans, inherit);
-			font-size: 13px;
+			font-size: var(--text-size-small, 14px);
 			box-sizing: border-box;
 		}
 
@@ -2360,7 +2370,7 @@ var plugins = (() => {
 			border: var(--input-border, 1px solid var(--divider-color, rgba(128, 128, 128, 0.22)));
 			color: var(--input-fg-color, var(--text-default, inherit));
 			font: inherit;
-			font-size: 12.5px;
+			font-size: var(--text-size-small, 14px);
 			outline: none;
 		}
 
@@ -3943,7 +3953,7 @@ var plugins = (() => {
 			background: transparent;
 			color: var(--input-fg-color, var(--text-default));
 			font-family: inherit;
-			font-size: 13px;
+			font-size: var(--text-size-small, 13.5px);
 			outline: none;
 			box-sizing: border-box;
 			user-select: text;
@@ -3981,7 +3991,7 @@ var plugins = (() => {
 			background: transparent;
 			color: var(--text-default);
 			font-family: inherit;
-			font-size: 13px;
+			font-size: var(--text-size-small, 13.5px);
 			line-height: 1.3;
 			text-align: left;
 			cursor: pointer;
@@ -4266,7 +4276,7 @@ var plugins = (() => {
 			background: transparent;
 			color: var(--input-fg-color, var(--text-default));
 			font-family: inherit;
-			font-size: 13px;
+			font-size: var(--text-size-small, 13.5px);
 			outline: none;
 			box-sizing: border-box;
 			user-select: text;
@@ -5558,7 +5568,7 @@ var plugins = (() => {
     }
   }
   __name(renderSelectTriggerContent, "renderSelectTriggerContent");
-  function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption }) {
+  function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption, onClose }) {
     closeActiveTrackerDropdown();
     const menu = document.createElement("div");
     menu.className = "tht-dropdown";
@@ -5706,6 +5716,7 @@ var plugins = (() => {
       document.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("scroll", onScroll, true);
       menu.remove();
+      if (typeof onClose === "function") onClose();
     }, "activeDropdownCleanup");
   }
   __name(openSelectDropdown, "openSelectDropdown");
@@ -5721,6 +5732,7 @@ var plugins = (() => {
       onToggleGroup,
       onValueChange,
       onAddOption,
+      onDropdownClose,
       onResetQuit,
       onOpenManage,
       onOpenReports
@@ -5853,7 +5865,7 @@ var plugins = (() => {
         const rowsEl = document.createElement("div");
         rowsEl.className = "tht-group-rows";
         for (const habit of habits) {
-          rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, streaks[habit.id] || 0, onResetQuit));
+          rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose, streaks[habit.id] || 0, onResetQuit));
         }
         groupEl.append(groupBtn, rowsEl);
         body.appendChild(groupEl);
@@ -5863,7 +5875,7 @@ var plugins = (() => {
     return container;
   }
   __name(createTrackerSection, "createTrackerSection");
-  function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0, onResetQuit = null) {
+  function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose = null, streakCount = 0, onResetQuit = null) {
     const card = document.createElement("div");
     card.className = "tht-card";
     card.dataset.color = habit.color || "blue";
@@ -6119,7 +6131,8 @@ var plugins = (() => {
             renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
             syncSelectState(nextVal);
           }, "onChangeValue"),
-          onAddOption
+          onAddOption,
+          onClose: onDropdownClose
         });
       });
       right.appendChild(trigger);
@@ -6175,6 +6188,7 @@ var plugins = (() => {
       onPeriodChange,
       onMemoryChange,
       onAddActivityTag,
+      onDropdownClose,
       onOpenManage,
       onOpenReports
     } = opts;
@@ -6320,7 +6334,8 @@ var plugins = (() => {
                 allTags.push(created);
               }
               return created;
-            }, "onAddOption")
+            }, "onAddOption"),
+            onClose: onDropdownClose
           });
         });
         control.appendChild(trigger);
@@ -7767,6 +7782,8 @@ var plugins = (() => {
       this._catalogVersion = 0;
       this._manageModalOpen = false;
       this._catalogDirty = false;
+      this._pendingInlineSave = false;
+      this._savingCatalog = false;
       this._streaksByHabitId = {};
       this._historyByDate = {};
       this._catalog = loadCatalog(this);
@@ -7825,6 +7842,11 @@ var plugins = (() => {
           label: "Habit Tracker: Settings",
           icon: "settings",
           onSelected: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onSelected")
+        }),
+        this.ui.addCommandPaletteCommand({
+          label: "Habit Tracker: Reports",
+          icon: "chart-bar",
+          onSelected: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onSelected")
         })
       );
     }
@@ -7834,7 +7856,7 @@ var plugins = (() => {
         this.events.on("panel.navigated", scheduleSync),
         this.events.on("panel.focused", scheduleSync),
         this.events.on("reload", () => {
-          if (this._manageModalOpen) return;
+          if (this._manageModalOpen || this._savingCatalog) return;
           this._catalog = loadCatalog(this);
           this._catalogVersion++;
           scheduleSync();
@@ -7994,15 +8016,12 @@ var plugins = (() => {
           onAddOption: /* @__PURE__ */ __name(async (habitId, label) => {
             const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
             if (!option) return null;
-            this._catalog = nextCatalog;
+            this._catalog = cacheCatalogLocally(nextCatalog);
             this._catalogVersion++;
-            cacheCatalogLocally(this._catalog);
-            const snapshot = this._catalog;
-            setTimeout(() => {
-              if (!this._unloaded) saveCatalog(this, snapshot);
-            }, 60);
+            this._pendingInlineSave = true;
             return option;
           }, "onAddOption"),
+          onDropdownClose: /* @__PURE__ */ __name(() => this._flushInlineCatalogSave(), "onDropdownClose"),
           onResetQuit: /* @__PURE__ */ __name(async (habitId, atIso) => {
             this._catalog = resetQuitHabit(this._catalog, habitId, atIso);
             this._catalogVersion++;
@@ -8032,15 +8051,12 @@ var plugins = (() => {
           onAddActivityTag: /* @__PURE__ */ __name(async (label) => {
             const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
             if (!tag) return null;
-            this._catalog = nextCatalog;
+            this._catalog = cacheCatalogLocally(nextCatalog);
             this._catalogVersion++;
-            cacheCatalogLocally(this._catalog);
-            const snapshot = this._catalog;
-            setTimeout(() => {
-              if (!this._unloaded) saveCatalog(this, snapshot);
-            }, 60);
+            this._pendingInlineSave = true;
             return tag;
           }, "onAddActivityTag"),
+          onDropdownClose: /* @__PURE__ */ __name(() => this._flushInlineCatalogSave(), "onDropdownClose"),
           onOpenManage: /* @__PURE__ */ __name(() => this._openManageModal("activities"), "onOpenManage"),
           onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("activities"), "onOpenReports")
         });
@@ -8049,6 +8065,16 @@ var plugins = (() => {
         mount.parent.insertBefore(activitiesEl, mount.before);
       }
       return needsRetry;
+    }
+    async _flushInlineCatalogSave() {
+      if (!this._pendingInlineSave || this._unloaded) return;
+      this._pendingInlineSave = false;
+      this._savingCatalog = true;
+      try {
+        await saveCatalog(this, this._catalog);
+      } finally {
+        this._savingCatalog = false;
+      }
     }
     _toggleSection(syncDom = true) {
       this._collapsed = !this._collapsed;

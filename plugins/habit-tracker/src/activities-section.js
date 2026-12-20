@@ -40,6 +40,7 @@ export function createActivitiesSection(opts) {
 		onPeriodChange,
 		onMemoryChange,
 		onAddActivityTag,
+		onDropdownClose,
 		onOpenManage,
 		onOpenReports
 	} = opts;
@@ -213,7 +214,8 @@ export function createActivitiesSection(opts) {
 							allTags.push(created);
 						}
 						return created;
-					}
+					},
+					onClose: onDropdownClose
 				});
 			});
 

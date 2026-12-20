@@ -135,7 +135,7 @@ export function renderSelectTriggerContent(triggerEl, habit, value, onRemoveId =
 /**
  * Open a floating theme-native dropdown for a select or multiselect habit.
  */
-export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption }) {
+export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption, onClose }) {
 	closeActiveTrackerDropdown();
 
 	const menu = document.createElement('div');
@@ -307,6 +307,7 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 		document.removeEventListener('keydown', onKeyDown, true);
 		window.removeEventListener('scroll', onScroll, true);
 		menu.remove();
+		if (typeof onClose === 'function') onClose();
 	};
 }
 
@@ -339,6 +340,7 @@ export function createTrackerSection(opts) {
 		onToggleGroup,
 		onValueChange,
 		onAddOption,
+		onDropdownClose,
 		onResetQuit,
 		onOpenManage,
 		onOpenReports
@@ -499,7 +501,7 @@ export function createTrackerSection(opts) {
 			rowsEl.className = 'tht-group-rows';
 
 			for (const habit of habits) {
-				rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, streaks[habit.id] || 0, onResetQuit));
+				rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose, streaks[habit.id] || 0, onResetQuit));
 			}
 
 			groupEl.append(groupBtn, rowsEl);
@@ -511,7 +513,7 @@ export function createTrackerSection(opts) {
 	return container;
 }
 
-function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0, onResetQuit = null) {
+function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose = null, streakCount = 0, onResetQuit = null) {
 	const card = document.createElement('div');
 	card.className = 'tht-card';
 	card.dataset.color = habit.color || 'blue';
@@ -799,7 +801,8 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0, 
 					renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
 					syncSelectState(nextVal);
 				},
-				onAddOption
+				onAddOption,
+				onClose: onDropdownClose
 			});
 		});
 		right.appendChild(trigger);

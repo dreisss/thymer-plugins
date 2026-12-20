@@ -17,6 +17,7 @@ const COLLAPSED_KEY = 'dreisss.habitTracker.collapsed.v1';
 const ACTIVITIES_COLLAPSED_KEY = 'dreisss.habitTracker.activitiesCollapsed.v1';
 const COLLAPSED_GROUPS_KEY = 'dreisss.habitTracker.collapsedGroups.v1';
 const CATALOG_CACHE_KEY = 'dreisss.habitTracker.catalog.v1';
+const CATALOG_SAVED_AT_KEY = 'dreisss.habitTracker.catalogSavedAt.v1';
 
 /**
  * Locate the workspace's Journal collection (e.g. "BuJo" / "Journal").
@@ -149,37 +150,48 @@ export async function writeDayValues(record, values, journalCol = null) {
  * @returns {any}
  */
 export function loadCatalog(plugin) {
-	const fromConfig = plugin?.getConfiguration?.()?.custom?.tracker;
-	if (fromConfig && typeof fromConfig === 'object' && Array.isArray(fromConfig.habits)) {
-		const normalized = normalizeCatalog(fromConfig);
-		mirrorCatalogToLocalStorage(normalized);
-		return normalized;
-	}
-
+	let cached = null;
+	let cachedAt = 0;
 	try {
 		if (typeof localStorage !== 'undefined') {
 			const raw = localStorage.getItem(CATALOG_CACHE_KEY);
-			if (raw) {
-				return normalizeCatalog(JSON.parse(raw));
-			}
+			if (raw) cached = normalizeCatalog(JSON.parse(raw));
+			cachedAt = Number(localStorage.getItem(CATALOG_SAVED_AT_KEY) || 0) || 0;
 		}
 	} catch {
-		// Fall through to default catalog
+		cached = null;
 	}
 
+	// If a local write happened in the last 4 seconds (e.g. during Thymer's saveConfiguration reload),
+	// prefer the fresh local catalog so a stale getConfiguration() tick cannot wipe a just-added option.
+	if (cached && cachedAt > 0 && (Date.now() - cachedAt) < 4000) {
+		return cached;
+	}
+
+	const fromConfig = plugin?.getConfiguration?.()?.custom?.tracker;
+	if (fromConfig && typeof fromConfig === 'object' && Array.isArray(fromConfig.habits)) {
+		const normalized = normalizeCatalog(fromConfig);
+		mirrorCatalogToLocalStorage(normalized, false);
+		return normalized;
+	}
+
+	if (cached) return cached;
 	return normalizeCatalog(null);
 }
 
 export function cacheCatalogLocally(catalog) {
 	const normalized = normalizeCatalog(catalog);
-	mirrorCatalogToLocalStorage(normalized);
+	mirrorCatalogToLocalStorage(normalized, true);
 	return normalized;
 }
 
-function mirrorCatalogToLocalStorage(catalog) {
+function mirrorCatalogToLocalStorage(catalog, stampLocalSave = false) {
 	try {
 		if (typeof localStorage !== 'undefined') {
 			localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(catalog));
+			if (stampLocalSave) {
+				localStorage.setItem(CATALOG_SAVED_AT_KEY, String(Date.now()));
+			}
 		}
 	} catch {
 		// Ignore quota errors
@@ -194,7 +206,7 @@ function mirrorCatalogToLocalStorage(catalog) {
  */
 export async function saveCatalog(plugin, catalog) {
 	const normalized = normalizeCatalog(catalog);
-	mirrorCatalogToLocalStorage(normalized);
+	mirrorCatalogToLocalStorage(normalized, true);
 
 	try {
 		const guid = plugin?.getGuid?.();

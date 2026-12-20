@@ -326,7 +326,7 @@ export function buildStyles() {
 			background: var(--hab-bg);
 			color: var(--hab-fg);
 			border: 1px solid color-mix(in srgb, var(--hab-fg) 26%, transparent);
-			font-size: 0.88em;
+			font-size: 1em;
 			font-weight: 600;
 			line-height: 1.25;
 			user-select: none;
@@ -456,7 +456,7 @@ export function buildStyles() {
 		}
 
 		.tht-card-status {
-			font-size: 12px;
+			font-size: 0.93em;
 			font-variant-numeric: tabular-nums;
 			color: var(--text-muted, currentColor);
 			user-select: none;
@@ -507,7 +507,7 @@ export function buildStyles() {
 			background: transparent;
 			color: var(--text-default, inherit);
 			font-family: inherit;
-			font-size: 13px;
+			font-size: 1em;
 			font-weight: 600;
 			font-variant-numeric: tabular-nums;
 			text-align: right;
@@ -532,7 +532,7 @@ export function buildStyles() {
 		}
 
 		.tht-card-goal {
-			font-size: 12.5px;
+			font-size: 0.93em;
 			font-variant-numeric: tabular-nums;
 			color: var(--text-muted, currentColor);
 			white-space: nowrap;
@@ -665,11 +665,11 @@ export function buildStyles() {
 			grid-template-columns: minmax(140px, 230px) minmax(0, 1fr);
 			align-items: center;
 			gap: 12px;
-			min-height: 28px;
-			padding: 2px 6px;
+			min-height: 30px;
+			padding: 3px 6px;
 			margin: 0 -6px;
 			border-radius: var(--radius-normal, 5px);
-			font-size: 0.9em;
+			font-size: 1em;
 			transition: background-color 90ms ease;
 		}
 
@@ -887,10 +887,10 @@ export function buildStyles() {
 		.tht-pill {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
-			padding: 1px 6px;
-			border-radius: var(--radius-normal, 3px);
-			font-size: 0.88em;
+			gap: 5px;
+			padding: 2px 8px;
+			border-radius: var(--radius-normal, 4px);
+			font-size: 0.96em;
 			line-height: 1.35;
 			font-weight: 500;
 			white-space: nowrap;
@@ -974,7 +974,7 @@ export function buildStyles() {
 			box-shadow: var(--color-extra-shadow-cards, 0 12px 32px color-mix(in srgb, #000 38%, transparent));
 			color: var(--text-default, inherit);
 			font-family: var(--font-sans, inherit);
-			font-size: 13px;
+			font-size: var(--text-size-small, 14px);
 			box-sizing: border-box;
 		}
 
@@ -1048,7 +1048,7 @@ export function buildStyles() {
 			border: var(--input-border, 1px solid var(--divider-color, rgba(128, 128, 128, 0.22)));
 			color: var(--input-fg-color, var(--text-default, inherit));
 			font: inherit;
-			font-size: 12.5px;
+			font-size: var(--text-size-small, 14px);
 			outline: none;
 		}
 

@@ -789,7 +789,7 @@ export function buildThymerUICSS() {
 			background: transparent;
 			color: var(--input-fg-color, var(--text-default));
 			font-family: inherit;
-			font-size: 13px;
+			font-size: var(--text-size-small, 13.5px);
 			outline: none;
 			box-sizing: border-box;
 			user-select: text;
@@ -827,7 +827,7 @@ export function buildThymerUICSS() {
 			background: transparent;
 			color: var(--text-default);
 			font-family: inherit;
-			font-size: 13px;
+			font-size: var(--text-size-small, 13.5px);
 			line-height: 1.3;
 			text-align: left;
 			cursor: pointer;
@@ -1112,7 +1112,7 @@ export function buildThymerUICSS() {
 			background: transparent;
 			color: var(--input-fg-color, var(--text-default));
 			font-family: inherit;
-			font-size: 13px;
+			font-size: var(--text-size-small, 13.5px);
 			outline: none;
 			box-sizing: border-box;
 			user-select: text;

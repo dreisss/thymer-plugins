@@ -32,6 +32,7 @@ Adds two collapsible sections (`Tracker` and `Activities`) at the top of each da
 
 - Open any daily Journal page to view and toggle `Tracker` and `Activities`.
 - Run **Command Palette → `Habit Tracker: Settings`** (or click the gear icon on either section header) to manage habits, activities, periods, groups, and archived items.
+- Run **Command Palette → `Habit Tracker: Reports`** (or click the chart icon on either section header) to view weekly, monthly, and yearly reports or export CSV/JSON.
 
 ## Development
 
