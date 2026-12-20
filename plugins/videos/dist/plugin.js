@@ -1536,6 +1536,27 @@ var plugins = (() => {
   }
   __name(createButton, "createButton");
 
+  // shared/thymer-ui/pickers.js
+  var activePopoverCleanup = null;
+  var activePopoverTrigger = null;
+  function hasActivePopover() {
+    return typeof activePopoverCleanup === "function";
+  }
+  __name(hasActivePopover, "hasActivePopover");
+  function closeActivePopover({ restoreFocus = false } = {}) {
+    if (typeof activePopoverCleanup === "function") {
+      const trigger = activePopoverTrigger;
+      const cleanup = activePopoverCleanup;
+      activePopoverCleanup = null;
+      activePopoverTrigger = null;
+      cleanup();
+      if (restoreFocus && trigger && typeof trigger.focus === "function") {
+        trigger.focus();
+      }
+    }
+  }
+  __name(closeActivePopover, "closeActivePopover");
+
   // shared/thymer-ui/settings-shell.js
   var openModalCount = 0;
   function attachScrollLock(backdropEl) {
@@ -1640,11 +1661,21 @@ var plugins = (() => {
       if (ev.key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();
+        if (hasActivePopover()) {
+          closeActivePopover({ restoreFocus: true });
+          return;
+        }
         close();
       }
     }, "onKeyDown");
     backdrop.addEventListener("mousedown", (ev) => {
-      if (ev.target === backdrop) close();
+      if (ev.target === backdrop) {
+        if (hasActivePopover()) {
+          closeActivePopover();
+          return;
+        }
+        close();
+      }
     });
     document.addEventListener("keydown", onKeyDown, true);
     return { backdrop, close };

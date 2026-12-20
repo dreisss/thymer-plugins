@@ -5,7 +5,7 @@
 
 import { ensureThymerUIStyles } from './styles.js';
 import { escapeHtml, createButton } from './components.js';
-import { closeActivePopover } from './pickers.js';
+import { hasActivePopover, closeActivePopover } from './pickers.js';
 
 let openModalCount = 0;
 
@@ -219,13 +219,26 @@ export function openSettingsModal(opts) {
 		renderNav();
 	});
 	backdrop.addEventListener('mousedown', (ev) => {
-		if (ev.target === backdrop) close();
+		if (ev.target === backdrop) {
+			if (hasActivePopover()) {
+				closeActivePopover();
+				return;
+			}
+			close();
+		}
 	});
 
 	const onKeyDown = (ev) => {
 		if (ev.key === 'Escape') {
 			ev.preventDefault();
 			ev.stopPropagation();
+			if (hasActivePopover()) {
+				closeActivePopover({ restoreFocus: true });
+				return;
+			}
+			if (typeof opts.onBeforeEscape === 'function' && opts.onBeforeEscape() === true) {
+				return;
+			}
 			close();
 		}
 	};

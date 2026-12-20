@@ -50,10 +50,10 @@ const RESTORE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" 
 const TYPE_META = {
 	checkbox: { label: 'Checkbox', icon: 'ti-check' },
 	number: { label: 'Number', icon: 'ti-hash' },
-	select: { label: 'Select', icon: 'ti-circle-dot' },
+	select: { label: 'Select', icon: 'ti-select' },
 	multiselect: { label: 'Multi-select', icon: 'ti-tag' },
 	text: { label: 'Text', icon: 'ti-align-left' },
-	quit: { label: 'Quit / Limit', icon: 'ti-circle' }
+	quit: { label: 'Quit / Limit', icon: 'ti-circle-minus' }
 };
 
 let activeModalHandle = null;
@@ -1045,6 +1045,14 @@ export function openManageHabitsModal({
 		footerNote: 'Changes apply live and sync when you close Settings.',
 		footerActions,
 		ui,
+		onBeforeEscape: () => {
+			if (editingHabitId) {
+				editingHabitId = null;
+				handle?.rerender();
+				return true;
+			}
+			return false;
+		},
 		onClose: () => {
 			if (activeModalHandle === handle) activeModalHandle = null;
 			if (typeof onClose === 'function') onClose(catalog);

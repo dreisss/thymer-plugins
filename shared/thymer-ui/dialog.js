@@ -6,6 +6,7 @@
 import { ensureThymerUIStyles } from './styles.js';
 import { escapeHtml, createButton } from './components.js';
 import { attachScrollLock } from './settings-shell.js';
+import { hasActivePopover, closeActivePopover } from './pickers.js';
 
 /**
  * Open a compact Thymer-native modal dialog.
@@ -90,11 +91,21 @@ export function openDialog(opts) {
 		if (ev.key === 'Escape') {
 			ev.preventDefault();
 			ev.stopPropagation();
+			if (hasActivePopover()) {
+				closeActivePopover({ restoreFocus: true });
+				return;
+			}
 			close();
 		}
 	};
 	backdrop.addEventListener('mousedown', (ev) => {
-		if (ev.target === backdrop) close();
+		if (ev.target === backdrop) {
+			if (hasActivePopover()) {
+				closeActivePopover();
+				return;
+			}
+			close();
+		}
 	});
 	document.addEventListener('keydown', onKeyDown, true);
 

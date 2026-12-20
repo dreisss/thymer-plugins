@@ -13,7 +13,9 @@ import {
 	createIconButton,
 	createSelect,
 	createColorPicker,
-	createIconPicker
+	createIconPicker,
+	createColorIconPicker,
+	hasActivePopover
 } from '../index.js';
 
 function installMinimalDom() {
@@ -236,6 +238,68 @@ test('pickers and icon helpers render Tabler icons, emojis, selects, and color s
 	assert.equal(ip.getValue(), 'ti-book');
 	ip.setValue('🎯');
 	assert.equal(ip.getValue(), '🎯');
+
+	delete globalThis.document;
+});
+
+test('Escape closes popovers and onBeforeEscape levels before closing Settings modal', () => {
+	installMinimalDom();
+	const origCreate = globalThis.document.createElement;
+	globalThis.document.createElement = (tag) => {
+		const el = origCreate(tag);
+		el.dataset = {};
+		el.getBoundingClientRect = () => ({ left: 10, top: 10, right: 40, bottom: 34, width: 30, height: 24 });
+		el.focus = () => {};
+		return el;
+	};
+
+	let closed = false;
+	let editMode = true;
+	let pickerTrigger = null;
+
+	openSettingsModal({
+		title: 'Layered Esc',
+		navItems: [{ id: 'a', label: 'A' }],
+		onBeforeEscape: () => {
+			if (editMode) {
+				editMode = false;
+				return true;
+			}
+			return false;
+		},
+		onClose: () => { closed = true; },
+		renderPage: (_tab, pane) => {
+			const ci = createColorIconPicker({ color: 'blue', icon: 'ti-book' });
+			pickerTrigger = ci.el;
+			pane.appendChild(ci.el);
+		}
+	});
+
+	// Open the color+icon popover
+	pickerTrigger.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+	assert.equal(hasActivePopover(), true);
+
+	const sendEsc = () => globalThis.document.dispatchEvent({
+		type: 'keydown',
+		key: 'Escape',
+		preventDefault() {},
+		stopPropagation() {}
+	});
+
+	// 1st Escape: closes only the popover
+	sendEsc();
+	assert.equal(hasActivePopover(), false);
+	assert.equal(editMode, true);
+	assert.equal(closed, false);
+
+	// 2nd Escape: cancels editMode via onBeforeEscape
+	sendEsc();
+	assert.equal(editMode, false);
+	assert.equal(closed, false);
+
+	// 3rd Escape: closes the Settings modal
+	sendEsc();
+	assert.equal(closed, true);
 
 	delete globalThis.document;
 });

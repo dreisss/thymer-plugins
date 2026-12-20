@@ -2432,21 +2432,70 @@ var plugins = (() => {
   var TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
   var NEUTRAL_DEFAULT_ICON = "ti-circle";
   var activePopoverCleanup = null;
-  function closeActivePopover() {
+  var activePopoverTrigger = null;
+  function hasActivePopover() {
+    return typeof activePopoverCleanup === "function";
+  }
+  __name(hasActivePopover, "hasActivePopover");
+  function closeActivePopover({ restoreFocus = false } = {}) {
     if (typeof activePopoverCleanup === "function") {
-      activePopoverCleanup();
+      const trigger = activePopoverTrigger;
+      const cleanup = activePopoverCleanup;
       activePopoverCleanup = null;
+      activePopoverTrigger = null;
+      cleanup();
+      if (restoreFocus && trigger && typeof trigger.focus === "function") {
+        trigger.focus();
+      }
     }
   }
   __name(closeActivePopover, "closeActivePopover");
+  var cachedAvailableIcons = null;
+  function getAvailableTablerIcons() {
+    if (cachedAvailableIcons !== null) return cachedAvailableIcons;
+    if (typeof document === "undefined" || !document.styleSheets) return null;
+    const found = /* @__PURE__ */ new Set();
+    const tiRuleRe = /\.ti-([a-z0-9-]+)(?:::?before)/gi;
+    const scanRules = /* @__PURE__ */ __name((rules) => {
+      if (!rules) return;
+      for (let i = 0; i < rules.length; i++) {
+        const rule = rules[i];
+        if (rule.selectorText) {
+          tiRuleRe.lastIndex = 0;
+          let m;
+          while ((m = tiRuleRe.exec(rule.selectorText)) !== null) {
+            found.add(`ti-${m[1].toLowerCase()}`);
+          }
+        } else if (rule.cssRules) {
+          scanRules(rule.cssRules);
+        }
+      }
+    }, "scanRules");
+    for (let i = 0; i < document.styleSheets.length; i++) {
+      try {
+        scanRules(document.styleSheets[i].cssRules);
+      } catch {
+      }
+    }
+    cachedAvailableIcons = found.size >= 20 ? found : null;
+    return cachedAvailableIcons;
+  }
+  __name(getAvailableTablerIcons, "getAvailableTablerIcons");
   function isTablerIcon(icon) {
     return typeof icon === "string" && TABLER_ICON_RE.test(icon.trim());
   }
   __name(isTablerIcon, "isTablerIcon");
+  function isAvailableTablerIcon(icon) {
+    if (!isTablerIcon(icon)) return false;
+    const avail = getAvailableTablerIcons();
+    return avail ? avail.has(icon.trim().toLowerCase()) : true;
+  }
+  __name(isAvailableTablerIcon, "isAvailableTablerIcon");
   function renderIconHtml(icon, fallback = NEUTRAL_DEFAULT_ICON) {
     const clean = String(icon || "").trim() || fallback;
     if (isTablerIcon(clean)) {
-      return `<i class="ti ${escapeHtml2(clean)}" aria-hidden="true"></i>`;
+      const resolved = isAvailableTablerIcon(clean) ? clean : fallback;
+      return `<i class="ti ${escapeHtml2(resolved)}" aria-hidden="true"></i>`;
     }
     return escapeHtml2(clean);
   }
@@ -2705,12 +2754,25 @@ var plugins = (() => {
       renderNav();
     });
     backdrop.addEventListener("mousedown", (ev) => {
-      if (ev.target === backdrop) close();
+      if (ev.target === backdrop) {
+        if (hasActivePopover()) {
+          closeActivePopover();
+          return;
+        }
+        close();
+      }
     });
     const onKeyDown = /* @__PURE__ */ __name((ev) => {
       if (ev.key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();
+        if (hasActivePopover()) {
+          closeActivePopover({ restoreFocus: true });
+          return;
+        }
+        if (typeof opts.onBeforeEscape === "function" && opts.onBeforeEscape() === true) {
+          return;
+        }
         close();
       }
     }, "onKeyDown");

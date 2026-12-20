@@ -4638,28 +4638,84 @@ var plugins = (() => {
     { value: "ti-yoga", label: "Yoga / Meditation", keywords: "stretching mobility calm" }
   ];
   var activePopoverCleanup = null;
-  function closeActivePopover() {
+  var activePopoverTrigger = null;
+  function hasActivePopover() {
+    return typeof activePopoverCleanup === "function";
+  }
+  __name(hasActivePopover, "hasActivePopover");
+  function closeActivePopover({ restoreFocus = false } = {}) {
     if (typeof activePopoverCleanup === "function") {
-      activePopoverCleanup();
+      const trigger = activePopoverTrigger;
+      const cleanup = activePopoverCleanup;
       activePopoverCleanup = null;
+      activePopoverTrigger = null;
+      cleanup();
+      if (restoreFocus && trigger && typeof trigger.focus === "function") {
+        trigger.focus();
+      }
     }
   }
   __name(closeActivePopover, "closeActivePopover");
+  var cachedAvailableIcons = null;
+  function getAvailableTablerIcons() {
+    if (cachedAvailableIcons !== null) return cachedAvailableIcons;
+    if (typeof document === "undefined" || !document.styleSheets) return null;
+    const found = /* @__PURE__ */ new Set();
+    const tiRuleRe = /\.ti-([a-z0-9-]+)(?:::?before)/gi;
+    const scanRules = /* @__PURE__ */ __name((rules) => {
+      if (!rules) return;
+      for (let i = 0; i < rules.length; i++) {
+        const rule = rules[i];
+        if (rule.selectorText) {
+          tiRuleRe.lastIndex = 0;
+          let m;
+          while ((m = tiRuleRe.exec(rule.selectorText)) !== null) {
+            found.add(`ti-${m[1].toLowerCase()}`);
+          }
+        } else if (rule.cssRules) {
+          scanRules(rule.cssRules);
+        }
+      }
+    }, "scanRules");
+    for (let i = 0; i < document.styleSheets.length; i++) {
+      try {
+        scanRules(document.styleSheets[i].cssRules);
+      } catch {
+      }
+    }
+    cachedAvailableIcons = found.size >= 20 ? found : null;
+    return cachedAvailableIcons;
+  }
+  __name(getAvailableTablerIcons, "getAvailableTablerIcons");
   function isTablerIcon(icon) {
     return typeof icon === "string" && TABLER_ICON_RE.test(icon.trim());
   }
   __name(isTablerIcon, "isTablerIcon");
+  function isAvailableTablerIcon(icon) {
+    if (!isTablerIcon(icon)) return false;
+    const avail = getAvailableTablerIcons();
+    return avail ? avail.has(icon.trim().toLowerCase()) : true;
+  }
+  __name(isAvailableTablerIcon, "isAvailableTablerIcon");
+  function getSelectableIcons() {
+    const avail = getAvailableTablerIcons();
+    if (!avail) return CURATED_ICONS;
+    const filtered = CURATED_ICONS.filter((item) => avail.has(item.value.toLowerCase()));
+    return filtered.length > 0 ? filtered : CURATED_ICONS;
+  }
+  __name(getSelectableIcons, "getSelectableIcons");
   function isCustomIconToken(raw) {
     const s = String(raw || "").trim();
     if (!s) return false;
-    if (isTablerIcon(s)) return true;
+    if (isTablerIcon(s)) return isAvailableTablerIcon(s);
     return [...s].length <= 2 && /[^\x00-\x7F]/.test(s);
   }
   __name(isCustomIconToken, "isCustomIconToken");
   function renderIconHtml(icon, fallback = NEUTRAL_DEFAULT_ICON) {
     const clean = String(icon || "").trim() || fallback;
     if (isTablerIcon(clean)) {
-      return `<i class="ti ${escapeHtml(clean)}" aria-hidden="true"></i>`;
+      const resolved = isAvailableTablerIcon(clean) ? clean : fallback;
+      return `<i class="ti ${escapeHtml(resolved)}" aria-hidden="true"></i>`;
     }
     return escapeHtml(clean);
   }
@@ -4700,14 +4756,14 @@ var plugins = (() => {
       if (ev.key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();
-        closeActivePopover();
-        triggerEl.focus?.();
+        closeActivePopover({ restoreFocus: true });
       }
     }, "onKeyDown");
     const timerId = setTimeout(() => {
       document.addEventListener("pointerdown", onPointerDown, true);
       document.addEventListener("keydown", onKeyDown, true);
     }, 0);
+    activePopoverTrigger = triggerEl;
     activePopoverCleanup = /* @__PURE__ */ __name(() => {
       clearTimeout(timerId);
       document.removeEventListener("pointerdown", onPointerDown, true);
@@ -4933,7 +4989,7 @@ var plugins = (() => {
       const renderList = /* @__PURE__ */ __name(() => {
         list.innerHTML = "";
         const q = searchInput.value.trim().toLowerCase();
-        matches = CURATED_ICONS.filter(
+        matches = getSelectableIcons().filter(
           (item) => !q || item.label.toLowerCase().includes(q) || item.value.toLowerCase().includes(q) || item.keywords.includes(q)
         );
         if (hiIndex >= matches.length) hiIndex = Math.max(0, matches.length - 1);
@@ -5263,12 +5319,25 @@ var plugins = (() => {
       renderNav();
     });
     backdrop.addEventListener("mousedown", (ev) => {
-      if (ev.target === backdrop) close();
+      if (ev.target === backdrop) {
+        if (hasActivePopover()) {
+          closeActivePopover();
+          return;
+        }
+        close();
+      }
     });
     const onKeyDown = /* @__PURE__ */ __name((ev) => {
       if (ev.key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();
+        if (hasActivePopover()) {
+          closeActivePopover({ restoreFocus: true });
+          return;
+        }
+        if (typeof opts.onBeforeEscape === "function" && opts.onBeforeEscape() === true) {
+          return;
+        }
         close();
       }
     }, "onKeyDown");
@@ -6187,10 +6256,10 @@ var plugins = (() => {
   var TYPE_META = {
     checkbox: { label: "Checkbox", icon: "ti-check" },
     number: { label: "Number", icon: "ti-hash" },
-    select: { label: "Select", icon: "ti-circle-dot" },
+    select: { label: "Select", icon: "ti-select" },
     multiselect: { label: "Multi-select", icon: "ti-tag" },
     text: { label: "Text", icon: "ti-align-left" },
-    quit: { label: "Quit / Limit", icon: "ti-circle" }
+    quit: { label: "Quit / Limit", icon: "ti-circle-minus" }
   };
   var activeModalHandle = null;
   function closeActiveManageModal() {
@@ -7062,6 +7131,14 @@ var plugins = (() => {
       footerNote: "Changes apply live and sync when you close Settings.",
       footerActions,
       ui,
+      onBeforeEscape: /* @__PURE__ */ __name(() => {
+        if (editingHabitId) {
+          editingHabitId = null;
+          handle?.rerender();
+          return true;
+        }
+        return false;
+      }, "onBeforeEscape"),
       onClose: /* @__PURE__ */ __name(() => {
         if (activeModalHandle === handle) activeModalHandle = null;
         if (typeof onClose === "function") onClose(catalog);

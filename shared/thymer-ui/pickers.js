@@ -200,16 +200,83 @@ export const CURATED_ICONS = [
 ];
 
 let activePopoverCleanup = null;
+let activePopoverTrigger = null;
 
-export function closeActivePopover() {
+export function hasActivePopover() {
+	return typeof activePopoverCleanup === 'function';
+}
+
+export function closeActivePopover({ restoreFocus = false } = {}) {
 	if (typeof activePopoverCleanup === 'function') {
-		activePopoverCleanup();
+		const trigger = activePopoverTrigger;
+		const cleanup = activePopoverCleanup;
 		activePopoverCleanup = null;
+		activePopoverTrigger = null;
+		cleanup();
+		if (restoreFocus && trigger && typeof trigger.focus === 'function') {
+			trigger.focus();
+		}
 	}
+}
+
+let cachedAvailableIcons = null;
+
+/**
+ * Scan loaded same-origin stylesheets once for `.ti-<name>::before` rules so icon pickers
+ * only show Tabler icons that actually exist in Thymer's bundled icon font.
+ * Returns `null` if stylesheets are unavailable or cross-origin (falls back to full list).
+ * @returns {Set<string>|null}
+ */
+export function getAvailableTablerIcons() {
+	if (cachedAvailableIcons !== null) return cachedAvailableIcons;
+	if (typeof document === 'undefined' || !document.styleSheets) return null;
+
+	const found = new Set();
+	const tiRuleRe = /\.ti-([a-z0-9-]+)(?:::?before)/gi;
+
+	const scanRules = (rules) => {
+		if (!rules) return;
+		for (let i = 0; i < rules.length; i++) {
+			const rule = rules[i];
+			if (rule.selectorText) {
+				tiRuleRe.lastIndex = 0;
+				let m;
+				while ((m = tiRuleRe.exec(rule.selectorText)) !== null) {
+					found.add(`ti-${m[1].toLowerCase()}`);
+				}
+			} else if (rule.cssRules) {
+				scanRules(rule.cssRules);
+			}
+		}
+	};
+
+	for (let i = 0; i < document.styleSheets.length; i++) {
+		try {
+			scanRules(document.styleSheets[i].cssRules);
+		} catch {
+			// Cross-origin stylesheet — skip safely
+		}
+	}
+
+	cachedAvailableIcons = found.size >= 20 ? found : null;
+	return cachedAvailableIcons;
 }
 
 export function isTablerIcon(icon) {
 	return typeof icon === 'string' && TABLER_ICON_RE.test(icon.trim());
+}
+
+export function isAvailableTablerIcon(icon) {
+	if (!isTablerIcon(icon)) return false;
+	const avail = getAvailableTablerIcons();
+	return avail ? avail.has(icon.trim().toLowerCase()) : true;
+}
+
+export function getSelectableIcons() {
+	const avail = getAvailableTablerIcons();
+	if (!avail) return CURATED_ICONS;
+	const filtered = CURATED_ICONS.filter((item) => avail.has(item.value.toLowerCase()));
+	return filtered.length > 0 ? filtered : CURATED_ICONS;
 }
 
 /**
@@ -221,13 +288,13 @@ export function isTablerIcon(icon) {
 export function isCustomIconToken(raw) {
 	const s = String(raw || '').trim();
 	if (!s) return false;
-	if (isTablerIcon(s)) return true;
+	if (isTablerIcon(s)) return isAvailableTablerIcon(s);
 	return [...s].length <= 2 && /[^\x00-\x7F]/.test(s);
 }
 
 /**
  * Render either a Tabler `<i class="ti ...">` or escaped text/emoji.
- * Always falls back to the neutral default icon when empty.
+ * Always falls back to the neutral default icon when empty or unavailable in Thymer's font.
  * @param {string} icon
  * @param {string} [fallback]
  * @returns {string}
@@ -235,7 +302,8 @@ export function isCustomIconToken(raw) {
 export function renderIconHtml(icon, fallback = NEUTRAL_DEFAULT_ICON) {
 	const clean = String(icon || '').trim() || fallback;
 	if (isTablerIcon(clean)) {
-		return `<i class="ti ${escapeHtml(clean)}" aria-hidden="true"></i>`;
+		const resolved = isAvailableTablerIcon(clean) ? clean : fallback;
+		return `<i class="ti ${escapeHtml(resolved)}" aria-hidden="true"></i>`;
 	}
 	return escapeHtml(clean);
 }
@@ -293,8 +361,7 @@ function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
 		if (ev.key === 'Escape') {
 			ev.preventDefault();
 			ev.stopPropagation();
-			closeActivePopover();
-			triggerEl.focus?.();
+			closeActivePopover({ restoreFocus: true });
 		}
 	};
 
@@ -303,6 +370,7 @@ function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
 		document.addEventListener('keydown', onKeyDown, true);
 	}, 0);
 
+	activePopoverTrigger = triggerEl;
 	activePopoverCleanup = () => {
 		clearTimeout(timerId);
 		document.removeEventListener('pointerdown', onPointerDown, true);
@@ -607,7 +675,7 @@ export function createColorIconPicker({
 		const renderList = () => {
 			list.innerHTML = '';
 			const q = searchInput.value.trim().toLowerCase();
-			matches = CURATED_ICONS.filter((item) =>
+			matches = getSelectableIcons().filter((item) =>
 				!q ||
 				item.label.toLowerCase().includes(q) ||
 				item.value.toLowerCase().includes(q) ||
@@ -947,7 +1015,7 @@ export function createIconPicker({ value = '', onChange, title = 'Choose icon', 
 			list.innerHTML = '';
 			const q = searchInput.value.trim().toLowerCase();
 
-			const matches = CURATED_ICONS.filter((item) =>
+			const matches = getSelectableIcons().filter((item) =>
 				!q ||
 				item.label.toLowerCase().includes(q) ||
 				item.value.toLowerCase().includes(q) ||
