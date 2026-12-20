@@ -417,6 +417,26 @@ var plugins = (() => {
     return next;
   }
   __name(updateGroup, "updateGroup");
+  function reorderGroup(catalog, groupId, delta) {
+    const next = normalizeCatalog(catalog);
+    const idx = next.groups.findIndex((g) => g.id === groupId);
+    const swapIdx = idx + delta;
+    if (idx === -1 || swapIdx < 0 || swapIdx >= next.groups.length) return next;
+    const tmp = next.groups[idx];
+    next.groups[idx] = next.groups[swapIdx];
+    next.groups[swapIdx] = tmp;
+    next.groups.forEach((g, i) => {
+      g.order = i;
+    });
+    return next;
+  }
+  __name(reorderGroup, "reorderGroup");
+  function setActivitiesShowMemory(catalog, showMemory) {
+    const next = normalizeCatalog(catalog);
+    next.activities.showMemory = Boolean(showMemory);
+    return next;
+  }
+  __name(setActivitiesShowMemory, "setActivitiesShowMemory");
   function addOptionToHabit(catalog, habitId, label) {
     const next = normalizeCatalog(catalog);
     const habit = next.habits.find((h) => h.id === habitId);
@@ -1114,6 +1134,26 @@ var plugins = (() => {
 			box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent);
 		}
 
+		.tht-pill-remove {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 12px;
+			height: 12px;
+			margin-right: -2px;
+			border-radius: 2px;
+			font-size: 11px;
+			line-height: 1;
+			opacity: 0.55;
+			cursor: pointer;
+			transition: opacity 90ms ease, background-color 90ms ease;
+		}
+
+		.tht-pill-remove:hover {
+			opacity: 1;
+			background: color-mix(in srgb, currentColor 18%, transparent);
+		}
+
 		.tht-pill[data-color="blue"] { color: var(--enum-blue-fg, #60a5fa); background: var(--enum-blue-bg, rgba(59, 130, 246, 0.16)); }
 		.tht-pill[data-color="green"] { color: var(--enum-green-fg, #4ade80); background: var(--enum-green-bg, rgba(34, 197, 94, 0.16)); }
 		.tht-pill[data-color="orange"] { color: var(--enum-orange-fg, #fb923c); background: var(--enum-orange-bg, rgba(249, 115, 22, 0.16)); }
@@ -1320,7 +1360,7 @@ var plugins = (() => {
     return { id: optId, label: optId, color: "blue" };
   }
   __name(resolveOption, "resolveOption");
-  function renderSelectTriggerContent(triggerEl, habit, value) {
+  function renderSelectTriggerContent(triggerEl, habit, value, onRemoveId = null) {
     triggerEl.innerHTML = "";
     const selectedIds = habit.type === "multiselect" ? Array.isArray(value) ? value : [] : typeof value === "string" && value ? [value] : [];
     if (selectedIds.length === 0) {
@@ -1335,7 +1375,21 @@ var plugins = (() => {
       const pill = document.createElement("span");
       pill.className = "tht-pill";
       pill.dataset.color = opt.color;
-      pill.textContent = opt.label;
+      const txt = document.createElement("span");
+      txt.textContent = opt.label;
+      pill.appendChild(txt);
+      if (typeof onRemoveId === "function") {
+        const rm = document.createElement("span");
+        rm.className = "tht-pill-remove";
+        rm.textContent = "\xD7";
+        rm.title = `Remove ${opt.label}`;
+        rm.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          onRemoveId(id);
+        });
+        pill.appendChild(rm);
+      }
       triggerEl.appendChild(pill);
     }
   }
@@ -1688,7 +1742,18 @@ var plugins = (() => {
       const trigger = document.createElement("button");
       trigger.type = "button";
       trigger.className = "tht-select-trigger";
-      renderSelectTriggerContent(trigger, habit, values[habit.id]);
+      const removeOption = /* @__PURE__ */ __name((optId) => {
+        if (habit.type === "multiselect") {
+          const cur = Array.isArray(values[habit.id]) ? values[habit.id] : [];
+          const nextVal = cur.filter((id) => id !== optId);
+          emitChange(habit.id, nextVal);
+          renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
+        } else {
+          emitChange(habit.id, "");
+          renderSelectTriggerContent(trigger, habit, "", removeOption);
+        }
+      }, "removeOption");
+      renderSelectTriggerContent(trigger, habit, values[habit.id], removeOption);
       trigger.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -1698,7 +1763,7 @@ var plugins = (() => {
           getValue: /* @__PURE__ */ __name(() => values[habit.id], "getValue"),
           onChangeValue: /* @__PURE__ */ __name((nextVal) => {
             emitChange(habit.id, nextVal);
-            renderSelectTriggerContent(trigger, habit, nextVal);
+            renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
           }, "onChangeValue"),
           onAddOption
         });
@@ -1842,7 +1907,15 @@ var plugins = (() => {
         trigger.type = "button";
         trigger.className = "tht-select-trigger";
         const displayDescriptor = { type: "multiselect", options: allTags };
-        renderSelectTriggerContent(trigger, displayDescriptor, activitiesMap[period.id] || []);
+        const removeTag = /* @__PURE__ */ __name((tagId) => {
+          const cur = Array.isArray(activitiesMap[period.id]) ? activitiesMap[period.id] : [];
+          const nextIds = cur.filter((id) => id !== tagId);
+          activitiesMap[period.id] = nextIds;
+          refreshBadge();
+          renderSelectTriggerContent(trigger, { type: "multiselect", options: allTags }, nextIds, removeTag);
+          onPeriodChange(period.id, nextIds);
+        }, "removeTag");
+        renderSelectTriggerContent(trigger, displayDescriptor, activitiesMap[period.id] || [], removeTag);
         trigger.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -1858,7 +1931,7 @@ var plugins = (() => {
             onChangeValue: /* @__PURE__ */ __name((nextIds) => {
               activitiesMap[period.id] = nextIds;
               refreshBadge();
-              renderSelectTriggerContent(trigger, { type: "multiselect", options: allTags }, nextIds);
+              renderSelectTriggerContent(trigger, { type: "multiselect", options: allTags }, nextIds, removeTag);
               onPeriodChange(period.id, nextIds);
             }, "onChangeValue"),
             onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => {
@@ -2584,6 +2657,35 @@ var plugins = (() => {
     return frag;
   }
   __name(createPageHeader, "createPageHeader");
+  function createRadioGroup({ title, description = "", value, options, onChange }) {
+    const block = document.createElement("div");
+    block.className = "tui-field-block";
+    const label = document.createElement("div");
+    label.className = "tui-field-label";
+    label.textContent = title;
+    block.appendChild(label);
+    const grid = document.createElement("div");
+    grid.className = "tui-option-grid";
+    for (const opt of options) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = `tui-option-card${value === opt.value ? " tui-option-active" : ""}`;
+      btn.innerHTML = `<span class="tui-radio-dot"></span><span>${escapeHtml(opt.label)}</span>`;
+      btn.addEventListener("click", () => onChange(opt.value));
+      grid.appendChild(btn);
+    }
+    block.appendChild(grid);
+    if (description) {
+      const desc = document.createElement("div");
+      desc.className = "tui-page-desc";
+      desc.style.marginTop = "8px";
+      desc.style.marginBottom = "0";
+      desc.textContent = description;
+      block.appendChild(desc);
+    }
+    return block;
+  }
+  __name(createRadioGroup, "createRadioGroup");
   function createEmptyHint(text) {
     const el = document.createElement("div");
     el.className = "tui-empty-hint";
@@ -3043,6 +3145,18 @@ var plugins = (() => {
           "Configure the periods of your day and the shared activity tags available across every period."
         )
       );
+      pane.appendChild(
+        createRadioGroup({
+          title: "Daily Memory field",
+          description: 'Displays a quick "Memory" text row at the bottom of the Activities section.',
+          value: catalog.activities?.showMemory !== false,
+          options: [
+            { label: "Shown", value: true },
+            { label: "Hidden", value: false }
+          ],
+          onChange: /* @__PURE__ */ __name((v) => commitCatalog(setActivitiesShowMemory(catalog, v)), "onChange")
+        })
+      );
       const periods = catalog.activities?.periods || [];
       const tags = catalog.activities?.tags || [];
       const pHeading = document.createElement("div");
@@ -3227,7 +3341,8 @@ var plugins = (() => {
       pane.appendChild(form);
       const list = document.createElement("div");
       list.className = "tui-list";
-      for (const g of catalog.groups) {
+      for (let i = 0; i < catalog.groups.length; i++) {
+        const g = catalog.groups[i];
         const item = document.createElement("div");
         item.className = "tui-list-item";
         const gIcon = document.createElement("input");
@@ -3243,6 +3358,8 @@ var plugins = (() => {
         item.append(
           gIcon,
           gName,
+          createButton({ label: "\u2191", variant: "ghost", title: "Move up", disabled: i === 0, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderGroup(catalog, g.id, -1)), "onClick") }),
+          createButton({ label: "\u2193", variant: "ghost", title: "Move down", disabled: i === catalog.groups.length - 1, onClick: /* @__PURE__ */ __name(() => commitCatalog(reorderGroup(catalog, g.id, 1)), "onClick") }),
           createButton({ label: "Save", onClick: /* @__PURE__ */ __name(() => commitCatalog(updateGroup(catalog, g.id, { icon: gIcon.value, name: gName.value })), "onClick") })
         );
         list.appendChild(item);

@@ -398,6 +398,26 @@ export function buildStyles() {
 			box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent);
 		}
 
+		.tht-pill-remove {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 12px;
+			height: 12px;
+			margin-right: -2px;
+			border-radius: 2px;
+			font-size: 11px;
+			line-height: 1;
+			opacity: 0.55;
+			cursor: pointer;
+			transition: opacity 90ms ease, background-color 90ms ease;
+		}
+
+		.tht-pill-remove:hover {
+			opacity: 1;
+			background: color-mix(in srgb, currentColor 18%, transparent);
+		}
+
 		.tht-pill[data-color="blue"] { color: var(--enum-blue-fg, #60a5fa); background: var(--enum-blue-bg, rgba(59, 130, 246, 0.16)); }
 		.tht-pill[data-color="green"] { color: var(--enum-green-fg, #4ade80); background: var(--enum-green-bg, rgba(34, 197, 94, 0.16)); }
 		.tht-pill[data-color="orange"] { color: var(--enum-orange-fg, #fb923c); background: var(--enum-orange-bg, rgba(249, 115, 22, 0.16)); }

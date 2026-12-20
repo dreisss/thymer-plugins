@@ -37,7 +37,7 @@ function resolveOption(habit, optId) {
  * @param {any} habit
  * @param {any} value
  */
-export function renderSelectTriggerContent(triggerEl, habit, value) {
+export function renderSelectTriggerContent(triggerEl, habit, value, onRemoveId = null) {
 	triggerEl.innerHTML = '';
 	const selectedIds = habit.type === 'multiselect'
 		? (Array.isArray(value) ? value : [])
@@ -56,7 +56,24 @@ export function renderSelectTriggerContent(triggerEl, habit, value) {
 		const pill = document.createElement('span');
 		pill.className = 'tht-pill';
 		pill.dataset.color = opt.color;
-		pill.textContent = opt.label;
+
+		const txt = document.createElement('span');
+		txt.textContent = opt.label;
+		pill.appendChild(txt);
+
+		if (typeof onRemoveId === 'function') {
+			const rm = document.createElement('span');
+			rm.className = 'tht-pill-remove';
+			rm.textContent = '×';
+			rm.title = `Remove ${opt.label}`;
+			rm.addEventListener('click', (ev) => {
+				ev.preventDefault();
+				ev.stopPropagation();
+				onRemoveId(id);
+			});
+			pill.appendChild(rm);
+		}
+
 		triggerEl.appendChild(pill);
 	}
 }
@@ -486,7 +503,20 @@ function buildHabitRow(habit, values, emitChange, onAddOption) {
 		const trigger = document.createElement('button');
 		trigger.type = 'button';
 		trigger.className = 'tht-select-trigger';
-		renderSelectTriggerContent(trigger, habit, values[habit.id]);
+
+		const removeOption = (optId) => {
+			if (habit.type === 'multiselect') {
+				const cur = Array.isArray(values[habit.id]) ? values[habit.id] : [];
+				const nextVal = cur.filter((id) => id !== optId);
+				emitChange(habit.id, nextVal);
+				renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
+			} else {
+				emitChange(habit.id, '');
+				renderSelectTriggerContent(trigger, habit, '', removeOption);
+			}
+		};
+
+		renderSelectTriggerContent(trigger, habit, values[habit.id], removeOption);
 
 		trigger.addEventListener('click', (ev) => {
 			ev.preventDefault();
@@ -497,7 +527,7 @@ function buildHabitRow(habit, values, emitChange, onAddOption) {
 				getValue: () => values[habit.id],
 				onChangeValue: (nextVal) => {
 					emitChange(habit.id, nextVal);
-					renderSelectTriggerContent(trigger, habit, nextVal);
+					renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
 				},
 				onAddOption
 			});

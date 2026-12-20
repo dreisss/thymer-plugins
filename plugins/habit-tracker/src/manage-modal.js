@@ -13,16 +13,19 @@ import {
 	reorderHabitInGroup,
 	addGroup,
 	updateGroup,
+	reorderGroup,
 	addActivityPeriod,
 	updateActivityPeriod,
 	setActivityPeriodActive,
 	reorderActivityPeriod,
 	addActivityTag,
-	updateActivityTag
+	updateActivityTag,
+	setActivitiesShowMemory
 } from './schema.js';
 import {
 	openSettingsModal,
 	createPageHeader,
+	createRadioGroup,
 	createEmptyHint,
 	createButton,
 	escapeHtml
@@ -388,6 +391,19 @@ export function openManageHabitsModal({ catalog: initialCatalog, initialTab = 'a
 			)
 		);
 
+		pane.appendChild(
+			createRadioGroup({
+				title: 'Daily Memory field',
+				description: 'Displays a quick "Memory" text row at the bottom of the Activities section.',
+				value: catalog.activities?.showMemory !== false,
+				options: [
+					{ label: 'Shown', value: true },
+					{ label: 'Hidden', value: false }
+				],
+				onChange: (v) => commitCatalog(setActivitiesShowMemory(catalog, v))
+			})
+		);
+
 		const periods = catalog.activities?.periods || [];
 		const tags = catalog.activities?.tags || [];
 
@@ -586,7 +602,8 @@ export function openManageHabitsModal({ catalog: initialCatalog, initialTab = 'a
 
 		const list = document.createElement('div');
 		list.className = 'tui-list';
-		for (const g of catalog.groups) {
+		for (let i = 0; i < catalog.groups.length; i++) {
+			const g = catalog.groups[i];
 			const item = document.createElement('div');
 			item.className = 'tui-list-item';
 
@@ -605,6 +622,8 @@ export function openManageHabitsModal({ catalog: initialCatalog, initialTab = 'a
 			item.append(
 				gIcon,
 				gName,
+				createButton({ label: '↑', variant: 'ghost', title: 'Move up', disabled: i === 0, onClick: () => commitCatalog(reorderGroup(catalog, g.id, -1)) }),
+				createButton({ label: '↓', variant: 'ghost', title: 'Move down', disabled: i === catalog.groups.length - 1, onClick: () => commitCatalog(reorderGroup(catalog, g.id, 1)) }),
 				createButton({ label: 'Save', onClick: () => commitCatalog(updateGroup(catalog, g.id, { icon: gIcon.value, name: gName.value })) })
 			);
 			list.appendChild(item);

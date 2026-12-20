@@ -534,6 +534,24 @@ export function updateGroup(catalog, groupId, patch) {
 	return next;
 }
 
+export function reorderGroup(catalog, groupId, delta) {
+	const next = normalizeCatalog(catalog);
+	const idx = next.groups.findIndex((g) => g.id === groupId);
+	const swapIdx = idx + delta;
+	if (idx === -1 || swapIdx < 0 || swapIdx >= next.groups.length) return next;
+	const tmp = next.groups[idx];
+	next.groups[idx] = next.groups[swapIdx];
+	next.groups[swapIdx] = tmp;
+	next.groups.forEach((g, i) => { g.order = i; });
+	return next;
+}
+
+export function setActivitiesShowMemory(catalog, showMemory) {
+	const next = normalizeCatalog(catalog);
+	next.activities.showMemory = Boolean(showMemory);
+	return next;
+}
+
 /**
  * Add a new option to a select/multiselect habit (used for inline "+ Add option").
  * @param {any} catalog

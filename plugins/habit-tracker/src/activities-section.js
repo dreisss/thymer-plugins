@@ -159,7 +159,16 @@ export function createActivitiesSection(opts) {
 			trigger.className = 'tht-select-trigger';
 
 			const displayDescriptor = { type: 'multiselect', options: allTags };
-			renderSelectTriggerContent(trigger, displayDescriptor, activitiesMap[period.id] || []);
+			const removeTag = (tagId) => {
+				const cur = Array.isArray(activitiesMap[period.id]) ? activitiesMap[period.id] : [];
+				const nextIds = cur.filter((id) => id !== tagId);
+				activitiesMap[period.id] = nextIds;
+				refreshBadge();
+				renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, nextIds, removeTag);
+				onPeriodChange(period.id, nextIds);
+			};
+
+			renderSelectTriggerContent(trigger, displayDescriptor, activitiesMap[period.id] || [], removeTag);
 
 			trigger.addEventListener('click', (ev) => {
 				ev.preventDefault();
@@ -176,7 +185,7 @@ export function createActivitiesSection(opts) {
 					onChangeValue: (nextIds) => {
 						activitiesMap[period.id] = nextIds;
 						refreshBadge();
-						renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, nextIds);
+						renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, nextIds, removeTag);
 						onPeriodChange(period.id, nextIds);
 					},
 					onAddOption: async (_id, labelText) => {

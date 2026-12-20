@@ -15,6 +15,7 @@ import {
 	reorderHabitInGroup,
 	addGroup,
 	updateGroup,
+	reorderGroup,
 	addOptionToHabit,
 	getVisiblePeriodsForDay,
 	computeActivitiesProgress,
@@ -22,7 +23,8 @@ import {
 	updateActivityPeriod,
 	setActivityPeriodActive,
 	addActivityTag,
-	updateActivityTag
+	updateActivityTag,
+	setActivitiesShowMemory
 } from '../src/schema.js';
 
 test('normalizeCatalog falls back to DEFAULT_CATALOG and preserves valid groups/habits', () => {
@@ -183,4 +185,11 @@ test('activities periods and shared tags preserve IDs on rename and history on d
 	const prog = computeActivitiesProgress(cat3, { morning: ['coding'], night: [tag.id] });
 	assert.equal(prog.filled, 2);
 	assert.equal(prog.total, 4);
+
+	const cat4 = setActivitiesShowMemory(cat3, false);
+	assert.equal(cat4.activities.showMemory, false);
+
+	const cat5 = reorderGroup(cat4, 'tasks', -1);
+	assert.equal(cat5.groups[0].id, 'tasks');
+	assert.equal(cat5.groups[1].id, 'goals');
 });
