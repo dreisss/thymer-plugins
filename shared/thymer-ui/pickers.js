@@ -491,6 +491,203 @@ export function createSelect({ value, options = [], onChange, disabled = false, 
 const GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
 
 /**
+ * Create a native Thymer combined `[■ icon]` square picker.
+ * Clicking opens a single unified popover with Search icons + Color palette dots + Icon list
+ * (matching Thymer's native Choices color/icon picker).
+ *
+ * @param {{
+ *   color?: string,
+ *   icon?: string,
+ *   colors?: string[],
+ *   showColor?: boolean,
+ *   fallbackIcon?: string,
+ *   title?: string,
+ *   onChange?: (next: {color: string, icon: string}) => void
+ * }} opts
+ */
+export function createColorIconPicker({
+	color = 'blue',
+	icon = '',
+	colors = DEFAULT_ENUM_COLORS,
+	showColor = true,
+	fallbackIcon = NEUTRAL_DEFAULT_ICON,
+	title = 'Change color & icon',
+	onChange
+}) {
+	let currentColor = colors.includes(color) ? color : colors[0];
+	let currentIcon = String(icon || '').trim() || fallbackIcon;
+
+	const trigger = document.createElement('button');
+	trigger.type = 'button';
+	trigger.className = 'tui-ci-btn';
+	trigger.title = title;
+	trigger.setAttribute('aria-label', title);
+
+	const syncTrigger = () => {
+		if (showColor) trigger.dataset.color = currentColor;
+		else delete trigger.dataset.color;
+		trigger.innerHTML = renderIconHtml(currentIcon, fallbackIcon);
+	};
+	syncTrigger();
+
+	trigger.addEventListener('click', (ev) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+
+		const pop = document.createElement('div');
+		pop.className = 'tui-popover tui-ci-popover';
+
+		const searchInput = document.createElement('input');
+		searchInput.type = 'text';
+		searchInput.className = 'tui-icon-search';
+		searchInput.placeholder = 'Search icons…';
+		pop.appendChild(searchInput);
+
+		if (showColor) {
+			const palette = document.createElement('div');
+			palette.className = 'tui-ci-palette';
+
+			for (const c of colors) {
+				const dot = document.createElement('button');
+				dot.type = 'button';
+				dot.className = `tui-color-dot${c === currentColor ? ' is-selected' : ''}`;
+				dot.dataset.color = c;
+				dot.title = c;
+				dot.setAttribute('aria-label', c);
+				dot.addEventListener('click', (clickEv) => {
+					clickEv.preventDefault();
+					clickEv.stopPropagation();
+					if (c === currentColor) return;
+					currentColor = c;
+					syncTrigger();
+					palette.querySelectorAll('.tui-color-dot').forEach((d) => {
+						d.classList.toggle('is-selected', d.dataset.color === currentColor);
+					});
+					if (typeof onChange === 'function') {
+						onChange({ color: currentColor, icon: currentIcon });
+					}
+				});
+				palette.appendChild(dot);
+			}
+			pop.appendChild(palette);
+		}
+
+		const list = document.createElement('div');
+		list.className = 'tui-icon-list tui-scroll';
+		pop.appendChild(list);
+
+		let matches = [];
+		let hiIndex = 0;
+
+		const pickIcon = (nextIcon) => {
+			const clean = String(nextIcon || '').trim() || fallbackIcon;
+			const changed = clean !== currentIcon;
+			currentIcon = clean;
+			syncTrigger();
+			closeActivePopover();
+			if (changed && typeof onChange === 'function') {
+				onChange({ color: currentColor, icon: currentIcon });
+			}
+		};
+
+		const renderList = () => {
+			list.innerHTML = '';
+			const q = searchInput.value.trim().toLowerCase();
+			matches = CURATED_ICONS.filter((item) =>
+				!q ||
+				item.label.toLowerCase().includes(q) ||
+				item.value.toLowerCase().includes(q) ||
+				item.keywords.includes(q)
+			);
+			if (hiIndex >= matches.length) hiIndex = Math.max(0, matches.length - 1);
+
+			matches.forEach((item, idx) => {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				const isCur = currentIcon === item.value;
+				const isHi = idx === hiIndex;
+				btn.className = `tui-popover-item${isCur ? ' is-selected' : ''}${isHi ? ' is-highlighted' : ''}`;
+				btn.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
+						<span>${escapeHtml(item.label)}</span>
+					</span>
+				`;
+				btn.addEventListener('click', (clickEv) => {
+					clickEv.preventDefault();
+					clickEv.stopPropagation();
+					pickIcon(item.value);
+				});
+				list.appendChild(btn);
+			});
+
+			if (q && matches.length === 0) {
+				const raw = searchInput.value.trim();
+				const customBtn = document.createElement('button');
+				customBtn.type = 'button';
+				customBtn.className = 'tui-popover-item is-highlighted';
+				customBtn.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallbackIcon)}</span>
+						<span>Use "${escapeHtml(raw)}"</span>
+					</span>
+				`;
+				customBtn.addEventListener('click', (clickEv) => {
+					clickEv.preventDefault();
+					clickEv.stopPropagation();
+					pickIcon(raw);
+				});
+				list.appendChild(customBtn);
+			}
+		};
+
+		searchInput.addEventListener('input', () => {
+			hiIndex = 0;
+			renderList();
+		});
+		searchInput.addEventListener('keydown', (keyEv) => {
+			if (keyEv.key === 'ArrowDown') {
+				keyEv.preventDefault();
+				keyEv.stopPropagation();
+				if (matches.length > 0) {
+					hiIndex = (hiIndex + 1) % matches.length;
+					renderList();
+					list.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
+				}
+			} else if (keyEv.key === 'ArrowUp') {
+				keyEv.preventDefault();
+				keyEv.stopPropagation();
+				if (matches.length > 0) {
+					hiIndex = (hiIndex - 1 + matches.length) % matches.length;
+					renderList();
+					list.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
+				}
+			} else if (keyEv.key === 'Enter') {
+				keyEv.preventDefault();
+				keyEv.stopPropagation();
+				if (matches[hiIndex]) pickIcon(matches[hiIndex].value);
+				else if (searchInput.value.trim()) pickIcon(searchInput.value.trim());
+			}
+		});
+
+		renderList();
+		mountPopover(pop, trigger, { minWidth: 268 });
+		searchInput.focus();
+	});
+
+	return {
+		el: trigger,
+		getColor: () => currentColor,
+		getIcon: () => currentIcon,
+		setValue: ({ color: nextC, icon: nextI }) => {
+			if (nextC && colors.includes(nextC)) currentColor = nextC;
+			if (nextI !== undefined) currentIcon = String(nextI || '').trim() || fallbackIcon;
+			syncTrigger();
+		}
+	};
+}
+
+/**
  * Create a native 6-dot drag handle (`⋮⋮`) matching Thymer's Choices / list editor.
  * @param {string} [title='Drag to reorder']
  * @returns {HTMLSpanElement}
@@ -505,7 +702,9 @@ export function createDragHandle(title = 'Drag to reorder') {
 }
 
 /**
- * Enable HTML5 drag-and-drop reordering on a list of items (only dragging from handle or non-input areas).
+ * Enable smooth pointer-based live drag-and-drop reordering on a list of items
+ * (matches Thymer's native floating ghost + live DOM slot swapping on desktop & touch).
+ *
  * @param {HTMLElement} containerEl
  * @param {{
  *   items: HTMLElement[],
@@ -514,69 +713,84 @@ export function createDragHandle(title = 'Drag to reorder') {
  */
 export function makeSortableList(containerEl, { items, onReorder }) {
 	if (!containerEl || !Array.isArray(items) || items.length < 2) return;
-	let dragFromIdx = -1;
-	let dropTargetIdx = -1;
-	let dropAfter = false;
 
-	const clearIndicators = () => {
-		for (const el of items) {
-			el.classList.remove('tui-drop-before', 'tui-drop-after', 'is-dragging');
-		}
-	};
-
-	items.forEach((item, idx) => {
+	items.forEach((item) => {
 		item.classList.add('tui-sortable-item');
-		item.draggable = false;
-
 		const handle = item.querySelector('.tui-drag-handle') || item;
-		handle.addEventListener('pointerdown', () => {
-			item.draggable = true;
-		});
-		const disableDrag = () => { item.draggable = false; };
-		item.addEventListener('pointerup', disableDrag);
-		item.addEventListener('dragend', () => {
-			disableDrag();
-			clearIndicators();
-			dragFromIdx = -1;
-			dropTargetIdx = -1;
-		});
 
-		item.addEventListener('dragstart', (ev) => {
-			dragFromIdx = idx;
-			item.classList.add('is-dragging');
-			if (ev.dataTransfer) {
-				ev.dataTransfer.effectAllowed = 'move';
-				try { ev.dataTransfer.setData('text/plain', String(idx)); } catch {}
-			}
-		});
+		handle.addEventListener('pointerdown', (startEv) => {
+			if (startEv.button !== 0 && startEv.pointerType === 'mouse') return;
+			startEv.preventDefault();
+			startEv.stopPropagation();
 
-		item.addEventListener('dragover', (ev) => {
-			if (dragFromIdx === -1 || dragFromIdx === idx) return;
-			ev.preventDefault();
-			if (ev.dataTransfer) ev.dataTransfer.dropEffect = 'move';
+			// Current ordered list of managed items in DOM
+			const ordered = [...items].sort((a, b) => {
+				const pos = a.compareDocumentPosition(b);
+				return pos & 4 ? -1 : 1;
+			});
+			const initialIndex = ordered.indexOf(item);
+			if (initialIndex === -1) return;
 
+			let currentIndex = initialIndex;
 			const rect = item.getBoundingClientRect();
-			const after = ev.clientY > rect.top + rect.height / 2;
-			if (dropTargetIdx !== idx || dropAfter !== after) {
-				for (const el of items) el.classList.remove('tui-drop-before', 'tui-drop-after');
-				dropTargetIdx = idx;
-				dropAfter = after;
-				item.classList.add(after ? 'tui-drop-after' : 'tui-drop-before');
-			}
-		});
+			const offsetX = startEv.clientX - rect.left;
+			const offsetY = startEv.clientY - rect.top;
 
-		item.addEventListener('drop', (ev) => {
-			if (dragFromIdx === -1) return;
-			ev.preventDefault();
-			const from = dragFromIdx;
-			let to = idx + (dropAfter ? 1 : 0);
-			if (from < to) to -= 1;
-			clearIndicators();
-			dragFromIdx = -1;
-			dropTargetIdx = -1;
-			if (from !== to && to >= 0 && to < items.length && typeof onReorder === 'function') {
-				onReorder(from, to);
-			}
+			// Create lifted floating ghost matching Thymer's drag visual
+			const ghost = item.cloneNode(true);
+			ghost.classList.add('tui-drag-ghost');
+			ghost.style.width = `${Math.round(rect.width)}px`;
+			ghost.style.left = `${Math.round(rect.left)}px`;
+			ghost.style.top = `${Math.round(rect.top)}px`;
+			document.body.appendChild(ghost);
+
+			item.classList.add('tui-drag-placeholder');
+			document.body.classList.add('tui-is-dragging');
+
+			const onMove = (moveEv) => {
+				moveEv.preventDefault();
+				ghost.style.left = `${Math.round(moveEv.clientX - offsetX)}px`;
+				ghost.style.top = `${Math.round(moveEv.clientY - offsetY)}px`;
+
+				const pointerY = moveEv.clientY;
+				for (let i = 0; i < ordered.length; i++) {
+					if (i === currentIndex) continue;
+					const sibling = ordered[i];
+					const sRect = sibling.getBoundingClientRect();
+					const midY = sRect.top + sRect.height / 2;
+
+					if (i < currentIndex && pointerY < midY) {
+						containerEl.insertBefore(item, sibling);
+						ordered.splice(currentIndex, 1);
+						ordered.splice(i, 0, item);
+						currentIndex = i;
+						break;
+					} else if (i > currentIndex && pointerY > midY) {
+						containerEl.insertBefore(item, sibling.nextSibling);
+						ordered.splice(currentIndex, 1);
+						ordered.splice(i, 0, item);
+						currentIndex = i;
+						break;
+					}
+				}
+			};
+
+			const finish = () => {
+				document.removeEventListener('pointermove', onMove, true);
+				document.removeEventListener('pointerup', finish, true);
+				document.removeEventListener('pointercancel', finish, true);
+				ghost.remove();
+				item.classList.remove('tui-drag-placeholder');
+				document.body.classList.remove('tui-is-dragging');
+
+				if (currentIndex !== initialIndex && typeof onReorder === 'function') {
+					onReorder(initialIndex, currentIndex);
+				}
+			};
+
+			document.addEventListener('pointermove', onMove, true);
+			document.addEventListener('pointerup', finish, true);
+			document.addEventListener('pointercancel', finish, true);
 		});
 	});
 }

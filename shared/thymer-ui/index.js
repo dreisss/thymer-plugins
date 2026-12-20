@@ -22,6 +22,7 @@ export {
 	createSelect,
 	createColorPicker,
 	createIconPicker,
+	createColorIconPicker,
 	createDragHandle,
 	makeSortableList
 } from './pickers.js';

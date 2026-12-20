@@ -859,7 +859,168 @@ export function buildThymerUICSS() {
 			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 		}
 
-		/* ====== Drag-and-Drop Reorder Handle & Drop Indicators ====== */
+		/* ====== Combined [■ icon] Picker & Native Flat Sortable Rows ====== */
+		.tui-ci-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border-radius: var(--radius-normal, 5px);
+			border: 1.5px solid var(--tui-swatch-fg, var(--divider-color));
+			background: var(--tui-swatch-bg, var(--cards-bg));
+			color: var(--tui-swatch-fg, var(--text-default));
+			font-size: 14px;
+			line-height: 1;
+			cursor: pointer;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: transform 80ms ease, border-color 90ms ease, background-color 90ms ease;
+		}
+
+		.tui-ci-btn .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-ci-btn:hover {
+			transform: scale(1.06);
+		}
+
+		.tui-ci-btn[data-color="red"] { --tui-swatch-bg: var(--enum-red-bg, rgba(229, 72, 77, 0.22)); --tui-swatch-fg: var(--enum-red-fg, #e5484d); }
+		.tui-ci-btn[data-color="orange"] { --tui-swatch-bg: var(--enum-orange-bg, rgba(247, 107, 21, 0.22)); --tui-swatch-fg: var(--enum-orange-fg, #f76b15); }
+		.tui-ci-btn[data-color="yellow"] { --tui-swatch-bg: var(--enum-yellow-bg, rgba(235, 190, 40, 0.24)); --tui-swatch-fg: var(--enum-yellow-fg, #c29200); }
+		.tui-ci-btn[data-color="green"] { --tui-swatch-bg: var(--enum-green-bg, rgba(48, 164, 108, 0.22)); --tui-swatch-fg: var(--enum-green-fg, #30a46c); }
+		.tui-ci-btn[data-color="cyan"] { --tui-swatch-bg: var(--enum-cyan-bg, rgba(0, 162, 199, 0.22)); --tui-swatch-fg: var(--enum-cyan-fg, #00a2c7); }
+		.tui-ci-btn[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
+		.tui-ci-btn[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
+		.tui-ci-btn[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+
+		.tui-ci-popover {
+			width: 268px;
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-ci-palette {
+			display: grid;
+			grid-template-columns: repeat(8, 22px);
+			gap: 8px;
+			padding: 10px 12px;
+			justify-content: space-between;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-ci-palette .tui-color-dot {
+			width: 22px;
+			height: 22px;
+		}
+
+		/* Native flat row (matches Thymer's Choices editor: no heavy box per row, actions reveal on hover) */
+		.tui-native-list {
+			display: flex;
+			flex-direction: column;
+			gap: 3px;
+		}
+
+		.tui-native-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 3px 4px;
+			border-radius: var(--radius-normal, 6px);
+			background: transparent;
+			border: 1px solid transparent;
+			transition: background-color 85ms ease;
+		}
+
+		.tui-native-row-actions {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			opacity: 0;
+			transition: opacity 100ms ease;
+		}
+
+		.tui-native-row:hover .tui-native-row-actions,
+		.tui-native-row:focus-within .tui-native-row-actions {
+			opacity: 1;
+		}
+
+		@media (hover: none) {
+			.tui-native-row-actions {
+				opacity: 1;
+			}
+		}
+
+		.tui-add-inline-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 3px 4px;
+			margin-top: 2px;
+		}
+
+		.tui-dashed-swatch {
+			width: 24px;
+			height: 24px;
+			border-radius: var(--radius-normal, 5px);
+			border: 1.5px dashed var(--divider-color, var(--text-muted));
+			opacity: 0.55;
+			flex-shrink: 0;
+			box-sizing: border-box;
+		}
+
+		.tui-enter-hint {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			height: 20px;
+			padding: 0 6px;
+			border-radius: var(--radius-normal, 4px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, transparent);
+			color: var(--text-muted);
+			font-size: 11px;
+			line-height: 1;
+			flex-shrink: 0;
+			user-select: none;
+		}
+
+		/* ====== Pointer-based Live Drag-and-Drop Ghost & Placeholder ====== */
+		body.tui-is-dragging,
+		body.tui-is-dragging * {
+			cursor: grabbing !important;
+			user-select: none !important;
+			-webkit-user-select: none !important;
+		}
+
+		.tui-drag-placeholder {
+			opacity: 0.25 !important;
+			border: 1px dashed var(--divider-color, var(--text-muted)) !important;
+			background: color-mix(in srgb, var(--cards-bg, transparent) 50%, transparent) !important;
+		}
+
+		.tui-drag-ghost {
+			position: fixed !important;
+			z-index: 10050 !important;
+			pointer-events: none !important;
+			margin: 0 !important;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg))) !important;
+			border: 1px solid var(--divider-color, var(--cards-border-color)) !important;
+			border-radius: var(--radius-normal, 6px) !important;
+			box-shadow: 0 12px 30px color-mix(in srgb, #000 42%, transparent) !important;
+			opacity: 0.96 !important;
+			box-sizing: border-box !important;
+		}
+
+		/* ====== Drag-and-Drop Reorder Handle ====== */
 		.tui-drag-handle {
 			display: inline-flex;
 			align-items: center;
@@ -871,6 +1032,7 @@ export function buildThymerUICSS() {
 			cursor: grab;
 			flex-shrink: 0;
 			user-select: none;
+			touch-action: none;
 			transition: opacity 90ms ease, color 90ms ease;
 		}
 
@@ -888,34 +1050,6 @@ export function buildThymerUICSS() {
 
 		.tui-drag-handle:active {
 			cursor: grabbing;
-		}
-
-		.tui-sortable-item {
-			position: relative;
-		}
-
-		.tui-sortable-item.is-dragging {
-			opacity: 0.42;
-		}
-
-		.tui-sortable-item.tui-drop-before::before,
-		.tui-sortable-item.tui-drop-after::after {
-			content: '';
-			position: absolute;
-			left: 6px;
-			right: 6px;
-			height: 2px;
-			border-radius: 2px;
-			background: var(--color-primary-500, var(--cmdpal-selected-bg-color, #5b8cff));
-			pointer-events: none;
-		}
-
-		.tui-sortable-item.tui-drop-before::before {
-			top: -5px;
-		}
-
-		.tui-sortable-item.tui-drop-after::after {
-			bottom: -5px;
 		}
 
 		.tui-popover-check {
