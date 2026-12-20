@@ -7,6 +7,9 @@
 import {
 	HABIT_TYPES,
 	OPTION_COLORS,
+	ALL_DAYS_OF_WEEK,
+	normalizeDaysOfWeek,
+	formatScheduleLabel,
 	generateUniqueId,
 	addHabit,
 	updateHabit,
@@ -234,6 +237,47 @@ export function openManageHabitsModal({
 
 		numGoalRow.append(targetInput, unitInput);
 
+		// Active days of the week selector (rest days don't break streaks)
+		const selectedDays = new Set(normalizeDaysOfWeek(editing?.daysOfWeek));
+		const daysRow = document.createElement('div');
+		daysRow.className = 'tht-days-row';
+
+		const daysLbl = document.createElement('span');
+		daysLbl.className = 'tht-options-label';
+		daysLbl.textContent = 'Active days:';
+		daysRow.appendChild(daysLbl);
+
+		const dayBtnsWrap = document.createElement('div');
+		dayBtnsWrap.className = 'tht-days-pills';
+		const WEEKDAY_ITEMS = [
+			{ d: 1, label: 'M', title: 'Monday' },
+			{ d: 2, label: 'T', title: 'Tuesday' },
+			{ d: 3, label: 'W', title: 'Wednesday' },
+			{ d: 4, label: 'T', title: 'Thursday' },
+			{ d: 5, label: 'F', title: 'Friday' },
+			{ d: 6, label: 'S', title: 'Saturday' },
+			{ d: 0, label: 'S', title: 'Sunday' }
+		];
+
+		for (const item of WEEKDAY_ITEMS) {
+			const dBtn = document.createElement('button');
+			dBtn.type = 'button';
+			dBtn.className = `tht-day-pill${selectedDays.has(item.d) ? ' is-active' : ''}`;
+			dBtn.textContent = item.label;
+			dBtn.title = item.title;
+			dBtn.addEventListener('click', () => {
+				if (selectedDays.has(item.d)) {
+					if (selectedDays.size <= 1) return; // Require at least 1 active day
+					selectedDays.delete(item.d);
+				} else {
+					selectedDays.add(item.d);
+				}
+				dBtn.classList.toggle('is-active', selectedDays.has(item.d));
+			});
+			dayBtnsWrap.appendChild(dBtn);
+		}
+		daysRow.appendChild(dayBtnsWrap);
+
 		// Per-option editor with native square color swatch in front of each option
 		const draftOptions = editing && Array.isArray(editing.options)
 			? editing.options.map((o) => ({ id: o.id, label: o.label, color: o.color, icon: o.icon || '' }))
@@ -361,6 +405,7 @@ export function openManageHabitsModal({
 				color: colorPicker.getValue(),
 				groupId: groupSelect.getValue(),
 				type: resolvedType,
+				daysOfWeek: [...selectedDays],
 				options: cleanOpts
 			};
 			if (resolvedType === 'number') {
@@ -402,7 +447,7 @@ export function openManageHabitsModal({
 			);
 		}
 
-		form.append(row1, numGoalRow, optionsEditor, row2);
+		form.append(row1, numGoalRow, daysRow, optionsEditor, row2);
 		pane.appendChild(form);
 
 		if (focusEditName && editing) {
@@ -438,9 +483,11 @@ export function openManageHabitsModal({
 				const item = document.createElement('div');
 				item.className = 'tui-list-item';
 
+				const schedLbl = formatScheduleLabel(h.daysOfWeek);
+				const schedChip = schedLbl ? `<span class="tht-type-chip">${escapeHtml(schedLbl)}</span>` : '';
 				const main = document.createElement('div');
 				main.className = 'tht-list-item-main';
-				main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-list-item-name">${escapeHtml(h.name)}</span><span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>`;
+				main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-list-item-name">${escapeHtml(h.name)}</span><span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>${schedChip}`;
 
 				const acts = document.createElement('div');
 				acts.className = 'tht-list-actions';

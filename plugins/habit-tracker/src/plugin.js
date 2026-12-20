@@ -267,9 +267,11 @@ export class Plugin extends AppPlugin {
 			if (existingActivities) existingActivities.remove();
 
 			const dayEntry = readDayEntry(record);
+			const dayIso = extractIsoDateFromRecord(record);
 
 			const trackerEl = createTrackerSection({
 				recordGuid: record.guid,
+				dayIso,
 				catalog: this._catalog,
 				values: dayEntry.values,
 				streaks: this._streaksByHabitId,

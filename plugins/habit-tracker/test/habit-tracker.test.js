@@ -7,6 +7,9 @@ import {
 	parseDailyEntry,
 	serializeDailyEntry,
 	hasRecordedValue,
+	isHabitCompleted,
+	isHabitScheduledForDate,
+	formatScheduleLabel,
 	getVisibleGroupsForDay,
 	computeDayProgress,
 	addHabit,
@@ -260,7 +263,7 @@ test('analytics extracts dates, computes streaks, period stats, and activities b
 	const week = buildPeriodDates('week', '2026-12-20');
 	assert.equal(week.dates.length, 7);
 	const stats = computeHabitStats(pagesHabit, entries, week.dates, '2026-12-20');
-	assert.equal(stats.completedDays, 3);
+	assert.equal(stats.completedDays, 2);
 	assert.equal(stats.totalValue, 60);
 	assert.equal(stats.targetHits, 2);
 
@@ -268,4 +271,40 @@ test('analytics extracts dates, computes streaks, period stats, and activities b
 	assert.equal(act.tags[0].count, 2);
 	assert.equal(act.memories.length, 2);
 	assert.equal(act.memories[0].iso, '2026-12-19');
+});
+
+test('daysOfWeek hides rest-day habits and preserves streaks across unscheduled weekends', () => {
+	let cat = normalizeCatalog(DEFAULT_CATALOG);
+	// Schedule "read" on Mon-Fri only (1..5)
+	cat = updateHabit(cat, 'read', { daysOfWeek: [1, 2, 3, 4, 5] });
+	const readHabit = cat.habits.find((h) => h.id === 'read');
+	assert.equal(formatScheduleLabel(readHabit.daysOfWeek), 'Mon–Fri');
+
+	// 2026-12-18 = Fri, 2026-12-19 = Sat, 2026-12-20 = Sun, 2026-12-21 = Mon
+	assert.equal(isHabitScheduledForDate(readHabit, '2026-12-18'), true);
+	assert.equal(isHabitScheduledForDate(readHabit, '2026-12-19'), false);
+	assert.equal(isHabitScheduledForDate(readHabit, '2026-12-20'), false);
+	assert.equal(isHabitScheduledForDate(readHabit, '2026-12-21'), true);
+
+	// Hidden on Saturday when empty, visible if user logged a bonus read
+	const satEmpty = getVisibleGroupsForDay(cat, {}, '2026-12-19').flatMap((g) => g.habits.map((h) => h.id));
+	assert.equal(satEmpty.includes('read'), false);
+	const satBonus = getVisibleGroupsForDay(cat, { read: true }, '2026-12-19').flatMap((g) => g.habits.map((h) => h.id));
+	assert.equal(satBonus.includes('read'), true);
+
+	// Streak across Thu + Fri, skipping Sat + Sun, continuing on Mon
+	const entries = {
+		'2026-12-17': { values: { read: true } }, // Thu
+		'2026-12-18': { values: { read: true } }, // Fri
+		// Sat 19 & Sun 20 intentionally empty (rest days)
+		'2026-12-21': { values: { read: true } }  // Mon
+	};
+	const streakOnMon = computeHabitStreak(readHabit, entries, '2026-12-21');
+	assert.equal(streakOnMon.current, 3);
+	assert.equal(streakOnMon.best, 3);
+
+	// Numeric goal completion check
+	const pagesHabit = cat.habits.find((h) => h.id === 'pages_read');
+	assert.equal(isHabitCompleted(pagesHabit, 10), false);
+	assert.equal(isHabitCompleted(pagesHabit, 20), true);
 });

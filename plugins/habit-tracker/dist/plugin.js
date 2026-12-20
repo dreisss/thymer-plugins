@@ -27,6 +27,37 @@ var plugins = (() => {
   // plugins/habit-tracker/src/schema.js
   var HABIT_TYPES = ["checkbox", "number", "select", "multiselect", "text"];
   var OPTION_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
+  var ALL_DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6];
+  function normalizeDaysOfWeek(raw) {
+    if (!Array.isArray(raw) || raw.length === 0) return [...ALL_DAYS_OF_WEEK];
+    const set = /* @__PURE__ */ new Set();
+    for (const d of raw) {
+      const n = Number(d);
+      if (Number.isInteger(n) && n >= 0 && n <= 6) set.add(n);
+    }
+    return set.size > 0 ? [...set].sort((a, b) => a - b) : [...ALL_DAYS_OF_WEEK];
+  }
+  __name(normalizeDaysOfWeek, "normalizeDaysOfWeek");
+  function isHabitScheduledForDate(habit, isoDate) {
+    if (!isoDate || typeof isoDate !== "string") return true;
+    const days = habit?.daysOfWeek;
+    if (!Array.isArray(days) || days.length === 0 || days.length === 7) return true;
+    const [y, m, d] = isoDate.split("-").map(Number);
+    if (!y || !m || !d) return true;
+    const dow = new Date(y, m - 1, d, 12, 0, 0).getDay();
+    return days.includes(dow);
+  }
+  __name(isHabitScheduledForDate, "isHabitScheduledForDate");
+  function formatScheduleLabel(daysOfWeek) {
+    const days = normalizeDaysOfWeek(daysOfWeek);
+    if (days.length === 7) return "";
+    const key = days.join(",");
+    if (key === "1,2,3,4,5") return "Mon\u2013Fri";
+    if (key === "0,6") return "Weekends";
+    const shortNames = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+    return days.map((d) => shortNames[d]).join(", ");
+  }
+  __name(formatScheduleLabel, "formatScheduleLabel");
   var TRACKER_FIELD_ID = "tracker_data";
   var TRACKER_FIELD_LABEL = "Tracker Data";
   var LEGACY_DEFAULT_ICONS = {
@@ -235,6 +266,7 @@ var plugins = (() => {
         icon: normalizeIcon(h.icon, "ti-circle"),
         color,
         type,
+        daysOfWeek: normalizeDaysOfWeek(h.daysOfWeek),
         active: h.active !== false,
         order: typeof h.order === "number" && Number.isFinite(h.order) ? h.order : i,
         createdAt: typeof h.createdAt === "string" ? h.createdAt : null,
@@ -327,14 +359,22 @@ var plugins = (() => {
     }
   }
   __name(hasRecordedValue, "hasRecordedValue");
-  function getVisibleGroupsForDay(catalog, values = {}) {
+  function isHabitCompleted(habit, value) {
+    if (habit?.type === "number" && typeof habit.target === "number" && habit.target > 0) {
+      return typeof value === "number" && Number.isFinite(value) && value >= habit.target;
+    }
+    return hasRecordedValue(habit, value);
+  }
+  __name(isHabitCompleted, "isHabitCompleted");
+  function getVisibleGroupsForDay(catalog, values = {}, dayIso = null) {
     const byGroup = /* @__PURE__ */ new Map();
     for (const g of catalog.groups) {
       byGroup.set(g.id, []);
     }
     for (const habit of catalog.habits) {
       const val = values[habit.id];
-      const isVisible = habit.active || hasRecordedValue(habit, val);
+      const scheduled = isHabitScheduledForDate(habit, dayIso);
+      const isVisible = habit.active && scheduled || hasRecordedValue(habit, val);
       if (!isVisible) continue;
       const bucket = byGroup.get(habit.groupId) || byGroup.get(catalog.groups[0]?.id);
       if (bucket) bucket.push(habit);
@@ -349,13 +389,13 @@ var plugins = (() => {
     return result;
   }
   __name(getVisibleGroupsForDay, "getVisibleGroupsForDay");
-  function computeDayProgress(catalog, values = {}) {
+  function computeDayProgress(catalog, values = {}, dayIso = null) {
     let done = 0;
     let total = 0;
     for (const habit of catalog.habits) {
-      if (!habit.active) continue;
+      if (!habit.active || !isHabitScheduledForDate(habit, dayIso)) continue;
       total++;
-      if (hasRecordedValue(habit, values[habit.id])) done++;
+      if (isHabitCompleted(habit, values[habit.id])) done++;
     }
     return { done, total };
   }
@@ -376,6 +416,7 @@ var plugins = (() => {
       icon: normalizeIcon(input.icon, "ti-circle"),
       color: OPTION_COLORS.includes(input.color) ? input.color : OPTION_COLORS[next.habits.length % OPTION_COLORS.length],
       type,
+      daysOfWeek: normalizeDaysOfWeek(input.daysOfWeek),
       active: true,
       order,
       createdAt: getLocalIsoDate(),
@@ -402,6 +443,9 @@ var plugins = (() => {
     if (typeof patch.color === "string" && OPTION_COLORS.includes(patch.color)) habit.color = patch.color;
     if (typeof patch.groupId === "string" && next.groups.some((g) => g.id === patch.groupId)) {
       habit.groupId = patch.groupId;
+    }
+    if (Array.isArray(patch.daysOfWeek)) {
+      habit.daysOfWeek = normalizeDaysOfWeek(patch.daysOfWeek);
     }
     if (habit.type === "number" || patch.type === "number") {
       if (patch.target !== void 0) {
@@ -975,44 +1019,61 @@ var plugins = (() => {
   function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate()) {
     const doneDates = [];
     for (const [iso, entry] of Object.entries(entriesByDate || {})) {
-      if (hasRecordedValue(habit, entry?.values?.[habit.id])) {
+      if (isHabitCompleted(habit, entry?.values?.[habit.id])) {
         doneDates.push(iso);
       }
     }
     if (doneDates.length === 0) return { current: 0, best: 0 };
     const doneSet = new Set(doneDates);
-    let cursor = doneSet.has(todayIso) ? todayIso : doneSet.has(addDaysIso(todayIso, -1)) ? addDaysIso(todayIso, -1) : null;
+    doneDates.sort();
+    const earliestIso = doneDates[0];
     let current = 0;
-    while (cursor && doneSet.has(cursor)) {
-      current++;
+    let cursor = todayIso;
+    let safety = 0;
+    while (cursor >= earliestIso && safety < 4e3) {
+      safety++;
+      const done = doneSet.has(cursor);
+      const scheduled = isHabitScheduledForDate(habit, cursor);
+      if (done) {
+        current++;
+      } else if (cursor === todayIso) {
+      } else if (scheduled) {
+        break;
+      }
       cursor = addDaysIso(cursor, -1);
     }
-    doneDates.sort();
-    let best = 1;
-    let run = 1;
-    for (let i = 1; i < doneDates.length; i++) {
-      if (addDaysIso(doneDates[i - 1], 1) === doneDates[i]) {
+    const latestIso = doneDates[doneDates.length - 1];
+    let best = 0;
+    let run = 0;
+    let walk = earliestIso;
+    let fwdSafety = 0;
+    while (walk <= latestIso && fwdSafety < 4e3) {
+      fwdSafety++;
+      if (doneSet.has(walk)) {
         run++;
         if (run > best) best = run;
-      } else {
-        run = 1;
+      } else if (isHabitScheduledForDate(habit, walk)) {
+        run = 0;
       }
+      walk = addDaysIso(walk, 1);
     }
     return { current, best };
   }
   __name(computeHabitStreak, "computeHabitStreak");
   function computeHabitStats(habit, entriesByDate, dates, todayIso = getLocalIsoDate()) {
     let completedDays = 0;
-    let elapsedDays = 0;
+    let scheduledElapsedDays = 0;
     let totalValue = 0;
     let maxValue = 0;
     let targetHits = 0;
     const target = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
     const series = dates.map((iso) => {
       const isFuture = iso > todayIso;
-      if (!isFuture) elapsedDays++;
+      const scheduled = isHabitScheduledForDate(habit, iso);
+      if (!isFuture && scheduled) scheduledElapsedDays++;
       const val = entriesByDate?.[iso]?.values?.[habit.id];
-      const done = hasRecordedValue(habit, val);
+      const done = isHabitCompleted(habit, val);
+      const recorded = hasRecordedValue(habit, val);
       if (done) completedDays++;
       let numVal = 0;
       let intensity = 0;
@@ -1029,20 +1090,20 @@ var plugins = (() => {
       } else {
         intensity = done ? 1 : 0;
       }
-      return { iso, isFuture, done, value: val, numVal, intensity };
+      return { iso, isFuture, scheduled, done, recorded, value: val, numVal, intensity };
     });
     if (habit.type === "number" && !target && maxValue > 0) {
       for (const pt of series) {
         pt.intensity = pt.numVal > 0 ? Math.max(0.25, pt.numVal / maxValue) : 0;
       }
     }
-    const denom = Math.max(1, elapsedDays);
-    const rate = Math.round(completedDays / denom * 100);
+    const denom = Math.max(1, scheduledElapsedDays);
+    const rate = Math.min(100, Math.round(completedDays / denom * 100));
     const avgValue = completedDays > 0 ? Math.round(totalValue / completedDays * 10) / 10 : 0;
     const streaks = computeHabitStreak(habit, entriesByDate, todayIso);
     return {
       completedDays,
-      elapsedDays,
+      elapsedDays: scheduledElapsedDays,
       totalDays: dates.length,
       rate,
       totalValue,
@@ -1243,15 +1304,18 @@ var plugins = (() => {
 		.tht-group {
 			display: flex;
 			flex-direction: column;
+			gap: 6px;
+			margin-top: 4px;
 		}
 
 		.tht-group-toggle {
-			display: inline-flex;
+			display: flex;
 			align-items: center;
-			gap: 6px;
-			align-self: flex-start;
-			padding: 3px 4px;
-			margin-left: -4px;
+			justify-content: space-between;
+			gap: 8px;
+			width: 100%;
+			padding: 4px 6px;
+			margin: 0;
 			border: none;
 			border-radius: var(--radius-normal, 5px);
 			background: transparent;
@@ -1262,10 +1326,61 @@ var plugins = (() => {
 			line-height: 1.2;
 			cursor: pointer;
 			user-select: none;
+			box-sizing: border-box;
 		}
 
 		.tht-group-toggle:hover {
 			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.1));
+		}
+
+		.tht-group-left {
+			display: inline-flex;
+			align-items: center;
+			gap: 7px;
+			min-width: 0;
+		}
+
+		.tht-group-right {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			flex-shrink: 0;
+		}
+
+		.tht-group-count {
+			font-size: 11.5px;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-muted, currentColor);
+		}
+
+		.tht-group-ring {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 20px;
+			height: 20px;
+		}
+
+		.tht-group-ring svg {
+			position: absolute;
+			inset: 0;
+			width: 20px;
+			height: 20px;
+		}
+
+		.tht-group-ring-track {
+			stroke: var(--divider-color, rgba(128, 128, 128, 0.28));
+		}
+
+		.tht-group-ring-bar {
+			stroke: var(--color-primary-500, #5b8cff);
+			stroke-linecap: round;
+			transition: stroke-dashoffset 180ms ease, stroke 180ms ease;
+		}
+
+		.tht-group-ring-bar.is-complete {
+			stroke: var(--enum-green-fg, #30a46c);
 		}
 
 		.tht-group-icon {
@@ -1291,11 +1406,342 @@ var plugins = (() => {
 		.tht-group-rows {
 			display: flex;
 			flex-direction: column;
-			padding-left: 16px;
+			gap: 6px;
+			padding-left: 0;
 		}
 
 		.tht-group.is-collapsed .tht-group-rows {
 			display: none;
+		}
+
+		/* ====== Habit Progress Card (inspired by HelloHabit, adapted 100% to Thymer theme) ====== */
+		.tht-card {
+			--hab-fg: var(--color-primary-500, #5b8cff);
+			--hab-bg: color-mix(in srgb, var(--color-primary-500, #5b8cff) 18%, transparent);
+			position: relative;
+			overflow: hidden;
+			border-radius: var(--radius-normal, 8px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.22)));
+			background: var(--cards-bg, color-mix(in srgb, var(--panel-bg-color, transparent) 92%, var(--text-default, #888) 8%));
+			transition: border-color 120ms ease, background-color 120ms ease;
+		}
+
+		.tht-card[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
+		.tht-card[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
+		.tht-card[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
+		.tht-card[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
+		.tht-card[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
+		.tht-card[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
+		.tht-card[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
+		.tht-card[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
+
+		.tht-card:hover {
+			border-color: color-mix(in srgb, var(--hab-fg) 42%, var(--divider-color, transparent));
+		}
+
+		.tht-card.is-complete {
+			border-color: color-mix(in srgb, var(--hab-fg) 38%, var(--thin-divider-color, transparent));
+		}
+
+		.tht-card.is-archived {
+			opacity: 0.72;
+		}
+
+		.tht-card-fill {
+			position: absolute;
+			inset: 0 auto 0 0;
+			width: 0%;
+			background: color-mix(in srgb, var(--hab-bg) 52%, transparent);
+			pointer-events: none;
+			transition: width 200ms cubic-bezier(0.2, 0.9, 0.3, 1);
+		}
+
+		.tht-card-content {
+			position: relative;
+			z-index: 1;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			min-height: 38px;
+			padding: 5px 8px;
+			box-sizing: border-box;
+		}
+
+		.tht-card-left {
+			display: flex;
+			align-items: center;
+			gap: 7px;
+			min-width: 0;
+			flex: 1 1 auto;
+		}
+
+		.tht-habit-pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			max-width: 100%;
+			padding: 4px 10px;
+			border-radius: var(--radius-normal, 6px);
+			background: var(--hab-bg);
+			color: var(--hab-fg);
+			border: 1px solid color-mix(in srgb, var(--hab-fg) 26%, transparent);
+			font-size: 0.88em;
+			font-weight: 600;
+			line-height: 1.25;
+			user-select: none;
+			min-width: 0;
+		}
+
+		.tht-card.is-complete .tht-habit-pill .tht-habit-name {
+			text-decoration: line-through;
+			opacity: 0.85;
+		}
+
+		.tht-card-streak {
+			display: inline-flex;
+			align-items: center;
+			gap: 3px;
+			flex-shrink: 0;
+			height: 24px;
+			padding: 0 7px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.24)));
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-muted, currentColor);
+			font-size: 11.5px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+			user-select: none;
+		}
+
+		.tht-card-streak .ti {
+			font-size: 12px;
+			line-height: 1;
+			opacity: 0.7;
+		}
+
+		.tht-card.is-complete .tht-card-streak {
+			color: var(--text-default, currentColor);
+			border-color: color-mix(in srgb, var(--hab-fg) 35%, transparent);
+		}
+
+		.tht-card.is-complete .tht-card-streak .ti {
+			color: var(--hab-fg);
+			opacity: 1;
+		}
+
+		.tht-card-right {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 8px;
+			flex-shrink: 0;
+			min-width: 0;
+		}
+
+		.tht-card-status {
+			font-size: 12px;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-muted, currentColor);
+			user-select: none;
+		}
+
+		.tht-card.is-complete .tht-card-status {
+			color: var(--text-default, currentColor);
+		}
+
+		.tht-card-action-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			border-radius: var(--radius-normal, 6px);
+			border: 1.5px solid color-mix(in srgb, var(--hab-fg) 65%, var(--divider-color, transparent));
+			background: var(--panel-bg-color, transparent);
+			color: transparent;
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+		}
+
+		.tht-card-action-btn svg {
+			width: 13px;
+			height: 13px;
+		}
+
+		.tht-card-action-btn:hover {
+			border-color: var(--hab-fg);
+			background: var(--hab-bg);
+		}
+
+		.tht-card.is-complete .tht-card-action-btn {
+			background: var(--hab-fg);
+			border-color: var(--hab-fg);
+			color: var(--button-primary-fg-color, var(--panel-bg-color, #ffffff));
+		}
+
+		.tht-card-num-input {
+			width: 48px;
+			height: 26px;
+			padding: 0 5px;
+			border: 1px solid transparent;
+			border-radius: var(--radius-normal, 4px);
+			background: transparent;
+			color: var(--text-default, inherit);
+			font-family: inherit;
+			font-size: 13px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+			text-align: right;
+			outline: none;
+			-moz-appearance: textfield;
+		}
+
+		.tht-card-num-input::-webkit-inner-spin-button,
+		.tht-card-num-input::-webkit-outer-spin-button {
+			-webkit-appearance: none;
+			margin: 0;
+		}
+
+		.tht-card-num-input:hover {
+			background: var(--cards-hover-bg, rgba(128, 128, 128, 0.1));
+			border-color: var(--divider-color, rgba(128, 128, 128, 0.22));
+		}
+
+		.tht-card-num-input:focus {
+			background: var(--input-bg-color, var(--panel-bg-color));
+			border: var(--input-border-focus, 1px solid var(--hab-fg));
+		}
+
+		.tht-card-goal {
+			font-size: 12.5px;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-muted, currentColor);
+			white-space: nowrap;
+			margin-left: 2px;
+		}
+
+		.tht-card-ring-btn {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 6px);
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-default, currentColor);
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 120ms ease, color 120ms ease;
+		}
+
+		.tht-card-ring-btn:hover {
+			background: var(--hab-bg);
+		}
+
+		.tht-card-ring-btn.is-complete {
+			background: var(--hab-fg);
+			color: var(--button-primary-fg-color, var(--panel-bg-color, #ffffff));
+		}
+
+		.tht-ring-svg {
+			position: absolute;
+			inset: 0;
+			width: 28px;
+			height: 28px;
+			pointer-events: none;
+		}
+
+		.tht-ring-track {
+			stroke: var(--divider-color, rgba(128, 128, 128, 0.3));
+		}
+
+		.tht-ring-bar {
+			stroke: var(--hab-fg);
+			stroke-linecap: round;
+			transition: stroke-dashoffset 180ms ease;
+		}
+
+		.tht-ring-glyph {
+			position: relative;
+			z-index: 1;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.tht-ring-glyph svg {
+			width: 13px;
+			height: 13px;
+		}
+
+		.tht-card:hover .tht-num-step,
+		.tht-card:focus-within .tht-num-step {
+			opacity: 1;
+		}
+
+		.tht-card-select {
+			justify-content: flex-end;
+			margin-left: 0;
+		}
+
+		.tht-card-text {
+			max-width: 220px;
+			text-align: right;
+			margin-left: 0;
+		}
+
+		/* ====== Active Days Selector in Settings ====== */
+		.tht-days-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+		}
+
+		.tht-days-pills {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+		}
+
+		.tht-day-pill {
+			width: 26px;
+			height: 26px;
+			padding: 0;
+			border-radius: 50%;
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 600;
+			cursor: pointer;
+			transition: background-color 90ms ease, border-color 90ms ease, color 90ms ease;
+		}
+
+		.tht-day-pill:hover {
+			color: var(--text-default);
+			border-color: var(--text-muted);
+		}
+
+		.tht-day-pill.is-active {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			border-color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		.tht-rep-week-cell.is-rest:not(.is-done),
+		.tht-rep-heat-cell.is-rest:not(.is-done),
+		.tht-matrix-dot.is-rest:not(.is-done) {
+			opacity: 0.22;
 		}
 
 		/* ====== Habit Row (2-column layout inspired by reference) ====== */
@@ -2239,6 +2685,37 @@ var plugins = (() => {
 				width: 18px;
 				height: 18px;
 				font-size: 17px;
+			}
+			.tht-card-content {
+				min-height: 44px;
+				padding: 6px 9px;
+			}
+			.tht-habit-pill {
+				font-size: 14px;
+				padding: 5px 10px;
+			}
+			.tht-card-streak {
+				height: 26px;
+				font-size: 12.5px;
+				padding: 0 8px;
+			}
+			.tht-card-status,
+			.tht-card-goal {
+				font-size: 13.5px;
+			}
+			.tht-card-num-input {
+				width: 54px;
+				height: 30px;
+				font-size: 16px;
+			}
+			.tht-card-action-btn,
+			.tht-card-ring-btn {
+				width: 32px;
+				height: 32px;
+			}
+			.tht-ring-svg {
+				width: 32px;
+				height: 32px;
 			}
 			.tht-row {
 				font-size: 15px;
@@ -3990,7 +4467,18 @@ var plugins = (() => {
   __name(openSettingsModal, "openSettingsModal");
 
   // plugins/habit-tracker/src/tracker-section.js
-  var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  function buildProgressRingSvg(pct) {
+    const clamped = Math.max(0, Math.min(100, pct));
+    const perimeter = 92;
+    const offset = perimeter - perimeter * clamped / 100;
+    return `<svg class="tht-ring-svg" viewBox="0 0 28 28" aria-hidden="true">
+		<rect class="tht-ring-track" x="1.5" y="1.5" width="25" height="25" rx="6" fill="none" stroke-width="2"/>
+		<rect class="tht-ring-bar" x="1.5" y="1.5" width="25" height="25" rx="6" fill="none" stroke-width="2" stroke-dasharray="${perimeter}" stroke-dashoffset="${offset.toFixed(1)}"/>
+	</svg>`;
+  }
+  __name(buildProgressRingSvg, "buildProgressRingSvg");
   var activeDropdownCleanup = null;
   function closeActiveTrackerDropdown() {
     if (typeof activeDropdownCleanup === "function") {
@@ -4182,6 +4670,7 @@ var plugins = (() => {
   function createTrackerSection(opts) {
     const {
       recordGuid,
+      dayIso = null,
       catalog,
       streaks = {},
       collapsed,
@@ -4211,7 +4700,7 @@ var plugins = (() => {
     const badge = document.createElement("span");
     badge.className = "tht-badge";
     const refreshBadge = /* @__PURE__ */ __name(() => {
-      const { done, total } = computeDayProgress(catalog, values);
+      const { done, total } = computeDayProgress(catalog, values, dayIso);
       if (total === 0) {
         badge.style.display = "none";
         return;
@@ -4259,16 +4748,18 @@ var plugins = (() => {
     header.append(toggleBtn, actions);
     const body = document.createElement("div");
     body.className = "tht-body";
+    const groupRefreshers = [];
     const emitChange = /* @__PURE__ */ __name((habitId, nextVal) => {
       values[habitId] = nextVal;
       refreshBadge();
+      for (const fn of groupRefreshers) fn();
       onValueChange(habitId, nextVal);
     }, "emitChange");
-    const visibleGroups = getVisibleGroupsForDay(catalog, values);
+    const visibleGroups = getVisibleGroupsForDay(catalog, values, dayIso);
     if (visibleGroups.length === 0) {
       const empty = document.createElement("div");
       empty.className = "tht-empty-hint";
-      empty.textContent = "No active habits yet. Click the gear icon to add habits.";
+      empty.textContent = "No habits scheduled for this day.";
       body.appendChild(empty);
     } else {
       for (const { group, habits } of visibleGroups) {
@@ -4278,15 +4769,38 @@ var plugins = (() => {
         const groupBtn = document.createElement("button");
         groupBtn.type = "button";
         groupBtn.className = "tht-group-toggle";
-        const gCaret = document.createElement("span");
-        gCaret.className = "tht-caret";
-        gCaret.setAttribute("aria-hidden", "true");
+        const gLeft = document.createElement("span");
+        gLeft.className = "tht-group-left";
         const gIcon = document.createElement("span");
         gIcon.className = "tht-group-icon";
         setIconContent(gIcon, group.icon);
         const gName = document.createElement("span");
         gName.textContent = group.name;
-        groupBtn.append(gCaret, gIcon, gName);
+        gLeft.append(gIcon, gName);
+        const gRight = document.createElement("span");
+        gRight.className = "tht-group-right";
+        const gCount = document.createElement("span");
+        gCount.className = "tht-group-count";
+        const gRingWrap = document.createElement("span");
+        gRingWrap.className = "tht-group-ring";
+        const gCaret = document.createElement("span");
+        gCaret.className = "tht-caret";
+        gCaret.setAttribute("aria-hidden", "true");
+        const refreshGroupProgress = /* @__PURE__ */ __name(() => {
+          const activeInGroup = habits.filter((h) => h.active);
+          const gTotal = activeInGroup.length;
+          const gDone = activeInGroup.filter((h) => isHabitCompleted(h, values[h.id])).length;
+          gCount.textContent = gTotal > 0 ? `${gDone}/${gTotal}` : "";
+          const pct = gTotal > 0 ? Math.round(gDone / gTotal * 100) : 0;
+          const circ = 50.3;
+          const off = circ - circ * pct / 100;
+          gRingWrap.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-track" stroke-width="2"/><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-bar${pct === 100 ? " is-complete" : ""}" stroke-width="2" stroke-dasharray="${circ}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 10 10)"/></svg>`;
+          gRingWrap.appendChild(gCaret);
+        }, "refreshGroupProgress");
+        refreshGroupProgress();
+        groupRefreshers.push(refreshGroupProgress);
+        gRight.append(gCount, gRingWrap);
+        groupBtn.append(gLeft, gRight);
         groupBtn.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -4307,11 +4821,19 @@ var plugins = (() => {
   }
   __name(createTrackerSection, "createTrackerSection");
   function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) {
-    const row = document.createElement("div");
-    row.className = "tht-row";
-    if (!habit.active) row.classList.add("is-archived");
-    const label = document.createElement("div");
-    label.className = "tht-label";
+    const card = document.createElement("div");
+    card.className = "tht-card";
+    card.dataset.color = habit.color || "blue";
+    if (!habit.active) card.classList.add("is-archived");
+    const fillBg = document.createElement("div");
+    fillBg.className = "tht-card-fill";
+    card.appendChild(fillBg);
+    const content = document.createElement("div");
+    content.className = "tht-card-content";
+    const left = document.createElement("div");
+    left.className = "tht-card-left";
+    const pill = document.createElement("span");
+    pill.className = "tht-habit-pill";
     const icon = document.createElement("span");
     icon.className = "tht-habit-icon";
     setIconContent(icon, habit.icon);
@@ -4319,44 +4841,57 @@ var plugins = (() => {
     name.className = "tht-habit-name";
     name.textContent = habit.name;
     name.title = habit.name;
-    label.append(icon, name);
-    if (streakCount >= 2 && habit.active) {
+    pill.append(icon, name);
+    left.appendChild(pill);
+    if (streakCount > 0 && habit.active) {
       const streakEl = document.createElement("span");
-      streakEl.className = "tht-streak-pill";
+      streakEl.className = "tht-card-streak";
       streakEl.title = `${streakCount}-day streak`;
-      streakEl.innerHTML = `<i class="ti ti-flame" aria-hidden="true"></i>${streakCount}`;
-      label.appendChild(streakEl);
+      streakEl.innerHTML = `<span>${streakCount}</span><i class="ti ti-flame" aria-hidden="true"></i>`;
+      left.appendChild(streakEl);
     }
     if (!habit.active) {
       const archived = document.createElement("span");
       archived.className = "tht-archived-tag";
       archived.textContent = "archived";
-      label.appendChild(archived);
+      left.appendChild(archived);
     }
-    const control = document.createElement("div");
-    control.className = "tht-control";
+    const right = document.createElement("div");
+    right.className = "tht-card-right";
+    const applyProgress = /* @__PURE__ */ __name((pct, complete) => {
+      const clamped = Math.max(0, Math.min(100, pct));
+      fillBg.style.width = `${clamped}%`;
+      card.classList.toggle("is-complete", Boolean(complete));
+    }, "applyProgress");
     if (habit.type === "checkbox") {
+      const isChecked = values[habit.id] === true;
+      const statusSpan = document.createElement("span");
+      statusSpan.className = "tht-card-status";
+      statusSpan.textContent = isChecked ? "1 / 1" : "0 / 1";
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "tht-check";
+      btn.className = "tht-card-action-btn";
       btn.setAttribute("role", "checkbox");
-      const isChecked = values[habit.id] === true;
-      btn.classList.toggle("is-checked", isChecked);
       btn.setAttribute("aria-checked", String(isChecked));
       btn.setAttribute("aria-label", habit.name);
       btn.innerHTML = CHECK_SVG;
+      const syncCheckbox = /* @__PURE__ */ __name((checked) => {
+        btn.setAttribute("aria-checked", String(checked));
+        statusSpan.textContent = checked ? "1 / 1" : "0 / 1";
+        applyProgress(checked ? 100 : 0, checked);
+      }, "syncCheckbox");
+      syncCheckbox(isChecked);
       const toggleCheckbox = /* @__PURE__ */ __name((ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         const next = values[habit.id] !== true;
-        btn.classList.toggle("is-checked", next);
-        btn.setAttribute("aria-checked", String(next));
+        syncCheckbox(next);
         emitChange(habit.id, next);
       }, "toggleCheckbox");
       btn.addEventListener("click", toggleCheckbox);
-      label.style.cursor = "pointer";
-      label.addEventListener("click", toggleCheckbox);
-      control.appendChild(btn);
+      card.style.cursor = "pointer";
+      card.addEventListener("click", toggleCheckbox);
+      right.append(statusSpan, btn);
     } else if (habit.type === "number") {
       const wrap = document.createElement("div");
       wrap.className = "tht-num-wrap";
@@ -4364,27 +4899,46 @@ var plugins = (() => {
       input.type = "number";
       input.min = "0";
       input.step = "1";
-      input.className = "tht-num-input";
+      input.className = "tht-card-num-input";
       const initialNum = typeof values[habit.id] === "number" ? values[habit.id] : 0;
       input.value = String(initialNum);
       input.setAttribute("aria-label", habit.name);
       const target = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
-      let progressFill = null;
-      const syncGoalUI = /* @__PURE__ */ __name((val) => {
-        if (!progressFill || !target) return;
-        const pct = Math.min(100, Math.round(Math.max(0, val) / target * 100));
-        progressFill.style.width = `${pct}%`;
-        progressFill.classList.toggle("is-complete", val >= target);
-      }, "syncGoalUI");
+      const decBtn = document.createElement("button");
+      decBtn.type = "button";
+      decBtn.className = "tht-num-step";
+      decBtn.textContent = "\u2212";
+      decBtn.title = "Decrease";
+      const goalSpan = document.createElement("span");
+      goalSpan.className = "tht-card-goal";
+      if (target > 0) {
+        goalSpan.textContent = `/ ${target}${habit.unit ? ` ${habit.unit}` : ""}`;
+      } else if (habit.unit) {
+        goalSpan.textContent = habit.unit;
+      }
+      const ringBtn = document.createElement("button");
+      ringBtn.type = "button";
+      ringBtn.className = "tht-card-ring-btn";
+      ringBtn.title = "Add +1";
+      ringBtn.setAttribute("aria-label", `Increment ${habit.name}`);
+      const syncNumberUI = /* @__PURE__ */ __name((val) => {
+        const cleanVal = Math.max(0, Number(val) || 0);
+        const complete = target > 0 ? cleanVal >= target : cleanVal > 0;
+        const pct = target > 0 ? Math.min(100, Math.round(cleanVal / target * 100)) : cleanVal > 0 ? 100 : 0;
+        applyProgress(pct, complete);
+        ringBtn.classList.toggle("is-complete", complete);
+        ringBtn.innerHTML = complete ? `<span class="tht-ring-glyph">${CHECK_SVG}</span>` : `${buildProgressRingSvg(pct)}<span class="tht-ring-glyph">${PLUS_SVG}</span>`;
+      }, "syncNumberUI");
+      syncNumberUI(initialNum);
       let numTimer = null;
       const commitNumber = /* @__PURE__ */ __name((val) => {
         const parsed = Number(val);
         const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-        syncGoalUI(clean);
+        syncNumberUI(clean);
         emitChange(habit.id, clean > 0 ? clean : void 0);
       }, "commitNumber");
       input.addEventListener("input", () => {
-        syncGoalUI(Number(input.value) || 0);
+        syncNumberUI(Number(input.value) || 0);
         if (numTimer) clearTimeout(numTimer);
         numTimer = setTimeout(() => {
           numTimer = null;
@@ -4405,11 +4959,6 @@ var plugins = (() => {
         ev.stopPropagation();
         if (ev.key === "Enter") input.blur();
       });
-      const decBtn = document.createElement("button");
-      decBtn.type = "button";
-      decBtn.className = "tht-num-step";
-      decBtn.textContent = "\u2212";
-      decBtn.title = "Decrease";
       decBtn.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -4418,12 +4967,7 @@ var plugins = (() => {
         input.value = String(next);
         commitNumber(next);
       });
-      const incBtn = document.createElement("button");
-      incBtn.type = "button";
-      incBtn.className = "tht-num-step";
-      incBtn.textContent = "+";
-      incBtn.title = "Increase";
-      incBtn.addEventListener("click", (ev) => {
+      ringBtn.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         const cur = Number(input.value) || 0;
@@ -4431,39 +4975,32 @@ var plugins = (() => {
         input.value = String(next);
         commitNumber(next);
       });
-      wrap.append(input, decBtn, incBtn);
-      if (target > 0 || habit.unit) {
-        const goalSpan = document.createElement("span");
-        goalSpan.className = "tht-num-goal";
-        goalSpan.textContent = target > 0 ? `/ ${target}${habit.unit ? ` ${habit.unit}` : ""}` : habit.unit;
-        wrap.appendChild(goalSpan);
-      }
-      if (target > 0) {
-        const bar = document.createElement("span");
-        bar.className = "tht-num-progress";
-        progressFill = document.createElement("span");
-        progressFill.className = "tht-num-progress-fill";
-        bar.appendChild(progressFill);
-        wrap.appendChild(bar);
-        syncGoalUI(initialNum);
-      }
-      control.appendChild(wrap);
+      wrap.append(decBtn, input);
+      if (goalSpan.textContent) wrap.appendChild(goalSpan);
+      right.append(wrap, ringBtn);
     } else if (habit.type === "select" || habit.type === "multiselect") {
       const trigger = document.createElement("button");
       trigger.type = "button";
-      trigger.className = "tht-select-trigger";
+      trigger.className = "tht-select-trigger tht-card-select";
+      const syncSelectState = /* @__PURE__ */ __name((val) => {
+        const done = isHabitCompleted(habit, val);
+        applyProgress(done ? 100 : 0, done);
+      }, "syncSelectState");
       const removeOption = /* @__PURE__ */ __name((optId) => {
         if (habit.type === "multiselect") {
           const cur = Array.isArray(values[habit.id]) ? values[habit.id] : [];
           const nextVal = cur.filter((id) => id !== optId);
           emitChange(habit.id, nextVal);
           renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
+          syncSelectState(nextVal);
         } else {
           emitChange(habit.id, "");
           renderSelectTriggerContent(trigger, habit, "", removeOption);
+          syncSelectState("");
         }
       }, "removeOption");
       renderSelectTriggerContent(trigger, habit, values[habit.id], removeOption);
+      syncSelectState(values[habit.id]);
       trigger.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
@@ -4474,20 +5011,28 @@ var plugins = (() => {
           onChangeValue: /* @__PURE__ */ __name((nextVal) => {
             emitChange(habit.id, nextVal);
             renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
+            syncSelectState(nextVal);
           }, "onChangeValue"),
           onAddOption
         });
       });
-      control.appendChild(trigger);
+      right.appendChild(trigger);
     } else {
       const input = document.createElement("input");
       input.type = "text";
-      input.className = "tht-text-input";
-      input.placeholder = "Enter text";
-      input.value = typeof values[habit.id] === "string" ? values[habit.id] : "";
+      input.className = "tht-text-input tht-card-text";
+      input.placeholder = "Enter note\u2026";
+      const initialTxt = typeof values[habit.id] === "string" ? values[habit.id] : "";
+      input.value = initialTxt;
       input.setAttribute("aria-label", habit.name);
+      const syncTextState = /* @__PURE__ */ __name((val) => {
+        const done = typeof val === "string" && val.trim().length > 0;
+        applyProgress(done ? 100 : 0, done);
+      }, "syncTextState");
+      syncTextState(initialTxt);
       let txtTimer = null;
       input.addEventListener("input", () => {
+        syncTextState(input.value);
         if (txtTimer) clearTimeout(txtTimer);
         txtTimer = setTimeout(() => {
           txtTimer = null;
@@ -4499,16 +5044,18 @@ var plugins = (() => {
           clearTimeout(txtTimer);
           txtTimer = null;
         }
+        syncTextState(input.value);
         emitChange(habit.id, input.value);
       });
       input.addEventListener("keydown", (ev) => {
         ev.stopPropagation();
         if (ev.key === "Enter") input.blur();
       });
-      control.appendChild(input);
+      right.appendChild(input);
     }
-    row.append(label, control);
-    return row;
+    content.append(left, right);
+    card.appendChild(content);
+    return card;
   }
   __name(buildHabitRow, "buildHabitRow");
 
@@ -4870,6 +5417,42 @@ var plugins = (() => {
       unitInput.placeholder = "Unit (e.g. pages, min)";
       unitInput.value = editing?.unit || "";
       numGoalRow.append(targetInput, unitInput);
+      const selectedDays = new Set(normalizeDaysOfWeek(editing?.daysOfWeek));
+      const daysRow = document.createElement("div");
+      daysRow.className = "tht-days-row";
+      const daysLbl = document.createElement("span");
+      daysLbl.className = "tht-options-label";
+      daysLbl.textContent = "Active days:";
+      daysRow.appendChild(daysLbl);
+      const dayBtnsWrap = document.createElement("div");
+      dayBtnsWrap.className = "tht-days-pills";
+      const WEEKDAY_ITEMS = [
+        { d: 1, label: "M", title: "Monday" },
+        { d: 2, label: "T", title: "Tuesday" },
+        { d: 3, label: "W", title: "Wednesday" },
+        { d: 4, label: "T", title: "Thursday" },
+        { d: 5, label: "F", title: "Friday" },
+        { d: 6, label: "S", title: "Saturday" },
+        { d: 0, label: "S", title: "Sunday" }
+      ];
+      for (const item of WEEKDAY_ITEMS) {
+        const dBtn = document.createElement("button");
+        dBtn.type = "button";
+        dBtn.className = `tht-day-pill${selectedDays.has(item.d) ? " is-active" : ""}`;
+        dBtn.textContent = item.label;
+        dBtn.title = item.title;
+        dBtn.addEventListener("click", () => {
+          if (selectedDays.has(item.d)) {
+            if (selectedDays.size <= 1) return;
+            selectedDays.delete(item.d);
+          } else {
+            selectedDays.add(item.d);
+          }
+          dBtn.classList.toggle("is-active", selectedDays.has(item.d));
+        });
+        dayBtnsWrap.appendChild(dBtn);
+      }
+      daysRow.appendChild(dayBtnsWrap);
       const draftOptions = editing && Array.isArray(editing.options) ? editing.options.map((o) => ({ id: o.id, label: o.label, color: o.color, icon: o.icon || "" })) : [];
       const optionsEditor = document.createElement("div");
       optionsEditor.className = "tht-options-editor";
@@ -4979,6 +5562,7 @@ var plugins = (() => {
           color: colorPicker.getValue(),
           groupId: groupSelect.getValue(),
           type: resolvedType,
+          daysOfWeek: [...selectedDays],
           options: cleanOpts
         };
         if (resolvedType === "number") {
@@ -5019,7 +5603,7 @@ var plugins = (() => {
           })
         );
       }
-      form.append(row1, numGoalRow, optionsEditor, row2);
+      form.append(row1, numGoalRow, daysRow, optionsEditor, row2);
       pane.appendChild(form);
       if (focusEditName && editing) {
         focusEditName = false;
@@ -5047,9 +5631,11 @@ var plugins = (() => {
           const h = groupHabits[i];
           const item = document.createElement("div");
           item.className = "tui-list-item";
+          const schedLbl = formatScheduleLabel(h.daysOfWeek);
+          const schedChip = schedLbl ? `<span class="tht-type-chip">${escapeHtml(schedLbl)}</span>` : "";
           const main = document.createElement("div");
           main.className = "tht-list-item-main";
-          main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-list-item-name">${escapeHtml(h.name)}</span><span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>`;
+          main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-list-item-name">${escapeHtml(h.name)}</span><span class="tht-type-chip">${escapeHtml(TYPE_META[h.type]?.label || h.type)}</span>${schedChip}`;
           const acts = document.createElement("div");
           acts.className = "tht-list-actions";
           acts.append(
@@ -5678,8 +6264,8 @@ var plugins = (() => {
             const dayNum = d.getDate();
             const cell = document.createElement("button");
             cell.type = "button";
-            cell.className = `tht-rep-week-cell${pt.done ? " is-done" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
-            cell.title = `${pt.iso}${pt.done ? " \xB7 Done" : ""}`;
+            cell.className = `tht-rep-week-cell${pt.done ? " is-done" : ""}${!pt.scheduled ? " is-rest" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
+            cell.title = `${pt.iso}${pt.done ? " \xB7 Done" : !pt.scheduled ? " \xB7 Rest day" : ""}`;
             cell.innerHTML = `<span class="tht-rep-week-dow">${escapeHtml(dow)}</span><span class="tht-rep-week-num">${dayNum}</span>`;
             const rec = recordsByDate[pt.iso];
             if (rec && typeof onOpenRecord === "function") {
@@ -5697,11 +6283,11 @@ var plugins = (() => {
           for (const pt of stats.series) {
             const cell = document.createElement("button");
             cell.type = "button";
-            cell.className = `tht-rep-heat-cell${pt.done ? " is-done" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
+            cell.className = `tht-rep-heat-cell${pt.done ? " is-done" : ""}${!pt.scheduled ? " is-rest" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
             if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
               cell.style.opacity = String(0.35 + pt.intensity * 0.65);
             }
-            cell.title = `${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : ""}`;
+            cell.title = `${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : !pt.scheduled ? " \xB7 Rest day" : ""}`;
             const rec = recordsByDate[pt.iso];
             if (rec && typeof onOpenRecord === "function") {
               cell.addEventListener("click", () => {
@@ -5771,8 +6357,8 @@ var plugins = (() => {
           const td = document.createElement("td");
           td.className = `tht-matrix-cell${pt.iso === todayIso ? " is-today" : ""}`;
           const dot = document.createElement("span");
-          dot.className = `tht-matrix-dot${pt.done ? " is-done" : ""}${pt.isFuture ? " is-future" : ""}`;
-          td.title = `${habit.name} \xB7 ${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : ""}`;
+          dot.className = `tht-matrix-dot${pt.done ? " is-done" : ""}${!pt.scheduled ? " is-rest" : ""}${pt.isFuture ? " is-future" : ""}`;
+          td.title = `${habit.name} \xB7 ${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : !pt.scheduled ? " \xB7 Rest day" : ""}`;
           td.appendChild(dot);
           const rec = recordsByDate[pt.iso];
           if (rec && typeof onOpenRecord === "function") {
@@ -6114,8 +6700,10 @@ var plugins = (() => {
         if (existingTracker) existingTracker.remove();
         if (existingActivities) existingActivities.remove();
         const dayEntry = readDayEntry(record);
+        const dayIso = extractIsoDateFromRecord(record);
         const trackerEl = createTrackerSection({
           recordGuid: record.guid,
+          dayIso,
           catalog: this._catalog,
           values: dayEntry.values,
           streaks: this._streaksByHabitId,

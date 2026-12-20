@@ -7,6 +7,54 @@ export const HABIT_TYPES = ['checkbox', 'number', 'select', 'multiselect', 'text
 
 export const OPTION_COLORS = ['blue', 'green', 'orange', 'purple', 'pink', 'cyan', 'yellow', 'red'];
 
+export const ALL_DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6]; // 0 = Sun .. 6 = Sat
+
+/**
+ * Normalize a daysOfWeek array to sorted unique integers 0..6 (defaults to all 7 days).
+ * @param {any} raw
+ * @returns {number[]}
+ */
+export function normalizeDaysOfWeek(raw) {
+	if (!Array.isArray(raw) || raw.length === 0) return [...ALL_DAYS_OF_WEEK];
+	const set = new Set();
+	for (const d of raw) {
+		const n = Number(d);
+		if (Number.isInteger(n) && n >= 0 && n <= 6) set.add(n);
+	}
+	return set.size > 0 ? [...set].sort((a, b) => a - b) : [...ALL_DAYS_OF_WEEK];
+}
+
+/**
+ * Return true if `habit` is scheduled for the given `YYYY-MM-DD` date.
+ * @param {{daysOfWeek?: number[]}} habit
+ * @param {string|null|undefined} isoDate
+ * @returns {boolean}
+ */
+export function isHabitScheduledForDate(habit, isoDate) {
+	if (!isoDate || typeof isoDate !== 'string') return true;
+	const days = habit?.daysOfWeek;
+	if (!Array.isArray(days) || days.length === 0 || days.length === 7) return true;
+	const [y, m, d] = isoDate.split('-').map(Number);
+	if (!y || !m || !d) return true;
+	const dow = new Date(y, m - 1, d, 12, 0, 0).getDay();
+	return days.includes(dow);
+}
+
+/**
+ * Format a compact human-readable label for a habit's active weekdays (empty string if every day).
+ * @param {number[]|undefined} daysOfWeek
+ * @returns {string}
+ */
+export function formatScheduleLabel(daysOfWeek) {
+	const days = normalizeDaysOfWeek(daysOfWeek);
+	if (days.length === 7) return '';
+	const key = days.join(',');
+	if (key === '1,2,3,4,5') return 'Mon–Fri';
+	if (key === '0,6') return 'Weekends';
+	const shortNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+	return days.map((d) => shortNames[d]).join(', ');
+}
+
 export const TRACKER_FIELD_ID = 'tracker_data';
 export const TRACKER_FIELD_LABEL = 'Tracker Data';
 
@@ -279,6 +327,7 @@ export function normalizeCatalog(raw) {
 			icon: normalizeIcon(h.icon, 'ti-circle'),
 			color,
 			type,
+			daysOfWeek: normalizeDaysOfWeek(h.daysOfWeek),
 			active: h.active !== false,
 			order: typeof h.order === 'number' && Number.isFinite(h.order) ? h.order : i,
 			createdAt: typeof h.createdAt === 'string' ? h.createdAt : null,
@@ -373,7 +422,9 @@ export function serializeDailyEntry(entry) {
 
 /**
  * Check whether a habit has a meaningful/completed value for the day.
- * @param {{type: string}} habit
+ * For numeric habits with a daily target, any value > 0 is recorded, while
+ * `isHabitGoalComplete` checks whether the daily target was fully met.
+ * @param {{type: string, target?: number}} habit
  * @param {any} value
  * @returns {boolean}
  */
@@ -396,15 +447,29 @@ export function hasRecordedValue(habit, value) {
 }
 
 /**
+ * Check whether a habit is fully completed for the day (for numeric habits with a target, requires value >= target).
+ * @param {{type: string, target?: number}} habit
+ * @param {any} value
+ * @returns {boolean}
+ */
+export function isHabitCompleted(habit, value) {
+	if (habit?.type === 'number' && typeof habit.target === 'number' && habit.target > 0) {
+		return typeof value === 'number' && Number.isFinite(value) && value >= habit.target;
+	}
+	return hasRecordedValue(habit, value);
+}
+
+/**
  * Return visible habits for a given day, grouped by category.
- * Active habits always appear; deactivated habits appear ONLY if the day already has a recorded value
- * (so historical BuJo days preserve their full record without cluttering new days).
+ * Active habits scheduled for `dayIso` always appear; archived or unscheduled (rest-day) habits
+ * appear ONLY if the day already has a recorded value.
  *
  * @param {{groups: Array<any>, habits: Array<any>}} catalog
  * @param {Record<string, any>} values
+ * @param {string|null} [dayIso]
  * @returns {Array<{group: any, habits: Array<any>}>}
  */
-export function getVisibleGroupsForDay(catalog, values = {}) {
+export function getVisibleGroupsForDay(catalog, values = {}, dayIso = null) {
 	const byGroup = new Map();
 	for (const g of catalog.groups) {
 		byGroup.set(g.id, []);
@@ -412,7 +477,8 @@ export function getVisibleGroupsForDay(catalog, values = {}) {
 
 	for (const habit of catalog.habits) {
 		const val = values[habit.id];
-		const isVisible = habit.active || hasRecordedValue(habit, val);
+		const scheduled = isHabitScheduledForDate(habit, dayIso);
+		const isVisible = (habit.active && scheduled) || hasRecordedValue(habit, val);
 		if (!isVisible) continue;
 		const bucket = byGroup.get(habit.groupId) || byGroup.get(catalog.groups[0]?.id);
 		if (bucket) bucket.push(habit);
@@ -429,18 +495,19 @@ export function getVisibleGroupsForDay(catalog, values = {}) {
 }
 
 /**
- * Compute completion progress across active habits for the header pill (e.g. `3/8`).
+ * Compute completion progress across active habits scheduled for `dayIso`.
  * @param {{habits: Array<any>}} catalog
  * @param {Record<string, any>} values
+ * @param {string|null} [dayIso]
  * @returns {{done: number, total: number}}
  */
-export function computeDayProgress(catalog, values = {}) {
+export function computeDayProgress(catalog, values = {}, dayIso = null) {
 	let done = 0;
 	let total = 0;
 	for (const habit of catalog.habits) {
-		if (!habit.active) continue;
+		if (!habit.active || !isHabitScheduledForDate(habit, dayIso)) continue;
 		total++;
-		if (hasRecordedValue(habit, values[habit.id])) done++;
+		if (isHabitCompleted(habit, values[habit.id])) done++;
 	}
 	return { done, total };
 }
@@ -470,6 +537,7 @@ export function addHabit(catalog, input) {
 			? input.color
 			: OPTION_COLORS[next.habits.length % OPTION_COLORS.length],
 		type,
+		daysOfWeek: normalizeDaysOfWeek(input.daysOfWeek),
 		active: true,
 		order,
 		createdAt: getLocalIsoDate(),
@@ -503,6 +571,9 @@ export function updateHabit(catalog, habitId, patch) {
 	if (typeof patch.color === 'string' && OPTION_COLORS.includes(patch.color)) habit.color = patch.color;
 	if (typeof patch.groupId === 'string' && next.groups.some((g) => g.id === patch.groupId)) {
 		habit.groupId = patch.groupId;
+	}
+	if (Array.isArray(patch.daysOfWeek)) {
+		habit.daysOfWeek = normalizeDaysOfWeek(patch.daysOfWeek);
 	}
 	if (habit.type === 'number' || patch.type === 'number') {
 		if (patch.target !== undefined) {

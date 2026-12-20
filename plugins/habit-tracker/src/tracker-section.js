@@ -5,11 +5,23 @@
 
 import {
 	computeDayProgress,
-	getVisibleGroupsForDay
+	getVisibleGroupsForDay,
+	isHabitCompleted
 } from './schema.js';
 import { setIconContent, renderIconHtml } from '../../../shared/thymer-ui/index.js';
 
-const CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+function buildProgressRingSvg(pct) {
+	const clamped = Math.max(0, Math.min(100, pct));
+	const perimeter = 92; // rounded rect perimeter for 26x26 rx=6 inside 28x28 viewBox
+	const offset = perimeter - (perimeter * clamped) / 100;
+	return `<svg class="tht-ring-svg" viewBox="0 0 28 28" aria-hidden="true">
+		<rect class="tht-ring-track" x="1.5" y="1.5" width="25" height="25" rx="6" fill="none" stroke-width="2"/>
+		<rect class="tht-ring-bar" x="1.5" y="1.5" width="25" height="25" rx="6" fill="none" stroke-width="2" stroke-dasharray="${perimeter}" stroke-dashoffset="${offset.toFixed(1)}"/>
+	</svg>`;
+}
 
 let activeDropdownCleanup = null;
 
@@ -265,6 +277,7 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 export function createTrackerSection(opts) {
 	const {
 		recordGuid,
+		dayIso = null,
 		catalog,
 		streaks = {},
 		collapsed,
@@ -303,7 +316,7 @@ export function createTrackerSection(opts) {
 	badge.className = 'tht-badge';
 
 	const refreshBadge = () => {
-		const { done, total } = computeDayProgress(catalog, values);
+		const { done, total } = computeDayProgress(catalog, values, dayIso);
 		if (total === 0) {
 			badge.style.display = 'none';
 			return;
@@ -358,17 +371,19 @@ export function createTrackerSection(opts) {
 	const body = document.createElement('div');
 	body.className = 'tht-body';
 
+	const groupRefreshers = [];
 	const emitChange = (habitId, nextVal) => {
 		values[habitId] = nextVal;
 		refreshBadge();
+		for (const fn of groupRefreshers) fn();
 		onValueChange(habitId, nextVal);
 	};
 
-	const visibleGroups = getVisibleGroupsForDay(catalog, values);
+	const visibleGroups = getVisibleGroupsForDay(catalog, values, dayIso);
 	if (visibleGroups.length === 0) {
 		const empty = document.createElement('div');
 		empty.className = 'tht-empty-hint';
-		empty.textContent = 'No active habits yet. Click the gear icon to add habits.';
+		empty.textContent = 'No habits scheduled for this day.';
 		body.appendChild(empty);
 	} else {
 		for (const { group, habits } of visibleGroups) {
@@ -380,9 +395,8 @@ export function createTrackerSection(opts) {
 			groupBtn.type = 'button';
 			groupBtn.className = 'tht-group-toggle';
 
-			const gCaret = document.createElement('span');
-			gCaret.className = 'tht-caret';
-			gCaret.setAttribute('aria-hidden', 'true');
+			const gLeft = document.createElement('span');
+			gLeft.className = 'tht-group-left';
 
 			const gIcon = document.createElement('span');
 			gIcon.className = 'tht-group-icon';
@@ -390,8 +404,36 @@ export function createTrackerSection(opts) {
 
 			const gName = document.createElement('span');
 			gName.textContent = group.name;
+			gLeft.append(gIcon, gName);
 
-			groupBtn.append(gCaret, gIcon, gName);
+			const gRight = document.createElement('span');
+			gRight.className = 'tht-group-right';
+
+			const gCount = document.createElement('span');
+			gCount.className = 'tht-group-count';
+
+			const gRingWrap = document.createElement('span');
+			gRingWrap.className = 'tht-group-ring';
+			const gCaret = document.createElement('span');
+			gCaret.className = 'tht-caret';
+			gCaret.setAttribute('aria-hidden', 'true');
+
+			const refreshGroupProgress = () => {
+				const activeInGroup = habits.filter((h) => h.active);
+				const gTotal = activeInGroup.length;
+				const gDone = activeInGroup.filter((h) => isHabitCompleted(h, values[h.id])).length;
+				gCount.textContent = gTotal > 0 ? `${gDone}/${gTotal}` : '';
+				const pct = gTotal > 0 ? Math.round((gDone / gTotal) * 100) : 0;
+				const circ = 50.3;
+				const off = circ - (circ * pct) / 100;
+				gRingWrap.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-track" stroke-width="2"/><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-bar${pct === 100 ? ' is-complete' : ''}" stroke-width="2" stroke-dasharray="${circ}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 10 10)"/></svg>`;
+				gRingWrap.appendChild(gCaret);
+			};
+			refreshGroupProgress();
+			groupRefreshers.push(refreshGroupProgress);
+
+			gRight.append(gCount, gRingWrap);
+			groupBtn.append(gLeft, gRight);
 			groupBtn.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
@@ -416,12 +458,23 @@ export function createTrackerSection(opts) {
 }
 
 function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) {
-	const row = document.createElement('div');
-	row.className = 'tht-row';
-	if (!habit.active) row.classList.add('is-archived');
+	const card = document.createElement('div');
+	card.className = 'tht-card';
+	card.dataset.color = habit.color || 'blue';
+	if (!habit.active) card.classList.add('is-archived');
 
-	const label = document.createElement('div');
-	label.className = 'tht-label';
+	const fillBg = document.createElement('div');
+	fillBg.className = 'tht-card-fill';
+	card.appendChild(fillBg);
+
+	const content = document.createElement('div');
+	content.className = 'tht-card-content';
+
+	const left = document.createElement('div');
+	left.className = 'tht-card-left';
+
+	const pill = document.createElement('span');
+	pill.className = 'tht-habit-pill';
 
 	const icon = document.createElement('span');
 	icon.className = 'tht-habit-icon';
@@ -432,48 +485,65 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) 
 	name.textContent = habit.name;
 	name.title = habit.name;
 
-	label.append(icon, name);
-	if (streakCount >= 2 && habit.active) {
+	pill.append(icon, name);
+	left.appendChild(pill);
+
+	if (streakCount > 0 && habit.active) {
 		const streakEl = document.createElement('span');
-		streakEl.className = 'tht-streak-pill';
+		streakEl.className = 'tht-card-streak';
 		streakEl.title = `${streakCount}-day streak`;
-		streakEl.innerHTML = `<i class="ti ti-flame" aria-hidden="true"></i>${streakCount}`;
-		label.appendChild(streakEl);
+		streakEl.innerHTML = `<span>${streakCount}</span><i class="ti ti-flame" aria-hidden="true"></i>`;
+		left.appendChild(streakEl);
 	}
 	if (!habit.active) {
 		const archived = document.createElement('span');
 		archived.className = 'tht-archived-tag';
 		archived.textContent = 'archived';
-		label.appendChild(archived);
+		left.appendChild(archived);
 	}
 
-	const control = document.createElement('div');
-	control.className = 'tht-control';
+	const right = document.createElement('div');
+	right.className = 'tht-card-right';
+
+	const applyProgress = (pct, complete) => {
+		const clamped = Math.max(0, Math.min(100, pct));
+		fillBg.style.width = `${clamped}%`;
+		card.classList.toggle('is-complete', Boolean(complete));
+	};
 
 	if (habit.type === 'checkbox') {
+		const isChecked = values[habit.id] === true;
+		const statusSpan = document.createElement('span');
+		statusSpan.className = 'tht-card-status';
+		statusSpan.textContent = isChecked ? '1 / 1' : '0 / 1';
+
 		const btn = document.createElement('button');
 		btn.type = 'button';
-		btn.className = 'tht-check';
+		btn.className = 'tht-card-action-btn';
 		btn.setAttribute('role', 'checkbox');
-		const isChecked = values[habit.id] === true;
-		btn.classList.toggle('is-checked', isChecked);
 		btn.setAttribute('aria-checked', String(isChecked));
 		btn.setAttribute('aria-label', habit.name);
 		btn.innerHTML = CHECK_SVG;
+
+		const syncCheckbox = (checked) => {
+			btn.setAttribute('aria-checked', String(checked));
+			statusSpan.textContent = checked ? '1 / 1' : '0 / 1';
+			applyProgress(checked ? 100 : 0, checked);
+		};
+		syncCheckbox(isChecked);
 
 		const toggleCheckbox = (ev) => {
 			ev.preventDefault();
 			ev.stopPropagation();
 			const next = values[habit.id] !== true;
-			btn.classList.toggle('is-checked', next);
-			btn.setAttribute('aria-checked', String(next));
+			syncCheckbox(next);
 			emitChange(habit.id, next);
 		};
 
 		btn.addEventListener('click', toggleCheckbox);
-		label.style.cursor = 'pointer';
-		label.addEventListener('click', toggleCheckbox);
-		control.appendChild(btn);
+		card.style.cursor = 'pointer';
+		card.addEventListener('click', toggleCheckbox);
+		right.append(statusSpan, btn);
 	} else if (habit.type === 'number') {
 		const wrap = document.createElement('div');
 		wrap.className = 'tht-num-wrap';
@@ -482,30 +552,55 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) 
 		input.type = 'number';
 		input.min = '0';
 		input.step = '1';
-		input.className = 'tht-num-input';
+		input.className = 'tht-card-num-input';
 		const initialNum = typeof values[habit.id] === 'number' ? values[habit.id] : 0;
 		input.value = String(initialNum);
 		input.setAttribute('aria-label', habit.name);
 
 		const target = typeof habit.target === 'number' && habit.target > 0 ? habit.target : 0;
-		let progressFill = null;
-		const syncGoalUI = (val) => {
-			if (!progressFill || !target) return;
-			const pct = Math.min(100, Math.round((Math.max(0, val) / target) * 100));
-			progressFill.style.width = `${pct}%`;
-			progressFill.classList.toggle('is-complete', val >= target);
+
+		const decBtn = document.createElement('button');
+		decBtn.type = 'button';
+		decBtn.className = 'tht-num-step';
+		decBtn.textContent = '−';
+		decBtn.title = 'Decrease';
+
+		const goalSpan = document.createElement('span');
+		goalSpan.className = 'tht-card-goal';
+		if (target > 0) {
+			goalSpan.textContent = `/ ${target}${habit.unit ? ` ${habit.unit}` : ''}`;
+		} else if (habit.unit) {
+			goalSpan.textContent = habit.unit;
+		}
+
+		const ringBtn = document.createElement('button');
+		ringBtn.type = 'button';
+		ringBtn.className = 'tht-card-ring-btn';
+		ringBtn.title = 'Add +1';
+		ringBtn.setAttribute('aria-label', `Increment ${habit.name}`);
+
+		const syncNumberUI = (val) => {
+			const cleanVal = Math.max(0, Number(val) || 0);
+			const complete = target > 0 ? cleanVal >= target : cleanVal > 0;
+			const pct = target > 0 ? Math.min(100, Math.round((cleanVal / target) * 100)) : (cleanVal > 0 ? 100 : 0);
+			applyProgress(pct, complete);
+			ringBtn.classList.toggle('is-complete', complete);
+			ringBtn.innerHTML = complete
+				? `<span class="tht-ring-glyph">${CHECK_SVG}</span>`
+				: `${buildProgressRingSvg(pct)}<span class="tht-ring-glyph">${PLUS_SVG}</span>`;
 		};
+		syncNumberUI(initialNum);
 
 		let numTimer = null;
 		const commitNumber = (val) => {
 			const parsed = Number(val);
 			const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-			syncGoalUI(clean);
+			syncNumberUI(clean);
 			emitChange(habit.id, clean > 0 ? clean : undefined);
 		};
 
 		input.addEventListener('input', () => {
-			syncGoalUI(Number(input.value) || 0);
+			syncNumberUI(Number(input.value) || 0);
 			if (numTimer) clearTimeout(numTimer);
 			numTimer = setTimeout(() => {
 				numTimer = null;
@@ -524,11 +619,6 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) 
 			if (ev.key === 'Enter') input.blur();
 		});
 
-		const decBtn = document.createElement('button');
-		decBtn.type = 'button';
-		decBtn.className = 'tht-num-step';
-		decBtn.textContent = '−';
-		decBtn.title = 'Decrease';
 		decBtn.addEventListener('click', (ev) => {
 			ev.preventDefault();
 			ev.stopPropagation();
@@ -538,12 +628,7 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) 
 			commitNumber(next);
 		});
 
-		const incBtn = document.createElement('button');
-		incBtn.type = 'button';
-		incBtn.className = 'tht-num-step';
-		incBtn.textContent = '+';
-		incBtn.title = 'Increase';
-		incBtn.addEventListener('click', (ev) => {
+		ringBtn.addEventListener('click', (ev) => {
 			ev.preventDefault();
 			ev.stopPropagation();
 			const cur = Number(input.value) || 0;
@@ -552,31 +637,18 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) 
 			commitNumber(next);
 		});
 
-		wrap.append(input, decBtn, incBtn);
-
-		if (target > 0 || habit.unit) {
-			const goalSpan = document.createElement('span');
-			goalSpan.className = 'tht-num-goal';
-			goalSpan.textContent = target > 0
-				? `/ ${target}${habit.unit ? ` ${habit.unit}` : ''}`
-				: habit.unit;
-			wrap.appendChild(goalSpan);
-		}
-		if (target > 0) {
-			const bar = document.createElement('span');
-			bar.className = 'tht-num-progress';
-			progressFill = document.createElement('span');
-			progressFill.className = 'tht-num-progress-fill';
-			bar.appendChild(progressFill);
-			wrap.appendChild(bar);
-			syncGoalUI(initialNum);
-		}
-
-		control.appendChild(wrap);
+		wrap.append(decBtn, input);
+		if (goalSpan.textContent) wrap.appendChild(goalSpan);
+		right.append(wrap, ringBtn);
 	} else if (habit.type === 'select' || habit.type === 'multiselect') {
 		const trigger = document.createElement('button');
 		trigger.type = 'button';
-		trigger.className = 'tht-select-trigger';
+		trigger.className = 'tht-select-trigger tht-card-select';
+
+		const syncSelectState = (val) => {
+			const done = isHabitCompleted(habit, val);
+			applyProgress(done ? 100 : 0, done);
+		};
 
 		const removeOption = (optId) => {
 			if (habit.type === 'multiselect') {
@@ -584,13 +656,16 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) 
 				const nextVal = cur.filter((id) => id !== optId);
 				emitChange(habit.id, nextVal);
 				renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
+				syncSelectState(nextVal);
 			} else {
 				emitChange(habit.id, '');
 				renderSelectTriggerContent(trigger, habit, '', removeOption);
+				syncSelectState('');
 			}
 		};
 
 		renderSelectTriggerContent(trigger, habit, values[habit.id], removeOption);
+		syncSelectState(values[habit.id]);
 
 		trigger.addEventListener('click', (ev) => {
 			ev.preventDefault();
@@ -602,22 +677,31 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) 
 				onChangeValue: (nextVal) => {
 					emitChange(habit.id, nextVal);
 					renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
+					syncSelectState(nextVal);
 				},
 				onAddOption
 			});
 		});
-		control.appendChild(trigger);
+		right.appendChild(trigger);
 	} else {
 		// text
 		const input = document.createElement('input');
 		input.type = 'text';
-		input.className = 'tht-text-input';
-		input.placeholder = 'Enter text';
-		input.value = typeof values[habit.id] === 'string' ? values[habit.id] : '';
+		input.className = 'tht-text-input tht-card-text';
+		input.placeholder = 'Enter note…';
+		const initialTxt = typeof values[habit.id] === 'string' ? values[habit.id] : '';
+		input.value = initialTxt;
 		input.setAttribute('aria-label', habit.name);
+
+		const syncTextState = (val) => {
+			const done = typeof val === 'string' && val.trim().length > 0;
+			applyProgress(done ? 100 : 0, done);
+		};
+		syncTextState(initialTxt);
 
 		let txtTimer = null;
 		input.addEventListener('input', () => {
+			syncTextState(input.value);
 			if (txtTimer) clearTimeout(txtTimer);
 			txtTimer = setTimeout(() => {
 				txtTimer = null;
@@ -626,15 +710,17 @@ function buildHabitRow(habit, values, emitChange, onAddOption, streakCount = 0) 
 		});
 		input.addEventListener('blur', () => {
 			if (txtTimer) { clearTimeout(txtTimer); txtTimer = null; }
+			syncTextState(input.value);
 			emitChange(habit.id, input.value);
 		});
 		input.addEventListener('keydown', (ev) => {
 			ev.stopPropagation();
 			if (ev.key === 'Enter') input.blur();
 		});
-		control.appendChild(input);
+		right.appendChild(input);
 	}
 
-	row.append(label, control);
-	return row;
+	content.append(left, right);
+	card.appendChild(content);
+	return card;
 }

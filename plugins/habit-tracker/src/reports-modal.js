@@ -272,8 +272,8 @@ export function openReportsModal({
 					const dayNum = d.getDate();
 					const cell = document.createElement('button');
 					cell.type = 'button';
-					cell.className = `tht-rep-week-cell${pt.done ? ' is-done' : ''}${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
-					cell.title = `${pt.iso}${pt.done ? ' · Done' : ''}`;
+					cell.className = `tht-rep-week-cell${pt.done ? ' is-done' : ''}${!pt.scheduled ? ' is-rest' : ''}${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
+					cell.title = `${pt.iso}${pt.done ? ' · Done' : (!pt.scheduled ? ' · Rest day' : '')}`;
 					cell.innerHTML = `<span class="tht-rep-week-dow">${escapeHtml(dow)}</span><span class="tht-rep-week-num">${dayNum}</span>`;
 					const rec = recordsByDate[pt.iso];
 					if (rec && typeof onOpenRecord === 'function') {
@@ -288,11 +288,11 @@ export function openReportsModal({
 				for (const pt of stats.series) {
 					const cell = document.createElement('button');
 					cell.type = 'button';
-					cell.className = `tht-rep-heat-cell${pt.done ? ' is-done' : ''}${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
+					cell.className = `tht-rep-heat-cell${pt.done ? ' is-done' : ''}${!pt.scheduled ? ' is-rest' : ''}${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
 					if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
 						cell.style.opacity = String(0.35 + pt.intensity * 0.65);
 					}
-					cell.title = `${pt.iso}${pt.done ? (habit.type === 'number' ? `: ${pt.numVal}` : ' · Done') : ''}`;
+					cell.title = `${pt.iso}${pt.done ? (habit.type === 'number' ? `: ${pt.numVal}` : ' · Done') : (!pt.scheduled ? ' · Rest day' : '')}`;
 					const rec = recordsByDate[pt.iso];
 					if (rec && typeof onOpenRecord === 'function') {
 						cell.addEventListener('click', () => { handle?.close(); onOpenRecord(rec); });
@@ -368,8 +368,8 @@ export function openReportsModal({
 				const td = document.createElement('td');
 				td.className = `tht-matrix-cell${pt.iso === todayIso ? ' is-today' : ''}`;
 				const dot = document.createElement('span');
-				dot.className = `tht-matrix-dot${pt.done ? ' is-done' : ''}${pt.isFuture ? ' is-future' : ''}`;
-				td.title = `${habit.name} · ${pt.iso}${pt.done ? (habit.type === 'number' ? `: ${pt.numVal}` : ' · Done') : ''}`;
+				dot.className = `tht-matrix-dot${pt.done ? ' is-done' : ''}${!pt.scheduled ? ' is-rest' : ''}${pt.isFuture ? ' is-future' : ''}`;
+				td.title = `${habit.name} · ${pt.iso}${pt.done ? (habit.type === 'number' ? `: ${pt.numVal}` : ' · Done') : (!pt.scheduled ? ' · Rest day' : '')}`;
 				td.appendChild(dot);
 				const rec = recordsByDate[pt.iso];
 				if (rec && typeof onOpenRecord === 'function') {

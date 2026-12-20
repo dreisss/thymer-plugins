@@ -3,7 +3,12 @@
  * Week / Month / Year reports, Monthly Matrix, and Activities breakdown.
  */
 
-import { hasRecordedValue, getLocalIsoDate } from './schema.js';
+import {
+	hasRecordedValue,
+	isHabitCompleted,
+	isHabitScheduledForDate,
+	getLocalIsoDate
+} from './schema.js';
 
 /**
  * Format a Date object as local YYYY-MM-DD.
@@ -178,7 +183,8 @@ export function shiftPeriodAnchor(mode, anchorIso, delta) {
 }
 
 /**
- * Compute current streak (ending on `todayIso` or yesterday) and all-time best streak.
+ * Compute current streak and all-time best streak while respecting `habit.daysOfWeek`.
+ * Unscheduled (rest) days NEVER break a streak; completing on a rest day still counts as +1.
  * @param {any} habit
  * @param {Record<string, {values?: Record<string, any>}>} entriesByDate
  * @param {string} [todayIso]
@@ -187,38 +193,49 @@ export function shiftPeriodAnchor(mode, anchorIso, delta) {
 export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate()) {
 	const doneDates = [];
 	for (const [iso, entry] of Object.entries(entriesByDate || {})) {
-		if (hasRecordedValue(habit, entry?.values?.[habit.id])) {
+		if (isHabitCompleted(habit, entry?.values?.[habit.id])) {
 			doneDates.push(iso);
 		}
 	}
 	if (doneDates.length === 0) return { current: 0, best: 0 };
 
 	const doneSet = new Set(doneDates);
+	doneDates.sort();
+	const earliestIso = doneDates[0];
 
-	// Current streak: start at today if done, else yesterday if done
-	let cursor = doneSet.has(todayIso)
-		? todayIso
-		: doneSet.has(addDaysIso(todayIso, -1))
-			? addDaysIso(todayIso, -1)
-			: null;
-
+	// Current streak: walk backwards from today (today itself is optional if not yet completed)
 	let current = 0;
-	while (cursor && doneSet.has(cursor)) {
-		current++;
+	let cursor = todayIso;
+	let safety = 0;
+	while (cursor >= earliestIso && safety < 4000) {
+		safety++;
+		const done = doneSet.has(cursor);
+		const scheduled = isHabitScheduledForDate(habit, cursor);
+		if (done) {
+			current++;
+		} else if (cursor === todayIso) {
+			// Today hasn't ended yet — don't break streak if today is still pending
+		} else if (scheduled) {
+			break;
+		}
 		cursor = addDaysIso(cursor, -1);
 	}
 
-	// Best streak across sorted dates
-	doneDates.sort();
-	let best = 1;
-	let run = 1;
-	for (let i = 1; i < doneDates.length; i++) {
-		if (addDaysIso(doneDates[i - 1], 1) === doneDates[i]) {
+	// Best streak: walk forward from earliest completed date to latest completed date
+	const latestIso = doneDates[doneDates.length - 1];
+	let best = 0;
+	let run = 0;
+	let walk = earliestIso;
+	let fwdSafety = 0;
+	while (walk <= latestIso && fwdSafety < 4000) {
+		fwdSafety++;
+		if (doneSet.has(walk)) {
 			run++;
 			if (run > best) best = run;
-		} else {
-			run = 1;
+		} else if (isHabitScheduledForDate(habit, walk)) {
+			run = 0;
 		}
+		walk = addDaysIso(walk, 1);
 	}
 
 	return { current, best };
@@ -233,7 +250,7 @@ export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoD
  */
 export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLocalIsoDate()) {
 	let completedDays = 0;
-	let elapsedDays = 0;
+	let scheduledElapsedDays = 0;
 	let totalValue = 0;
 	let maxValue = 0;
 	let targetHits = 0;
@@ -241,9 +258,11 @@ export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLoc
 
 	const series = dates.map((iso) => {
 		const isFuture = iso > todayIso;
-		if (!isFuture) elapsedDays++;
+		const scheduled = isHabitScheduledForDate(habit, iso);
+		if (!isFuture && scheduled) scheduledElapsedDays++;
 		const val = entriesByDate?.[iso]?.values?.[habit.id];
-		const done = hasRecordedValue(habit, val);
+		const done = isHabitCompleted(habit, val);
+		const recorded = hasRecordedValue(habit, val);
 		if (done) completedDays++;
 
 		let numVal = 0;
@@ -262,7 +281,7 @@ export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLoc
 			intensity = done ? 1 : 0;
 		}
 
-		return { iso, isFuture, done, value: val, numVal, intensity };
+		return { iso, isFuture, scheduled, done, recorded, value: val, numVal, intensity };
 	});
 
 	// Normalize intensity for number habits without explicit target
@@ -272,14 +291,14 @@ export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLoc
 		}
 	}
 
-	const denom = Math.max(1, elapsedDays);
-	const rate = Math.round((completedDays / denom) * 100);
+	const denom = Math.max(1, scheduledElapsedDays);
+	const rate = Math.min(100, Math.round((completedDays / denom) * 100));
 	const avgValue = completedDays > 0 ? Math.round((totalValue / completedDays) * 10) / 10 : 0;
 	const streaks = computeHabitStreak(habit, entriesByDate, todayIso);
 
 	return {
 		completedDays,
-		elapsedDays,
+		elapsedDays: scheduledElapsedDays,
 		totalDays: dates.length,
 		rate,
 		totalValue,
