@@ -3,7 +3,9 @@ import {
 	openSettingsModal,
 	createPageHeader,
 	createRadioGroup,
-	createButton,
+	createIconButton,
+	createDragHandle,
+	makeSortableList,
 	createCodeEditor
 } from '../../../shared/thymer-ui/index.js';
 
@@ -121,12 +123,14 @@ export const settingsModalMethods = {
 					if (draft.macros.length === 0) {
 						list.innerHTML = '<div class="tui-empty-hint">No custom macros yet. Example: <code>\\R</code> → <code>\\mathbb{R}</code> or <code>\\norm</code> → <code>\\left\\|#1\\right\\|</code>.</div>';
 					}
+					const rowEls = [];
 					draft.macros.forEach((m, idx) => {
 						const r = document.createElement('div');
-						r.className = 'tui-row';
+						r.className = 'tui-list-item';
+						const grip = createDragHandle('Drag to reorder macro');
 						const kIn = document.createElement('input');
 						kIn.className = 'tui-input tui-mono';
-						kIn.style.maxWidth = '150px';
+						kIn.style.maxWidth = '160px';
 						kIn.placeholder = '\\R';
 						kIn.value = m.key;
 						kIn.addEventListener('input', () => { m.key = kIn.value; });
@@ -135,18 +139,32 @@ export const settingsModalMethods = {
 						vIn.placeholder = '\\mathbb{R}';
 						vIn.value = m.val;
 						vIn.addEventListener('input', () => { m.val = vIn.value; });
-						const del = createButton({
-							label: '✕',
+						const del = createIconButton({
+							icon: 'ti-trash',
+							variant: 'ghost',
+							title: 'Remove macro',
 							onClick: () => { draft.macros.splice(idx, 1); rerender(); }
 						});
-						r.append(kIn, vIn, del);
+						r.append(grip, kIn, vIn, del);
 						list.appendChild(r);
+						rowEls.push(r);
 					});
-					const addBtn = createButton({
-						label: '+ Add macro',
+					makeSortableList(list, {
+						items: rowEls,
+						onReorder: (from, to) => {
+							const [moved] = draft.macros.splice(from, 1);
+							draft.macros.splice(to, 0, moved);
+							rerender();
+						}
+					});
+					const addBtn = createIconButton({
+						icon: 'ti-plus',
+						label: 'Add macro',
+						variant: 'default',
+						title: 'Add custom macro',
 						onClick: () => { draft.macros.push({ key: '\\', val: '' }); rerender(); }
 					});
-					addBtn.style.marginTop = '10px';
+					addBtn.style.marginTop = '12px';
 					scrollPane.append(list, addBtn);
 					return;
 				}
@@ -161,12 +179,14 @@ export const settingsModalMethods = {
 					if (draft.environments.length === 0) {
 						list.innerHTML = '<div class="tui-empty-hint">No custom environments yet. Example: name <code>box</code>, before <code>\\boxed{</code>, after <code>}</code>.</div>';
 					}
+					const rowEls = [];
 					draft.environments.forEach((env, idx) => {
 						const r = document.createElement('div');
-						r.className = 'tui-row';
+						r.className = 'tui-list-item';
+						const grip = createDragHandle('Drag to reorder environment');
 						const nIn = document.createElement('input');
 						nIn.className = 'tui-input tui-mono';
-						nIn.style.maxWidth = '120px';
+						nIn.style.maxWidth = '130px';
 						nIn.placeholder = 'name';
 						nIn.value = env.name || '';
 						nIn.addEventListener('input', () => { env.name = nIn.value; });
@@ -180,18 +200,32 @@ export const settingsModalMethods = {
 						aIn.placeholder = 'after (})';
 						aIn.value = env.after || '';
 						aIn.addEventListener('input', () => { env.after = aIn.value; });
-						const del = createButton({
-							label: '✕',
+						const del = createIconButton({
+							icon: 'ti-trash',
+							variant: 'ghost',
+							title: 'Remove environment',
 							onClick: () => { draft.environments.splice(idx, 1); rerender(); }
 						});
-						r.append(nIn, bIn, aIn, del);
+						r.append(grip, nIn, bIn, aIn, del);
 						list.appendChild(r);
+						rowEls.push(r);
 					});
-					const addBtn = createButton({
-						label: '+ Add environment',
+					makeSortableList(list, {
+						items: rowEls,
+						onReorder: (from, to) => {
+							const [moved] = draft.environments.splice(from, 1);
+							draft.environments.splice(to, 0, moved);
+							rerender();
+						}
+					});
+					const addBtn = createIconButton({
+						icon: 'ti-plus',
+						label: 'Add environment',
+						variant: 'default',
+						title: 'Add custom environment',
 						onClick: () => { draft.environments.push({ name: '', args: 0, before: '', after: '' }); rerender(); }
 					});
-					addBtn.style.marginTop = '10px';
+					addBtn.style.marginTop = '12px';
 					scrollPane.append(list, addBtn);
 					return;
 				}
@@ -206,9 +240,11 @@ export const settingsModalMethods = {
 					if (draft.counters.length === 0) {
 						list.innerHTML = '<div class="tui-empty-hint">No custom counters yet. Example: name <code>eq</code> with initial value <code>0</code>.</div>';
 					}
+					const rowEls = [];
 					draft.counters.forEach((c, idx) => {
 						const r = document.createElement('div');
-						r.className = 'tui-row';
+						r.className = 'tui-list-item';
+						const grip = createDragHandle('Drag to reorder counter');
 						const nIn = document.createElement('input');
 						nIn.className = 'tui-input tui-mono';
 						nIn.placeholder = 'counter name (ex: eq)';
@@ -217,22 +253,36 @@ export const settingsModalMethods = {
 						const iIn = document.createElement('input');
 						iIn.type = 'number';
 						iIn.className = 'tui-input tui-mono';
-						iIn.style.maxWidth = '100px';
+						iIn.style.maxWidth = '110px';
 						iIn.placeholder = '0';
 						iIn.value = String(c.initial ?? 0);
 						iIn.addEventListener('input', () => { c.initial = Number(iIn.value) || 0; });
-						const del = createButton({
-							label: '✕',
+						const del = createIconButton({
+							icon: 'ti-trash',
+							variant: 'ghost',
+							title: 'Remove counter',
 							onClick: () => { draft.counters.splice(idx, 1); rerender(); }
 						});
-						r.append(nIn, iIn, del);
+						r.append(grip, nIn, iIn, del);
 						list.appendChild(r);
+						rowEls.push(r);
 					});
-					const addBtn = createButton({
-						label: '+ Add counter',
+					makeSortableList(list, {
+						items: rowEls,
+						onReorder: (from, to) => {
+							const [moved] = draft.counters.splice(from, 1);
+							draft.counters.splice(to, 0, moved);
+							rerender();
+						}
+					});
+					const addBtn = createIconButton({
+						icon: 'ti-plus',
+						label: 'Add counter',
+						variant: 'default',
+						title: 'Add custom counter',
 						onClick: () => { draft.counters.push({ name: '', initial: 0 }); rerender(); }
 					});
-					addBtn.style.marginTop = '10px';
+					addBtn.style.marginTop = '12px';
 					scrollPane.append(list, addBtn);
 					return;
 				}
@@ -242,13 +292,13 @@ export const settingsModalMethods = {
 					<h2 class="tui-page-title">Global Preamble</h2>
 					<p class="tui-page-desc">Custom LaTeX code applied to every equation across all pages. Supports <code>\\newcommand</code>, <code>\\DeclareMathOperator</code>, <code>\\def</code>, <code>\\newenvironment</code>, and <code>\\newcounter</code>.</p>
 				`;
-				scrollPane.appendChild(
-					createCodeEditor({
-						value: draft.customPreamble,
-						placeholder: '% Example global LaTeX preamble:\n\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}\n\\newcounter{eq}',
-						onInput: (val) => { draft.customPreamble = val; }
-					})
-				);
+				const editor = createCodeEditor({
+					value: draft.customPreamble,
+					placeholder: '% Example global LaTeX preamble:\n\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}\n\\newcounter{eq}',
+					onInput: (val) => { draft.customPreamble = val; }
+				});
+				editor.style.height = '420px';
+				scrollPane.appendChild(editor);
 			}
 		});
 

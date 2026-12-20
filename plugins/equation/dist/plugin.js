@@ -1700,9 +1700,25 @@ var plugins = (() => {
 			animation: tui-fade-in 75ms ease-out;
 		}
 
+		.tui-select-popover {
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.tui-select-header {
+			padding: 8px 12px;
+			font-size: 12.5px;
+			font-weight: 500;
+			color: var(--text-muted);
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			user-select: none;
+		}
+
 		.tui-select-menu {
-			padding: 4px;
-			max-height: 240px;
+			padding: 5px;
+			max-height: 260px;
 			overflow-y: auto;
 			display: flex;
 			flex-direction: column;
@@ -1715,7 +1731,7 @@ var plugins = (() => {
 			justify-content: space-between;
 			gap: 10px;
 			width: 100%;
-			padding: 6px 9px;
+			padding: 7px 10px;
 			border: none;
 			border-radius: var(--radius-normal, 5px);
 			background: transparent;
@@ -1735,15 +1751,75 @@ var plugins = (() => {
 			min-width: 0;
 		}
 
-		.tui-popover-item:hover {
-			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
-			color: var(--cmdpal-hover-fg-color, var(--text-default));
+		/* Matches Thymer's native select: current value = subtle surface, hovered/active = theme accent */
+		.tui-popover-item.is-selected {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 10%, transparent)));
+			color: var(--text-default);
 		}
 
-		.tui-popover-item.is-selected,
+		.tui-popover-item:hover,
 		.tui-popover-item.is-selected:hover {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
 			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		/* ====== Drag-and-Drop Reorder Handle & Drop Indicators ====== */
+		.tui-drag-handle {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 18px;
+			height: 24px;
+			color: var(--text-muted);
+			opacity: 0.5;
+			cursor: grab;
+			flex-shrink: 0;
+			user-select: none;
+			transition: opacity 90ms ease, color 90ms ease;
+		}
+
+		.tui-drag-handle svg {
+			width: 11px;
+			height: 15px;
+			display: block;
+		}
+
+		.tui-sortable-item:hover .tui-drag-handle,
+		.tui-drag-handle:hover {
+			opacity: 1;
+			color: var(--text-default);
+		}
+
+		.tui-drag-handle:active {
+			cursor: grabbing;
+		}
+
+		.tui-sortable-item {
+			position: relative;
+		}
+
+		.tui-sortable-item.is-dragging {
+			opacity: 0.42;
+		}
+
+		.tui-sortable-item.tui-drop-before::before,
+		.tui-sortable-item.tui-drop-after::after {
+			content: '';
+			position: absolute;
+			left: 6px;
+			right: 6px;
+			height: 2px;
+			border-radius: 2px;
+			background: var(--color-primary-500, var(--cmdpal-selected-bg-color, #5b8cff));
+			pointer-events: none;
+		}
+
+		.tui-sortable-item.tui-drop-before::before {
+			top: -5px;
+		}
+
+		.tui-sortable-item.tui-drop-after::after {
+			bottom: -5px;
 		}
 
 		.tui-popover-check {
@@ -2101,6 +2177,8 @@ var plugins = (() => {
   __name(createCodeEditor, "createCodeEditor");
 
   // shared/thymer-ui/pickers.js
+  var TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
+  var NEUTRAL_DEFAULT_ICON = "ti-circle";
   var activePopoverCleanup = null;
   function closeActivePopover() {
     if (typeof activePopoverCleanup === "function") {
@@ -2109,6 +2187,111 @@ var plugins = (() => {
     }
   }
   __name(closeActivePopover, "closeActivePopover");
+  function isTablerIcon(icon) {
+    return typeof icon === "string" && TABLER_ICON_RE.test(icon.trim());
+  }
+  __name(isTablerIcon, "isTablerIcon");
+  function renderIconHtml(icon, fallback = NEUTRAL_DEFAULT_ICON) {
+    const clean = String(icon || "").trim() || fallback;
+    if (isTablerIcon(clean)) {
+      return `<i class="ti ${escapeHtml2(clean)}" aria-hidden="true"></i>`;
+    }
+    return escapeHtml2(clean);
+  }
+  __name(renderIconHtml, "renderIconHtml");
+  function createIconButton({ icon = "", iconHtml = "", label = "", variant = "ghost", title = "", disabled = false, onClick }) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const variantCls = variant === "primary" ? " tui-btn-primary" : variant === "ghost" ? " tui-btn-ghost" : variant === "danger" ? " tui-btn-danger" : "";
+    btn.className = `tui-btn tui-icon-btn${label ? " tui-icon-btn-labeled" : ""}${variantCls}`;
+    const glyph = iconHtml || renderIconHtml(icon);
+    btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml2(label)}</span>` : ""}`;
+    if (title) {
+      btn.title = title;
+      btn.setAttribute("aria-label", title);
+    }
+    if (disabled) btn.disabled = true;
+    if (typeof onClick === "function") btn.addEventListener("click", onClick);
+    return btn;
+  }
+  __name(createIconButton, "createIconButton");
+  var GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
+  function createDragHandle(title = "Drag to reorder") {
+    const handle = document.createElement("span");
+    handle.className = "tui-drag-handle";
+    handle.title = title;
+    handle.setAttribute("aria-label", title);
+    handle.innerHTML = GRIP_SVG;
+    return handle;
+  }
+  __name(createDragHandle, "createDragHandle");
+  function makeSortableList(containerEl, { items, onReorder }) {
+    if (!containerEl || !Array.isArray(items) || items.length < 2) return;
+    let dragFromIdx = -1;
+    let dropTargetIdx = -1;
+    let dropAfter = false;
+    const clearIndicators = /* @__PURE__ */ __name(() => {
+      for (const el of items) {
+        el.classList.remove("tui-drop-before", "tui-drop-after", "is-dragging");
+      }
+    }, "clearIndicators");
+    items.forEach((item, idx) => {
+      item.classList.add("tui-sortable-item");
+      item.draggable = false;
+      const handle = item.querySelector(".tui-drag-handle") || item;
+      handle.addEventListener("pointerdown", () => {
+        item.draggable = true;
+      });
+      const disableDrag = /* @__PURE__ */ __name(() => {
+        item.draggable = false;
+      }, "disableDrag");
+      item.addEventListener("pointerup", disableDrag);
+      item.addEventListener("dragend", () => {
+        disableDrag();
+        clearIndicators();
+        dragFromIdx = -1;
+        dropTargetIdx = -1;
+      });
+      item.addEventListener("dragstart", (ev) => {
+        dragFromIdx = idx;
+        item.classList.add("is-dragging");
+        if (ev.dataTransfer) {
+          ev.dataTransfer.effectAllowed = "move";
+          try {
+            ev.dataTransfer.setData("text/plain", String(idx));
+          } catch {
+          }
+        }
+      });
+      item.addEventListener("dragover", (ev) => {
+        if (dragFromIdx === -1 || dragFromIdx === idx) return;
+        ev.preventDefault();
+        if (ev.dataTransfer) ev.dataTransfer.dropEffect = "move";
+        const rect = item.getBoundingClientRect();
+        const after = ev.clientY > rect.top + rect.height / 2;
+        if (dropTargetIdx !== idx || dropAfter !== after) {
+          for (const el of items) el.classList.remove("tui-drop-before", "tui-drop-after");
+          dropTargetIdx = idx;
+          dropAfter = after;
+          item.classList.add(after ? "tui-drop-after" : "tui-drop-before");
+        }
+      });
+      item.addEventListener("drop", (ev) => {
+        if (dragFromIdx === -1) return;
+        ev.preventDefault();
+        const from = dragFromIdx;
+        let to = idx + (dropAfter ? 1 : 0);
+        if (from < to) to -= 1;
+        clearIndicators();
+        dragFromIdx = -1;
+        dropTargetIdx = -1;
+        if (from !== to && to >= 0 && to < items.length && typeof onReorder === "function") {
+          onReorder(from, to);
+        }
+      });
+    });
+  }
+  __name(makeSortableList, "makeSortableList");
 
   // shared/thymer-ui/settings-shell.js
   var openModalCount = 0;
@@ -3890,12 +4073,14 @@ var plugins = (() => {
             if (draft.macros.length === 0) {
               list.innerHTML = '<div class="tui-empty-hint">No custom macros yet. Example: <code>\\R</code> \u2192 <code>\\mathbb{R}</code> or <code>\\norm</code> \u2192 <code>\\left\\|#1\\right\\|</code>.</div>';
             }
+            const rowEls = [];
             draft.macros.forEach((m, idx) => {
               const r = document.createElement("div");
-              r.className = "tui-row";
+              r.className = "tui-list-item";
+              const grip = createDragHandle("Drag to reorder macro");
               const kIn = document.createElement("input");
               kIn.className = "tui-input tui-mono";
-              kIn.style.maxWidth = "150px";
+              kIn.style.maxWidth = "160px";
               kIn.placeholder = "\\R";
               kIn.value = m.key;
               kIn.addEventListener("input", () => {
@@ -3908,24 +4093,38 @@ var plugins = (() => {
               vIn.addEventListener("input", () => {
                 m.val = vIn.value;
               });
-              const del = createButton({
-                label: "\u2715",
+              const del = createIconButton({
+                icon: "ti-trash",
+                variant: "ghost",
+                title: "Remove macro",
                 onClick: /* @__PURE__ */ __name(() => {
                   draft.macros.splice(idx, 1);
                   rerender();
                 }, "onClick")
               });
-              r.append(kIn, vIn, del);
+              r.append(grip, kIn, vIn, del);
               list.appendChild(r);
+              rowEls.push(r);
             });
-            const addBtn = createButton({
-              label: "+ Add macro",
+            makeSortableList(list, {
+              items: rowEls,
+              onReorder: /* @__PURE__ */ __name((from, to) => {
+                const [moved] = draft.macros.splice(from, 1);
+                draft.macros.splice(to, 0, moved);
+                rerender();
+              }, "onReorder")
+            });
+            const addBtn = createIconButton({
+              icon: "ti-plus",
+              label: "Add macro",
+              variant: "default",
+              title: "Add custom macro",
               onClick: /* @__PURE__ */ __name(() => {
                 draft.macros.push({ key: "\\", val: "" });
                 rerender();
               }, "onClick")
             });
-            addBtn.style.marginTop = "10px";
+            addBtn.style.marginTop = "12px";
             scrollPane.append(list, addBtn);
             return;
           }
@@ -3939,12 +4138,14 @@ var plugins = (() => {
             if (draft.environments.length === 0) {
               list.innerHTML = '<div class="tui-empty-hint">No custom environments yet. Example: name <code>box</code>, before <code>\\boxed{</code>, after <code>}</code>.</div>';
             }
+            const rowEls = [];
             draft.environments.forEach((env, idx) => {
               const r = document.createElement("div");
-              r.className = "tui-row";
+              r.className = "tui-list-item";
+              const grip = createDragHandle("Drag to reorder environment");
               const nIn = document.createElement("input");
               nIn.className = "tui-input tui-mono";
-              nIn.style.maxWidth = "120px";
+              nIn.style.maxWidth = "130px";
               nIn.placeholder = "name";
               nIn.value = env.name || "";
               nIn.addEventListener("input", () => {
@@ -3964,24 +4165,38 @@ var plugins = (() => {
               aIn.addEventListener("input", () => {
                 env.after = aIn.value;
               });
-              const del = createButton({
-                label: "\u2715",
+              const del = createIconButton({
+                icon: "ti-trash",
+                variant: "ghost",
+                title: "Remove environment",
                 onClick: /* @__PURE__ */ __name(() => {
                   draft.environments.splice(idx, 1);
                   rerender();
                 }, "onClick")
               });
-              r.append(nIn, bIn, aIn, del);
+              r.append(grip, nIn, bIn, aIn, del);
               list.appendChild(r);
+              rowEls.push(r);
             });
-            const addBtn = createButton({
-              label: "+ Add environment",
+            makeSortableList(list, {
+              items: rowEls,
+              onReorder: /* @__PURE__ */ __name((from, to) => {
+                const [moved] = draft.environments.splice(from, 1);
+                draft.environments.splice(to, 0, moved);
+                rerender();
+              }, "onReorder")
+            });
+            const addBtn = createIconButton({
+              icon: "ti-plus",
+              label: "Add environment",
+              variant: "default",
+              title: "Add custom environment",
               onClick: /* @__PURE__ */ __name(() => {
                 draft.environments.push({ name: "", args: 0, before: "", after: "" });
                 rerender();
               }, "onClick")
             });
-            addBtn.style.marginTop = "10px";
+            addBtn.style.marginTop = "12px";
             scrollPane.append(list, addBtn);
             return;
           }
@@ -3995,9 +4210,11 @@ var plugins = (() => {
             if (draft.counters.length === 0) {
               list.innerHTML = '<div class="tui-empty-hint">No custom counters yet. Example: name <code>eq</code> with initial value <code>0</code>.</div>';
             }
+            const rowEls = [];
             draft.counters.forEach((c, idx) => {
               const r = document.createElement("div");
-              r.className = "tui-row";
+              r.className = "tui-list-item";
+              const grip = createDragHandle("Drag to reorder counter");
               const nIn = document.createElement("input");
               nIn.className = "tui-input tui-mono";
               nIn.placeholder = "counter name (ex: eq)";
@@ -4008,30 +4225,44 @@ var plugins = (() => {
               const iIn = document.createElement("input");
               iIn.type = "number";
               iIn.className = "tui-input tui-mono";
-              iIn.style.maxWidth = "100px";
+              iIn.style.maxWidth = "110px";
               iIn.placeholder = "0";
               iIn.value = String(c.initial ?? 0);
               iIn.addEventListener("input", () => {
                 c.initial = Number(iIn.value) || 0;
               });
-              const del = createButton({
-                label: "\u2715",
+              const del = createIconButton({
+                icon: "ti-trash",
+                variant: "ghost",
+                title: "Remove counter",
                 onClick: /* @__PURE__ */ __name(() => {
                   draft.counters.splice(idx, 1);
                   rerender();
                 }, "onClick")
               });
-              r.append(nIn, iIn, del);
+              r.append(grip, nIn, iIn, del);
               list.appendChild(r);
+              rowEls.push(r);
             });
-            const addBtn = createButton({
-              label: "+ Add counter",
+            makeSortableList(list, {
+              items: rowEls,
+              onReorder: /* @__PURE__ */ __name((from, to) => {
+                const [moved] = draft.counters.splice(from, 1);
+                draft.counters.splice(to, 0, moved);
+                rerender();
+              }, "onReorder")
+            });
+            const addBtn = createIconButton({
+              icon: "ti-plus",
+              label: "Add counter",
+              variant: "default",
+              title: "Add custom counter",
               onClick: /* @__PURE__ */ __name(() => {
                 draft.counters.push({ name: "", initial: 0 });
                 rerender();
               }, "onClick")
             });
-            addBtn.style.marginTop = "10px";
+            addBtn.style.marginTop = "12px";
             scrollPane.append(list, addBtn);
             return;
           }
@@ -4039,15 +4270,15 @@ var plugins = (() => {
 					<h2 class="tui-page-title">Global Preamble</h2>
 					<p class="tui-page-desc">Custom LaTeX code applied to every equation across all pages. Supports <code>\\newcommand</code>, <code>\\DeclareMathOperator</code>, <code>\\def</code>, <code>\\newenvironment</code>, and <code>\\newcounter</code>.</p>
 				`;
-          scrollPane.appendChild(
-            createCodeEditor({
-              value: draft.customPreamble,
-              placeholder: "% Example global LaTeX preamble:\n\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}\n\\newcounter{eq}",
-              onInput: /* @__PURE__ */ __name((val) => {
-                draft.customPreamble = val;
-              }, "onInput")
-            })
-          );
+          const editor = createCodeEditor({
+            value: draft.customPreamble,
+            placeholder: "% Example global LaTeX preamble:\n\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}\n\\newcounter{eq}",
+            onInput: /* @__PURE__ */ __name((val) => {
+              draft.customPreamble = val;
+            }, "onInput")
+          });
+          editor.style.height = "420px";
+          scrollPane.appendChild(editor);
         }, "renderPage")
       });
       this.settingsModalHandle = handle;
