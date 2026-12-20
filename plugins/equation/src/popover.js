@@ -77,6 +77,8 @@ export const popoverMethods = {
 		textarea.placeholder = 'E = mc^2';
 		textarea.spellcheck = false;
 		textarea.autocomplete = 'off';
+		textarea.setAttribute('autocapitalize', 'off');
+		textarea.setAttribute('autocorrect', 'off');
 		textarea.value = latex || '';
 
 		wrap.appendChild(backdrop);
@@ -95,6 +97,44 @@ export const popoverMethods = {
 		errorBox.className = 'teq-error-box';
 		errorBox.style.display = 'none';
 		popover.appendChild(errorBox);
+
+		// Barra rápida de símbolos LaTeX (visível apenas em mobile/touch via CSS)
+		const mobileBar = document.createElement('div');
+		mobileBar.className = 'teq-mobile-bar';
+		const quickKeys = [
+			{ label: '\\', insert: '\\', cursorOffset: 0 },
+			{ label: '{ }', insert: '{}', cursorOffset: -1 },
+			{ label: '^', insert: '^{}', cursorOffset: -1 },
+			{ label: '_', insert: '_{}', cursorOffset: -1 },
+			{ label: 'a/b', insert: '\\frac{}{}', cursorOffset: -3 },
+			{ label: '√', insert: '\\sqrt{}', cursorOffset: -1 },
+			{ label: '∑', insert: '\\sum_{}^{}', cursorOffset: -4 },
+			{ label: '∫', insert: '\\int_{}^{}', cursorOffset: -4 },
+			{ label: '·', insert: '\\cdot ', cursorOffset: 0 },
+			{ label: '±', insert: '\\pm ', cursorOffset: 0 },
+			{ label: 'α', insert: '\\alpha ', cursorOffset: 0 },
+			{ label: 'π', insert: '\\pi ', cursorOffset: 0 }
+		];
+		for (const qk of quickKeys) {
+			const kb = document.createElement('button');
+			kb.type = 'button';
+			kb.className = 'teq-mobile-key';
+			kb.textContent = qk.label;
+			kb.addEventListener('pointerdown', (ev) => {
+				ev.preventDefault();
+				ev.stopPropagation();
+				const s = textarea.selectionStart;
+				const e = textarea.selectionEnd;
+				const val = textarea.value;
+				textarea.value = val.slice(0, s) + qk.insert + val.slice(e);
+				const nextPos = s + qk.insert.length + (qk.cursorOffset || 0);
+				textarea.setSelectionRange(nextPos, nextPos);
+				textarea.dispatchEvent(new Event('input', { bubbles: true }));
+				textarea.focus({ preventScroll: true });
+			});
+			mobileBar.appendChild(kb);
+		}
+		popover.appendChild(mobileBar);
 
 		document.body.appendChild(popover);
 
@@ -435,6 +475,18 @@ export const popoverMethods = {
 		syncPreview();
 		this.positionPopover();
 
+		const onViewportChange = () => this.positionPopover();
+		if (typeof window !== 'undefined' && window.visualViewport) {
+			window.visualViewport.addEventListener('resize', onViewportChange);
+			window.visualViewport.addEventListener('scroll', onViewportChange);
+			if (this.activeSession) {
+				this.activeSession.cleanupViewport = () => {
+					window.visualViewport?.removeEventListener('resize', onViewportChange);
+					window.visualViewport?.removeEventListener('scroll', onViewportChange);
+				};
+			}
+		}
+
 		// 2º move o foco exclusivamente para o textarea e só então seleciona o conteúdo interno
 		const focusInput = () => {
 			if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
@@ -465,11 +517,22 @@ export const popoverMethods = {
 
 		const rect = widgetEl.getBoundingClientRect();
 		const pop = popoverEl.getBoundingClientRect();
+		const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+		const vpTop = vv ? vv.offsetTop : 0;
+		const vpLeft = vv ? vv.offsetLeft : 0;
+		const vpWidth = vv ? vv.width : window.innerWidth;
+		const vpHeight = vv ? vv.height : window.innerHeight;
+
 		let top = rect.bottom + 5;
-		if (top + pop.height > window.innerHeight - 12 && rect.top - pop.height - 5 > 12) {
-			top = rect.top - pop.height - 5;
+		if (top + pop.height > vpTop + vpHeight - 10) {
+			if (rect.top - pop.height - 5 >= vpTop + 8) {
+				top = rect.top - pop.height - 5;
+			} else {
+				// Keep visible above the mobile virtual keyboard
+				top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 10);
+			}
 		}
-		const left = Math.max(12, Math.min(window.innerWidth - pop.width - 12, rect.left));
+		const left = Math.max(vpLeft + 8, Math.min(vpLeft + vpWidth - pop.width - 8, rect.left));
 		popoverEl.style.top = `${Math.round(top)}px`;
 		popoverEl.style.left = `${Math.round(left)}px`;
 	},
@@ -787,6 +850,7 @@ export const popoverMethods = {
 		if (s.entryMode === 'click') {
 			try { window.getSelection()?.removeAllRanges(); } catch {}
 		}
+		s.cleanupViewport?.();
 		s.acContainerEl?.remove();
 		s.popoverEl?.remove();
 

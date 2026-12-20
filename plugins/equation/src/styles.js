@@ -493,20 +493,79 @@ export function buildCSS() {
 			word-break: break-all;
 		}
 
-		/* ====== Responsividade Mobile do Autocomplete (<= 640px) ====== */
-		@media (max-width: 640px) {
+		.teq-mobile-bar {
+			display: none;
+			align-items: center;
+			gap: 5px;
+			margin-top: 6px;
+			padding-top: 6px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			overflow-x: auto;
+			-webkit-overflow-scrolling: touch;
+			scrollbar-width: none;
+		}
+		.teq-mobile-bar::-webkit-scrollbar {
+			display: none;
+		}
+
+		.teq-mobile-key {
+			flex-shrink: 0;
+			min-width: 34px;
+			height: 30px;
+			padding: 0 8px;
+			border-radius: var(--radius-normal, 5px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--input-bg-color, var(--panel-bg-color));
+			color: var(--text-default);
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 13px;
+			font-weight: 500;
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.teq-mobile-key:active {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, #ffffff);
+		}
+
+		/* ====== Responsividade Mobile do Popover & Autocomplete ====== */
+		@media (hover: none), (max-width: 640px) {
+			.teq-popover {
+				width: min(448px, calc(100vw - 16px));
+				max-width: calc(100vw - 16px);
+				padding: 8px;
+			}
+			.teq-hl-backdrop,
+			.teq-textarea {
+				font-size: 16px;
+				min-height: 36px;
+				padding: 6px 10px;
+			}
+			.teq-done-btn {
+				height: 36px;
+				padding: 0 14px;
+				font-size: 14px;
+			}
+			.teq-mobile-bar {
+				display: flex;
+			}
 			.teq-ac-container {
 				flex-direction: column;
-				max-width: calc(100vw - 20px);
+				max-width: calc(100vw - 16px);
 			}
 			.teq-ac-menu {
-				width: min(280px, calc(100vw - 20px));
+				width: min(320px, calc(100vw - 16px));
 				max-height: 180px;
 			}
+			.teq-ac-item {
+				padding: 9px 10px;
+				font-size: 14px;
+			}
 			.teq-ac-doc {
-				width: min(280px, calc(100vw - 20px));
-				max-height: 160px;
-				overflow-y: auto;
+				display: none;
 			}
 		}
 	`;

@@ -1086,8 +1086,20 @@ var plugins = (() => {
 			gap: 8px;
 			font-size: 15px;
 			font-weight: 600;
+			line-height: 1.25;
 			padding: 2px 6px 12px;
 			color: var(--text-default);
+		}
+		.tui-settings-brand .ti,
+		.tui-nav-btn-main .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
 		}
 
 		.tui-settings-search {
@@ -1390,7 +1402,8 @@ var plugins = (() => {
 		.tui-select {
 			flex: 1;
 			min-width: 0;
-			padding: 7px 10px;
+			height: 30px;
+			padding: 0 10px;
 			border-radius: var(--radius-normal, 3px);
 			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
 			background: var(--input-bg-color, var(--cards-bg));
@@ -1398,6 +1411,7 @@ var plugins = (() => {
 			accent-color: var(--color-primary-500);
 			font-family: inherit;
 			font-size: 13px;
+			line-height: 1.3;
 			outline: none;
 			box-sizing: border-box;
 			user-select: text;
@@ -1440,7 +1454,8 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: center;
 			gap: 5px;
-			padding: 6px 12px;
+			height: 30px;
+			padding: 0 12px;
 			border-radius: var(--button-radius, var(--radius-normal, 5px));
 			border: 1px solid var(--divider-color, var(--cards-border-color));
 			background: var(--cards-bg, transparent);
@@ -1448,8 +1463,10 @@ var plugins = (() => {
 			font-family: inherit;
 			font-size: 12.5px;
 			font-weight: 500;
+			line-height: 1;
 			cursor: pointer;
 			white-space: nowrap;
+			box-sizing: border-box;
 			transition: background-color 80ms ease, border-color 80ms ease, opacity 80ms ease;
 		}
 
@@ -1486,6 +1503,321 @@ var plugins = (() => {
 			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 6%, transparent));
 		}
 
+		.tui-btn-danger {
+			border-color: color-mix(in srgb, var(--enum-red-fg, #e5484d) 45%, transparent);
+			background: var(--enum-red-bg, color-mix(in srgb, #e5484d 14%, transparent));
+			color: var(--enum-red-fg, #e5484d);
+		}
+
+		.tui-btn-danger:hover:not(:disabled) {
+			border-color: var(--enum-red-fg, #e5484d);
+			background: color-mix(in srgb, var(--enum-red-fg, #e5484d) 22%, transparent);
+		}
+
+		.tui-icon-btn {
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-btn .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-icon-btn svg {
+			width: 15px;
+			height: 15px;
+			display: block;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
+			width: 30px;
+			height: 30px;
+		}
+
+		.tui-icon-btn-labeled {
+			width: auto;
+			height: 28px;
+			padding: 0 9px;
+			font-size: 12px;
+			gap: 5px;
+		}
+
+		.tui-icon-btn-labeled.tui-btn-primary {
+			height: 30px;
+			padding: 0 12px;
+		}
+
+		/* ====== Custom Select, Icon Picker & Color Swatch ====== */
+		.tui-select-btn,
+		.tui-icon-picker-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			height: 30px;
+			padding: 0 9px;
+			border-radius: var(--button-radius, var(--radius-normal, 5px));
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			line-height: 1;
+			cursor: pointer;
+			white-space: nowrap;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: background-color 80ms ease, border-color 80ms ease;
+		}
+
+		.tui-select-btn:hover:not(:disabled),
+		.tui-icon-picker-btn:hover:not(:disabled) {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 7%, transparent));
+		}
+
+		.tui-select-btn:disabled,
+		.tui-icon-picker-btn:disabled {
+			opacity: 0.55;
+			cursor: not-allowed;
+		}
+
+		.tui-select-btn-label {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			min-width: 0;
+			line-height: 1.25;
+		}
+
+		.tui-select-opt-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+
+		.tui-select-opt-icon .ti,
+		.tui-icon-picker-preview .ti,
+		.tui-select-chevron {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-select-chevron {
+			font-size: 13px;
+			color: var(--text-muted);
+			opacity: 0.8;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-picker-btn {
+			padding: 0 7px 0 8px;
+			gap: 4px;
+		}
+
+		.tui-icon-picker-preview {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+		}
+
+		.tui-icon-empty {
+			opacity: 0.55;
+		}
+
+		.tui-color-swatch-btn {
+			width: 22px;
+			height: 22px;
+			padding: 0;
+			border-radius: 5px;
+			border: 1.5px solid var(--tui-swatch-fg, var(--divider-color));
+			background: var(--tui-swatch-bg, var(--cards-bg));
+			cursor: pointer;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: transform 80ms ease, box-shadow 80ms ease;
+		}
+
+		.tui-color-swatch-btn:hover {
+			transform: scale(1.06);
+		}
+
+		.tui-color-swatch-btn[data-color="red"],
+		.tui-color-dot[data-color="red"] { --tui-swatch-bg: var(--enum-red-bg, rgba(229, 72, 77, 0.22)); --tui-swatch-fg: var(--enum-red-fg, #e5484d); }
+		.tui-color-swatch-btn[data-color="orange"],
+		.tui-color-dot[data-color="orange"] { --tui-swatch-bg: var(--enum-orange-bg, rgba(247, 107, 21, 0.22)); --tui-swatch-fg: var(--enum-orange-fg, #f76b15); }
+		.tui-color-swatch-btn[data-color="yellow"],
+		.tui-color-dot[data-color="yellow"] { --tui-swatch-bg: var(--enum-yellow-bg, rgba(235, 190, 40, 0.24)); --tui-swatch-fg: var(--enum-yellow-fg, #c29200); }
+		.tui-color-swatch-btn[data-color="green"],
+		.tui-color-dot[data-color="green"] { --tui-swatch-bg: var(--enum-green-bg, rgba(48, 164, 108, 0.22)); --tui-swatch-fg: var(--enum-green-fg, #30a46c); }
+		.tui-color-swatch-btn[data-color="cyan"],
+		.tui-color-dot[data-color="cyan"] { --tui-swatch-bg: var(--enum-cyan-bg, rgba(0, 162, 199, 0.22)); --tui-swatch-fg: var(--enum-cyan-fg, #00a2c7); }
+		.tui-color-swatch-btn[data-color="blue"],
+		.tui-color-dot[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
+		.tui-color-swatch-btn[data-color="purple"],
+		.tui-color-dot[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
+		.tui-color-swatch-btn[data-color="pink"],
+		.tui-color-dot[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+
+		/* ====== Floating Popovers (Select / Color / Icon) ====== */
+		.tui-popover {
+			position: fixed;
+			z-index: 10030;
+			border-radius: var(--modal-radius, 8px);
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			box-sizing: border-box;
+			animation: tui-fade-in 75ms ease-out;
+		}
+
+		.tui-select-menu {
+			padding: 4px;
+			max-height: 240px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+
+		.tui-popover-item {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			width: 100%;
+			padding: 6px 9px;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 13px;
+			line-height: 1.3;
+			text-align: left;
+			cursor: pointer;
+			box-sizing: border-box;
+		}
+
+		.tui-popover-item-main {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			min-width: 0;
+		}
+
+		.tui-popover-item:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--cmdpal-hover-fg-color, var(--text-default));
+		}
+
+		.tui-popover-item.is-selected,
+		.tui-popover-item.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		.tui-popover-check {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 13px;
+			line-height: 1;
+			opacity: 0.9;
+			flex-shrink: 0;
+		}
+
+		.tui-color-popover {
+			padding: 10px;
+		}
+
+		.tui-color-grid {
+			display: grid;
+			grid-template-columns: repeat(4, 24px);
+			gap: 8px;
+			justify-content: center;
+		}
+
+		.tui-color-dot {
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border-radius: 50%;
+			border: 1.5px solid color-mix(in srgb, var(--tui-swatch-fg) 40%, transparent);
+			background: var(--tui-swatch-bg);
+			cursor: pointer;
+			box-sizing: border-box;
+			transition: transform 80ms ease, border-color 80ms ease;
+		}
+
+		.tui-color-dot:hover {
+			transform: scale(1.1);
+			border-color: var(--tui-swatch-fg);
+		}
+
+		.tui-color-dot.is-selected {
+			border: 2px solid var(--tui-swatch-fg);
+			box-shadow: 0 0 0 2px color-mix(in srgb, var(--tui-swatch-fg) 22%, transparent);
+		}
+
+		.tui-icon-popover {
+			width: 264px;
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.tui-icon-search {
+			width: 100%;
+			padding: 9px 11px;
+			border: none;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-icon-search::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-icon-list {
+			max-height: 260px;
+			padding: 4px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+
 		.tui-error {
 			margin: 2px 0 0;
 			font-size: 12px;
@@ -1505,18 +1837,21 @@ var plugins = (() => {
 			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
 			background: var(--input-bg-color, var(--cards-bg));
 			overflow: hidden;
-			min-height: 290px;
+			height: 290px;
 		}
 		.tui-code-editor:focus-within {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
 		}
 		.tui-code-gutter {
-			width: 38px;
+			width: 42px;
+			height: 100%;
 			padding: 10px 8px 10px 0;
 			text-align: right;
 			font-family: var(--font-mono, ui-monospace, monospace);
 			font-size: 12.5px;
 			line-height: 1.55;
+			white-space: pre;
+			overflow: hidden;
 			color: var(--text-muted);
 			opacity: 0.6;
 			border-right: 1px solid var(--thin-divider-color, var(--divider-color));
@@ -1527,7 +1862,7 @@ var plugins = (() => {
 		.tui-code-textarea {
 			flex: 1;
 			width: 100%;
-			min-height: 290px;
+			height: 100%;
 			padding: 10px 12px;
 			border: none;
 			background: transparent;
@@ -1535,6 +1870,8 @@ var plugins = (() => {
 			font-family: var(--font-mono, ui-monospace, monospace);
 			font-size: 12.5px;
 			line-height: 1.55;
+			white-space: pre;
+			overflow: auto;
 			resize: none;
 			box-sizing: border-box;
 			outline: none;
@@ -1720,7 +2057,7 @@ var plugins = (() => {
   function createButton({ label, variant = "default", onClick, title, disabled = false }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : "tui-btn";
+    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
     btn.textContent = label;
     if (title) btn.title = title;
     if (disabled) btn.disabled = true;
@@ -1754,6 +2091,16 @@ var plugins = (() => {
     return wrap;
   }
   __name(createCodeEditor, "createCodeEditor");
+
+  // shared/thymer-ui/pickers.js
+  var activePopoverCleanup = null;
+  function closeActivePopover() {
+    if (typeof activePopoverCleanup === "function") {
+      activePopoverCleanup();
+      activePopoverCleanup = null;
+    }
+  }
+  __name(closeActivePopover, "closeActivePopover");
 
   // shared/thymer-ui/settings-shell.js
   function openSettingsModal(opts) {
@@ -1802,6 +2149,7 @@ var plugins = (() => {
     const close = /* @__PURE__ */ __name(() => {
       if (closed) return;
       closed = true;
+      closeActivePopover();
       document.removeEventListener("keydown", onKeyDown, true);
       backdrop.remove();
       opts.onClose?.();
@@ -2379,20 +2727,79 @@ var plugins = (() => {
 			word-break: break-all;
 		}
 
-		/* ====== Responsividade Mobile do Autocomplete (<= 640px) ====== */
-		@media (max-width: 640px) {
+		.teq-mobile-bar {
+			display: none;
+			align-items: center;
+			gap: 5px;
+			margin-top: 6px;
+			padding-top: 6px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			overflow-x: auto;
+			-webkit-overflow-scrolling: touch;
+			scrollbar-width: none;
+		}
+		.teq-mobile-bar::-webkit-scrollbar {
+			display: none;
+		}
+
+		.teq-mobile-key {
+			flex-shrink: 0;
+			min-width: 34px;
+			height: 30px;
+			padding: 0 8px;
+			border-radius: var(--radius-normal, 5px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--input-bg-color, var(--panel-bg-color));
+			color: var(--text-default);
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 13px;
+			font-weight: 500;
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+		}
+
+		.teq-mobile-key:active {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, #ffffff);
+		}
+
+		/* ====== Responsividade Mobile do Popover & Autocomplete ====== */
+		@media (hover: none), (max-width: 640px) {
+			.teq-popover {
+				width: min(448px, calc(100vw - 16px));
+				max-width: calc(100vw - 16px);
+				padding: 8px;
+			}
+			.teq-hl-backdrop,
+			.teq-textarea {
+				font-size: 16px;
+				min-height: 36px;
+				padding: 6px 10px;
+			}
+			.teq-done-btn {
+				height: 36px;
+				padding: 0 14px;
+				font-size: 14px;
+			}
+			.teq-mobile-bar {
+				display: flex;
+			}
 			.teq-ac-container {
 				flex-direction: column;
-				max-width: calc(100vw - 20px);
+				max-width: calc(100vw - 16px);
 			}
 			.teq-ac-menu {
-				width: min(280px, calc(100vw - 20px));
+				width: min(320px, calc(100vw - 16px));
 				max-height: 180px;
 			}
+			.teq-ac-item {
+				padding: 9px 10px;
+				font-size: 14px;
+			}
 			.teq-ac-doc {
-				width: min(280px, calc(100vw - 20px));
-				max-height: 160px;
-				overflow-y: auto;
+				display: none;
 			}
 		}
 	`;
@@ -2457,6 +2864,8 @@ var plugins = (() => {
       textarea.placeholder = "E = mc^2";
       textarea.spellcheck = false;
       textarea.autocomplete = "off";
+      textarea.setAttribute("autocapitalize", "off");
+      textarea.setAttribute("autocorrect", "off");
       textarea.value = latex || "";
       wrap.appendChild(backdrop);
       wrap.appendChild(textarea);
@@ -2471,6 +2880,42 @@ var plugins = (() => {
       errorBox.className = "teq-error-box";
       errorBox.style.display = "none";
       popover.appendChild(errorBox);
+      const mobileBar = document.createElement("div");
+      mobileBar.className = "teq-mobile-bar";
+      const quickKeys = [
+        { label: "\\", insert: "\\", cursorOffset: 0 },
+        { label: "{ }", insert: "{}", cursorOffset: -1 },
+        { label: "^", insert: "^{}", cursorOffset: -1 },
+        { label: "_", insert: "_{}", cursorOffset: -1 },
+        { label: "a/b", insert: "\\frac{}{}", cursorOffset: -3 },
+        { label: "\u221A", insert: "\\sqrt{}", cursorOffset: -1 },
+        { label: "\u2211", insert: "\\sum_{}^{}", cursorOffset: -4 },
+        { label: "\u222B", insert: "\\int_{}^{}", cursorOffset: -4 },
+        { label: "\xB7", insert: "\\cdot ", cursorOffset: 0 },
+        { label: "\xB1", insert: "\\pm ", cursorOffset: 0 },
+        { label: "\u03B1", insert: "\\alpha ", cursorOffset: 0 },
+        { label: "\u03C0", insert: "\\pi ", cursorOffset: 0 }
+      ];
+      for (const qk of quickKeys) {
+        const kb = document.createElement("button");
+        kb.type = "button";
+        kb.className = "teq-mobile-key";
+        kb.textContent = qk.label;
+        kb.addEventListener("pointerdown", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          const s = textarea.selectionStart;
+          const e = textarea.selectionEnd;
+          const val = textarea.value;
+          textarea.value = val.slice(0, s) + qk.insert + val.slice(e);
+          const nextPos = s + qk.insert.length + (qk.cursorOffset || 0);
+          textarea.setSelectionRange(nextPos, nextPos);
+          textarea.dispatchEvent(new Event("input", { bubbles: true }));
+          textarea.focus({ preventScroll: true });
+        });
+        mobileBar.appendChild(kb);
+      }
+      popover.appendChild(mobileBar);
       document.body.appendChild(popover);
       const initialRect = widgetEl?.isConnected ? widgetEl.getBoundingClientRect() : null;
       const resolvedLineEl = lineEl || this.findLineElement(widgetEl);
@@ -2780,6 +3225,17 @@ var plugins = (() => {
       });
       syncPreview();
       this.positionPopover();
+      const onViewportChange = /* @__PURE__ */ __name(() => this.positionPopover(), "onViewportChange");
+      if (typeof window !== "undefined" && window.visualViewport) {
+        window.visualViewport.addEventListener("resize", onViewportChange);
+        window.visualViewport.addEventListener("scroll", onViewportChange);
+        if (this.activeSession) {
+          this.activeSession.cleanupViewport = () => {
+            window.visualViewport?.removeEventListener("resize", onViewportChange);
+            window.visualViewport?.removeEventListener("scroll", onViewportChange);
+          };
+        }
+      }
       const focusInput = /* @__PURE__ */ __name(() => {
         if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
         try {
@@ -2809,11 +3265,20 @@ var plugins = (() => {
       if (!widgetEl?.isConnected || !popoverEl) return;
       const rect = widgetEl.getBoundingClientRect();
       const pop = popoverEl.getBoundingClientRect();
+      const vv = typeof window !== "undefined" ? window.visualViewport : null;
+      const vpTop = vv ? vv.offsetTop : 0;
+      const vpLeft = vv ? vv.offsetLeft : 0;
+      const vpWidth = vv ? vv.width : window.innerWidth;
+      const vpHeight = vv ? vv.height : window.innerHeight;
       let top = rect.bottom + 5;
-      if (top + pop.height > window.innerHeight - 12 && rect.top - pop.height - 5 > 12) {
-        top = rect.top - pop.height - 5;
+      if (top + pop.height > vpTop + vpHeight - 10) {
+        if (rect.top - pop.height - 5 >= vpTop + 8) {
+          top = rect.top - pop.height - 5;
+        } else {
+          top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 10);
+        }
       }
-      const left = Math.max(12, Math.min(window.innerWidth - pop.width - 12, rect.left));
+      const left = Math.max(vpLeft + 8, Math.min(vpLeft + vpWidth - pop.width - 8, rect.left));
       popoverEl.style.top = `${Math.round(top)}px`;
       popoverEl.style.left = `${Math.round(left)}px`;
     },
@@ -3096,6 +3561,7 @@ var plugins = (() => {
         } catch {
         }
       }
+      s.cleanupViewport?.();
       s.acContainerEl?.remove();
       s.popoverEl?.remove();
       let kept = false;
