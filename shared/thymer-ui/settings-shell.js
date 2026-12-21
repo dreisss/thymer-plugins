@@ -20,7 +20,7 @@ export function attachScrollLock(backdropEl) {
 		document.body?.classList?.add('tui-modal-open');
 	} catch {}
 
-	const SCROLLABLE_SELECTOR = '.tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-rep-matrix-wrap';
+	const SCROLLABLE_SELECTOR = '.tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap';
 
 	const onWheel = (ev) => {
 		const target = ev.target;
@@ -214,6 +214,7 @@ export function openSettingsModal(opts) {
 			rerender();
 		},
 		rerender: () => rerender(),
+		syncFooter: () => syncFooter(),
 		close
 	};
 
@@ -300,11 +301,11 @@ export function openSettingsModal(opts) {
 	};
 	document.addEventListener('keydown', onKeyDown, true);
 
-	mainCol.append(closeBtn, scrollPane);
+	mainCol.appendChild(scrollPane);
 	if (opts.footerNote || (opts.footerActions && opts.footerActions.length > 0)) {
 		mainCol.appendChild(footer);
 	}
-	shell.append(navCol, mainCol);
+	shell.append(closeBtn, navCol, mainCol);
 	document.body.appendChild(backdrop);
 
 	rerender();
@@ -313,6 +314,7 @@ export function openSettingsModal(opts) {
 		backdrop,
 		close,
 		rerender,
+		syncFooter,
 		setTab: ctx.setTab
 	};
 }

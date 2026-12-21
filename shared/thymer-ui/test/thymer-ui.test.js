@@ -15,6 +15,7 @@ import {
 	createColorPicker,
 	createIconPicker,
 	createColorIconPicker,
+	createDateTimePicker,
 	hasActivePopover
 } from '../index.js';
 
@@ -300,6 +301,62 @@ test('Escape closes popovers and onBeforeEscape levels before closing Settings m
 	// 3rd Escape: closes the Settings modal
 	sendEsc();
 	assert.equal(closed, true);
+
+	delete globalThis.document;
+});
+
+test('createDateTimePicker renders theme-native popover and updates ISO value cleanly', async () => {
+	installMinimalDom();
+	const origCreate = globalThis.document.createElement;
+	globalThis.document.createElement = (tag) => {
+		const el = origCreate(tag);
+		el.dataset = {};
+		el.getBoundingClientRect = () => ({ left: 10, top: 10, right: 160, bottom: 40, width: 150, height: 30 });
+		el.focus = () => {};
+		return el;
+	};
+
+	const initial = new Date(2026, 5, 15, 9, 30, 0, 0);
+	const dt = createDateTimePicker({ value: initial.toISOString(), title: 'Start time' });
+	assert.equal(new Date(dt.getValue()).getFullYear(), 2026);
+	assert.equal(new Date(dt.getValue()).getHours(), 9);
+
+	const updated = new Date(2026, 6, 20, 14, 45, 0, 0);
+	dt.setValue(updated.toISOString());
+	assert.equal(new Date(dt.getValue()).getMonth(), 6);
+	assert.equal(new Date(dt.getValue()).getMinutes(), 45);
+
+	// Opening popover mounts a floating dialog and Escape dismisses it
+	dt.el.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+	assert.equal(hasActivePopover(), true);
+	await new Promise((r) => setTimeout(r, 10));
+	globalThis.document.dispatchEvent({
+		type: 'keydown',
+		key: 'Escape',
+		preventDefault() {},
+		stopPropagation() {}
+	});
+	assert.equal(hasActivePopover(), false);
+
+	delete globalThis.document;
+});
+
+test('openSettingsModal exposes syncFooter for live footer button state updates', () => {
+	installMinimalDom();
+	let dirty = false;
+	const handle = openSettingsModal({
+		title: 'Sync Footer Test',
+		navItems: [{ id: 'a', label: 'A' }],
+		footerActions: [
+			{ label: 'Revert', variant: 'ghost', isDisabled: () => !dirty, onClick: () => {} }
+		],
+		renderPage: () => {}
+	});
+
+	assert.equal(typeof handle.syncFooter, 'function');
+	dirty = true;
+	handle.syncFooter();
+	handle.close();
 
 	delete globalThis.document;
 });

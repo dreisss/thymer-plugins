@@ -45,6 +45,7 @@ export function buildThymerUICSS() {
 
 		/* ====== 2-Column Settings Shell (matches Thymer's native Settings window size & spacing) ====== */
 		.tui-settings-shell {
+			position: relative;
 			width: 1120px;
 			max-width: calc(100vw - 64px);
 			height: 760px;
@@ -190,6 +191,7 @@ export function buildThymerUICSS() {
 			position: absolute;
 			top: 12px;
 			right: 12px;
+			z-index: 2;
 			width: 28px;
 			height: 28px;
 			display: inline-flex;
@@ -237,8 +239,8 @@ export function buildThymerUICSS() {
 			max-width: calc(100vw - 32px);
 			padding: 18px 20px 16px;
 			border-radius: var(--modal-radius, 10px);
-			background: var(--panel-bg-color, var(--cards-bg, #1e1e22));
-			border: 1px solid var(--divider-color, var(--cards-border-color, rgba(255, 255, 255, 0.14)));
+			background: var(--panel-bg-color, var(--cards-bg));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
 			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
 			font-family: var(--font-sans, inherit);
@@ -426,13 +428,29 @@ export function buildThymerUICSS() {
 		}
 
 		.tui-select option {
-			background: var(--cmdpal-bg-color, var(--panel-bg-color, #1e1e22));
-			color: var(--text-default, #ffffff);
+			background: var(--cmdpal-bg-color, var(--panel-bg-color));
+			color: var(--text-default, inherit);
 		}
 
 		.tui-select option:checked {
 			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
-			color: var(--cmdpal-selected-fg-color, #ffffff);
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		/* ====== Keyboard Focus-Visible Rings ====== */
+		.tui-btn:focus-visible,
+		.tui-nav-btn:focus-visible,
+		.tui-close-btn:focus-visible,
+		.tui-select-btn:focus-visible,
+		.tui-icon-picker-btn:focus-visible,
+		.tui-ci-btn:focus-visible,
+		.tui-color-swatch-btn:focus-visible,
+		.tui-color-dot:focus-visible,
+		.tui-switch:focus-visible,
+		.tui-option-card:focus-visible,
+		.tui-dt-day:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
 		}
 
 		.tui-input.tui-mono {
@@ -1272,30 +1290,156 @@ export function buildThymerUICSS() {
 			}
 		}
 
+		/* ====== Theme-Native Date & Time Picker Popover ====== */
+		.tui-dt-popover {
+			width: 268px;
+			padding: 10px;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+		}
+
+		.tui-dt-month {
+			font-size: 13px;
+			font-weight: 600;
+			color: var(--text-default);
+			text-align: center;
+			flex: 1;
+		}
+
+		.tui-dt-weekdays,
+		.tui-dt-grid {
+			display: grid;
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+			gap: 2px;
+		}
+
+		.tui-dt-weekday {
+			font-size: 11px;
+			font-weight: 500;
+			color: var(--text-muted);
+			text-align: center;
+			padding: 2px 0;
+			user-select: none;
+		}
+
+		.tui-dt-day {
+			height: 28px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-variant-numeric: tabular-nums;
+			cursor: pointer;
+			transition: background-color 75ms ease, color 75ms ease;
+		}
+
+		.tui-dt-day:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+		}
+
+		.tui-dt-day.is-outside {
+			color: var(--text-muted);
+			opacity: 0.48;
+		}
+
+		.tui-dt-day.is-today {
+			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
+		}
+
+		.tui-dt-day.is-selected,
+		.tui-dt-day.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+			font-weight: 600;
+		}
+
+		.tui-dt-time {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding-top: 8px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-time-label {
+			font-size: 12px;
+			color: var(--text-muted);
+		}
+
+		.tui-dt-time-fields {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+		}
+
+		.tui-dt-time-input {
+			width: 46px;
+			flex: 0 0 46px;
+			text-align: center;
+			padding: 0 4px;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.tui-dt-foot {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			padding-top: 6px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
 		/* ====== Mobile Responsive (<= 640px) ====== */
 		@media (max-width: 640px) {
 			.tui-backdrop {
-				padding: 12px;
+				padding: 10px;
 			}
 			.tui-settings-shell {
 				flex-direction: column;
 				width: 100%;
 				max-width: 100%;
-				height: 86vh;
-				max-height: 86vh;
+				height: 88vh;
+				height: 88dvh;
+				max-height: 88vh;
+				max-height: 88dvh;
+			}
+			.tui-close-btn {
+				top: 8px;
+				right: 8px;
+				width: 34px;
+				height: 34px;
+				font-size: 16px;
 			}
 			.tui-settings-nav {
 				width: 100%;
+				flex-shrink: 0;
 				border-right: none;
 				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
 				padding: 12px 12px 8px;
 				max-height: 36%;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
 			}
 			.tui-settings-brand {
-				padding: 0 4px 8px;
+				padding: 0 36px 8px 4px;
 			}
 			.tui-settings-search {
 				margin-bottom: 8px;
+				font-size: 16px;
+				padding: 8px 10px;
 			}
 			.tui-nav-list {
 				display: flex;
@@ -1308,8 +1452,8 @@ export function buildThymerUICSS() {
 			.tui-nav-btn {
 				width: auto;
 				margin-bottom: 0;
-				padding: 5px 9px;
-				font-size: 12px;
+				padding: 6px 10px;
+				font-size: 12.5px;
 			}
 			.tui-settings-scroll {
 				padding: 16px 14px 18px;
@@ -1317,19 +1461,81 @@ export function buildThymerUICSS() {
 				overscroll-behavior: contain;
 				touch-action: pan-y;
 			}
-			.tui-settings-nav {
-				flex-shrink: 0;
-				-webkit-overflow-scrolling: touch;
-				overscroll-behavior: contain;
-			}
 			.tui-option-grid {
 				grid-template-columns: 1fr;
 			}
 			.tui-row {
 				flex-wrap: wrap;
 			}
+			.tui-input,
+			.tui-select {
+				height: 36px;
+				font-size: 16px;
+			}
+			.tui-btn,
+			.tui-select-btn,
+			.tui-icon-picker-btn {
+				min-height: 36px;
+				font-size: 13.5px;
+			}
+			.tui-icon-btn {
+				width: 34px;
+				height: 34px;
+			}
+			.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
+				width: 36px;
+				height: 36px;
+			}
+			.tui-select-search,
+			.tui-icon-search {
+				font-size: 16px;
+				padding: 10px 12px;
+			}
+			.tui-popover-item {
+				min-height: 38px;
+				padding: 8px 10px;
+				font-size: 14.5px;
+			}
+			.tui-dt-day {
+				height: 34px;
+				font-size: 14px;
+			}
 			.tui-settings-foot {
-				padding: 10px 16px 12px;
+				flex-wrap: wrap;
+				padding: 10px 14px 12px;
+				gap: 8px;
+			}
+			.tui-settings-foot-note {
+				flex-basis: 100%;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.tui-backdrop,
+			.tui-settings-shell,
+			.tui-popover,
+			.tui-select-popover,
+			.tui-ci-popover,
+			.tui-dt-popover {
+				animation: none !important;
+			}
+			.tui-nav-btn,
+			.tui-option-card,
+			.tui-input,
+			.tui-switch,
+			.tui-switch-thumb,
+			.tui-btn,
+			.tui-select-btn,
+			.tui-icon-picker-btn,
+			.tui-color-swatch-btn,
+			.tui-popover-item,
+			.tui-ci-btn,
+			.tui-native-row,
+			.tui-native-row-actions,
+			.tui-drag-handle,
+			.tui-color-dot,
+			.tui-dt-day {
+				transition: none !important;
 			}
 		}
 	`;

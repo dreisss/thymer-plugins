@@ -1097,3 +1097,250 @@ export function createIconPicker({ value = '', onChange, title = 'Choose icon', 
 		}
 	};
 }
+
+/**
+ * Create a Thymer-native date & time picker (`[📅 Dec 21, 2026 · 06:30 ↕]`)
+ * with a custom calendar month grid + HH:MM time inputs inside a themed popover.
+ * Avoids raw browser `<input type="date">`, `<input type="time">`, and `<input type="datetime-local">`.
+ *
+ * @param {{
+ *   value?: string|Date,
+ *   title?: string,
+ *   onChange?: (nextIso: string) => void
+ * }} opts
+ * @returns {{el: HTMLButtonElement, getValue: () => string, setValue: (v: string|Date) => void}}
+ */
+export function createDateTimePicker({ value = '', title = 'Choose date & time', onChange } = {}) {
+	const parseDate = (v) => {
+		const d = v instanceof Date ? new Date(v.getTime()) : (v ? new Date(v) : new Date());
+		return Number.isNaN(d.getTime()) ? new Date() : d;
+	};
+	const pad2 = (n) => String(n).padStart(2, '0');
+	const formatDisplay = (d) => {
+		const month = d.toLocaleDateString('en-US', { month: 'short' });
+		return `${month} ${d.getDate()}, ${d.getFullYear()} · ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+	};
+
+	let current = parseDate(value);
+
+	const trigger = document.createElement('button');
+	trigger.type = 'button';
+	trigger.className = 'tui-select-btn';
+	trigger.title = title;
+	trigger.setAttribute('aria-label', title);
+
+	const labelSpan = document.createElement('span');
+	labelSpan.className = 'tui-select-btn-label';
+
+	const chevron = document.createElement('i');
+	chevron.className = 'ti ti-selector tui-select-chevron';
+	chevron.setAttribute('aria-hidden', 'true');
+
+	trigger.append(labelSpan, chevron);
+
+	const renderTrigger = () => {
+		labelSpan.innerHTML = `<span class="tui-select-opt-icon"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(formatDisplay(current))}</span>`;
+	};
+	renderTrigger();
+
+	const commit = (nextDate) => {
+		current = new Date(nextDate.getTime());
+		renderTrigger();
+		if (typeof onChange === 'function') onChange(current.toISOString());
+	};
+
+	trigger.addEventListener('click', (ev) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+
+		let viewYear = current.getFullYear();
+		let viewMonth = current.getMonth();
+
+		const pop = document.createElement('div');
+		pop.className = 'tui-popover tui-dt-popover';
+		pop.setAttribute('role', 'dialog');
+		pop.setAttribute('aria-label', title);
+
+		const head = document.createElement('div');
+		head.className = 'tui-dt-head';
+
+		const prevBtn = createIconButton({
+			icon: 'ti-chevron-left',
+			variant: 'ghost',
+			title: 'Previous month',
+			onClick: () => {
+				viewMonth--;
+				if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+				renderCalendar();
+			}
+		});
+
+		const monthLabel = document.createElement('span');
+		monthLabel.className = 'tui-dt-month';
+
+		const nextBtn = createIconButton({
+			icon: 'ti-chevron-right',
+			variant: 'ghost',
+			title: 'Next month',
+			onClick: () => {
+				viewMonth++;
+				if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+				renderCalendar();
+			}
+		});
+
+		head.append(prevBtn, monthLabel, nextBtn);
+
+		const weekdays = document.createElement('div');
+		weekdays.className = 'tui-dt-weekdays';
+		for (const wd of ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']) {
+			const w = document.createElement('span');
+			w.className = 'tui-dt-weekday';
+			w.textContent = wd;
+			weekdays.appendChild(w);
+		}
+
+		const grid = document.createElement('div');
+		grid.className = 'tui-dt-grid';
+
+		const renderCalendar = () => {
+			const firstOfMonth = new Date(viewYear, viewMonth, 1);
+			monthLabel.textContent = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+			grid.innerHTML = '';
+
+			const today = new Date();
+			const startDow = firstOfMonth.getDay();
+			const startCell = new Date(viewYear, viewMonth, 1 - startDow);
+
+			for (let i = 0; i < 42; i++) {
+				const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
+				const isOutside = cellDate.getMonth() !== viewMonth;
+				const isSelected =
+					cellDate.getFullYear() === current.getFullYear() &&
+					cellDate.getMonth() === current.getMonth() &&
+					cellDate.getDate() === current.getDate();
+				const isToday =
+					cellDate.getFullYear() === today.getFullYear() &&
+					cellDate.getMonth() === today.getMonth() &&
+					cellDate.getDate() === today.getDate();
+
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = `tui-dt-day${isOutside ? ' is-outside' : ''}${isToday ? ' is-today' : ''}${isSelected ? ' is-selected' : ''}`;
+				btn.textContent = String(cellDate.getDate());
+				btn.addEventListener('click', (clickEv) => {
+					clickEv.preventDefault();
+					clickEv.stopPropagation();
+					const next = new Date(
+						cellDate.getFullYear(),
+						cellDate.getMonth(),
+						cellDate.getDate(),
+						current.getHours(),
+						current.getMinutes(),
+						0,
+						0
+					);
+					viewYear = next.getFullYear();
+					viewMonth = next.getMonth();
+					commit(next);
+					renderCalendar();
+				});
+				grid.appendChild(btn);
+			}
+		};
+
+		const timeRow = document.createElement('div');
+		timeRow.className = 'tui-dt-time';
+
+		const timeLbl = document.createElement('span');
+		timeLbl.className = 'tui-dt-time-label';
+		timeLbl.textContent = 'Time';
+
+		const timeFields = document.createElement('div');
+		timeFields.className = 'tui-dt-time-fields';
+
+		const hourIn = document.createElement('input');
+		hourIn.type = 'number';
+		hourIn.min = '0';
+		hourIn.max = '23';
+		hourIn.className = 'tui-input tui-dt-time-input';
+		hourIn.value = pad2(current.getHours());
+		hourIn.setAttribute('aria-label', 'Hours');
+
+		const colon = document.createElement('span');
+		colon.textContent = ':';
+		colon.style.color = 'var(--text-muted)';
+
+		const minIn = document.createElement('input');
+		minIn.type = 'number';
+		minIn.min = '0';
+		minIn.max = '59';
+		minIn.className = 'tui-input tui-dt-time-input';
+		minIn.value = pad2(current.getMinutes());
+		minIn.setAttribute('aria-label', 'Minutes');
+
+		const syncTimeFromInputs = () => {
+			const h = Math.max(0, Math.min(23, Number.parseInt(hourIn.value, 10) || 0));
+			const m = Math.max(0, Math.min(59, Number.parseInt(minIn.value, 10) || 0));
+			const next = new Date(current.getTime());
+			next.setHours(h, m, 0, 0);
+			commit(next);
+		};
+		hourIn.addEventListener('change', () => {
+			syncTimeFromInputs();
+			hourIn.value = pad2(current.getHours());
+		});
+		minIn.addEventListener('change', () => {
+			syncTimeFromInputs();
+			minIn.value = pad2(current.getMinutes());
+		});
+
+		timeFields.append(hourIn, colon, minIn);
+		timeRow.append(timeLbl, timeFields);
+
+		const foot = document.createElement('div');
+		foot.className = 'tui-dt-foot';
+
+		const nowBtn = document.createElement('button');
+		nowBtn.type = 'button';
+		nowBtn.className = 'tui-btn tui-btn-ghost';
+		nowBtn.textContent = 'Now';
+		nowBtn.addEventListener('click', (clickEv) => {
+			clickEv.preventDefault();
+			clickEv.stopPropagation();
+			const now = new Date();
+			now.setSeconds(0, 0);
+			viewYear = now.getFullYear();
+			viewMonth = now.getMonth();
+			hourIn.value = pad2(now.getHours());
+			minIn.value = pad2(now.getMinutes());
+			commit(now);
+			renderCalendar();
+		});
+
+		const doneBtn = document.createElement('button');
+		doneBtn.type = 'button';
+		doneBtn.className = 'tui-btn tui-btn-primary';
+		doneBtn.textContent = 'Done';
+		doneBtn.addEventListener('click', (clickEv) => {
+			clickEv.preventDefault();
+			clickEv.stopPropagation();
+			syncTimeFromInputs();
+			closeActivePopover({ restoreFocus: true });
+		});
+
+		foot.append(nowBtn, doneBtn);
+		pop.append(head, weekdays, grid, timeRow, foot);
+		renderCalendar();
+		mountPopover(pop, trigger, { minWidth: 268 });
+	});
+
+	return {
+		el: trigger,
+		getValue: () => current.toISOString(),
+		setValue: (v) => {
+			current = parseDate(v);
+			renderTrigger();
+		}
+	};
+}
