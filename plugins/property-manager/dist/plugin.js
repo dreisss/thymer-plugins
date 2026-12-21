@@ -3427,38 +3427,71 @@ var plugins = (() => {
 			overflow: hidden;
 		}
 		.tgp-tpl-head {
-			border: none;
-			border-radius: 0;
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			padding: 10px 12px 8px;
 			background: transparent;
+		}
+		.tgp-tpl-meta {
+			flex: 1;
+			gap: 2px;
+		}
+		.tgp-tpl-name-input {
+			font-weight: 600;
+			font-size: 13.5px;
+			height: 26px;
+			padding: 0 6px;
+			margin-left: -7px;
+			width: calc(100% + 7px);
+		}
+		.tgp-tpl-sub {
+			padding-left: 0;
+			line-height: 1.25;
 		}
 		.tgp-tpl-fields {
 			display: flex;
 			flex-wrap: wrap;
 			gap: 6px;
-			padding: 0 12px 10px;
+			padding: 8px 12px 11px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 		.tgp-tpl-pill {
 			display: inline-flex;
 			align-items: center;
 			gap: 5px;
-			padding: 3px 8px;
+			height: 24px;
+			padding: 0 8px;
 			border-radius: 999px;
 			font-size: 12px;
+			line-height: 1;
+			box-sizing: border-box;
 			background: var(--panel-bg-color, rgba(128, 128, 128, 0.12));
 			border: 1px solid var(--thin-divider-color, var(--divider-color));
 			color: var(--text-default);
 		}
 		.tgp-tpl-pill > i {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 			font-size: 13px;
+			line-height: 1;
 			color: var(--text-muted);
 		}
 		.tgp-tpl-pill-rm {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
 			border: none;
 			background: transparent;
 			color: var(--text-muted);
 			cursor: pointer;
-			padding: 0 2px;
-			font-size: 13px;
+			width: 14px;
+			height: 14px;
+			padding: 0;
+			margin-left: 1px;
+			font-size: 14px;
 			line-height: 1;
 		}
 		.tgp-tpl-pill-rm:hover {
@@ -4119,21 +4152,17 @@ var plugins = (() => {
         const card = document.createElement("div");
         card.className = "tgp-tpl-card";
         const top = document.createElement("div");
-        top.className = "tgp-discover-row tgp-tpl-head";
+        top.className = "tgp-tpl-head";
         const left = document.createElement("div");
         left.className = "tgp-discover-left";
         const iconEl = document.createElement("span");
         iconEl.className = "tgp-discover-icon";
         iconEl.innerHTML = renderIconHtml(tpl.icon, "ti-folder");
         const metaEl = document.createElement("div");
-        metaEl.className = "tgp-discover-meta";
-        metaEl.style.flex = "1";
+        metaEl.className = "tgp-discover-meta tgp-tpl-meta";
         const nameIn = document.createElement("input");
         nameIn.type = "text";
-        nameIn.className = "tui-input tui-input-inline";
-        nameIn.style.fontWeight = "600";
-        nameIn.style.height = "26px";
-        nameIn.style.padding = "0 6px";
+        nameIn.className = "tui-input tui-input-inline tgp-tpl-name-input";
         nameIn.value = tpl.name;
         nameIn.addEventListener("keydown", (ev) => {
           if (ev.key === "Enter") {
@@ -4151,8 +4180,7 @@ var plugins = (() => {
           }
         });
         const subEl = document.createElement("div");
-        subEl.className = "tgp-discover-sub";
-        subEl.style.paddingLeft = "6px";
+        subEl.className = "tgp-discover-sub tgp-tpl-sub";
         subEl.textContent = `${tpl.fields.length} ${tpl.fields.length === 1 ? "property" : "properties"}`;
         metaEl.append(nameIn, subEl);
         left.append(iconEl, metaEl);

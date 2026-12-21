@@ -263,7 +263,7 @@ export function createExtraTabRenderers({
 			card.className = 'tgp-tpl-card';
 
 			const top = document.createElement('div');
-			top.className = 'tgp-discover-row tgp-tpl-head';
+			top.className = 'tgp-tpl-head';
 
 			const left = document.createElement('div');
 			left.className = 'tgp-discover-left';
@@ -273,15 +273,11 @@ export function createExtraTabRenderers({
 			iconEl.innerHTML = renderIconHtml(tpl.icon, 'ti-folder');
 
 			const metaEl = document.createElement('div');
-			metaEl.className = 'tgp-discover-meta';
-			metaEl.style.flex = '1';
+			metaEl.className = 'tgp-discover-meta tgp-tpl-meta';
 
 			const nameIn = document.createElement('input');
 			nameIn.type = 'text';
-			nameIn.className = 'tui-input tui-input-inline';
-			nameIn.style.fontWeight = '600';
-			nameIn.style.height = '26px';
-			nameIn.style.padding = '0 6px';
+			nameIn.className = 'tui-input tui-input-inline tgp-tpl-name-input';
 			nameIn.value = tpl.name;
 			nameIn.addEventListener('keydown', (ev) => {
 				if (ev.key === 'Enter') {
@@ -300,8 +296,7 @@ export function createExtraTabRenderers({
 			});
 
 			const subEl = document.createElement('div');
-			subEl.className = 'tgp-discover-sub';
-			subEl.style.paddingLeft = '6px';
+			subEl.className = 'tgp-discover-sub tgp-tpl-sub';
 			subEl.textContent = `${tpl.fields.length} ${tpl.fields.length === 1 ? 'property' : 'properties'}`;
 
 			metaEl.append(nameIn, subEl);
