@@ -1,0 +1,7 @@
+{
+  "ver": 1,
+  "name": "Mobile Search Button",
+  "icon": "search",
+  "description": "Floating Search button positioned right above the '+' button on mobile.",
+  "custom": {}
+}
