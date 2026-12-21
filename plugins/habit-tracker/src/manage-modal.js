@@ -39,6 +39,7 @@ import {
 	createIconButton,
 	createSelect,
 	createColorIconPicker,
+	createDateTimePicker,
 	createDragHandle,
 	makeSortableList,
 	renderIconHtml,
@@ -197,7 +198,7 @@ export function openManageHabitsModal({
 		pane.appendChild(
 			createPageHeader(
 				'Habits',
-				'Add, edit, reorder, or archive habits tracked in your daily Journal. Renaming habits or options always preserves historical data.'
+				'Tracked daily in your Journal. Renaming keeps past entries intact.'
 			)
 		);
 
@@ -236,7 +237,7 @@ export function openManageHabitsModal({
 			options: HABIT_TYPES.map((t) => ({ value: t, label: TYPE_META[t].label, icon: TYPE_META[t].icon })),
 			disabled: Boolean(editing),
 			title: editing
-				? 'Habit type is locked to preserve history. Archive this habit and create a new one to change type.'
+				? 'Type cannot be changed after creation.'
 				: 'Habit type',
 			header: 'Select type',
 			minWidth: 170,
@@ -267,23 +268,14 @@ export function openManageHabitsModal({
 
 		numGoalRow.append(targetInput, unitInput);
 
-		// Quit / Limit habit start date & goal days
+		// Quit / Limit habit start date & goal days (100% theme-native date+time popover)
 		const quitRow = document.createElement('div');
 		quitRow.className = 'tui-row-wrap';
 
-		const toLocalInputVal = (isoStr) => {
-			const d = isoStr ? new Date(isoStr) : new Date();
-			if (Number.isNaN(d.getTime())) return '';
-			const pad = (n) => String(n).padStart(2, '0');
-			return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-		};
-
-		const quitStartInput = document.createElement('input');
-		quitStartInput.type = 'datetime-local';
-		quitStartInput.className = 'tui-input';
-		quitStartInput.style.maxWidth = '210px';
-		quitStartInput.title = 'Abstinence start date & time';
-		quitStartInput.value = toLocalInputVal(editing?.quitStartedAt);
+		const quitStartPicker = createDateTimePicker({
+			value: editing?.quitStartedAt || new Date().toISOString(),
+			title: 'Abstinence start date & time'
+		});
 
 		const quitGoalInput = document.createElement('input');
 		quitGoalInput.type = 'number';
@@ -294,7 +286,7 @@ export function openManageHabitsModal({
 		quitGoalInput.placeholder = 'Goal days (optional)';
 		quitGoalInput.value = editing?.type === 'quit' && editing?.target ? String(editing.target) : '';
 
-		quitRow.append(quitStartInput, quitGoalInput);
+		quitRow.append(quitStartPicker.el, quitGoalInput);
 
 		// Active days of the week selector (rest days don't break streaks)
 		const selectedDays = new Set(normalizeDaysOfWeek(editing?.daysOfWeek));
@@ -347,7 +339,7 @@ export function openManageHabitsModal({
 
 		const optionsLabel = document.createElement('div');
 		optionsLabel.className = 'tht-options-label';
-		optionsLabel.textContent = 'Choices (renaming keeps past history intact):';
+		optionsLabel.textContent = 'Options';
 
 		const optionRowsWrap = document.createElement('div');
 		optionRowsWrap.className = 'tht-options-editor';
@@ -491,7 +483,7 @@ export function openManageHabitsModal({
 				payload.target = Number.isFinite(parsedTarget) && parsedTarget > 0 ? parsedTarget : 0;
 				payload.unit = unitInput.value.trim();
 			} else if (resolvedType === 'quit') {
-				const parsedDate = quitStartInput.value ? new Date(quitStartInput.value) : new Date();
+				const parsedDate = new Date(quitStartPicker.getValue());
 				payload.quitStartedAt = !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : new Date().toISOString();
 				const parsedGoalDays = Number(quitGoalInput.value);
 				payload.target = Number.isFinite(parsedGoalDays) && parsedGoalDays > 0 ? parsedGoalDays : 0;
@@ -654,14 +646,14 @@ export function openManageHabitsModal({
 		pane.appendChild(
 			createPageHeader(
 				'Activities',
-				'Configure the periods of your day and the shared activity tags available across every period.'
+				'Time-of-day periods and shared activity tags.'
 			)
 		);
 
 		pane.appendChild(
 			createToggleRow({
-				title: 'Daily Memory field',
-				description: 'Displays a quick "Memory" text row at the bottom of the Activities section.',
+				title: 'Daily memory',
+				description: 'Show a Memory note at the bottom of Activities.',
 				checked: catalog.activities?.showMemory !== false,
 				onChange: (v) => commitCatalog(setActivitiesShowMemory(catalog, v), false)
 			})
@@ -692,7 +684,7 @@ export function openManageHabitsModal({
 		const pName = document.createElement('input');
 		pName.type = 'text';
 		pName.className = 'tui-input';
-		pName.placeholder = 'New period (e.g. Afternoon, Late night)…';
+		pName.placeholder = 'New period…';
 
 		const submitPeriod = () => {
 			const clean = pName.value.trim();
@@ -805,7 +797,7 @@ export function openManageHabitsModal({
 		const tLabel = document.createElement('input');
 		tLabel.type = 'text';
 		tLabel.className = 'tui-input';
-		tLabel.placeholder = 'New activity tag (e.g. Study, Coding, Gaming, Friends)…';
+		tLabel.placeholder = 'New tag…';
 
 		const submitTag = () => {
 			const clean = tLabel.value.trim();
@@ -881,7 +873,7 @@ export function openManageHabitsModal({
 		pane.appendChild(
 			createPageHeader(
 				'Groups',
-				'Organize your habits into collapsible categories inside the Tracker section. Deleting a group moves its habits to the first remaining group.'
+				'Collapsible groups in Tracker. Deleting a group moves its habits to the first group.'
 			)
 		);
 
@@ -970,7 +962,7 @@ export function openManageHabitsModal({
 		pane.appendChild(
 			createPageHeader(
 				'Archived Habits',
-				'Archived habits are hidden from new days while preserving past records. You can reactivate them anytime or delete them permanently.'
+				'Hidden on new days; past entries remain visible.'
 			)
 		);
 
@@ -1031,8 +1023,8 @@ export function openManageHabitsModal({
 		iconClass: 'ti-checkbox',
 		navItems,
 		initialTab,
-		searchPlaceholder: 'Search tracker settings...',
-		footerNote: 'Changes apply live and sync when you close Settings.',
+		searchPlaceholder: 'Search...',
+		footerNote: 'Saved on close.',
 		footerActions,
 		ui,
 		onBeforeEscape: () => {

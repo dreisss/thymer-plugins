@@ -995,7 +995,7 @@ export function buildStyles() {
 			max-width: 280px;
 			padding: 5px;
 			border-radius: var(--radius-normal, 5px);
-			background: var(--cmdpal-bg-color, var(--cards-bg, var(--panel-bg-color, #1e1e22)));
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
 			border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.22));
 			box-shadow: var(--color-extra-shadow-cards, 0 12px 32px color-mix(in srgb, #000 38%, transparent));
 			color: var(--text-default, inherit);
@@ -1031,7 +1031,8 @@ export function buildStyles() {
 			box-sizing: border-box;
 		}
 
-		.tht-dropdown-item:hover {
+		.tht-dropdown-item:hover,
+		.tht-dropdown-item.is-highlighted {
 			background: var(--cmdpal-hover-bg-color, var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14)));
 			color: var(--cmdpal-hover-fg-color, var(--text-default, inherit));
 		}
@@ -1331,6 +1332,12 @@ export function buildStyles() {
 			font-size: 11.5px;
 			color: var(--text-muted);
 			margin-top: 3px;
+		}
+
+		.tht-rep-kpi-lbl-row {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
 		}
 
 		.tht-rep-cards {
@@ -1634,7 +1641,7 @@ export function buildStyles() {
 
 		.tht-rep-tag-row {
 			display: grid;
-			grid-template-columns: minmax(100px, 140px) minmax(0, 1fr) 32px;
+			grid-template-columns: minmax(100px, 140px) minmax(0, 1fr) minmax(58px, auto);
 			align-items: center;
 			gap: 10px;
 		}
@@ -1658,6 +1665,7 @@ export function buildStyles() {
 			font-variant-numeric: tabular-nums;
 			color: var(--text-muted);
 			text-align: right;
+			white-space: nowrap;
 		}
 
 		.tht-memory-item {
@@ -1715,82 +1723,12 @@ export function buildStyles() {
 				font-size: 14px;
 				padding: 5px 10px;
 			}
-			.tht-card-quit-badge {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 24px;
-			height: 24px;
-			flex-shrink: 0;
-			border-radius: var(--radius-normal, 6px);
-			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.24)));
-			background: var(--panel-bg-color, transparent);
-			color: var(--text-muted, currentColor);
-		}
-
-		.tht-card-quit-badge svg {
-			width: 13px;
-			height: 13px;
-		}
-
-		.tht-quit-timer {
-			display: flex;
-			flex-direction: column;
-			align-items: flex-end;
-			justify-content: center;
-			font-variant-numeric: tabular-nums;
-			line-height: 1.2;
-			user-select: none;
-		}
-
-		.tht-quit-line1 {
-			font-size: 12.5px;
-			font-weight: 600;
-			color: var(--text-default, currentColor);
-		}
-
-		.tht-quit-line2 {
-			font-size: 11px;
-			color: var(--text-muted, currentColor);
-		}
-
-		.tht-card-reset-btn {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			min-width: 28px;
-			height: 28px;
-			padding: 0 6px;
-			border-radius: var(--radius-normal, 6px);
-			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.28)));
-			background: var(--panel-bg-color, transparent);
-			color: var(--text-muted, currentColor);
-			font-family: inherit;
-			font-size: 11.5px;
-			font-weight: 600;
-			cursor: pointer;
-			flex-shrink: 0;
-			transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
-		}
-
-		.tht-card-reset-btn svg {
-			width: 14px;
-			height: 14px;
-		}
-
-		.tht-card-reset-btn:hover {
-			color: var(--text-default, currentColor);
-			border-color: var(--hab-fg);
-			background: var(--hab-bg);
-		}
-
-		.tht-card-reset-btn.is-confirming {
-			border-color: var(--enum-red-fg, #e5484d);
-			background: var(--enum-red-bg, rgba(229, 72, 77, 0.16));
-			color: var(--enum-red-fg, #e5484d);
-		}
-
-		.tht-card-streak {
+			.tht-card-reset-btn {
+				min-width: 34px;
+				height: 34px;
+				padding: 0 8px;
+			}
+			.tht-card-streak {
 				height: 26px;
 				font-size: 12.5px;
 				padding: 0 8px;
@@ -1918,7 +1856,7 @@ export function buildStyles() {
 			.tht-rep-kpis {
 				grid-template-columns: repeat(2, 1fr) !important;
 			}
-			.tht-rep-matrix-wrap {
+			.tht-matrix-wrap {
 				overflow-x: auto;
 				-webkit-overflow-scrolling: touch;
 				touch-action: pan-x pan-y;
@@ -1931,6 +1869,18 @@ export function buildStyles() {
 			}
 		}
 
+		.tht-toggle:focus-visible,
+		.tht-icon-btn:focus-visible,
+		.tht-group-toggle:focus-visible,
+		.tht-card-action-btn:focus-visible,
+		.tht-card-ring-btn:focus-visible,
+		.tht-card-reset-btn:focus-visible,
+		.tht-day-pill:focus-visible,
+		.tht-rep-seg-btn:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
+
 		.tht-rep-progress-bar {
 			height: 5px;
 			border-radius: 999px;
@@ -1941,7 +1891,7 @@ export function buildStyles() {
 		.tht-rep-progress-fill {
 			height: 100%;
 			border-radius: 999px;
-			background: var(--hab-fg, var(--color-primary-500));
+			background: var(--rep-fg, var(--color-primary-500));
 			transition: width 180ms ease;
 		}
 		.tht-rep-card-sub {
@@ -1958,6 +1908,45 @@ export function buildStyles() {
 			.tht-row {
 				grid-template-columns: minmax(120px, 46%) minmax(0, 1fr);
 				gap: 8px;
+			}
+			.tht-card-content {
+				flex-wrap: wrap;
+				row-gap: 6px;
+			}
+			.tht-card-right {
+				margin-left: auto;
+			}
+			.tht-card-text {
+				max-width: 100%;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.tht-caret,
+			.tht-header-actions,
+			.tht-icon-btn,
+			.tht-group-ring-bar,
+			.tht-card,
+			.tht-card-fill,
+			.tht-card-reset-btn,
+			.tht-card-action-btn,
+			.tht-card-ring-btn,
+			.tht-ring-bar,
+			.tht-day-pill,
+			.tht-row,
+			.tht-check,
+			.tht-check svg,
+			.tht-num-input,
+			.tht-num-step,
+			.tht-select-trigger,
+			.tht-pill-remove,
+			.tht-text-input,
+			.tht-dropdown-add-btn,
+			.tht-habit-row-meta,
+			.tht-rep-seg-btn,
+			.tht-rep-week-cell,
+			.tht-rep-progress-fill {
+				transition: none !important;
 			}
 		}
 	`;

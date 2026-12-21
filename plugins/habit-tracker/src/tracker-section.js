@@ -145,8 +145,41 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 	const list = document.createElement('div');
 	list.className = 'tht-dropdown-list tui-scroll';
 
+	let hiIndex = -1;
+	let optionButtons = [];
+
+	const toggleOption = (opt) => {
+		const currentVal = getValue();
+		const selectedSet = new Set(
+			habit.type === 'multiselect'
+				? (Array.isArray(currentVal) ? currentVal : [])
+				: (typeof currentVal === 'string' && currentVal ? [currentVal] : [])
+		);
+		if (habit.type === 'multiselect') {
+			const next = new Set(selectedSet);
+			if (next.has(opt.id)) next.delete(opt.id);
+			else next.add(opt.id);
+			onChangeValue([...next]);
+			renderOptions();
+		} else {
+			const next = selectedSet.has(opt.id) ? '' : opt.id;
+			onChangeValue(next);
+			closeActiveTrackerDropdown();
+		}
+	};
+
+	const syncHighlight = () => {
+		optionButtons.forEach((b, idx) => {
+			b.classList.toggle('is-highlighted', idx === hiIndex);
+		});
+		if (hiIndex >= 0 && optionButtons[hiIndex]) {
+			optionButtons[hiIndex].scrollIntoView?.({ block: 'nearest' });
+		}
+	};
+
 	const renderOptions = () => {
 		list.innerHTML = '';
+		optionButtons = [];
 		const currentVal = getValue();
 		const selectedSet = new Set(
 			habit.type === 'multiselect'
@@ -155,6 +188,7 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 		);
 
 		const options = habit.options || [];
+		if (hiIndex >= options.length) hiIndex = options.length - 1;
 		if (options.length === 0) {
 			const empty = document.createElement('div');
 			empty.className = 'tht-empty-hint';
@@ -163,11 +197,12 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 			list.appendChild(empty);
 		}
 
-		for (const opt of options) {
+		options.forEach((opt, idx) => {
 			const btn = document.createElement('button');
 			btn.type = 'button';
 			btn.className = 'tht-dropdown-item';
 			if (selectedSet.has(opt.id)) btn.classList.add('is-selected');
+			if (idx === hiIndex) btn.classList.add('is-highlighted');
 
 			const pill = document.createElement('span');
 			pill.className = 'tht-pill';
@@ -190,20 +225,11 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 			btn.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
-				if (habit.type === 'multiselect') {
-					const next = new Set(selectedSet);
-					if (next.has(opt.id)) next.delete(opt.id);
-					else next.add(opt.id);
-					onChangeValue([...next]);
-					renderOptions();
-				} else {
-					const next = selectedSet.has(opt.id) ? '' : opt.id;
-					onChangeValue(next);
-					closeActiveTrackerDropdown();
-				}
+				toggleOption(opt);
 			});
 			list.appendChild(btn);
-		}
+			optionButtons.push(btn);
+		});
 	};
 
 	const addRow = document.createElement('div');
@@ -257,12 +283,26 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 
 	addInput.addEventListener('keydown', (ev) => {
 		ev.stopPropagation();
-		if (ev.key === 'Enter') {
+		const options = habit.options || [];
+		if (ev.key === 'ArrowDown' && options.length > 0) {
 			ev.preventDefault();
-			commitAdd();
+			hiIndex = (hiIndex + 1) % options.length;
+			syncHighlight();
+		} else if (ev.key === 'ArrowUp' && options.length > 0) {
+			ev.preventDefault();
+			hiIndex = hiIndex <= 0 ? options.length - 1 : hiIndex - 1;
+			syncHighlight();
+		} else if (ev.key === 'Enter') {
+			ev.preventDefault();
+			if (addInput.value.trim()) {
+				commitAdd();
+			} else if (hiIndex >= 0 && options[hiIndex]) {
+				toggleOption(options[hiIndex]);
+			}
 		} else if (ev.key === 'Escape') {
 			ev.preventDefault();
 			closeActiveTrackerDropdown();
+			try { triggerEl.focus?.(); } catch {}
 		}
 	});
 
@@ -271,41 +311,83 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 	document.body.appendChild(menu);
 	renderOptions();
 
-	// Position relative to trigger within viewport bounds
-	const rect = triggerEl.getBoundingClientRect();
-	const menuRect = menu.getBoundingClientRect();
-	const spaceBelow = window.innerHeight - rect.bottom;
-	const top = spaceBelow >= menuRect.height + 10
-		? rect.bottom + 4
-		: Math.max(8, rect.top - menuRect.height - 4);
-	const left = Math.min(Math.max(8, rect.left), window.innerWidth - menuRect.width - 8);
-	menu.style.top = `${Math.round(top)}px`;
-	menu.style.left = `${Math.round(left)}px`;
+	// Position relative to trigger within visualViewport bounds (mobile keyboard aware)
+	const positionMenu = () => {
+		if (!menu.isConnected || !triggerEl.isConnected) return;
+		const rect = triggerEl.getBoundingClientRect();
+		const menuRect = menu.getBoundingClientRect();
+		const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+		const vpTop = vv ? vv.offsetTop : 0;
+		const vpLeft = vv ? vv.offsetLeft : 0;
+		const vw = vv ? vv.width : window.innerWidth;
+		const vh = vv ? vv.height : window.innerHeight;
+
+		const spaceBelow = (vpTop + vh) - rect.bottom;
+		const top = spaceBelow >= menuRect.height + 10
+			? rect.bottom + 4
+			: Math.max(vpTop + 8, rect.top - menuRect.height - 4);
+		const left = Math.min(Math.max(vpLeft + 8, rect.left), vpLeft + vw - menuRect.width - 8);
+		menu.style.top = `${Math.round(top)}px`;
+		menu.style.left = `${Math.round(Math.max(vpLeft + 8, left))}px`;
+	};
+	positionMenu();
+
+	let lastWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
 
 	const onPointerDownOutside = (ev) => {
 		if (menu.contains(ev.target) || triggerEl.contains(ev.target)) return;
 		closeActiveTrackerDropdown();
 	};
 	const onKeyDown = (ev) => {
+		const options = habit.options || [];
 		if (ev.key === 'Escape') {
 			ev.preventDefault();
 			ev.stopPropagation();
 			closeActiveTrackerDropdown();
+			try { triggerEl.focus?.(); } catch {}
+		} else if (ev.key === 'ArrowDown' && options.length > 0) {
+			ev.preventDefault();
+			ev.stopPropagation();
+			hiIndex = (hiIndex + 1) % options.length;
+			syncHighlight();
+		} else if (ev.key === 'ArrowUp' && options.length > 0) {
+			ev.preventDefault();
+			ev.stopPropagation();
+			hiIndex = hiIndex <= 0 ? options.length - 1 : hiIndex - 1;
+			syncHighlight();
+		} else if (ev.key === 'Enter' && ev.target !== addInput && hiIndex >= 0 && options[hiIndex]) {
+			ev.preventDefault();
+			ev.stopPropagation();
+			toggleOption(options[hiIndex]);
 		}
 	};
 	const onScroll = (ev) => {
 		if (menu.contains(ev.target)) return;
 		closeActiveTrackerDropdown();
 	};
+	const onResize = () => {
+		const curWidth = typeof window !== 'undefined' ? window.innerWidth : lastWidth;
+		if (Math.abs(curWidth - lastWidth) > 2) {
+			closeActiveTrackerDropdown();
+			return;
+		}
+		positionMenu();
+	};
 
-	document.addEventListener('pointerdown', onPointerDownOutside, true);
+	document.addEventListener('pointerdown', onPointerDownOutside, { capture: true, passive: true });
 	document.addEventListener('keydown', onKeyDown, true);
-	window.addEventListener('scroll', onScroll, true);
+	window.addEventListener('scroll', onScroll, { capture: true, passive: true });
+	window.addEventListener('resize', onResize, { passive: true });
+	window.visualViewport?.addEventListener('resize', positionMenu, { passive: true });
+	window.visualViewport?.addEventListener('scroll', positionMenu, { passive: true });
 
 	activeDropdownCleanup = () => {
 		document.removeEventListener('pointerdown', onPointerDownOutside, true);
 		document.removeEventListener('keydown', onKeyDown, true);
 		window.removeEventListener('scroll', onScroll, true);
+		window.removeEventListener('resize', onResize);
+		window.visualViewport?.removeEventListener('resize', positionMenu);
+		window.visualViewport?.removeEventListener('scroll', positionMenu);
 		menu.remove();
 		if (typeof onClose === 'function') onClose();
 	};

@@ -60,7 +60,9 @@ export function openReportsModal({
 	const todayIso = getLocalIsoDate();
 	let mode = 'month'; // 'week' | 'month' | 'year'
 	let anchorIso = todayIso;
+	let activeTab = initialTab;
 	let handle = null;
+	const getPeriod = () => buildPeriodDates(activeTab === 'matrix' ? 'month' : mode, anchorIso);
 
 	const navItems = [
 		{
@@ -163,7 +165,7 @@ export function openReportsModal({
 		pane.appendChild(
 			createPageHeader(
 				'Habit Overview',
-				'Track consistency, streaks, and numeric progress across your Journal.'
+				'Streaks and completion across your Journal.'
 			)
 		);
 
@@ -172,7 +174,7 @@ export function openReportsModal({
 
 		const activeHabits = catalog.habits.filter((h) => h.active);
 		if (activeHabits.length === 0) {
-			pane.appendChild(createEmptyHint('No active habits configured yet.'));
+			pane.appendChild(createEmptyHint('No active habits.'));
 			return;
 		}
 
@@ -332,7 +334,7 @@ export function openReportsModal({
 		pane.appendChild(
 			createPageHeader(
 				'Monthly Matrix',
-				'Bullet Journal-style dot matrix across the month. Click any day to open its Journal entry.'
+				'Monthly dot grid. Click a day to open it.'
 			)
 		);
 
@@ -341,7 +343,7 @@ export function openReportsModal({
 
 		const activeHabits = catalog.habits.filter((h) => h.active);
 		if (activeHabits.length === 0) {
-			pane.appendChild(createEmptyHint('No active habits configured yet.'));
+			pane.appendChild(createEmptyHint('No active habits.'));
 			return;
 		}
 
@@ -409,7 +411,7 @@ export function openReportsModal({
 		pane.appendChild(
 			createPageHeader(
 				'Activities & Memories',
-				'See how you spent your time across periods of the day and revisit your daily memories.'
+				'Activity breakdown and daily memories.'
 			)
 		);
 
@@ -448,7 +450,7 @@ export function openReportsModal({
 		pane.appendChild(tagHeading);
 
 		if (tags.length === 0) {
-			pane.appendChild(createEmptyHint('No activities logged in this period yet.'));
+			pane.appendChild(createEmptyHint('No activities in this period.'));
 		} else {
 			const maxCount = tags[0].count || 1;
 			const tagList = document.createElement('div');
@@ -487,7 +489,7 @@ export function openReportsModal({
 				card.className = 'tht-rep-kpi';
 				card.innerHTML = `
 					<div class="tht-rep-kpi-val">${p.daysLogged}</div>
-					<div class="tht-rep-kpi-lbl"><span class="tht-period-icon" data-color="${escapeHtml(p.color || 'blue')}" style="margin-right:6px;">${renderIconHtml(p.icon)}</span>${escapeHtml(p.name)}</div>
+					<div class="tht-rep-kpi-lbl tht-rep-kpi-lbl-row"><span class="tht-period-icon" data-color="${escapeHtml(p.color || 'blue')}">${renderIconHtml(p.icon)}</span><span>${escapeHtml(p.name)}</span></div>
 				`;
 				pGrid.appendChild(card);
 			}
@@ -502,7 +504,7 @@ export function openReportsModal({
 		pane.appendChild(mHeading);
 
 		if (memories.length === 0) {
-			pane.appendChild(createEmptyHint('No daily memories recorded in this period yet.'));
+			pane.appendChild(createEmptyHint('No memories in this period.'));
 		} else {
 			const mList = document.createElement('div');
 			mList.className = 'tui-list';
@@ -579,14 +581,15 @@ export function openReportsModal({
 		backdropClass: 'tht-reports-modal',
 		navItems,
 		initialTab,
-		searchPlaceholder: 'Search reports...',
-		footerNote: 'Click any day cell to open its Journal entry.',
+		searchPlaceholder: 'Search...',
+		footerNote: 'Click a day to open its note.',
 		footerActions,
 		ui,
 		onClose: () => {
 			if (activeReportsHandle === handle) activeReportsHandle = null;
 		},
 		renderPage: (tabId, pane) => {
+			activeTab = tabId;
 			if (tabId === 'overview') renderOverviewTab(pane);
 			else if (tabId === 'matrix') renderMatrixTab(pane);
 			else renderActivitiesTab(pane);

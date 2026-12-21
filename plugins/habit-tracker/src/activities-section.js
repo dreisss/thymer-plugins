@@ -137,7 +137,7 @@ export function createActivitiesSection(opts) {
 	if (periods.length === 0 && !catalog?.activities?.showMemory) {
 		const empty = document.createElement('div');
 		empty.className = 'tht-empty-hint';
-		empty.textContent = 'No active periods yet. Click the gear icon to configure periods and activities.';
+		empty.textContent = 'No active periods.';
 		body.appendChild(empty);
 	} else {
 		const rowsWrap = document.createElement('div');
@@ -239,7 +239,7 @@ export function createActivitiesSection(opts) {
 			const textarea = document.createElement('textarea');
 			textarea.className = 'tht-text-input tht-memory-textarea';
 			textarea.rows = 1;
-			textarea.placeholder = 'Write a memory…';
+			textarea.placeholder = 'Add a memory…';
 			textarea.value = typeof opts.memory === 'string' ? opts.memory : '';
 			textarea.setAttribute('aria-label', 'Memory');
 
