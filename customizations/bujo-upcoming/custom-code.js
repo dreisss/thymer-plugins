@@ -72,6 +72,11 @@ class Plugin extends JournalCorePlugin {
 			.upcoming-container.is-upcoming-collapsed .id--auxiliary-listview {
 				display: none !important;
 			}
+			@media (prefers-reduced-motion: reduce) {
+				.upcoming-container .lbl-upcoming::before {
+					transition: none !important;
+				}
+			}
 		`);
 
 		this._rafId = null;

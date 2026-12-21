@@ -136,38 +136,58 @@ class Plugin extends CollectionPlugin {
 		this._closePopover();
 		document.body.appendChild(popEl);
 
-		const rect = triggerEl.getBoundingClientRect();
-		const vw = window.innerWidth || 1024;
-		const vh = window.innerHeight || 768;
-		popEl.style.minWidth = `${Math.max(minWidth, Math.round(rect.width))}px`;
-		popEl.style.left = `${Math.round(rect.left)}px`;
-		popEl.style.top = `${Math.round(rect.bottom + 4)}px`;
+		const position = () => {
+			if (!popEl.isConnected || !triggerEl.isConnected) return;
+			const rect = triggerEl.getBoundingClientRect();
+			const vv = window.visualViewport;
+			const vpTop = vv ? vv.offsetTop : 0;
+			const vpLeft = vv ? vv.offsetLeft : 0;
+			const vw = vv ? vv.width : (window.innerWidth || 1024);
+			const vh = vv ? vv.height : (window.innerHeight || 768);
+			popEl.style.minWidth = `${Math.min(Math.max(minWidth, Math.round(rect.width)), vw - 24)}px`;
+			popEl.style.maxWidth = `${Math.max(180, vw - 24)}px`;
+			popEl.style.left = `${Math.round(rect.left)}px`;
+			popEl.style.top = `${Math.round(rect.bottom + 4)}px`;
 
-		const pRect = popEl.getBoundingClientRect();
-		let left = rect.left;
-		let top = rect.bottom + 4;
-		if (left + pRect.width > vw - 12) left = Math.max(12, rect.right - pRect.width);
-		if (top + pRect.height > vh - 12 && rect.top - pRect.height - 4 > 12) {
-			top = rect.top - pRect.height - 4;
-		}
-		popEl.style.left = `${Math.round(Math.max(12, left))}px`;
-		popEl.style.top = `${Math.round(Math.max(12, top))}px`;
+			const pRect = popEl.getBoundingClientRect();
+			let left = rect.left;
+			let top = rect.bottom + 4;
+			if (left + pRect.width > vpLeft + vw - 12) left = Math.max(vpLeft + 12, rect.right - pRect.width);
+			if (top + pRect.height > vpTop + vh - 12 && rect.top - pRect.height - 4 > vpTop + 12) {
+				top = rect.top - pRect.height - 4;
+			}
+			popEl.style.left = `${Math.round(Math.max(vpLeft + 12, left))}px`;
+			popEl.style.top = `${Math.round(Math.max(vpTop + 12, top))}px`;
+		};
+		position();
 
+		let lastWidth = window.innerWidth || 0;
 		const onOutside = (ev) => {
 			if (popEl.contains(ev.target) || triggerEl.contains(ev.target)) return;
 			this._closePopover();
 		};
-		const onResize = () => this._closePopover();
+		const onResize = () => {
+			const curW = window.innerWidth || lastWidth;
+			if (Math.abs(curW - lastWidth) > 2) {
+				this._closePopover();
+				return;
+			}
+			position();
+		};
 
 		const tid = setTimeout(() => {
-			document.addEventListener('pointerdown', onOutside, true);
+			document.addEventListener('pointerdown', onOutside, { capture: true, passive: true });
 			window.addEventListener('resize', onResize, { passive: true });
+			window.visualViewport?.addEventListener('resize', position, { passive: true });
+			window.visualViewport?.addEventListener('scroll', position, { passive: true });
 		}, 0);
 
 		this._activePopoverCleanup = () => {
 			clearTimeout(tid);
 			document.removeEventListener('pointerdown', onOutside, true);
 			window.removeEventListener('resize', onResize);
+			window.visualViewport?.removeEventListener('resize', position);
+			window.visualViewport?.removeEventListener('scroll', position);
 			popEl.remove();
 			triggerEl?.focus?.();
 		};
@@ -534,6 +554,54 @@ class Plugin extends CollectionPlugin {
 			.tcal-time-head input:focus {
 				border: var(--input-border-focus, 1px solid var(--color-primary-500));
 			}
+			@media (max-width: 640px) {
+				.tcal-backdrop {
+					padding: 12px;
+				}
+				.tcal-dialog {
+					padding: 16px 16px 14px;
+				}
+				.tcal-row {
+					grid-template-columns: 1fr;
+					gap: 0;
+				}
+				.tcal-input,
+				.tcal-trigger {
+					height: 38px;
+					font-size: 16px;
+				}
+				.tcal-btn {
+					height: 36px;
+					font-size: 13.5px;
+				}
+				.tcal-pop-item {
+					min-height: 38px;
+					font-size: 14.5px;
+				}
+				.tcal-cal-day {
+					height: 34px;
+					font-size: 14px;
+				}
+				.tcal-time-head input {
+					height: 36px;
+					font-size: 16px;
+				}
+			}
+			@media (prefers-reduced-motion: reduce) {
+				.tcal-backdrop,
+				.tcal-dialog,
+				.tcal-popover {
+					animation: none !important;
+				}
+				.tcal-close-x,
+				.tcal-input,
+				.tcal-trigger,
+				.tcal-btn,
+				.tcal-pop-item,
+				.tcal-cal-day {
+					transition: none !important;
+				}
+			}
 		`);
 	}
 
@@ -768,7 +836,8 @@ class Plugin extends CollectionPlugin {
 
 		pop.appendChild(list);
 		this._mountPopover(pop, triggerEl, 180);
-		customIn.focus();
+		const isCoarse = Boolean(window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 640);
+		if (!isCoarse) customIn.focus();
 	}
 
 	_openCalendarSelectPopover(triggerEl, choices, currentId, onPick) {
@@ -828,10 +897,10 @@ class Plugin extends CollectionPlugin {
 
 		dialog.innerHTML = `
 			<button type="button" class="tcal-close-x" title="Close" aria-label="Close">×</button>
-			<div class="tcal-title"><i class="ti ti-calendar-event" aria-hidden="true"></i><span>New Calendar Event</span></div>
+			<div class="tcal-title"><i class="ti ti-calendar-event" aria-hidden="true"></i><span>New Event</span></div>
 			<div class="tcal-field">
-				<label>Event title</label>
-				<input type="text" class="tcal-input tcal-in-title" placeholder="e.g. Dentist, Team call…" autocomplete="off" />
+				<label>Title</label>
+				<input type="text" class="tcal-input tcal-in-title" placeholder="Event title" autocomplete="off" />
 			</div>
 			<div class="tcal-row">
 				<div class="tcal-field">
@@ -847,10 +916,9 @@ class Plugin extends CollectionPlugin {
 				<label>Calendar</label>
 				<button type="button" class="tcal-trigger tcal-cal-btn"></button>
 			</div>
-			<div class="tcal-hint">Enter to create, Esc to close.</div>
 			<div class="tcal-actions">
 				<button type="button" class="tcal-btn tcal-btn-ghost tcal-btn-cancel">Cancel</button>
-				<button type="button" class="tcal-btn tcal-btn-primary tcal-btn-create">Create Event</button>
+				<button type="button" class="tcal-btn tcal-btn-primary tcal-btn-create">Create</button>
 			</div>
 		`;
 
