@@ -10,14 +10,23 @@ export function findMobilePlusButton(doc = document, win = window) {
 	const vh = win.innerHeight || 0;
 	if (!vw || !vh) return null;
 
-	const candidates = doc.querySelectorAll('button, [role="button"]');
+	const candidates = new Set(
+		doc.querySelectorAll(
+			'button, [role="button"], [class*="fab" i], [class*="floating" i], [class*="add-btn" i], [class*="quick-add" i]'
+		) || []
+	);
+	for (const iconEl of doc.querySelectorAll?.('.ti-plus, [class*="plus"]') || []) {
+		const host = iconEl.closest?.('button, [role="button"], a, div') || iconEl.parentElement;
+		if (host) candidates.add(host);
+	}
+
 	let best = null;
 	let bestScore = -1;
 
 	for (const el of candidates) {
 		if (!el || el.id === BTN_ID) continue;
 		const rect = el.getBoundingClientRect?.();
-		if (!rect || rect.width < 32 || rect.width > 84 || rect.height < 32 || rect.height > 84) continue;
+		if (!rect || rect.width < 32 || rect.width > 96 || rect.height < 32 || rect.height > 96) continue;
 		if (rect.right < vw * 0.65 || rect.bottom < vh * 0.65) continue;
 
 		const st = win.getComputedStyle?.(el);
@@ -25,12 +34,31 @@ export function findMobilePlusButton(doc = document, win = window) {
 		const isFixed = st ? (st.position === 'fixed' || st.position === 'absolute') : false;
 
 		const hasPlusIcon = Boolean(el.querySelector?.('.ti-plus, [class*="plus"]'));
+		const hasGraphic = Boolean(el.querySelector?.('svg, i'));
 		const txt = (el.textContent || '').trim();
 		const aria = `${el.getAttribute?.('aria-label') || ''} ${el.getAttribute?.('title') || ''}`.toLowerCase();
-		const isPlus = hasPlusIcon || txt === '+' || aria.includes('add') || aria.includes('new') || aria.includes('create');
+		const isSquareCornerFab =
+			isFixed &&
+			Math.abs(rect.width - rect.height) <= 8 &&
+			rect.width >= 40 &&
+			rect.right >= vw * 0.72 &&
+			rect.bottom >= vh * 0.72 &&
+			(hasGraphic || txt === '+');
+		const isPlus =
+			hasPlusIcon ||
+			txt === '+' ||
+			aria.includes('add') ||
+			aria.includes('new') ||
+			aria.includes('create') ||
+			isSquareCornerFab;
 		if (!isPlus) continue;
 
-		const score = (isFixed ? 10 : 0) + (hasPlusIcon ? 5 : 0) + (rect.bottom / vh);
+		const score =
+			(isFixed ? 10 : 0) +
+			(hasPlusIcon ? 6 : 0) +
+			(txt === '+' ? 4 : 0) +
+			(isSquareCornerFab ? 3 : 0) +
+			(rect.bottom / vh);
 		if (score > bestScore) {
 			bestScore = score;
 			best = el;
@@ -38,6 +66,54 @@ export function findMobilePlusButton(doc = document, win = window) {
 	}
 
 	return best;
+}
+
+/**
+ * Compute pixel-aligned geometry and mirrored visual tokens from Thymer's mobile "+" FAB.
+ * @param {HTMLElement} plusBtn
+ * @param {Window} [win]
+ */
+export function computeSearchButtonStyle(plusBtn, win = window) {
+	if (!plusBtn) return null;
+	const r = plusBtn.getBoundingClientRect?.();
+	if (!r || r.width < 24 || r.height < 24) return null;
+
+	const width = Math.round(r.width);
+	const height = Math.round(r.height);
+	const left = Math.round(r.left);
+	const top = Math.max(12, Math.round(r.top - r.height - 12));
+
+	const st = win?.getComputedStyle?.(plusBtn) || null;
+	const iconEl = plusBtn.querySelector?.('svg, i') || null;
+	const iconSt = iconEl ? win?.getComputedStyle?.(iconEl) : null;
+
+	const visual = {};
+	if (st) {
+		if (st.borderRadius && st.borderRadius !== '0px') {
+			visual.borderRadius = st.borderRadius;
+		}
+		if (st.backgroundColor && st.backgroundColor !== 'transparent' && st.backgroundColor !== 'rgba(0, 0, 0, 0)') {
+			visual.backgroundColor = st.backgroundColor;
+		}
+		if (st.backgroundImage && st.backgroundImage !== 'none') {
+			visual.backgroundImage = st.backgroundImage;
+		}
+		if (st.borderTopStyle && st.borderTopStyle !== 'none' && st.borderTopWidth && st.borderTopWidth !== '0px') {
+			visual.border = `${st.borderTopWidth} ${st.borderTopStyle} ${st.borderTopColor}`;
+		}
+		const resolvedColor = (iconSt?.color && iconSt.color !== 'rgba(0, 0, 0, 0)') ? iconSt.color : st.color;
+		if (resolvedColor) {
+			visual.color = resolvedColor;
+		}
+		if (st.boxShadow && st.boxShadow !== 'none') {
+			visual.boxShadow = st.boxShadow;
+		}
+		if (st.backdropFilter && st.backdropFilter !== 'none') {
+			visual.backdropFilter = st.backdropFilter;
+		}
+	}
+
+	return { width, height, left, top, visual };
 }
 
 /**

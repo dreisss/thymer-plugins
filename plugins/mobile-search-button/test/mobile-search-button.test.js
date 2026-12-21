@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { findMobilePlusButton, triggerThymerSearch } from '../src/helpers.js';
+import { findMobilePlusButton, computeSearchButtonStyle, triggerThymerSearch } from '../src/helpers.js';
 
 test('findMobilePlusButton locates bottom-right floating + button', () => {
 	const fakePlus = {
@@ -37,4 +37,34 @@ test('triggerThymerSearch clicks native search button when present', () => {
 	};
 	assert.equal(triggerThymerSearch(fakeDoc, {}), true);
 	assert.equal(clicked, true);
+});
+
+test('computeSearchButtonStyle aligns exact geometry and mirrors visual style of + FAB', () => {
+	const fakePlus = {
+		getBoundingClientRect: () => ({ left: 318, top: 740, right: 374, bottom: 796, width: 56, height: 56 }),
+		querySelector: () => null
+	};
+	const fakeWin = {
+		getComputedStyle: () => ({
+			borderRadius: '16px',
+			backgroundColor: 'rgb(22, 24, 29)',
+			backgroundImage: 'none',
+			borderTopWidth: '1px',
+			borderTopStyle: 'solid',
+			borderTopColor: 'rgb(112, 130, 165)',
+			color: 'rgb(220, 232, 255)',
+			boxShadow: 'none',
+			backdropFilter: 'none'
+		})
+	};
+
+	const res = computeSearchButtonStyle(fakePlus, fakeWin);
+	assert.equal(res.width, 56);
+	assert.equal(res.height, 56);
+	assert.equal(res.left, 318);
+	assert.equal(res.top, 672);
+	assert.equal(res.visual.borderRadius, '16px');
+	assert.equal(res.visual.backgroundColor, 'rgb(22, 24, 29)');
+	assert.equal(res.visual.border, '1px solid rgb(112, 130, 165)');
+	assert.equal(res.visual.color, 'rgb(220, 232, 255)');
 });

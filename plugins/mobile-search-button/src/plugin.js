@@ -5,26 +5,27 @@
  * floating action button, automatically hiding while the virtual keyboard or a modal is open.
  */
 
-import { BTN_ID, findMobilePlusButton, triggerThymerSearch } from './helpers.js';
+import { BTN_ID, findMobilePlusButton, computeSearchButtonStyle, triggerThymerSearch } from './helpers.js';
 
 const STYLE_ID = 'tmsb-styles';
 
-const SEARCH_SVG = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
+const SEARCH_SVG = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>`;
 
 function buildCSS() {
 	return /* css */ `
 		#${BTN_ID} {
 			display: none !important;
 			position: fixed !important;
-			right: 16px;
-			bottom: 84px;
+			right: calc(16px + env(safe-area-inset-right, 0px));
+			bottom: calc(88px + env(safe-area-inset-bottom, 0px));
 			z-index: 9500 !important;
-			width: 48px;
-			height: 48px;
+			width: 56px;
+			height: 56px;
 			padding: 0;
-			border-radius: 999px;
+			box-sizing: border-box;
+			border-radius: 16px;
 			border: 1px solid var(--divider-color, var(--cards-border-color, rgba(128, 128, 128, 0.35)));
-			background: var(--cards-bg, var(--panel-bg-color, #1e1e22));
+			background: var(--cards-bg, var(--panel-bg-color));
 			color: var(--text-default, currentColor);
 			box-shadow: var(--color-extra-shadow-cards, 0 6px 20px color-mix(in srgb, #000 38%, transparent));
 			align-items: center;
@@ -32,12 +33,21 @@ function buildCSS() {
 			cursor: pointer;
 			user-select: none;
 			-webkit-tap-highlight-color: transparent;
-			transition: transform 90ms ease, opacity 120ms ease, background-color 100ms ease;
+			transition: transform 90ms ease, opacity 120ms ease, background-color 100ms ease, border-color 100ms ease;
+		}
+		@media (hover: hover) {
+			#${BTN_ID}:hover {
+				background: var(--cards-hover-bg, var(--sidebar-bg-hover, var(--cards-bg)));
+			}
+		}
+		#${BTN_ID}:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
 		}
 		#${BTN_ID}:active {
 			transform: scale(0.94);
 			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-			color: var(--cmdpal-selected-fg-color, #ffffff);
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 		}
 		#${BTN_ID}.is-hidden {
 			opacity: 0 !important;
@@ -46,6 +56,11 @@ function buildCSS() {
 		@media (max-width: 900px), (pointer: coarse), (hover: none) {
 			#${BTN_ID} {
 				display: inline-flex !important;
+			}
+		}
+		@media (prefers-reduced-motion: reduce) {
+			#${BTN_ID} {
+				transition: none !important;
 			}
 		}
 	`;
@@ -87,7 +102,7 @@ export class Plugin extends AppPlugin {
 		}
 
 		// Only react to overlay/modal changes or if the cached '+' button detached (zero work while typing)
-		const OVERLAY_SEL = '.tui-backdrop, .teq-popover, .tht-dropdown';
+		const OVERLAY_SEL = '.tui-backdrop, .tui-popover, .teq-popover, .tht-dropdown';
 		this._observer = new MutationObserver((mutations) => {
 			if (!this._isMobileViewport()) return;
 			let relevant = !this._cachedPlusBtn?.isConnected;
@@ -113,9 +128,16 @@ export class Plugin extends AppPlugin {
 		});
 		this._observer.observe(document.body, { childList: true });
 
+		this._themeObserver = new MutationObserver(() => this._schedulePosition());
+		this._themeObserver.observe(document.documentElement, {
+			attributes: true,
+			attributeFilter: ['class', 'style', 'data-theme']
+		});
+
 		this._positionButton();
 		// Re-check once Thymer finishes mounting its mobile "+" FAB
-		this._initTimers.push(setTimeout(() => this._positionButton(), 350));
+		this._initTimers.push(setTimeout(() => this._positionButton(), 150));
+		this._initTimers.push(setTimeout(() => this._positionButton(), 500));
 		this._initTimers.push(setTimeout(() => this._positionButton(), 1400));
 	}
 
@@ -135,6 +157,8 @@ export class Plugin extends AppPlugin {
 		window.visualViewport?.removeEventListener('scroll', this._schedulePosition);
 		this._observer?.disconnect();
 		this._observer = null;
+		this._themeObserver?.disconnect();
+		this._themeObserver = null;
 		this._cachedPlusBtn = null;
 
 		this._btn?.remove();
@@ -161,7 +185,6 @@ export class Plugin extends AppPlugin {
 			document.head.appendChild(el);
 		}
 		el.textContent = css;
-		try { this.ui?.injectCSS?.(css); } catch {}
 	}
 
 	_mountButton() {
@@ -195,7 +218,7 @@ export class Plugin extends AppPlugin {
 			isEditing && vv && window.innerHeight > 0 && vv.height < window.innerHeight * 0.82
 		);
 		const overlayOpen = Boolean(
-			document.querySelector('.tui-backdrop, .teq-popover, .tht-dropdown')
+			document.querySelector('.tui-backdrop, .tui-popover, .teq-popover, .tht-dropdown')
 		);
 		this._btn.classList.toggle('is-hidden', kbOpen || overlayOpen);
 		if (kbOpen || overlayOpen) return;
@@ -204,20 +227,37 @@ export class Plugin extends AppPlugin {
 			this._cachedPlusBtn = findMobilePlusButton(document, window);
 		}
 		const plusBtn = this._cachedPlusBtn;
-		if (plusBtn) {
-			const r = plusBtn.getBoundingClientRect();
-			const size = Math.round(Math.max(44, Math.min(56, r.width)));
-			const right = Math.max(12, Math.round(window.innerWidth - r.right + (r.width - size) / 2));
-			const bottom = Math.max(76, Math.round(window.innerHeight - r.top + 12));
-			this._btn.style.width = `${size}px`;
-			this._btn.style.height = `${size}px`;
-			this._btn.style.right = `${right}px`;
-			this._btn.style.bottom = `${bottom}px`;
+		const matched = plusBtn ? computeSearchButtonStyle(plusBtn, window) : null;
+		if (matched) {
+			this._btn.style.width = `${matched.width}px`;
+			this._btn.style.height = `${matched.height}px`;
+			this._btn.style.left = `${matched.left}px`;
+			this._btn.style.top = `${matched.top}px`;
+			this._btn.style.right = 'auto';
+			this._btn.style.bottom = 'auto';
+
+			const v = matched.visual;
+			this._btn.style.borderRadius = v.borderRadius || '';
+			this._btn.style.backgroundColor = v.backgroundColor || '';
+			this._btn.style.backgroundImage = v.backgroundImage || '';
+			this._btn.style.border = v.border || '';
+			this._btn.style.color = v.color || '';
+			this._btn.style.boxShadow = v.boxShadow || '';
+			this._btn.style.backdropFilter = v.backdropFilter || '';
 		} else {
-			this._btn.style.width = '48px';
-			this._btn.style.height = '48px';
-			this._btn.style.right = '16px';
-			this._btn.style.bottom = '84px';
+			this._btn.style.width = '';
+			this._btn.style.height = '';
+			this._btn.style.left = '';
+			this._btn.style.top = '';
+			this._btn.style.right = '';
+			this._btn.style.bottom = '';
+			this._btn.style.borderRadius = '';
+			this._btn.style.backgroundColor = '';
+			this._btn.style.backgroundImage = '';
+			this._btn.style.border = '';
+			this._btn.style.color = '';
+			this._btn.style.boxShadow = '';
+			this._btn.style.backdropFilter = '';
 		}
 	}
 }
