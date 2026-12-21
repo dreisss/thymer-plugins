@@ -60,6 +60,8 @@ export const popoverMethods = {
 
 		const popover = document.createElement('div');
 		popover.className = 'teq-popover';
+		popover.setAttribute('role', 'dialog');
+		popover.setAttribute('aria-label', 'Edit LaTeX equation');
 
 		const row = document.createElement('div');
 		row.className = 'teq-popover-row';
@@ -75,6 +77,7 @@ export const popoverMethods = {
 		textarea.className = 'teq-textarea tui-scroll';
 		textarea.rows = 1;
 		textarea.placeholder = 'E = mc^2';
+		textarea.setAttribute('aria-label', 'LaTeX equation');
 		textarea.spellcheck = false;
 		textarea.autocomplete = 'off';
 		textarea.setAttribute('autocapitalize', 'off');
@@ -450,7 +453,7 @@ export const popoverMethods = {
 		textarea.addEventListener('scroll', () => {
 			backdrop.scrollTop = textarea.scrollTop;
 			backdrop.scrollLeft = textarea.scrollLeft;
-		});
+		}, { passive: true });
 
 		textarea.addEventListener('keydown', (e) => {
 			e.stopPropagation();
@@ -535,8 +538,8 @@ export const popoverMethods = {
 
 		const onViewportChange = () => this.positionPopover();
 		if (typeof window !== 'undefined' && window.visualViewport) {
-			window.visualViewport.addEventListener('resize', onViewportChange);
-			window.visualViewport.addEventListener('scroll', onViewportChange);
+			window.visualViewport.addEventListener('resize', onViewportChange, { passive: true });
+			window.visualViewport.addEventListener('scroll', onViewportChange, { passive: true });
 			if (this.activeSession) {
 				this.activeSession.cleanupViewport = () => {
 					window.visualViewport?.removeEventListener('resize', onViewportChange);

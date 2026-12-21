@@ -1063,6 +1063,7 @@ var plugins = (() => {
 
 		/* ====== 2-Column Settings Shell (matches Thymer's native Settings window size & spacing) ====== */
 		.tui-settings-shell {
+			position: relative;
 			width: 1120px;
 			max-width: calc(100vw - 64px);
 			height: 760px;
@@ -1208,6 +1209,7 @@ var plugins = (() => {
 			position: absolute;
 			top: 12px;
 			right: 12px;
+			z-index: 2;
 			width: 28px;
 			height: 28px;
 			display: inline-flex;
@@ -1255,8 +1257,8 @@ var plugins = (() => {
 			max-width: calc(100vw - 32px);
 			padding: 18px 20px 16px;
 			border-radius: var(--modal-radius, 10px);
-			background: var(--panel-bg-color, var(--cards-bg, #1e1e22));
-			border: 1px solid var(--divider-color, var(--cards-border-color, rgba(255, 255, 255, 0.14)));
+			background: var(--panel-bg-color, var(--cards-bg));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
 			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
 			font-family: var(--font-sans, inherit);
@@ -1444,13 +1446,29 @@ var plugins = (() => {
 		}
 
 		.tui-select option {
-			background: var(--cmdpal-bg-color, var(--panel-bg-color, #1e1e22));
-			color: var(--text-default, #ffffff);
+			background: var(--cmdpal-bg-color, var(--panel-bg-color));
+			color: var(--text-default, inherit);
 		}
 
 		.tui-select option:checked {
 			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
-			color: var(--cmdpal-selected-fg-color, #ffffff);
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		/* ====== Keyboard Focus-Visible Rings ====== */
+		.tui-btn:focus-visible,
+		.tui-nav-btn:focus-visible,
+		.tui-close-btn:focus-visible,
+		.tui-select-btn:focus-visible,
+		.tui-icon-picker-btn:focus-visible,
+		.tui-ci-btn:focus-visible,
+		.tui-color-swatch-btn:focus-visible,
+		.tui-color-dot:focus-visible,
+		.tui-switch:focus-visible,
+		.tui-option-card:focus-visible,
+		.tui-dt-day:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
 		}
 
 		.tui-input.tui-mono {
@@ -2290,30 +2308,156 @@ var plugins = (() => {
 			}
 		}
 
+		/* ====== Theme-Native Date & Time Picker Popover ====== */
+		.tui-dt-popover {
+			width: 268px;
+			padding: 10px;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+		}
+
+		.tui-dt-month {
+			font-size: 13px;
+			font-weight: 600;
+			color: var(--text-default);
+			text-align: center;
+			flex: 1;
+		}
+
+		.tui-dt-weekdays,
+		.tui-dt-grid {
+			display: grid;
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+			gap: 2px;
+		}
+
+		.tui-dt-weekday {
+			font-size: 11px;
+			font-weight: 500;
+			color: var(--text-muted);
+			text-align: center;
+			padding: 2px 0;
+			user-select: none;
+		}
+
+		.tui-dt-day {
+			height: 28px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-variant-numeric: tabular-nums;
+			cursor: pointer;
+			transition: background-color 75ms ease, color 75ms ease;
+		}
+
+		.tui-dt-day:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+		}
+
+		.tui-dt-day.is-outside {
+			color: var(--text-muted);
+			opacity: 0.48;
+		}
+
+		.tui-dt-day.is-today {
+			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
+		}
+
+		.tui-dt-day.is-selected,
+		.tui-dt-day.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+			font-weight: 600;
+		}
+
+		.tui-dt-time {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding-top: 8px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-time-label {
+			font-size: 12px;
+			color: var(--text-muted);
+		}
+
+		.tui-dt-time-fields {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+		}
+
+		.tui-dt-time-input {
+			width: 46px;
+			flex: 0 0 46px;
+			text-align: center;
+			padding: 0 4px;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.tui-dt-foot {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			padding-top: 6px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
 		/* ====== Mobile Responsive (<= 640px) ====== */
 		@media (max-width: 640px) {
 			.tui-backdrop {
-				padding: 12px;
+				padding: 10px;
 			}
 			.tui-settings-shell {
 				flex-direction: column;
 				width: 100%;
 				max-width: 100%;
-				height: 86vh;
-				max-height: 86vh;
+				height: 88vh;
+				height: 88dvh;
+				max-height: 88vh;
+				max-height: 88dvh;
+			}
+			.tui-close-btn {
+				top: 8px;
+				right: 8px;
+				width: 34px;
+				height: 34px;
+				font-size: 16px;
 			}
 			.tui-settings-nav {
 				width: 100%;
+				flex-shrink: 0;
 				border-right: none;
 				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
 				padding: 12px 12px 8px;
 				max-height: 36%;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
 			}
 			.tui-settings-brand {
-				padding: 0 4px 8px;
+				padding: 0 36px 8px 4px;
 			}
 			.tui-settings-search {
 				margin-bottom: 8px;
+				font-size: 16px;
+				padding: 8px 10px;
 			}
 			.tui-nav-list {
 				display: flex;
@@ -2326,8 +2470,8 @@ var plugins = (() => {
 			.tui-nav-btn {
 				width: auto;
 				margin-bottom: 0;
-				padding: 5px 9px;
-				font-size: 12px;
+				padding: 6px 10px;
+				font-size: 12.5px;
 			}
 			.tui-settings-scroll {
 				padding: 16px 14px 18px;
@@ -2335,19 +2479,81 @@ var plugins = (() => {
 				overscroll-behavior: contain;
 				touch-action: pan-y;
 			}
-			.tui-settings-nav {
-				flex-shrink: 0;
-				-webkit-overflow-scrolling: touch;
-				overscroll-behavior: contain;
-			}
 			.tui-option-grid {
 				grid-template-columns: 1fr;
 			}
 			.tui-row {
 				flex-wrap: wrap;
 			}
+			.tui-input,
+			.tui-select {
+				height: 36px;
+				font-size: 16px;
+			}
+			.tui-btn,
+			.tui-select-btn,
+			.tui-icon-picker-btn {
+				min-height: 36px;
+				font-size: 13.5px;
+			}
+			.tui-icon-btn {
+				width: 34px;
+				height: 34px;
+			}
+			.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
+				width: 36px;
+				height: 36px;
+			}
+			.tui-select-search,
+			.tui-icon-search {
+				font-size: 16px;
+				padding: 10px 12px;
+			}
+			.tui-popover-item {
+				min-height: 38px;
+				padding: 8px 10px;
+				font-size: 14.5px;
+			}
+			.tui-dt-day {
+				height: 34px;
+				font-size: 14px;
+			}
 			.tui-settings-foot {
-				padding: 10px 16px 12px;
+				flex-wrap: wrap;
+				padding: 10px 14px 12px;
+				gap: 8px;
+			}
+			.tui-settings-foot-note {
+				flex-basis: 100%;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.tui-backdrop,
+			.tui-settings-shell,
+			.tui-popover,
+			.tui-select-popover,
+			.tui-ci-popover,
+			.tui-dt-popover {
+				animation: none !important;
+			}
+			.tui-nav-btn,
+			.tui-option-card,
+			.tui-input,
+			.tui-switch,
+			.tui-switch-thumb,
+			.tui-btn,
+			.tui-select-btn,
+			.tui-icon-picker-btn,
+			.tui-color-swatch-btn,
+			.tui-popover-item,
+			.tui-ci-btn,
+			.tui-native-row,
+			.tui-native-row-actions,
+			.tui-drag-handle,
+			.tui-color-dot,
+			.tui-dt-day {
+				transition: none !important;
 			}
 		}
 	`
@@ -2643,7 +2849,7 @@ var plugins = (() => {
       document.body?.classList?.add("tui-modal-open");
     } catch {
     }
-    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-rep-matrix-wrap";
+    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
     const onWheel = /* @__PURE__ */ __name((ev) => {
       const target = ev.target;
       const scrollable = target?.closest?.(SCROLLABLE_SELECTOR);
@@ -2789,6 +2995,7 @@ var plugins = (() => {
         rerender();
       }, "setTab"),
       rerender: /* @__PURE__ */ __name(() => rerender(), "rerender"),
+      syncFooter: /* @__PURE__ */ __name(() => syncFooter(), "syncFooter"),
       close
     };
     const rerender = /* @__PURE__ */ __name(() => {
@@ -2868,17 +3075,18 @@ var plugins = (() => {
       }
     }, "onKeyDown");
     document.addEventListener("keydown", onKeyDown, true);
-    mainCol.append(closeBtn, scrollPane);
+    mainCol.appendChild(scrollPane);
     if (opts.footerNote || opts.footerActions && opts.footerActions.length > 0) {
       mainCol.appendChild(footer);
     }
-    shell.append(navCol, mainCol);
+    shell.append(closeBtn, navCol, mainCol);
     document.body.appendChild(backdrop);
     rerender();
     return {
       backdrop,
       close,
       rerender,
+      syncFooter,
       setTab: ctx.setTab
     };
   }
@@ -3074,7 +3282,7 @@ var plugins = (() => {
 			max-width: calc(100vw - 24px);
 			padding: 6px;
 			border-radius: var(--modal-radius, 8px);
-			background: var(--cards-bg, var(--panel-bg-color, var(--color-bg-800)));
+			background: var(--cmdpal-bg-color, var(--cards-bg, var(--panel-bg-color)));
 			border: 1px solid var(--divider-color, var(--cards-border-color, currentColor));
 			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent), 0 2px 8px color-mix(in srgb, #000 16%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
@@ -3197,6 +3405,11 @@ var plugins = (() => {
 			background: var(--button-primary-bg-hover-color, var(--color-primary-400, var(--button-primary-bg-color)));
 			border-color: var(--button-primary-border-hover-color, var(--button-primary-border-color, transparent));
 		}
+		.teq-done-btn:focus-visible,
+		.teq-mobile-key:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
 		.teq-done-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 		.teq-error-box {
@@ -3232,7 +3445,7 @@ var plugins = (() => {
 			overflow-y: auto;
 			padding: 5px;
 			border-radius: var(--modal-radius, 8px);
-			background: var(--cards-bg, var(--panel-bg-color, var(--color-bg-800)));
+			background: var(--cmdpal-bg-color, var(--cards-bg, var(--panel-bg-color)));
 			border: 1px solid var(--divider-color, var(--cards-border-color));
 			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent), 0 2px 8px color-mix(in srgb, #000 16%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
@@ -3273,8 +3486,7 @@ var plugins = (() => {
 
 		.teq-ac-item.teq-ac-selected {
 			background: var(--cmdpal-selected-bg-color, var(--color-primary-500, var(--button-primary-bg-color)));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
-			color: var(--color-primary-text-100, var(--button-primary-fg-color, #ffffff));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, var(--color-primary-text-100, #ffffff)));
 		}
 
 		.teq-ac-left {
@@ -3312,9 +3524,11 @@ var plugins = (() => {
 
 		.teq-ac-doc {
 			width: 248px;
+			max-height: 256px;
+			overflow-y: auto;
 			padding: 10px 12px;
 			border-radius: var(--modal-radius, 8px);
-			background: var(--cards-bg, var(--panel-bg-color, var(--color-bg-800)));
+			background: var(--cmdpal-bg-color, var(--cards-bg, var(--panel-bg-color)));
 			border: 1px solid var(--divider-color, var(--cards-border-color));
 			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent), 0 2px 8px color-mix(in srgb, #000 16%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
@@ -3412,7 +3626,24 @@ var plugins = (() => {
 			color: var(--cmdpal-selected-fg-color, #ffffff);
 		}
 
+		.teq-macro-key { max-width: 160px; }
+		.teq-env-name { max-width: 130px; }
+		.teq-counter-init { max-width: 110px; }
+		.teq-preamble-editor { height: min(420px, 52vh); }
+
 		/* ====== Responsividade Mobile do Popover & Autocomplete ====== */
+		@media (max-width: 640px) {
+			.teq-modal-backdrop .tui-native-row {
+				flex-wrap: wrap;
+			}
+			.teq-macro-key,
+			.teq-env-name,
+			.teq-counter-init {
+				max-width: none;
+				flex: 1 1 120px;
+			}
+		}
+
 		@media (hover: none), (max-width: 640px) {
 			.teq-popover {
 				width: min(448px, calc(100vw - 16px));
@@ -3460,6 +3691,19 @@ var plugins = (() => {
 			}
 			.teq-ac-doc {
 				display: none;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.teq-popover {
+				animation: none !important;
+			}
+			div.listview-caret-self,
+			.teq-editor-wrap,
+			.teq-done-btn,
+			.teq-ac-item,
+			.teq-inline.teq-scroll::-webkit-scrollbar-thumb {
+				transition: none !important;
 			}
 		}
 	`;
@@ -3511,6 +3755,8 @@ var plugins = (() => {
       const record = panel?.getActiveRecord() || null;
       const popover = document.createElement("div");
       popover.className = "teq-popover";
+      popover.setAttribute("role", "dialog");
+      popover.setAttribute("aria-label", "Edit LaTeX equation");
       const row = document.createElement("div");
       row.className = "teq-popover-row";
       const wrap = document.createElement("div");
@@ -3522,6 +3768,7 @@ var plugins = (() => {
       textarea.className = "teq-textarea tui-scroll";
       textarea.rows = 1;
       textarea.placeholder = "E = mc^2";
+      textarea.setAttribute("aria-label", "LaTeX equation");
       textarea.spellcheck = false;
       textarea.autocomplete = "off";
       textarea.setAttribute("autocapitalize", "off");
@@ -3867,7 +4114,7 @@ var plugins = (() => {
       textarea.addEventListener("scroll", () => {
         backdrop.scrollTop = textarea.scrollTop;
         backdrop.scrollLeft = textarea.scrollLeft;
-      });
+      }, { passive: true });
       textarea.addEventListener("keydown", (e) => {
         e.stopPropagation();
         if (this.activeSession?.acItems?.length > 0) {
@@ -3939,8 +4186,8 @@ var plugins = (() => {
       this.positionPopover();
       const onViewportChange = /* @__PURE__ */ __name(() => this.positionPopover(), "onViewportChange");
       if (typeof window !== "undefined" && window.visualViewport) {
-        window.visualViewport.addEventListener("resize", onViewportChange);
-        window.visualViewport.addEventListener("scroll", onViewportChange);
+        window.visualViewport.addEventListener("resize", onViewportChange, { passive: true });
+        window.visualViewport.addEventListener("scroll", onViewportChange, { passive: true });
         if (this.activeSession) {
           this.activeSession.cleanupViewport = () => {
             window.visualViewport?.removeEventListener("resize", onViewportChange);
@@ -4497,17 +4744,17 @@ var plugins = (() => {
         });
         this.closeSettingsModal();
         this.ui.addToaster({
-          title: "Equation Settings saved",
+          title: "Settings saved",
           dismissible: true,
           autoDestroyTime: 2e3
         });
       }, "saveAll");
       const handle = openSettingsModal({
-        title: "Equation Settings",
+        title: "Equation",
         iconHtml: SQRT_X_SVG,
         navItems: SETTINGS_NAV,
         initialTab: "general",
-        searchPlaceholder: "Search settings...",
+        searchPlaceholder: "Search...",
         backdropClass: "teq-modal-backdrop",
         ui: this.ui,
         onClose: /* @__PURE__ */ __name(() => {
@@ -4516,7 +4763,7 @@ var plugins = (() => {
         }, "onClose"),
         footerActions: [
           {
-            label: "Revert changes",
+            label: "Revert",
             variant: "ghost",
             isDisabled: /* @__PURE__ */ __name(() => !isDirty(), "isDisabled"),
             onClick: /* @__PURE__ */ __name(({ rerender }) => {
@@ -4530,31 +4777,33 @@ var plugins = (() => {
             onClick: saveAll
           }
         ],
-        renderPage: /* @__PURE__ */ __name((activeTab, scrollPane, { rerender }) => {
+        renderPage: /* @__PURE__ */ __name((activeTab, scrollPane, { rerender, syncFooter }) => {
           if (activeTab === "general") {
             scrollPane.appendChild(
               createPageHeader(
                 "Autocomplete",
-                "Configure how LaTeX command suggestions, argument hints, and inline documentation behave inside the equation popover."
+                "Command suggestions and docs while editing."
               )
             );
             scrollPane.appendChild(
               createToggleRow({
-                title: "Side documentation panel",
-                description: "Displays command descriptions, argument signatures, and a live KaTeX preview next to autocomplete suggestions.",
+                title: "Documentation panel",
+                description: "Show command signature and live preview next to suggestions.",
                 checked: draft.showAutocompleteDocs,
                 onChange: /* @__PURE__ */ __name((v) => {
                   draft.showAutocompleteDocs = v;
+                  syncFooter();
                 }, "onChange")
               })
             );
             scrollPane.appendChild(
               createToggleRow({
-                title: "Command argument hints",
-                description: "Shows inline parameter placeholders such as {num}{den} and _{lower}^{upper} beside each LaTeX command.",
+                title: "Argument hints",
+                description: "Show placeholders like {num}{den} next to commands.",
                 checked: draft.showInputHints,
                 onChange: /* @__PURE__ */ __name((v) => {
                   draft.showInputHints = v;
+                  syncFooter();
                 }, "onChange")
               })
             );
@@ -4564,13 +4813,13 @@ var plugins = (() => {
             scrollPane.appendChild(
               createPageHeader(
                 "Macros",
-                "Define reusable LaTeX commands applied globally across every equation on all pages. Arguments like #1 and #2 are supported."
+                "Custom commands available in all equations. Supports #1, #2, etc."
               )
             );
             const list = document.createElement("div");
             list.className = "tui-native-list";
             if (draft.macros.length === 0) {
-              list.innerHTML = '<div class="tui-empty-hint">No custom macros yet. Example: <code>\\R</code> \u2192 <code>\\mathbb{R}</code> or <code>\\norm</code> \u2192 <code>\\left\\|#1\\right\\|</code>.</div>';
+              list.innerHTML = '<div class="tui-empty-hint">No macros yet. Example: <code>\\R</code> \u2192 <code>\\mathbb{R}</code>.</div>';
             }
             const rowEls = [];
             draft.macros.forEach((m, idx) => {
@@ -4578,12 +4827,12 @@ var plugins = (() => {
               r.className = "tui-native-row";
               const grip = createDragHandle("Drag to reorder macro");
               const kIn = document.createElement("input");
-              kIn.className = "tui-input tui-input-inline tui-mono";
-              kIn.style.maxWidth = "160px";
+              kIn.className = "tui-input tui-input-inline tui-mono teq-macro-key";
               kIn.placeholder = "\\R";
               kIn.value = m.key;
               kIn.addEventListener("input", () => {
                 m.key = kIn.value;
+                syncFooter();
               });
               const vIn = document.createElement("input");
               vIn.className = "tui-input tui-input-inline tui-mono";
@@ -4591,6 +4840,7 @@ var plugins = (() => {
               vIn.value = m.val;
               vIn.addEventListener("input", () => {
                 m.val = vIn.value;
+                syncFooter();
               });
               const acts = document.createElement("div");
               acts.className = "tui-native-row-actions";
@@ -4632,12 +4882,12 @@ var plugins = (() => {
           if (activeTab === "environments") {
             scrollPane.innerHTML = `
 						<h2 class="tui-page-title">Environments</h2>
-						<p class="tui-page-desc">Create custom <code>\\begin{name}...\\end{name}</code> environments by specifying the LaTeX wrapper inserted before and after the body.</p>
+						<p class="tui-page-desc">Wrap <code>\\begin{name}...\\end{name}</code> blocks with custom LaTeX.</p>
 					`;
             const list = document.createElement("div");
             list.className = "tui-native-list";
             if (draft.environments.length === 0) {
-              list.innerHTML = '<div class="tui-empty-hint">No custom environments yet. Example: name <code>box</code>, before <code>\\boxed{</code>, after <code>}</code>.</div>';
+              list.innerHTML = '<div class="tui-empty-hint">No environments yet. Example: <code>box</code>, <code>\\boxed{</code>, <code>}</code>.</div>';
             }
             const rowEls = [];
             draft.environments.forEach((env, idx) => {
@@ -4645,12 +4895,12 @@ var plugins = (() => {
               r.className = "tui-native-row";
               const grip = createDragHandle("Drag to reorder environment");
               const nIn = document.createElement("input");
-              nIn.className = "tui-input tui-input-inline tui-mono";
-              nIn.style.maxWidth = "130px";
+              nIn.className = "tui-input tui-input-inline tui-mono teq-env-name";
               nIn.placeholder = "name";
               nIn.value = env.name || "";
               nIn.addEventListener("input", () => {
                 env.name = nIn.value;
+                syncFooter();
               });
               const bIn = document.createElement("input");
               bIn.className = "tui-input tui-input-inline tui-mono";
@@ -4658,6 +4908,7 @@ var plugins = (() => {
               bIn.value = env.before || "";
               bIn.addEventListener("input", () => {
                 env.before = bIn.value;
+                syncFooter();
               });
               const aIn = document.createElement("input");
               aIn.className = "tui-input tui-input-inline tui-mono";
@@ -4665,6 +4916,7 @@ var plugins = (() => {
               aIn.value = env.after || "";
               aIn.addEventListener("input", () => {
                 env.after = aIn.value;
+                syncFooter();
               });
               const acts = document.createElement("div");
               acts.className = "tui-native-row-actions";
@@ -4706,12 +4958,12 @@ var plugins = (() => {
           if (activeTab === "counters") {
             scrollPane.innerHTML = `
 						<h2 class="tui-page-title">Counters</h2>
-						<p class="tui-page-desc">Define page-scoped counters usable with <code>\\stepcounter{name}</code>, <code>\\setcounter{name}{n}</code>, <code>\\addtocounter</code>, <code>\\arabic</code>, <code>\\roman</code>, <code>\\Roman</code>, and <code>\\the&lt;name&gt;</code>.</p>
+						<p class="tui-page-desc">Page-scoped counters for <code>\\stepcounter</code>, <code>\\setcounter</code>, and <code>\\the&lt;name&gt;</code>.</p>
 					`;
             const list = document.createElement("div");
             list.className = "tui-native-list";
             if (draft.counters.length === 0) {
-              list.innerHTML = '<div class="tui-empty-hint">No custom counters yet. Example: name <code>eq</code> with initial value <code>0</code>.</div>';
+              list.innerHTML = '<div class="tui-empty-hint">No counters yet. Example: <code>eq</code> starting at <code>0</code>.</div>';
             }
             const rowEls = [];
             draft.counters.forEach((c, idx) => {
@@ -4720,19 +4972,20 @@ var plugins = (() => {
               const grip = createDragHandle("Drag to reorder counter");
               const nIn = document.createElement("input");
               nIn.className = "tui-input tui-input-inline tui-mono";
-              nIn.placeholder = "counter name (ex: eq)";
+              nIn.placeholder = "Name (e.g. eq)";
               nIn.value = c.name || "";
               nIn.addEventListener("input", () => {
                 c.name = nIn.value;
+                syncFooter();
               });
               const iIn = document.createElement("input");
               iIn.type = "number";
-              iIn.className = "tui-input tui-input-inline tui-mono";
-              iIn.style.maxWidth = "110px";
+              iIn.className = "tui-input tui-input-inline tui-mono teq-counter-init";
               iIn.placeholder = "0";
               iIn.value = String(c.initial ?? 0);
               iIn.addEventListener("input", () => {
                 c.initial = Number(iIn.value) || 0;
+                syncFooter();
               });
               const acts = document.createElement("div");
               acts.className = "tui-native-row-actions";
@@ -4773,16 +5026,17 @@ var plugins = (() => {
           }
           scrollPane.innerHTML = `
 					<h2 class="tui-page-title">Global Preamble</h2>
-					<p class="tui-page-desc">Custom LaTeX code applied to every equation across all pages. Supports <code>\\newcommand</code>, <code>\\DeclareMathOperator</code>, <code>\\def</code>, <code>\\newenvironment</code>, and <code>\\newcounter</code>.</p>
+					<p class="tui-page-desc">LaTeX prepended to every equation (<code>\\newcommand</code>, <code>\\DeclareMathOperator</code>, <code>\\def</code>, <code>\\newenvironment</code>, <code>\\newcounter</code>).</p>
 				`;
           const editor = createCodeEditor({
             value: draft.customPreamble,
-            placeholder: "% Example global LaTeX preamble:\n\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}\n\\newcounter{eq}",
+            placeholder: "\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}",
             onInput: /* @__PURE__ */ __name((val) => {
               draft.customPreamble = val;
+              syncFooter();
             }, "onInput")
           });
-          editor.style.height = "420px";
+          editor.classList.add("teq-preamble-editor");
           scrollPane.appendChild(editor);
         }, "renderPage")
       });

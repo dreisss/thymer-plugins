@@ -47,18 +47,18 @@ export const settingsModalMethods = {
 			});
 			this.closeSettingsModal();
 			this.ui.addToaster({
-				title: 'Equation Settings saved',
+				title: 'Settings saved',
 				dismissible: true,
 				autoDestroyTime: 2000
 			});
 		};
 
 		const handle = openSettingsModal({
-			title: 'Equation Settings',
+			title: 'Equation',
 			iconHtml: SQRT_X_SVG,
 			navItems: SETTINGS_NAV,
 			initialTab: 'general',
-			searchPlaceholder: 'Search settings...',
+			searchPlaceholder: 'Search...',
 			backdropClass: 'teq-modal-backdrop',
 			ui: this.ui,
 			onClose: () => {
@@ -67,7 +67,7 @@ export const settingsModalMethods = {
 			},
 			footerActions: [
 				{
-					label: 'Revert changes',
+					label: 'Revert',
 					variant: 'ghost',
 					isDisabled: () => !isDirty(),
 					onClick: ({ rerender }) => {
@@ -81,28 +81,28 @@ export const settingsModalMethods = {
 					onClick: saveAll
 				}
 			],
-			renderPage: (activeTab, scrollPane, { rerender }) => {
+			renderPage: (activeTab, scrollPane, { rerender, syncFooter }) => {
 				if (activeTab === 'general') {
 					scrollPane.appendChild(
 						createPageHeader(
 							'Autocomplete',
-							'Configure how LaTeX command suggestions, argument hints, and inline documentation behave inside the equation popover.'
+							'Command suggestions and docs while editing.'
 						)
 					);
 					scrollPane.appendChild(
 						createToggleRow({
-							title: 'Side documentation panel',
-							description: 'Displays command descriptions, argument signatures, and a live KaTeX preview next to autocomplete suggestions.',
+							title: 'Documentation panel',
+							description: 'Show command signature and live preview next to suggestions.',
 							checked: draft.showAutocompleteDocs,
-							onChange: (v) => { draft.showAutocompleteDocs = v; }
+							onChange: (v) => { draft.showAutocompleteDocs = v; syncFooter(); }
 						})
 					);
 					scrollPane.appendChild(
 						createToggleRow({
-							title: 'Command argument hints',
-							description: 'Shows inline parameter placeholders such as {num}{den} and _{lower}^{upper} beside each LaTeX command.',
+							title: 'Argument hints',
+							description: 'Show placeholders like {num}{den} next to commands.',
 							checked: draft.showInputHints,
-							onChange: (v) => { draft.showInputHints = v; }
+							onChange: (v) => { draft.showInputHints = v; syncFooter(); }
 						})
 					);
 					return;
@@ -112,13 +112,13 @@ export const settingsModalMethods = {
 					scrollPane.appendChild(
 						createPageHeader(
 							'Macros',
-							'Define reusable LaTeX commands applied globally across every equation on all pages. Arguments like #1 and #2 are supported.'
+							'Custom commands available in all equations. Supports #1, #2, etc.'
 						)
 					);
 					const list = document.createElement('div');
 					list.className = 'tui-native-list';
 					if (draft.macros.length === 0) {
-						list.innerHTML = '<div class="tui-empty-hint">No custom macros yet. Example: <code>\\R</code> → <code>\\mathbb{R}</code> or <code>\\norm</code> → <code>\\left\\|#1\\right\\|</code>.</div>';
+						list.innerHTML = '<div class="tui-empty-hint">No macros yet. Example: <code>\\R</code> → <code>\\mathbb{R}</code>.</div>';
 					}
 					const rowEls = [];
 					draft.macros.forEach((m, idx) => {
@@ -126,16 +126,15 @@ export const settingsModalMethods = {
 						r.className = 'tui-native-row';
 						const grip = createDragHandle('Drag to reorder macro');
 						const kIn = document.createElement('input');
-						kIn.className = 'tui-input tui-input-inline tui-mono';
-						kIn.style.maxWidth = '160px';
+						kIn.className = 'tui-input tui-input-inline tui-mono teq-macro-key';
 						kIn.placeholder = '\\R';
 						kIn.value = m.key;
-						kIn.addEventListener('input', () => { m.key = kIn.value; });
+						kIn.addEventListener('input', () => { m.key = kIn.value; syncFooter(); });
 						const vIn = document.createElement('input');
 						vIn.className = 'tui-input tui-input-inline tui-mono';
 						vIn.placeholder = '\\mathbb{R}';
 						vIn.value = m.val;
-						vIn.addEventListener('input', () => { m.val = vIn.value; });
+						vIn.addEventListener('input', () => { m.val = vIn.value; syncFooter(); });
 						const acts = document.createElement('div');
 						acts.className = 'tui-native-row-actions';
 						acts.appendChild(createIconButton({
@@ -171,12 +170,12 @@ export const settingsModalMethods = {
 				if (activeTab === 'environments') {
 					scrollPane.innerHTML = `
 						<h2 class="tui-page-title">Environments</h2>
-						<p class="tui-page-desc">Create custom <code>\\begin{name}...\\end{name}</code> environments by specifying the LaTeX wrapper inserted before and after the body.</p>
+						<p class="tui-page-desc">Wrap <code>\\begin{name}...\\end{name}</code> blocks with custom LaTeX.</p>
 					`;
 					const list = document.createElement('div');
 					list.className = 'tui-native-list';
 					if (draft.environments.length === 0) {
-						list.innerHTML = '<div class="tui-empty-hint">No custom environments yet. Example: name <code>box</code>, before <code>\\boxed{</code>, after <code>}</code>.</div>';
+						list.innerHTML = '<div class="tui-empty-hint">No environments yet. Example: <code>box</code>, <code>\\boxed{</code>, <code>}</code>.</div>';
 					}
 					const rowEls = [];
 					draft.environments.forEach((env, idx) => {
@@ -184,21 +183,20 @@ export const settingsModalMethods = {
 						r.className = 'tui-native-row';
 						const grip = createDragHandle('Drag to reorder environment');
 						const nIn = document.createElement('input');
-						nIn.className = 'tui-input tui-input-inline tui-mono';
-						nIn.style.maxWidth = '130px';
+						nIn.className = 'tui-input tui-input-inline tui-mono teq-env-name';
 						nIn.placeholder = 'name';
 						nIn.value = env.name || '';
-						nIn.addEventListener('input', () => { env.name = nIn.value; });
+						nIn.addEventListener('input', () => { env.name = nIn.value; syncFooter(); });
 						const bIn = document.createElement('input');
 						bIn.className = 'tui-input tui-input-inline tui-mono';
 						bIn.placeholder = 'before (\\boxed{)';
 						bIn.value = env.before || '';
-						bIn.addEventListener('input', () => { env.before = bIn.value; });
+						bIn.addEventListener('input', () => { env.before = bIn.value; syncFooter(); });
 						const aIn = document.createElement('input');
 						aIn.className = 'tui-input tui-input-inline tui-mono';
 						aIn.placeholder = 'after (})';
 						aIn.value = env.after || '';
-						aIn.addEventListener('input', () => { env.after = aIn.value; });
+						aIn.addEventListener('input', () => { env.after = aIn.value; syncFooter(); });
 						const acts = document.createElement('div');
 						acts.className = 'tui-native-row-actions';
 						acts.appendChild(createIconButton({
@@ -234,12 +232,12 @@ export const settingsModalMethods = {
 				if (activeTab === 'counters') {
 					scrollPane.innerHTML = `
 						<h2 class="tui-page-title">Counters</h2>
-						<p class="tui-page-desc">Define page-scoped counters usable with <code>\\stepcounter{name}</code>, <code>\\setcounter{name}{n}</code>, <code>\\addtocounter</code>, <code>\\arabic</code>, <code>\\roman</code>, <code>\\Roman</code>, and <code>\\the&lt;name&gt;</code>.</p>
+						<p class="tui-page-desc">Page-scoped counters for <code>\\stepcounter</code>, <code>\\setcounter</code>, and <code>\\the&lt;name&gt;</code>.</p>
 					`;
 					const list = document.createElement('div');
 					list.className = 'tui-native-list';
 					if (draft.counters.length === 0) {
-						list.innerHTML = '<div class="tui-empty-hint">No custom counters yet. Example: name <code>eq</code> with initial value <code>0</code>.</div>';
+						list.innerHTML = '<div class="tui-empty-hint">No counters yet. Example: <code>eq</code> starting at <code>0</code>.</div>';
 					}
 					const rowEls = [];
 					draft.counters.forEach((c, idx) => {
@@ -248,16 +246,15 @@ export const settingsModalMethods = {
 						const grip = createDragHandle('Drag to reorder counter');
 						const nIn = document.createElement('input');
 						nIn.className = 'tui-input tui-input-inline tui-mono';
-						nIn.placeholder = 'counter name (ex: eq)';
+						nIn.placeholder = 'Name (e.g. eq)';
 						nIn.value = c.name || '';
-						nIn.addEventListener('input', () => { c.name = nIn.value; });
+						nIn.addEventListener('input', () => { c.name = nIn.value; syncFooter(); });
 						const iIn = document.createElement('input');
 						iIn.type = 'number';
-						iIn.className = 'tui-input tui-input-inline tui-mono';
-						iIn.style.maxWidth = '110px';
+						iIn.className = 'tui-input tui-input-inline tui-mono teq-counter-init';
 						iIn.placeholder = '0';
 						iIn.value = String(c.initial ?? 0);
-						iIn.addEventListener('input', () => { c.initial = Number(iIn.value) || 0; });
+						iIn.addEventListener('input', () => { c.initial = Number(iIn.value) || 0; syncFooter(); });
 						const acts = document.createElement('div');
 						acts.className = 'tui-native-row-actions';
 						acts.appendChild(createIconButton({
@@ -293,14 +290,14 @@ export const settingsModalMethods = {
 				// Global Preamble
 				scrollPane.innerHTML = `
 					<h2 class="tui-page-title">Global Preamble</h2>
-					<p class="tui-page-desc">Custom LaTeX code applied to every equation across all pages. Supports <code>\\newcommand</code>, <code>\\DeclareMathOperator</code>, <code>\\def</code>, <code>\\newenvironment</code>, and <code>\\newcounter</code>.</p>
+					<p class="tui-page-desc">LaTeX prepended to every equation (<code>\\newcommand</code>, <code>\\DeclareMathOperator</code>, <code>\\def</code>, <code>\\newenvironment</code>, <code>\\newcounter</code>).</p>
 				`;
 				const editor = createCodeEditor({
 					value: draft.customPreamble,
-					placeholder: '% Example global LaTeX preamble:\n\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}\n\\newcounter{eq}',
-					onInput: (val) => { draft.customPreamble = val; }
+					placeholder: '\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}',
+					onInput: (val) => { draft.customPreamble = val; syncFooter(); }
 				});
-				editor.style.height = '420px';
+				editor.classList.add('teq-preamble-editor');
 				scrollPane.appendChild(editor);
 			}
 		});

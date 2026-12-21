@@ -195,7 +195,7 @@ export function buildCSS() {
 			max-width: calc(100vw - 24px);
 			padding: 6px;
 			border-radius: var(--modal-radius, 8px);
-			background: var(--cards-bg, var(--panel-bg-color, var(--color-bg-800)));
+			background: var(--cmdpal-bg-color, var(--cards-bg, var(--panel-bg-color)));
 			border: 1px solid var(--divider-color, var(--cards-border-color, currentColor));
 			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent), 0 2px 8px color-mix(in srgb, #000 16%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
@@ -318,6 +318,11 @@ export function buildCSS() {
 			background: var(--button-primary-bg-hover-color, var(--color-primary-400, var(--button-primary-bg-color)));
 			border-color: var(--button-primary-border-hover-color, var(--button-primary-border-color, transparent));
 		}
+		.teq-done-btn:focus-visible,
+		.teq-mobile-key:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
 		.teq-done-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 		.teq-error-box {
@@ -353,7 +358,7 @@ export function buildCSS() {
 			overflow-y: auto;
 			padding: 5px;
 			border-radius: var(--modal-radius, 8px);
-			background: var(--cards-bg, var(--panel-bg-color, var(--color-bg-800)));
+			background: var(--cmdpal-bg-color, var(--cards-bg, var(--panel-bg-color)));
 			border: 1px solid var(--divider-color, var(--cards-border-color));
 			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent), 0 2px 8px color-mix(in srgb, #000 16%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
@@ -394,8 +399,7 @@ export function buildCSS() {
 
 		.teq-ac-item.teq-ac-selected {
 			background: var(--cmdpal-selected-bg-color, var(--color-primary-500, var(--button-primary-bg-color)));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
-			color: var(--color-primary-text-100, var(--button-primary-fg-color, #ffffff));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, var(--color-primary-text-100, #ffffff)));
 		}
 
 		.teq-ac-left {
@@ -433,9 +437,11 @@ export function buildCSS() {
 
 		.teq-ac-doc {
 			width: 248px;
+			max-height: 256px;
+			overflow-y: auto;
 			padding: 10px 12px;
 			border-radius: var(--modal-radius, 8px);
-			background: var(--cards-bg, var(--panel-bg-color, var(--color-bg-800)));
+			background: var(--cmdpal-bg-color, var(--cards-bg, var(--panel-bg-color)));
 			border: 1px solid var(--divider-color, var(--cards-border-color));
 			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent), 0 2px 8px color-mix(in srgb, #000 16%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
@@ -533,7 +539,24 @@ export function buildCSS() {
 			color: var(--cmdpal-selected-fg-color, #ffffff);
 		}
 
+		.teq-macro-key { max-width: 160px; }
+		.teq-env-name { max-width: 130px; }
+		.teq-counter-init { max-width: 110px; }
+		.teq-preamble-editor { height: min(420px, 52vh); }
+
 		/* ====== Responsividade Mobile do Popover & Autocomplete ====== */
+		@media (max-width: 640px) {
+			.teq-modal-backdrop .tui-native-row {
+				flex-wrap: wrap;
+			}
+			.teq-macro-key,
+			.teq-env-name,
+			.teq-counter-init {
+				max-width: none;
+				flex: 1 1 120px;
+			}
+		}
+
 		@media (hover: none), (max-width: 640px) {
 			.teq-popover {
 				width: min(448px, calc(100vw - 16px));
@@ -581,6 +604,19 @@ export function buildCSS() {
 			}
 			.teq-ac-doc {
 				display: none;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.teq-popover {
+				animation: none !important;
+			}
+			div.listview-caret-self,
+			.teq-editor-wrap,
+			.teq-done-btn,
+			.teq-ac-item,
+			.teq-inline.teq-scroll::-webkit-scrollbar-thumb {
+				transition: none !important;
 			}
 		}
 	`;
