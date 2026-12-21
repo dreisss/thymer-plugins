@@ -26,7 +26,8 @@ thymer-plugins/
 - **Global Plugins (`"type": "global"`)** must work in any Thymer workspace via **Plugins → Add plugin → Install from URL**. Never hardcode personal collection names (e.g. `BuJo`), emails, or workspace GUIDs.
 - **Personal Collection Plugins & Customizations** are explicitly labeled as such and installed via **Collection → Edit code**.
 - **Third-party plugins** (e.g., proprietary Google Calendar sync) must **never** be modified directly; add extensions only as isolated snippets in `customizations/`.
-- **Never stage, commit, or modify** local `.gitignore` edits or the untracked `reference/` folder.
+- **Product context**: See `PRODUCT.md` for product positioning, users, and design principles; keep `AGENTS.md` focused on engineering, UX, and workflow rules.
+- **Never stage, commit, or modify** local `.gitignore` edits or untracked local directories (`reference/`, `.gemini/`, `.impeccable/`).
 
 ---
 
@@ -40,16 +41,17 @@ thymer-plugins/
 All bundled plugins (`plugins/*`) **must** use `shared/thymer-ui` for modals and interactive controls rather than inventing ad-hoc CSS:
 - **Settings windows**: `openSettingsModal` (2-column searchable sidebar + scrollable content + fixed footer, matching Thymer's native Settings window size and ASCII-style scrollbar).
 - **Compact dialogs**: `openDialog` (quick prompts, confirmations, URL inputs).
-- **Controls**: `createSelect`, `createColorIconPicker`, `createColorPicker`, `createIconButton`, `createToggleRow`, `createDragHandle`, `makeSortableList`, `createCodeEditor`.
-- **No raw browser `<select>`, `<input type="date">`, or `<input type="time">`**: Never render unstyled native browser dropdowns or OS date/time pickers — even in standalone snippets (`customizations/*`). Always render custom Thymer-native popovers (select menus, calendar date grids, color dots, theme-native buttons) styled exclusively with Thymer CSS variables so every control matches Thymer natively and adapts dynamically to the user's active theme.
+- **Controls**: `createSelect`, `createIconPicker`, `createColorIconPicker`, `createColorPicker`, `createDateTimePicker`, `createIconButton`, `createButton` (`default` | `primary` | `ghost` | `danger`), `createToggleRow`, `createDragHandle`, `makeSortableList`, `createCodeEditor`.
+- **No raw browser `<select>`, `<input type="date">`, `<input type="time">`, or `<input type="datetime-local">`**: Never render unstyled native browser dropdowns or OS date/time pickers — even in standalone snippets (`customizations/*`). Use `createSelect` / `createDateTimePicker` in bundled plugins, or custom Thymer-native popovers (select menus, calendar date grids, color dots, theme-native buttons) styled exclusively with Thymer CSS variables so every control matches Thymer natively and adapts dynamically to the user's active theme.
 
 ### 2.3 Interaction & Layout Standards
 - **Scroll lock**: Background page scrolling must stay locked while any Settings modal or dialog is open (`attachScrollLock`).
 - **Layered `Escape` dismissal**:
-  1. First `Esc` closes any open floating popover (`select`, `color+icon`, `icon`, `color`) and restores focus to its trigger.
+  1. First `Esc` closes any open floating popover (`select`, `color+icon`, `icon`, `color`, `date-time`) and restores focus to its trigger.
   2. Second `Esc` cancels any active inline edit mode via `onBeforeEscape` (if applicable).
   3. Next `Esc` closes the Settings modal / dialog.
   - Clicking the modal backdrop while a popover is open dismisses the popover first.
+- **Focus & reduced motion**: Provide visible `:focus-visible` focus rings on interactive controls and respect `@media (prefers-reduced-motion: reduce)` for transitions and animations.
 - **Drag-and-drop ordering**: Use pointer-based `makeSortableList` (floating cloned ghost + live DOM slot swapping) with 6-dot `createDragHandle` (`⋮⋮`). Do not use HTML5 `draggable` or up/down arrow buttons.
 - **Flat native list rows (`.tui-native-row`)**:
   - Keep rows single-line with standard inline input height (`.tui-input-inline`) so inputs align uniformly across Habits, Activities, Groups, and Choices.
@@ -80,14 +82,14 @@ All bundled plugins (`plugins/*`) **must** use `shared/thymer-ui` for modals and
   - Cache edits in memory + `localStorage` (with a local-save timestamp guard so a stale `getConfiguration()` during reload cannot clobber just-saved data) and flush `saveConfiguration()` **once** when the modal or dropdown closes.
 - **Views API scope**: `this.views.register` is only available on `CollectionPlugin`, not `AppPlugin`.
 - **Bundled Tabler icon subset**: Thymer ships a curated subset of Tabler icons. Icons such as `ti-list-check`, `ti-checklist`, `ti-restore`, `ti-calendar-plus`, and `ti-circle-dot` are missing. Always use verified icons (`ti-checkbox`, `ti-calendar-event`, `ti-folder`, `ti-archive`, `ti-pencil`, `ti-trash`, `ti-plus`, `ti-check`, `ti-circle`, `ti-circle-minus`, `ti-select`, `ti-chart-bar`, `ti-settings`, `ti-refresh`, etc.) or crisp inline `currentColor` SVGs.
-- **Command Palette restraint**: Keep registered commands minimal and high-signal (e.g., `Habit Tracker: Settings`, `Habit Tracker: Reports`; `Equation`, `Equation: Settings`).
+- **Command Palette restraint**: Keep registered commands minimal and high-signal (e.g., `Habit Tracker: Settings`, `Habit Tracker: Reports`; `Equation`, `Equation: Settings`; `Property Manager`).
 
 ---
 
 ## 4. Data Integrity & Performance
 
 - **Stable IDs**: Generate stable slug IDs (`generateUniqueId`) for habits, choices, periods, tags, and groups. Store IDs — never display labels — in daily records so renaming or reordering preserves 100% of historical data.
-- **Non-destructive archiving**: Archiving hides items on new days while keeping past days with recorded data visible (`archived`). Provide two-step confirmable permanent deletion for archived items.
+- **Non-destructive archiving**: Archive items with `active: false`, hiding them on new days while keeping past days with recorded data visible (labeled `archived`). Provide two-step confirmable permanent deletion for archived items.
 - **Hidden storage fields**: Keep internal JSON properties (e.g., `tracker_data`) out of `page_field_ids` and hidden via CSS so daily note headers stay clean.
 - **Performance**:
   - Keep pure logic (schemas, codecs, analytics, parsers) in browser-independent ES modules.
@@ -100,9 +102,9 @@ All bundled plugins (`plugins/*`) **must** use `shared/thymer-ui` for modals and
 ## 5. Testing, Building, Documentation & Git Workflow
 
 1. **Test first**: Run `npm test` (Node built-in test runner across `plugins/*/test/*.test.js` and `shared/*/test/*.test.js`). Add regression tests for new logic, codecs, UI helpers, and bug fixes.
-2. **Build & verify**: Run `npm run build` (bundles all plugins with `esbuild` and verifies Thymer URL-install manifests and size limits).
+2. **Build & verify**: Run `npm run build:all` (or `npm run build <plugin>` for a single plugin) to bundle with `esbuild` and verify Thymer URL-install manifests and size limits.
 3. **Version bumps**: Whenever a Global Plugin's `dist/plugin.js` changes, bump `version` in `plugins/<name>/thymer-plugin.json` and update the version table in root `README.md`. Do not bump versions for plugins whose `dist/` did not change.
 4. **Documentation**:
-   - Keep public plugin READMEs (`equation`, `habit-tracker`) concise, neutral, and written for general Thymer users — no personal workspace details or marketing fluff.
-   - Keep `plugins/<name>/README.md`, `customizations/<name>/README.md`, and root `README.md` in sync whenever features, commands, or customizations are added or changed.
+   - Keep public plugin READMEs (`equation`, `habit-tracker`, `property-manager`, `mobile-search-button`) concise, neutral, and written for general Thymer users — no personal workspace details or marketing fluff.
+   - Keep `plugins/<name>/README.md`, `customizations/<name>/README.md`, `shared/thymer-ui/README.md`, `AGENTS.md`, `PRODUCT.md`, and root `README.md` in sync whenever features, shared UI exports, commands, or customizations are added or changed.
 5. **Commits**: Make focused, well-scoped commits. Never push to `origin` unless the user explicitly asks.

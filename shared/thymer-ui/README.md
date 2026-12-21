@@ -4,11 +4,31 @@ Shared UI helpers used across plugins in this repository so settings screens and
 
 ## Exports
 
-- `openSettingsModal(opts)` — 2-column settings modal (searchable grouped sidebar, scrollable content, fixed footer, mobile layout).
+### Shells & Styles
+- `openSettingsModal(opts)` — 2-column settings modal (searchable grouped sidebar, scrollable content, fixed footer, mobile layout, scroll lock, layered `Escape` dismissal).
 - `openDialog(opts)` — compact modal dialog for prompts and confirmations.
+- `ensureThymerUIStyles(ui)` — injects and updates the shared stylesheet once per document (including the `.tui-scroll` ASCII shade scrollbar, `:focus-visible` rings, and `prefers-reduced-motion` rules).
+- `buildThymerUICSS()` — returns the shared CSS string.
+
+### Components
 - `createPageHeader(title, description)` — standard heading and description block.
 - `createRadioGroup({ title, description, value, options, onChange })` — 2-column radio card selector.
+- `createToggleRow({ title, description, checked, onChange })` — native Thymer toggle switch row.
 - `createEmptyHint(text)` — dashed empty-state box.
-- `createButton({ label, variant, onClick })` — `default`, `primary`, or `ghost` button.
+- `createButton({ label, variant, onClick, title, disabled })` — `default`, `primary`, `ghost`, or `danger` button.
 - `createCodeEditor({ value, placeholder, onInput })` — monospace textarea with line numbers.
-- `ensureThymerUIStyles(ui)` — injects and updates the shared stylesheet once per document (including the `.tui-scroll` ASCII shade scrollbar).
+- `escapeHtml(str)` — escapes HTML entities for safe template rendering.
+
+### Pickers & Interactive Controls
+- `createSelect(opts)` — themed popover dropdown with keyboard navigation.
+- `createColorPicker(opts)` — themed swatch button + enum color palette popover.
+- `createIconPicker(opts)` — themed icon trigger + searchable Tabler/emoji icon popover.
+- `createColorIconPicker(opts)` — combined color and icon picker popover.
+- `createDateTimePicker(opts)` — themed calendar grid and time picker popover (replaces native `date` / `time` / `datetime-local` inputs).
+- `createIconButton(opts)` — compact icon-only or icon + label action button.
+- `createDragHandle()` / `makeSortableList(opts)` — pointer-based drag-and-drop list ordering with floating ghost and live slot swapping.
+
+### Popover & Icon Utilities
+- `hasActivePopover()` / `closeActivePopover()` — inspect or dismiss the active floating popover.
+- `NEUTRAL_DEFAULT_ICON`, `DEFAULT_ENUM_COLORS`, `CURATED_ICONS` — shared icon and color constants.
+- `getAvailableTablerIcons()`, `getSelectableIcons()`, `isTablerIcon()`, `isAvailableTablerIcon()`, `isCustomIconToken()`, `renderIconHtml()`, `setIconContent()` — runtime Tabler icon verification and rendering helpers.
