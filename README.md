@@ -11,8 +11,10 @@ Plugins and workspace customizations for [Thymer](https://thymer.com).
 
 | Plugin | Version | Manifest | Description |
 | --- | --- | --- | --- |
-| [Equation](plugins/equation/) | `1.0.12` | [thymer-plugin.json](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, popover editor, command autocomplete with docs, Markdown `$...$`/`$$...$$` conversion, and custom macros/environments/counters. |
-| [Habit Tracker](plugins/habit-tracker/) | `1.2.14` | [thymer-plugin.json](plugins/habit-tracker/thymer-plugin.json) | Collapsible `Tracker` and `Activities` sections at the top of daily Journal pages with progress cards, quit timers, weekday schedules, streaks, goals, overview reports, and non-destructive archiving. |
+| [Equation](plugins/equation/) | `1.0.13` | [thymer-plugin.json](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, popover editor, command autocomplete with docs, Markdown `$...$`/`$$...$$` conversion, and custom macros/environments/counters. |
+| [Property Manager](plugins/property-manager/) | `1.0.0` | [thymer-plugin.json](plugins/property-manager/thymer-plugin.json) | Centralized property manager: synchronize shared properties and Choice options across collections, apply property templates, reorder collection fields, and set default values on record creation. |
+| [Habit Tracker](plugins/habit-tracker/) | `1.2.15` | [thymer-plugin.json](plugins/habit-tracker/thymer-plugin.json) | Collapsible `Tracker` and `Activities` sections at the top of daily Journal pages with progress cards, quit timers, weekday schedules, streaks, goals, overview reports, and non-destructive archiving. |
+| [Mobile Search Button](plugins/mobile-search-button/) | `1.0.0` | [thymer-plugin.json](plugins/mobile-search-button/thymer-plugin.json) | Adds a theme-native floating Search button directly above the mobile `+` button for quick thumb-friendly access to Search / Command Palette. |
 
 ### Installing a Global Plugin
 
@@ -41,7 +43,9 @@ Do not install these via Global Plugins → Install from URL.
 thymer-plugins/
 ├─ plugins/
 │  ├─ equation/                 # Global plugin (URL install)
+│  ├─ property-manager/         # Global plugin (URL install)
 │  ├─ habit-tracker/            # Global plugin (URL install)
+│  ├─ mobile-search-button/     # Global plugin (URL install)
 │  └─ videos/                   # Personal collection plugin
 ├─ shared/
 │  └─ thymer-ui/                # Shared settings shell, dialogs, and scrollbar styles

@@ -9,9 +9,11 @@ Engineering, UX, and workflow standards for `thymer-plugins`. Follow these rules
 ```text
 thymer-plugins/
 ├─ plugins/
-│  ├─ equation/          # Public Global Plugin (AppPlugin, URL-installable)
-│  ├─ habit-tracker/     # Public Global Plugin (AppPlugin, URL-installable)
-│  └─ videos/            # Personal Collection Plugin (CollectionPlugin, NOT URL-installable)
+│  ├─ equation/              # Public Global Plugin (AppPlugin, URL-installable)
+│  ├─ habit-tracker/         # Public Global Plugin (AppPlugin, URL-installable)
+│  ├─ mobile-search-button/  # Public Global Plugin (AppPlugin, URL-installable)
+│  ├─ property-manager/      # Public Global Plugin (AppPlugin, URL-installable)
+│  └─ videos/                # Personal Collection Plugin (CollectionPlugin, NOT URL-installable)
 ├─ shared/
 │  └─ thymer-ui/         # Shared UI shell, dialogs, pickers, sortable lists & ASCII scrollbar
 ├─ customizations/
