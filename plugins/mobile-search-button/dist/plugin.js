@@ -97,19 +97,19 @@ var plugins = (() => {
       /* css */
       `
 		#${BTN_ID} {
-			display: none;
-			position: fixed;
+			display: none !important;
+			position: fixed !important;
 			right: 16px;
 			bottom: 84px;
-			z-index: 900;
+			z-index: 9500 !important;
 			width: 48px;
 			height: 48px;
 			padding: 0;
 			border-radius: 999px;
-			border: 1px solid var(--divider-color, var(--cards-border-color, rgba(128, 128, 128, 0.28)));
+			border: 1px solid var(--divider-color, var(--cards-border-color, rgba(128, 128, 128, 0.35)));
 			background: var(--cards-bg, var(--panel-bg-color, #1e1e22));
 			color: var(--text-default, currentColor);
-			box-shadow: var(--color-extra-shadow-cards, 0 6px 20px color-mix(in srgb, #000 32%, transparent));
+			box-shadow: var(--color-extra-shadow-cards, 0 6px 20px color-mix(in srgb, #000 38%, transparent));
 			align-items: center;
 			justify-content: center;
 			cursor: pointer;
@@ -123,12 +123,12 @@ var plugins = (() => {
 			color: var(--cmdpal-selected-fg-color, #ffffff);
 		}
 		#${BTN_ID}.is-hidden {
-			opacity: 0;
-			pointer-events: none;
+			opacity: 0 !important;
+			pointer-events: none !important;
 		}
-		@media (max-width: 768px), (pointer: coarse) {
+		@media (max-width: 900px), (pointer: coarse), (hover: none) {
 			#${BTN_ID} {
-				display: inline-flex;
+				display: inline-flex !important;
 			}
 		}
 	`
@@ -144,6 +144,8 @@ var plugins = (() => {
       this._btn = null;
       this._observer = null;
       this._cachedPlusBtn = null;
+      this._navHandlerId = null;
+      this._initTimers = [];
       this._injectStyles();
       this._mountButton();
       this._schedulePosition = () => {
@@ -160,6 +162,12 @@ var plugins = (() => {
       window.addEventListener("resize", this._onResize, { passive: true });
       window.visualViewport?.addEventListener("resize", this._schedulePosition, { passive: true });
       window.visualViewport?.addEventListener("scroll", this._schedulePosition, { passive: true });
+      if (this.events?.on) {
+        this._navHandlerId = this.events.on("panel.navigated", () => {
+          this._cachedPlusBtn = null;
+          this._schedulePosition();
+        });
+      }
       const OVERLAY_SEL = ".tui-backdrop, .teq-popover, .tht-dropdown";
       this._observer = new MutationObserver((mutations) => {
         if (!this._isMobileViewport()) return;
@@ -186,11 +194,22 @@ var plugins = (() => {
       });
       this._observer.observe(document.body, { childList: true });
       this._positionButton();
+      this._initTimers.push(setTimeout(() => this._positionButton(), 350));
+      this._initTimers.push(setTimeout(() => this._positionButton(), 1400));
     }
     onUnload() {
+      for (const tid of this._initTimers || []) clearTimeout(tid);
+      this._initTimers = [];
       if (this._rafId !== null) {
         cancelAnimationFrame(this._rafId);
         this._rafId = null;
+      }
+      if (this._navHandlerId) {
+        try {
+          this.events?.off?.(this._navHandlerId);
+        } catch {
+        }
+        this._navHandlerId = null;
       }
       window.removeEventListener("resize", this._onResize);
       window.visualViewport?.removeEventListener("resize", this._schedulePosition);
@@ -204,19 +223,26 @@ var plugins = (() => {
     }
     _isMobileViewport() {
       try {
-        return Boolean(window.matchMedia?.("(max-width: 768px), (pointer: coarse)")?.matches);
+        return Boolean(
+          window.matchMedia?.("(max-width: 900px), (pointer: coarse), (hover: none)")?.matches
+        );
       } catch {
         return false;
       }
     }
     _injectStyles() {
+      const css = buildCSS();
       let el = document.getElementById(STYLE_ID);
       if (!el) {
         el = document.createElement("style");
         el.id = STYLE_ID;
         document.head.appendChild(el);
       }
-      el.textContent = buildCSS();
+      el.textContent = css;
+      try {
+        this.ui?.injectCSS?.(css);
+      } catch {
+      }
     }
     _mountButton() {
       document.getElementById(BTN_ID)?.remove();
@@ -237,7 +263,13 @@ var plugins = (() => {
     _positionButton() {
       if (!this._btn?.isConnected || !this._isMobileViewport()) return;
       const vv = window.visualViewport;
-      const kbOpen = Boolean(vv && window.innerHeight > 0 && vv.height < window.innerHeight * 0.78);
+      const ae = document.activeElement;
+      const isEditing = Boolean(
+        ae && (ae.tagName === "INPUT" || ae.tagName === "TEXTAREA" || ae.isContentEditable)
+      );
+      const kbOpen = Boolean(
+        isEditing && vv && window.innerHeight > 0 && vv.height < window.innerHeight * 0.82
+      );
       const overlayOpen = Boolean(
         document.querySelector(".tui-backdrop, .teq-popover, .tht-dropdown")
       );
