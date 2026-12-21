@@ -458,6 +458,50 @@ export function buildGlobalPropertiesCSS() {
 			font-size: 12px;
 			color: var(--text-muted);
 		}
+		.tgp-default-input {
+			width: 180px;
+			max-width: 100%;
+		}
+		.tgp-col-chip:focus-visible,
+		.tgp-tpl-pill-rm:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
+
+		/* ====== Mobile Responsive (<= 640px) ====== */
+		@media (max-width: 640px) {
+			.tgp-section-head,
+			.tgp-field-row,
+			.tgp-discover-row,
+			.tgp-tpl-head,
+			.tgp-diff-item {
+				flex-wrap: wrap;
+			}
+			.tgp-field-row {
+				align-items: flex-start;
+				gap: 8px;
+			}
+			.tgp-pull-controls {
+				width: 100%;
+				flex-wrap: wrap;
+			}
+			.tgp-default-input {
+				width: 100%;
+			}
+			.tgp-discover-left {
+				flex: 1 1 100%;
+			}
+			.tgp-discover-right {
+				margin-left: auto;
+				flex-wrap: wrap;
+			}
+			.tgp-col-grid {
+				grid-template-columns: 1fr;
+			}
+			.tgp-diff-desc {
+				text-align: left;
+			}
+		}
 	`;
 }
 

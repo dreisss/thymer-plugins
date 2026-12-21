@@ -88,7 +88,7 @@ export function createExtraTabRenderers({
 		container.appendChild(
 			createPageHeader(
 				'Property Templates',
-				'Assemble reusable property bundles from any available properties in your workspace and apply them to collections in one click.'
+				'Reusable property sets you can apply to any collection.'
 			)
 		);
 
@@ -143,7 +143,7 @@ export function createExtraTabRenderers({
 			nameInput.className = 'tui-input';
 			nameInput.style.flex = '1 1 200px';
 			nameInput.value = newTplName;
-			nameInput.placeholder = 'Template name (e.g. Media Bundle)';
+			nameInput.placeholder = 'Template name';
 			nameInput.addEventListener('input', () => {
 				newTplName = nameInput.value;
 			});
@@ -153,7 +153,7 @@ export function createExtraTabRenderers({
 			filterInput.className = 'tui-input';
 			filterInput.style.flex = '1 1 180px';
 			filterInput.value = newTplFilter;
-			filterInput.placeholder = 'Filter available properties…';
+			filterInput.placeholder = 'Filter properties…';
 
 			saveBtn = createButton({
 				label: 'Save Template',
@@ -249,7 +249,7 @@ export function createExtraTabRenderers({
 
 		if (draft.templates.length === 0) {
 			listSec.appendChild(
-				createEmptyHint('No templates yet. Save a collection’s properties above to reuse them anywhere.')
+				createEmptyHint('No templates yet.')
 			);
 			container.appendChild(listSec);
 			return;
@@ -347,7 +347,7 @@ export function createExtraTabRenderers({
 				right.appendChild(
 					createButton({
 						label: 'Confirm delete',
-						variant: 'primary',
+						variant: 'danger',
 						onClick: () => {
 							draft.templates = draft.templates.filter((t) => t.id !== tpl.id);
 							if (activeApplyTplId === tpl.id) activeApplyTplId = null;
@@ -562,7 +562,7 @@ export function createExtraTabRenderers({
 		container.appendChild(
 			createPageHeader(
 				'Rearrange Properties',
-				'Drag and drop properties to reorder them in any collection. System and archived fields stay anchored safely in place.'
+				'Drag to reorder fields. System and archived fields stay fixed.'
 			)
 		);
 
@@ -713,14 +713,14 @@ export function createExtraTabRenderers({
 		container.appendChild(
 			createPageHeader(
 				'Default Values',
-				'Automatically populate empty properties whenever a new record is created in a collection. Existing values are never overwritten.'
+				'Auto-fill empty fields when creating a record.'
 			)
 		);
 
 		container.appendChild(
 			createToggleRow({
-				title: 'Enable default values on record creation',
-				description: 'Runs automatically when you create a new record in any collection with rules below.',
+				title: 'Enable default values',
+				description: 'Apply the rules below when a new record is created.',
 				checked: draft.defaults.enabled !== false,
 				onChange: (checked) => {
 					draft.defaults.enabled = checked;
@@ -876,7 +876,7 @@ export function createExtraTabRenderers({
 
 		if (draft.defaults.rules.length === 0) {
 			rulesSec.appendChild(
-				createEmptyHint('No default rules configured yet. Add one above (e.g. Books · Status → Not Started).')
+				createEmptyHint('No default rules yet.')
 			);
 			container.appendChild(rulesSec);
 			return;

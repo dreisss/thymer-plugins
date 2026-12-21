@@ -285,14 +285,14 @@ export function openGlobalPropertiesModal({
 		container.appendChild(
 			createPageHeader(
 				'Discover & Import',
-				'Properties detected across your collections (A–Z). Filter by name, option, or type and import in one click.'
+				'Properties found across your collections.'
 			)
 		);
 
 		const discovered = renderCache?.discovered || [];
 		if (discovered.length === 0) {
 			container.appendChild(
-				createEmptyHint('No custom properties found in your workspace collections yet.')
+				createEmptyHint('No custom properties found.')
 			);
 			return;
 		}
@@ -305,7 +305,7 @@ export function openGlobalPropertiesModal({
 		searchInput.type = 'text';
 		searchInput.className = 'tui-input tgp-filter-search';
 		searchInput.value = discoverQuery;
-		searchInput.placeholder = 'Search by property, option, or collection…';
+		searchInput.placeholder = 'Filter properties…';
 
 		const presentTypes = new Set(discovered.map((d) => d.type));
 		const typeOptions = [
@@ -524,7 +524,7 @@ export function openGlobalPropertiesModal({
 		container.appendChild(
 			createPageHeader(
 				'New Global Property',
-				'Create a shared property and link it to any number of collections.'
+				'Create a property shared across collections.'
 			)
 		);
 
@@ -551,7 +551,7 @@ export function openGlobalPropertiesModal({
 		const nameInput = document.createElement('input');
 		nameInput.type = 'text';
 		nameInput.className = 'tui-input tgp-prop-name';
-		nameInput.placeholder = 'Property name (e.g. Status, Priority, Genre)';
+		nameInput.placeholder = 'Property name';
 		nameInput.addEventListener('input', () => {
 			newLabel = nameInput.value;
 		});
@@ -574,7 +574,7 @@ export function openGlobalPropertiesModal({
 		form.appendChild(
 			createToggleRow({
 				title: 'Allow multiple values',
-				description: 'Enable multi-select for Choice, Tags, or Relation properties.',
+				description: 'Allow picking more than one value.',
 				checked: newMany,
 				onChange: (checked) => {
 					newMany = checked;
@@ -702,13 +702,13 @@ export function openGlobalPropertiesModal({
 		const syncInfo = document.createElement('div');
 		if (linkedCount === 0) {
 			syncInfo.className = 'tgp-sync-info is-empty';
-			syncInfo.innerHTML = `<i class="ti ti-help" aria-hidden="true"></i><span>Select at least one collection below to synchronize.</span>`;
+			syncInfo.innerHTML = `<i class="ti ti-help" aria-hidden="true"></i><span>Select collections below to sync.</span>`;
 		} else if (pendingCount === 0) {
 			syncInfo.className = 'tgp-sync-info is-synced';
 			syncInfo.innerHTML = `<i class="ti ti-check" aria-hidden="true"></i><span>In sync across ${linkedCount} ${linkedCount === 1 ? 'collection' : 'collections'}.</span>`;
 		} else {
 			syncInfo.className = 'tgp-sync-info is-pending';
-			syncInfo.innerHTML = `<i class="ti ti-refresh" aria-hidden="true"></i><span>${pendingCount} of ${linkedCount} linked ${linkedCount === 1 ? 'collection has' : 'collections have'} pending updates.</span>`;
+			syncInfo.innerHTML = `<i class="ti ti-refresh" aria-hidden="true"></i><span>${pendingCount} of ${linkedCount} ${linkedCount === 1 ? 'collection' : 'collections'} out of sync.</span>`;
 		}
 
 		const syncBtn = createButton({
@@ -1032,7 +1032,7 @@ export function openGlobalPropertiesModal({
 		settingsSec.appendChild(
 			createToggleRow({
 				title: 'Allow multiple values',
-				description: 'Synchronizes the multi-select setting across linked collections.',
+				description: 'Sync multi-select across linked collections.',
 				checked: Boolean(prop.many),
 				onChange: (checked) => {
 					prop.many = checked;
@@ -1046,7 +1046,7 @@ export function openGlobalPropertiesModal({
 			settingsSec.appendChild(
 				createToggleRow({
 					title: 'Update view queries on rename',
-					description: 'Automatically updates filter queries (e.g. @Videos.Status = "...") when an option or property is renamed.',
+					description: 'Update filter queries when an option or property is renamed.',
 					checked: prop.updateViewQueries !== false,
 					onChange: (checked) => {
 						prop.updateViewQueries = checked;
@@ -1063,7 +1063,7 @@ export function openGlobalPropertiesModal({
 			relRow.style.marginTop = '10px';
 
 			const relLabel = document.createElement('div');
-			relLabel.innerHTML = '<div class="tgp-field-label">Filter target collection</div><div class="tgp-field-hint">Restrict linked records to a specific collection.</div>';
+			relLabel.innerHTML = '<div class="tgp-field-label">Filter target collection</div><div class="tgp-field-hint">Limit linked records to one collection.</div>';
 
 			const relOptions = [
 				{ value: '', label: 'Any collection', icon: 'ti-folder' },
@@ -1102,7 +1102,7 @@ export function openGlobalPropertiesModal({
 			const pullLabel = document.createElement('div');
 			pullLabel.innerHTML =
 				'<div class="tgp-field-label">Pull from collection</div>' +
-				'<div class="tgp-field-hint">Import the latest options and settings edited directly in a collection.</div>';
+				'<div class="tgp-field-hint">Copy options and settings from a collection.</div>';
 
 			const pullControls = document.createElement('div');
 			pullControls.className = 'tgp-pull-controls';
@@ -1204,7 +1204,7 @@ export function openGlobalPropertiesModal({
 			const defLabel = document.createElement('div');
 			defLabel.innerHTML =
 				'<div class="tgp-field-label">Default value on create</div>' +
-				`<div class="tgp-field-hint">Applies automatically to new records in all ${prop.collections.length} linked ${prop.collections.length === 1 ? 'collection' : 'collections'}.</div>`;
+				'<div class="tgp-field-hint">Set automatically on new records in linked collections.</div>';
 
 			if (prop.type === 'choice') {
 				const opts = [
@@ -1245,8 +1245,7 @@ export function openGlobalPropertiesModal({
 				defWrap.className = 'tgp-pull-controls';
 				const defInput = document.createElement('input');
 				defInput.type = prop.type === 'number' ? 'number' : 'text';
-				defInput.className = 'tui-input';
-				defInput.style.width = '180px';
+				defInput.className = 'tui-input tgp-default-input';
 				defInput.value = currentSharedDefault;
 				defInput.placeholder = 'None';
 				defInput.addEventListener('keydown', (ev) => {
@@ -1269,7 +1268,7 @@ export function openGlobalPropertiesModal({
 		container.appendChild(
 			createPageHeader(
 				'Archived Global Properties',
-				'Restoring resumes central management. Deleting permanently only removes the link here — your collection fields and records are never deleted.'
+				'Deleting removes the shared link only; collection fields and records stay untouched.'
 			)
 		);
 
@@ -1316,7 +1315,7 @@ export function openGlobalPropertiesModal({
 				right.appendChild(
 					createButton({
 						label: 'Confirm delete',
-						variant: 'primary',
+						variant: 'danger',
 						onClick: () => {
 							draft.properties = draft.properties.filter((p) => p.id !== prop.id);
 							confirmDeletePropId = null;
@@ -1365,14 +1364,14 @@ export function openGlobalPropertiesModal({
 	const modal = openSettingsModal({
 		title: 'Property Manager',
 		iconClass: 'ti-adjustments',
-		searchPlaceholder: 'Search properties & tools…',
+		searchPlaceholder: 'Search…',
 		navItems: buildNavItems,
 		initialTab,
 		onBeforeRender: rebuildRenderCache,
 		footerNote: () => {
 			const total = getTotalPendingCollections();
-			if (total === 0) return 'All linked collections are in sync.';
-			return `${total} ${total === 1 ? 'collection has' : 'collections have'} pending updates.`;
+			if (total === 0) return 'All collections in sync.';
+			return `${total} ${total === 1 ? 'collection' : 'collections'} out of sync.`;
 		},
 		footerActions: [
 			{

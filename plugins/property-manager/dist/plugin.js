@@ -462,6 +462,7 @@ var plugins = (() => {
 
 		/* ====== 2-Column Settings Shell (matches Thymer's native Settings window size & spacing) ====== */
 		.tui-settings-shell {
+			position: relative;
 			width: 1120px;
 			max-width: calc(100vw - 64px);
 			height: 760px;
@@ -607,6 +608,7 @@ var plugins = (() => {
 			position: absolute;
 			top: 12px;
 			right: 12px;
+			z-index: 2;
 			width: 28px;
 			height: 28px;
 			display: inline-flex;
@@ -654,8 +656,8 @@ var plugins = (() => {
 			max-width: calc(100vw - 32px);
 			padding: 18px 20px 16px;
 			border-radius: var(--modal-radius, 10px);
-			background: var(--panel-bg-color, var(--cards-bg, #1e1e22));
-			border: 1px solid var(--divider-color, var(--cards-border-color, rgba(255, 255, 255, 0.14)));
+			background: var(--panel-bg-color, var(--cards-bg));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
 			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
 			color: var(--text-default, var(--panel-fg-color));
 			font-family: var(--font-sans, inherit);
@@ -843,13 +845,29 @@ var plugins = (() => {
 		}
 
 		.tui-select option {
-			background: var(--cmdpal-bg-color, var(--panel-bg-color, #1e1e22));
-			color: var(--text-default, #ffffff);
+			background: var(--cmdpal-bg-color, var(--panel-bg-color));
+			color: var(--text-default, inherit);
 		}
 
 		.tui-select option:checked {
 			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
-			color: var(--cmdpal-selected-fg-color, #ffffff);
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		/* ====== Keyboard Focus-Visible Rings ====== */
+		.tui-btn:focus-visible,
+		.tui-nav-btn:focus-visible,
+		.tui-close-btn:focus-visible,
+		.tui-select-btn:focus-visible,
+		.tui-icon-picker-btn:focus-visible,
+		.tui-ci-btn:focus-visible,
+		.tui-color-swatch-btn:focus-visible,
+		.tui-color-dot:focus-visible,
+		.tui-switch:focus-visible,
+		.tui-option-card:focus-visible,
+		.tui-dt-day:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
 		}
 
 		.tui-input.tui-mono {
@@ -1689,30 +1707,156 @@ var plugins = (() => {
 			}
 		}
 
+		/* ====== Theme-Native Date & Time Picker Popover ====== */
+		.tui-dt-popover {
+			width: 268px;
+			padding: 10px;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+		}
+
+		.tui-dt-month {
+			font-size: 13px;
+			font-weight: 600;
+			color: var(--text-default);
+			text-align: center;
+			flex: 1;
+		}
+
+		.tui-dt-weekdays,
+		.tui-dt-grid {
+			display: grid;
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+			gap: 2px;
+		}
+
+		.tui-dt-weekday {
+			font-size: 11px;
+			font-weight: 500;
+			color: var(--text-muted);
+			text-align: center;
+			padding: 2px 0;
+			user-select: none;
+		}
+
+		.tui-dt-day {
+			height: 28px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-variant-numeric: tabular-nums;
+			cursor: pointer;
+			transition: background-color 75ms ease, color 75ms ease;
+		}
+
+		.tui-dt-day:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+		}
+
+		.tui-dt-day.is-outside {
+			color: var(--text-muted);
+			opacity: 0.48;
+		}
+
+		.tui-dt-day.is-today {
+			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
+		}
+
+		.tui-dt-day.is-selected,
+		.tui-dt-day.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+			font-weight: 600;
+		}
+
+		.tui-dt-time {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding-top: 8px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-time-label {
+			font-size: 12px;
+			color: var(--text-muted);
+		}
+
+		.tui-dt-time-fields {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+		}
+
+		.tui-dt-time-input {
+			width: 46px;
+			flex: 0 0 46px;
+			text-align: center;
+			padding: 0 4px;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.tui-dt-foot {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			padding-top: 6px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
 		/* ====== Mobile Responsive (<= 640px) ====== */
 		@media (max-width: 640px) {
 			.tui-backdrop {
-				padding: 12px;
+				padding: 10px;
 			}
 			.tui-settings-shell {
 				flex-direction: column;
 				width: 100%;
 				max-width: 100%;
-				height: 86vh;
-				max-height: 86vh;
+				height: 88vh;
+				height: 88dvh;
+				max-height: 88vh;
+				max-height: 88dvh;
+			}
+			.tui-close-btn {
+				top: 8px;
+				right: 8px;
+				width: 34px;
+				height: 34px;
+				font-size: 16px;
 			}
 			.tui-settings-nav {
 				width: 100%;
+				flex-shrink: 0;
 				border-right: none;
 				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
 				padding: 12px 12px 8px;
 				max-height: 36%;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
 			}
 			.tui-settings-brand {
-				padding: 0 4px 8px;
+				padding: 0 36px 8px 4px;
 			}
 			.tui-settings-search {
 				margin-bottom: 8px;
+				font-size: 16px;
+				padding: 8px 10px;
 			}
 			.tui-nav-list {
 				display: flex;
@@ -1725,8 +1869,8 @@ var plugins = (() => {
 			.tui-nav-btn {
 				width: auto;
 				margin-bottom: 0;
-				padding: 5px 9px;
-				font-size: 12px;
+				padding: 6px 10px;
+				font-size: 12.5px;
 			}
 			.tui-settings-scroll {
 				padding: 16px 14px 18px;
@@ -1734,19 +1878,81 @@ var plugins = (() => {
 				overscroll-behavior: contain;
 				touch-action: pan-y;
 			}
-			.tui-settings-nav {
-				flex-shrink: 0;
-				-webkit-overflow-scrolling: touch;
-				overscroll-behavior: contain;
-			}
 			.tui-option-grid {
 				grid-template-columns: 1fr;
 			}
 			.tui-row {
 				flex-wrap: wrap;
 			}
+			.tui-input,
+			.tui-select {
+				height: 36px;
+				font-size: 16px;
+			}
+			.tui-btn,
+			.tui-select-btn,
+			.tui-icon-picker-btn {
+				min-height: 36px;
+				font-size: 13.5px;
+			}
+			.tui-icon-btn {
+				width: 34px;
+				height: 34px;
+			}
+			.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
+				width: 36px;
+				height: 36px;
+			}
+			.tui-select-search,
+			.tui-icon-search {
+				font-size: 16px;
+				padding: 10px 12px;
+			}
+			.tui-popover-item {
+				min-height: 38px;
+				padding: 8px 10px;
+				font-size: 14.5px;
+			}
+			.tui-dt-day {
+				height: 34px;
+				font-size: 14px;
+			}
 			.tui-settings-foot {
-				padding: 10px 16px 12px;
+				flex-wrap: wrap;
+				padding: 10px 14px 12px;
+				gap: 8px;
+			}
+			.tui-settings-foot-note {
+				flex-basis: 100%;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.tui-backdrop,
+			.tui-settings-shell,
+			.tui-popover,
+			.tui-select-popover,
+			.tui-ci-popover,
+			.tui-dt-popover {
+				animation: none !important;
+			}
+			.tui-nav-btn,
+			.tui-option-card,
+			.tui-input,
+			.tui-switch,
+			.tui-switch-thumb,
+			.tui-btn,
+			.tui-select-btn,
+			.tui-icon-picker-btn,
+			.tui-color-swatch-btn,
+			.tui-popover-item,
+			.tui-ci-btn,
+			.tui-native-row,
+			.tui-native-row-actions,
+			.tui-drag-handle,
+			.tui-color-dot,
+			.tui-dt-day {
+				transition: none !important;
 			}
 		}
 	`
@@ -2667,7 +2873,7 @@ var plugins = (() => {
       document.body?.classList?.add("tui-modal-open");
     } catch {
     }
-    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-rep-matrix-wrap";
+    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
     const onWheel = /* @__PURE__ */ __name((ev) => {
       const target = ev.target;
       const scrollable = target?.closest?.(SCROLLABLE_SELECTOR);
@@ -2813,6 +3019,7 @@ var plugins = (() => {
         rerender();
       }, "setTab"),
       rerender: /* @__PURE__ */ __name(() => rerender(), "rerender"),
+      syncFooter: /* @__PURE__ */ __name(() => syncFooter(), "syncFooter"),
       close
     };
     const rerender = /* @__PURE__ */ __name(() => {
@@ -2892,17 +3099,18 @@ var plugins = (() => {
       }
     }, "onKeyDown");
     document.addEventListener("keydown", onKeyDown, true);
-    mainCol.append(closeBtn, scrollPane);
+    mainCol.appendChild(scrollPane);
     if (opts.footerNote || opts.footerActions && opts.footerActions.length > 0) {
       mainCol.appendChild(footer);
     }
-    shell.append(navCol, mainCol);
+    shell.append(closeBtn, navCol, mainCol);
     document.body.appendChild(backdrop);
     rerender();
     return {
       backdrop,
       close,
       rerender,
+      syncFooter,
       setTab: ctx.setTab
     };
   }
@@ -3766,6 +3974,50 @@ var plugins = (() => {
 			font-size: 12px;
 			color: var(--text-muted);
 		}
+		.tgp-default-input {
+			width: 180px;
+			max-width: 100%;
+		}
+		.tgp-col-chip:focus-visible,
+		.tgp-tpl-pill-rm:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
+
+		/* ====== Mobile Responsive (<= 640px) ====== */
+		@media (max-width: 640px) {
+			.tgp-section-head,
+			.tgp-field-row,
+			.tgp-discover-row,
+			.tgp-tpl-head,
+			.tgp-diff-item {
+				flex-wrap: wrap;
+			}
+			.tgp-field-row {
+				align-items: flex-start;
+				gap: 8px;
+			}
+			.tgp-pull-controls {
+				width: 100%;
+				flex-wrap: wrap;
+			}
+			.tgp-default-input {
+				width: 100%;
+			}
+			.tgp-discover-left {
+				flex: 1 1 100%;
+			}
+			.tgp-discover-right {
+				margin-left: auto;
+				flex-wrap: wrap;
+			}
+			.tgp-col-grid {
+				grid-template-columns: 1fr;
+			}
+			.tgp-diff-desc {
+				text-align: left;
+			}
+		}
 	`;
   }
   __name(buildGlobalPropertiesCSS, "buildGlobalPropertiesCSS");
@@ -4006,7 +4258,7 @@ var plugins = (() => {
       container.appendChild(
         createPageHeader(
           "Property Templates",
-          "Assemble reusable property bundles from any available properties in your workspace and apply them to collections in one click."
+          "Reusable property sets you can apply to any collection."
         )
       );
       const discovered = typeof getDiscovered === "function" ? getDiscovered() : discoverSharedProperties(colSnapshots, draft.properties);
@@ -4051,7 +4303,7 @@ var plugins = (() => {
         nameInput.className = "tui-input";
         nameInput.style.flex = "1 1 200px";
         nameInput.value = newTplName;
-        nameInput.placeholder = "Template name (e.g. Media Bundle)";
+        nameInput.placeholder = "Template name";
         nameInput.addEventListener("input", () => {
           newTplName = nameInput.value;
         });
@@ -4060,7 +4312,7 @@ var plugins = (() => {
         filterInput.className = "tui-input";
         filterInput.style.flex = "1 1 180px";
         filterInput.value = newTplFilter;
-        filterInput.placeholder = "Filter available properties\u2026";
+        filterInput.placeholder = "Filter properties\u2026";
         saveBtn = createButton({
           label: "Save Template",
           variant: "primary",
@@ -4141,7 +4393,7 @@ var plugins = (() => {
       listSec.innerHTML = `<div class="tgp-section-head"><span class="tgp-section-title">Saved Templates (${draft.templates.length})</span></div>`;
       if (draft.templates.length === 0) {
         listSec.appendChild(
-          createEmptyHint("No templates yet. Save a collection\u2019s properties above to reuse them anywhere.")
+          createEmptyHint("No templates yet.")
         );
         container.appendChild(listSec);
         return;
@@ -4226,7 +4478,7 @@ var plugins = (() => {
           right.appendChild(
             createButton({
               label: "Confirm delete",
-              variant: "primary",
+              variant: "danger",
               onClick: /* @__PURE__ */ __name(() => {
                 draft.templates = draft.templates.filter((t) => t.id !== tpl.id);
                 if (activeApplyTplId === tpl.id) activeApplyTplId = null;
@@ -4409,7 +4661,7 @@ var plugins = (() => {
       container.appendChild(
         createPageHeader(
           "Rearrange Properties",
-          "Drag and drop properties to reorder them in any collection. System and archived fields stay anchored safely in place."
+          "Drag to reorder fields. System and archived fields stay fixed."
         )
       );
       if (colSnapshots.length === 0) {
@@ -4534,13 +4786,13 @@ var plugins = (() => {
       container.appendChild(
         createPageHeader(
           "Default Values",
-          "Automatically populate empty properties whenever a new record is created in a collection. Existing values are never overwritten."
+          "Auto-fill empty fields when creating a record."
         )
       );
       container.appendChild(
         createToggleRow({
-          title: "Enable default values on record creation",
-          description: "Runs automatically when you create a new record in any collection with rules below.",
+          title: "Enable default values",
+          description: "Apply the rules below when a new record is created.",
           checked: draft.defaults.enabled !== false,
           onChange: /* @__PURE__ */ __name((checked) => {
             draft.defaults.enabled = checked;
@@ -4681,7 +4933,7 @@ var plugins = (() => {
       rulesSec.innerHTML = `<div class="tgp-section-head"><span class="tgp-section-title">Active Rules (${draft.defaults.rules.length})</span></div>`;
       if (draft.defaults.rules.length === 0) {
         rulesSec.appendChild(
-          createEmptyHint("No default rules configured yet. Add one above (e.g. Books \xB7 Status \u2192 Not Started).")
+          createEmptyHint("No default rules yet.")
         );
         container.appendChild(rulesSec);
         return;
@@ -4945,13 +5197,13 @@ var plugins = (() => {
       container.appendChild(
         createPageHeader(
           "Discover & Import",
-          "Properties detected across your collections (A\u2013Z). Filter by name, option, or type and import in one click."
+          "Properties found across your collections."
         )
       );
       const discovered = renderCache?.discovered || [];
       if (discovered.length === 0) {
         container.appendChild(
-          createEmptyHint("No custom properties found in your workspace collections yet.")
+          createEmptyHint("No custom properties found.")
         );
         return;
       }
@@ -4961,7 +5213,7 @@ var plugins = (() => {
       searchInput.type = "text";
       searchInput.className = "tui-input tgp-filter-search";
       searchInput.value = discoverQuery;
-      searchInput.placeholder = "Search by property, option, or collection\u2026";
+      searchInput.placeholder = "Filter properties\u2026";
       const presentTypes = new Set(discovered.map((d) => d.type));
       const typeOptions = [
         { value: "all", label: "All types", icon: "ti-filter" },
@@ -5144,7 +5396,7 @@ var plugins = (() => {
       container.appendChild(
         createPageHeader(
           "New Global Property",
-          "Create a shared property and link it to any number of collections."
+          "Create a property shared across collections."
         )
       );
       let newLabel = "";
@@ -5166,7 +5418,7 @@ var plugins = (() => {
       const nameInput = document.createElement("input");
       nameInput.type = "text";
       nameInput.className = "tui-input tgp-prop-name";
-      nameInput.placeholder = "Property name (e.g. Status, Priority, Genre)";
+      nameInput.placeholder = "Property name";
       nameInput.addEventListener("input", () => {
         newLabel = nameInput.value;
       });
@@ -5186,7 +5438,7 @@ var plugins = (() => {
       form.appendChild(
         createToggleRow({
           title: "Allow multiple values",
-          description: "Enable multi-select for Choice, Tags, or Relation properties.",
+          description: "Allow picking more than one value.",
           checked: newMany,
           onChange: /* @__PURE__ */ __name((checked) => {
             newMany = checked;
@@ -5295,13 +5547,13 @@ var plugins = (() => {
       const syncInfo = document.createElement("div");
       if (linkedCount === 0) {
         syncInfo.className = "tgp-sync-info is-empty";
-        syncInfo.innerHTML = `<i class="ti ti-help" aria-hidden="true"></i><span>Select at least one collection below to synchronize.</span>`;
+        syncInfo.innerHTML = `<i class="ti ti-help" aria-hidden="true"></i><span>Select collections below to sync.</span>`;
       } else if (pendingCount === 0) {
         syncInfo.className = "tgp-sync-info is-synced";
         syncInfo.innerHTML = `<i class="ti ti-check" aria-hidden="true"></i><span>In sync across ${linkedCount} ${linkedCount === 1 ? "collection" : "collections"}.</span>`;
       } else {
         syncInfo.className = "tgp-sync-info is-pending";
-        syncInfo.innerHTML = `<i class="ti ti-refresh" aria-hidden="true"></i><span>${pendingCount} of ${linkedCount} linked ${linkedCount === 1 ? "collection has" : "collections have"} pending updates.</span>`;
+        syncInfo.innerHTML = `<i class="ti ti-refresh" aria-hidden="true"></i><span>${pendingCount} of ${linkedCount} ${linkedCount === 1 ? "collection" : "collections"} out of sync.</span>`;
       }
       const syncBtn = createButton({
         label: syncing ? "Syncing\u2026" : pendingCount > 0 ? `Sync to ${pendingCount} ${pendingCount === 1 ? "collection" : "collections"}` : "Synced",
@@ -5576,7 +5828,7 @@ var plugins = (() => {
       settingsSec.appendChild(
         createToggleRow({
           title: "Allow multiple values",
-          description: "Synchronizes the multi-select setting across linked collections.",
+          description: "Sync multi-select across linked collections.",
           checked: Boolean(prop.many),
           onChange: /* @__PURE__ */ __name((checked) => {
             prop.many = checked;
@@ -5589,7 +5841,7 @@ var plugins = (() => {
         settingsSec.appendChild(
           createToggleRow({
             title: "Update view queries on rename",
-            description: 'Automatically updates filter queries (e.g. @Videos.Status = "...") when an option or property is renamed.',
+            description: "Update filter queries when an option or property is renamed.",
             checked: prop.updateViewQueries !== false,
             onChange: /* @__PURE__ */ __name((checked) => {
               prop.updateViewQueries = checked;
@@ -5604,7 +5856,7 @@ var plugins = (() => {
         relRow.className = "tgp-field-row";
         relRow.style.marginTop = "10px";
         const relLabel = document.createElement("div");
-        relLabel.innerHTML = '<div class="tgp-field-label">Filter target collection</div><div class="tgp-field-hint">Restrict linked records to a specific collection.</div>';
+        relLabel.innerHTML = '<div class="tgp-field-label">Filter target collection</div><div class="tgp-field-hint">Limit linked records to one collection.</div>';
         const relOptions = [
           { value: "", label: "Any collection", icon: "ti-folder" },
           ...colSnapshots.map((c) => ({
@@ -5636,7 +5888,7 @@ var plugins = (() => {
         pullRow.className = "tgp-field-row";
         pullRow.style.marginTop = "12px";
         const pullLabel = document.createElement("div");
-        pullLabel.innerHTML = '<div class="tgp-field-label">Pull from collection</div><div class="tgp-field-hint">Import the latest options and settings edited directly in a collection.</div>';
+        pullLabel.innerHTML = '<div class="tgp-field-label">Pull from collection</div><div class="tgp-field-hint">Copy options and settings from a collection.</div>';
         const pullControls = document.createElement("div");
         pullControls.className = "tgp-pull-controls";
         const pullSelect = createSelect({
@@ -5714,7 +5966,7 @@ var plugins = (() => {
         defRow.className = "tgp-field-row";
         defRow.style.marginTop = "12px";
         const defLabel = document.createElement("div");
-        defLabel.innerHTML = `<div class="tgp-field-label">Default value on create</div><div class="tgp-field-hint">Applies automatically to new records in all ${prop.collections.length} linked ${prop.collections.length === 1 ? "collection" : "collections"}.</div>`;
+        defLabel.innerHTML = '<div class="tgp-field-label">Default value on create</div><div class="tgp-field-hint">Set automatically on new records in linked collections.</div>';
         if (prop.type === "choice") {
           const opts = [
             { value: "", label: "None", icon: "ti-circle-minus" },
@@ -5752,8 +6004,7 @@ var plugins = (() => {
           defWrap.className = "tgp-pull-controls";
           const defInput = document.createElement("input");
           defInput.type = prop.type === "number" ? "number" : "text";
-          defInput.className = "tui-input";
-          defInput.style.width = "180px";
+          defInput.className = "tui-input tgp-default-input";
           defInput.value = currentSharedDefault;
           defInput.placeholder = "None";
           defInput.addEventListener("keydown", (ev) => {
@@ -5774,7 +6025,7 @@ var plugins = (() => {
       container.appendChild(
         createPageHeader(
           "Archived Global Properties",
-          "Restoring resumes central management. Deleting permanently only removes the link here \u2014 your collection fields and records are never deleted."
+          "Deleting removes the shared link only; collection fields and records stay untouched."
         )
       );
       const archived = getArchivedProps();
@@ -5814,7 +6065,7 @@ var plugins = (() => {
           right.appendChild(
             createButton({
               label: "Confirm delete",
-              variant: "primary",
+              variant: "danger",
               onClick: /* @__PURE__ */ __name(() => {
                 draft.properties = draft.properties.filter((p) => p.id !== prop.id);
                 confirmDeletePropId = null;
@@ -5856,14 +6107,14 @@ var plugins = (() => {
     const modal = openSettingsModal({
       title: "Property Manager",
       iconClass: "ti-adjustments",
-      searchPlaceholder: "Search properties & tools\u2026",
+      searchPlaceholder: "Search\u2026",
       navItems: buildNavItems,
       initialTab,
       onBeforeRender: rebuildRenderCache,
       footerNote: /* @__PURE__ */ __name(() => {
         const total = getTotalPendingCollections();
-        if (total === 0) return "All linked collections are in sync.";
-        return `${total} ${total === 1 ? "collection has" : "collections have"} pending updates.`;
+        if (total === 0) return "All collections in sync.";
+        return `${total} ${total === 1 ? "collection" : "collections"} out of sync.`;
       }, "footerNote"),
       footerActions: [
         {
