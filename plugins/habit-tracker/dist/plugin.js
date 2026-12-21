@@ -7788,9 +7788,21 @@ var plugins = (() => {
       );
       tForm.appendChild(tRow);
       pane.appendChild(tForm);
+      const tagSearch = document.createElement("input");
+      tagSearch.type = "search";
+      tagSearch.className = "tui-input";
+      tagSearch.placeholder = "Search activities\u2026";
+      tagSearch.setAttribute("aria-label", "Search activities");
+      tagSearch.style.margin = "0 0 8px";
+      pane.appendChild(tagSearch);
       const tList = document.createElement("div");
       tList.className = "tui-native-list";
-      for (const tag of tags) {
+      const tagItems = [];
+      const sortedTags = [...tags].sort((a, b) => a.label.localeCompare(b.label, void 0, {
+        sensitivity: "base",
+        numeric: true
+      }));
+      for (const tag of sortedTags) {
         const item = document.createElement("div");
         item.className = "tui-native-row";
         const colPicker = createColorIconPicker({
@@ -7809,7 +7821,7 @@ var plugins = (() => {
           getValue: /* @__PURE__ */ __name(() => tag.label, "getValue"),
           onCommit: /* @__PURE__ */ __name((trimmed) => {
             tag.label = trimmed;
-            commitCatalog(updateActivityTag(catalog, tag.id, { label: trimmed }), false);
+            commitCatalog(updateActivityTag(catalog, tag.id, { label: trimmed }));
           }, "onCommit")
         });
         const acts = document.createElement("div");
@@ -7831,7 +7843,15 @@ var plugins = (() => {
         }
         item.append(colPicker.el, lblIn, acts);
         tList.appendChild(item);
+        tagItems.push({ tag, item });
       }
+      const normalizeSearch = /* @__PURE__ */ __name((value) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase(), "normalizeSearch");
+      tagSearch.addEventListener("input", () => {
+        const query = normalizeSearch(tagSearch.value.trim());
+        for (const { tag, item } of tagItems) {
+          item.style.display = normalizeSearch(tag.label).includes(query) ? "" : "none";
+        }
+      });
       pane.appendChild(tList);
     }, "renderActivitiesTab");
     const renderGroupsTab = /* @__PURE__ */ __name((pane) => {

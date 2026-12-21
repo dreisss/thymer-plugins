@@ -818,9 +818,22 @@ export function openManageHabitsModal({
 		tForm.appendChild(tRow);
 		pane.appendChild(tForm);
 
+		const tagSearch = document.createElement('input');
+		tagSearch.type = 'search';
+		tagSearch.className = 'tui-input';
+		tagSearch.placeholder = 'Search activities…';
+		tagSearch.setAttribute('aria-label', 'Search activities');
+		tagSearch.style.margin = '0 0 8px';
+		pane.appendChild(tagSearch);
+
 		const tList = document.createElement('div');
 		tList.className = 'tui-native-list';
-		for (const tag of tags) {
+		const tagItems = [];
+		const sortedTags = [...tags].sort((a, b) => a.label.localeCompare(b.label, undefined, {
+			sensitivity: 'base',
+			numeric: true
+		}));
+		for (const tag of sortedTags) {
 			const item = document.createElement('div');
 			item.className = 'tui-native-row';
 
@@ -841,7 +854,7 @@ export function openManageHabitsModal({
 				getValue: () => tag.label,
 				onCommit: (trimmed) => {
 					tag.label = trimmed;
-					commitCatalog(updateActivityTag(catalog, tag.id, { label: trimmed }), false);
+					commitCatalog(updateActivityTag(catalog, tag.id, { label: trimmed }));
 				}
 			});
 
@@ -865,7 +878,18 @@ export function openManageHabitsModal({
 
 			item.append(colPicker.el, lblIn, acts);
 			tList.appendChild(item);
+			tagItems.push({ tag, item });
 		}
+		const normalizeSearch = (value) => value
+			.normalize('NFD')
+			.replace(/[\u0300-\u036f]/g, '')
+			.toLocaleLowerCase();
+		tagSearch.addEventListener('input', () => {
+			const query = normalizeSearch(tagSearch.value.trim());
+			for (const { tag, item } of tagItems) {
+				item.style.display = normalizeSearch(tag.label).includes(query) ? '' : 'none';
+			}
+		});
 		pane.appendChild(tList);
 	};
 

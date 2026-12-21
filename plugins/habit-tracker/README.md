@@ -11,6 +11,7 @@ Adds two collapsible sections (`Tracker` and `Activities`) at the top of each da
   - **Weekday scheduling:** Choose active days per habit so intentional rest days never break your streak.
   - Inline option creation and one-click removal (`×`) on selected pills.
 - **Daily Activities (`Activities`):** Log what you did across customizable, color-coded periods of the day (e.g. morning, after lunch, before night, night) using a shared pool of activity tags, plus an optional `Memory` line.
+- **Activity settings:** Manage shared activity tags in alphabetical order and filter them with the settings search field. Existing workspace tags stay in the synced plugin configuration; the built-in defaults remain unchanged.
 - **Overview Reports:** Click the chart icon on either section header to open weekly, monthly, and yearly reports with streaks, completion heatmaps, per-habit statistics, activity breakdowns, and a daily memories timeline.
 - **History-safe editing & archiving:**
   - Habits, options, periods, and tags use stable IDs, so renaming or reordering via drag-and-drop always preserves historical data.
