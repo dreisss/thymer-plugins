@@ -318,15 +318,31 @@ export function setIconContent(el, icon, fallback = NEUTRAL_DEFAULT_ICON) {
 	el.innerHTML = renderIconHtml(icon, fallback);
 }
 
+function isCoarsePointer() {
+	try {
+		return Boolean(window.matchMedia?.('(pointer: coarse)')?.matches || window.innerWidth <= 640);
+	} catch {
+		return false;
+	}
+}
+
 /**
  * Position a fixed popover relative to a trigger element with viewport clamping.
  */
 function positionPopover(popover, triggerEl, minWidth = 0) {
 	const rect = triggerEl.getBoundingClientRect();
-	const vw = typeof window !== 'undefined' ? window.innerWidth : 1024;
-	const vh = typeof window !== 'undefined' ? window.innerHeight : 768;
+	const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+	const vpTop = vv ? vv.offsetTop : 0;
+	const vpLeft = vv ? vv.offsetLeft : 0;
+	const vw = vv ? vv.width : (typeof window !== 'undefined' ? window.innerWidth : 1024);
+	const vh = vv ? vv.height : (typeof window !== 'undefined' ? window.innerHeight : 768);
 
-	popover.style.minWidth = `${Math.max(minWidth, Math.round(rect.width))}px`;
+	if (minWidth > 0) {
+		popover.style.minWidth = `${Math.min(Math.max(minWidth, Math.round(rect.width)), vw - 24)}px`;
+	}
+	popover.style.maxWidth = `${Math.max(180, vw - 24)}px`;
+	popover.style.maxHeight = `${Math.max(180, vh - 24)}px`;
+
 	popover.style.left = `${Math.round(rect.left)}px`;
 	popover.style.top = `${Math.round(rect.bottom + 4)}px`;
 
@@ -334,15 +350,19 @@ function positionPopover(popover, triggerEl, minWidth = 0) {
 	let left = rect.left;
 	let top = rect.bottom + 4;
 
-	if (left + popRect.width > vw - 12) {
-		left = Math.max(12, rect.right - popRect.width);
+	if (left + popRect.width > vpLeft + vw - 12) {
+		left = Math.max(vpLeft + 12, rect.right - popRect.width);
 	}
-	if (top + popRect.height > vh - 12 && rect.top - popRect.height - 4 > 12) {
-		top = rect.top - popRect.height - 4;
+	if (top + popRect.height > vpTop + vh - 12) {
+		if (rect.top - popRect.height - 4 >= vpTop + 12) {
+			top = rect.top - popRect.height - 4;
+		} else {
+			top = Math.max(vpTop + 12, vpTop + vh - popRect.height - 12);
+		}
 	}
 
-	popover.style.left = `${Math.round(Math.max(12, left))}px`;
-	popover.style.top = `${Math.round(Math.max(12, top))}px`;
+	popover.style.left = `${Math.round(Math.max(vpLeft + 12, left))}px`;
+	popover.style.top = `${Math.round(Math.max(vpTop + 12, top))}px`;
 }
 
 /**
@@ -352,6 +372,8 @@ function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
 	closeActivePopover();
 	document.body.appendChild(popover);
 	positionPopover(popover, triggerEl, minWidth);
+
+	let lastWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
 
 	const onPointerDown = (ev) => {
 		if (popover.contains(ev.target) || triggerEl.contains(ev.target)) return;
@@ -365,8 +387,23 @@ function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
 		}
 	};
 
+	// On mobile, opening the virtual keyboard fires window.resize (height-only change).
+	// Reposition instead of closing unless viewport width actually changed.
 	const onResize = () => {
-		closeActivePopover();
+		const curWidth = typeof window !== 'undefined' ? window.innerWidth : lastWidth;
+		if (Math.abs(curWidth - lastWidth) > 2) {
+			closeActivePopover();
+			return;
+		}
+		if (popover.isConnected && triggerEl.isConnected) {
+			positionPopover(popover, triggerEl, minWidth);
+		}
+	};
+
+	const onViewportChange = () => {
+		if (popover.isConnected && triggerEl.isConnected) {
+			positionPopover(popover, triggerEl, minWidth);
+		}
 	};
 
 	const timerId = setTimeout(() => {
@@ -374,6 +411,8 @@ function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
 		document.addEventListener('keydown', onKeyDown, true);
 		if (typeof window !== 'undefined') {
 			window.addEventListener('resize', onResize, { passive: true });
+			window.visualViewport?.addEventListener('resize', onViewportChange, { passive: true });
+			window.visualViewport?.addEventListener('scroll', onViewportChange, { passive: true });
 		}
 	}, 0);
 
@@ -384,6 +423,8 @@ function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
 		document.removeEventListener('keydown', onKeyDown, true);
 		if (typeof window !== 'undefined') {
 			window.removeEventListener('resize', onResize);
+			window.visualViewport?.removeEventListener('resize', onViewportChange);
+			window.visualViewport?.removeEventListener('scroll', onViewportChange);
 		}
 		popover.remove();
 	};
@@ -567,7 +608,7 @@ export function createSelect({ value, options = [], onChange, disabled = false, 
 
 		renderMenu();
 		mountPopover(pop, trigger, { minWidth: Math.max(minWidth, 180) });
-		searchInput.focus();
+		if (!isCoarsePointer()) searchInput.focus();
 	});
 
 	return {
@@ -794,7 +835,7 @@ export function createColorIconPicker({
 
 		pop.appendChild(list);
 		mountPopover(pop, trigger, { minWidth: 268 });
-		searchInput.focus();
+		if (!isCoarsePointer()) searchInput.focus();
 	});
 
 	return {
@@ -1044,7 +1085,7 @@ export function createIconPicker({ value = '', onChange, title = 'Choose icon', 
 
 		pop.append(searchInput, list);
 		mountPopover(pop, trigger, { minWidth: 256 });
-		searchInput.focus();
+		if (!isCoarsePointer()) searchInput.focus();
 	});
 
 	return {

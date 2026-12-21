@@ -26,6 +26,7 @@ export function openDialog(opts) {
 	ensureThymerUIStyles(opts.ui);
 
 	let closed = false;
+	const previouslyFocused = typeof document !== 'undefined' ? document.activeElement : null;
 
 	const backdrop = document.createElement('div');
 	backdrop.className = 'tui-backdrop';
@@ -44,9 +45,15 @@ export function openDialog(opts) {
 	const close = () => {
 		if (closed) return;
 		closed = true;
+		closeActivePopover();
 		releaseScrollLock();
 		document.removeEventListener('keydown', onKeyDown, true);
 		backdrop.remove();
+		try {
+			if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === 'function') {
+				previouslyFocused.focus();
+			}
+		} catch {}
 		opts.onClose?.();
 	};
 
@@ -107,6 +114,13 @@ export function openDialog(opts) {
 			close();
 		}
 	});
+	// Prevent Thymer's global editor bubble listener from intercepting Space in modal inputs
+	backdrop.addEventListener('keydown', (ev) => {
+		const tag = ev.target?.tagName;
+		if (tag === 'INPUT' || tag === 'TEXTAREA') {
+			ev.stopPropagation();
+		}
+	}, false);
 	document.addEventListener('keydown', onKeyDown, true);
 
 	return { backdrop, close };

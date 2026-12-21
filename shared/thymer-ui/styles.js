@@ -168,14 +168,22 @@ export function buildThymerUICSS() {
 			color: var(--text-default);
 			font-weight: 500;
 		}
+		.tui-nav-empty {
+			padding: 12px 10px;
+			font-size: 12.5px;
+			color: var(--text-muted);
+			text-align: center;
+		}
 
 		.tui-settings-main {
 			flex: 1;
 			min-width: 0;
+			min-height: 0;
 			display: flex;
 			flex-direction: column;
 			position: relative;
 			background: var(--panel-bg-color, var(--cards-bg));
+			overflow: hidden;
 		}
 
 		.tui-close-btn {
@@ -757,6 +765,20 @@ export function buildThymerUICSS() {
 		.tui-color-dot[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
 		.tui-color-swatch-btn[data-color="pink"],
 		.tui-color-dot[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+		.tui-color-swatch-btn[data-color="fuchsia"],
+		.tui-color-dot[data-color="fuchsia"] { --tui-swatch-bg: var(--enum-fuchsia-bg, rgba(192, 38, 211, 0.22)); --tui-swatch-fg: var(--enum-fuchsia-fg, #c026d3); }
+		.tui-color-swatch-btn[data-color="rose"],
+		.tui-color-dot[data-color="rose"] { --tui-swatch-bg: var(--enum-rose-bg, rgba(225, 29, 72, 0.22)); --tui-swatch-fg: var(--enum-rose-fg, #e11d48); }
+		.tui-color-swatch-btn[data-color="stone"],
+		.tui-color-dot[data-color="stone"] { --tui-swatch-bg: var(--enum-stone-bg, rgba(120, 113, 108, 0.22)); --tui-swatch-fg: var(--enum-stone-fg, #78716c); }
+		.tui-color-swatch-btn[data-color="teal"],
+		.tui-color-dot[data-color="teal"] { --tui-swatch-bg: var(--enum-teal-bg, rgba(13, 148, 136, 0.22)); --tui-swatch-fg: var(--enum-teal-fg, #0d9488); }
+		.tui-color-swatch-btn[data-color="sky"],
+		.tui-color-dot[data-color="sky"] { --tui-swatch-bg: var(--enum-sky-bg, rgba(2, 132, 199, 0.22)); --tui-swatch-fg: var(--enum-sky-fg, #0284c7); }
+		.tui-color-swatch-btn[data-color="indigo"],
+		.tui-color-dot[data-color="indigo"] { --tui-swatch-bg: var(--enum-indigo-bg, rgba(79, 70, 229, 0.22)); --tui-swatch-fg: var(--enum-indigo-fg, #4f46e5); }
+		.tui-color-swatch-btn[data-color="zinc"],
+		.tui-color-dot[data-color="zinc"] { --tui-swatch-bg: var(--enum-zinc-bg, rgba(113, 113, 122, 0.22)); --tui-swatch-fg: var(--enum-zinc-fg, #71717a); }
 
 		/* ====== Floating Popovers (Select / Color / Icon) ====== */
 		.tui-popover {
@@ -898,6 +920,13 @@ export function buildThymerUICSS() {
 		.tui-ci-btn[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
 		.tui-ci-btn[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
 		.tui-ci-btn[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+		.tui-ci-btn[data-color="fuchsia"] { --tui-swatch-bg: var(--enum-fuchsia-bg, rgba(192, 38, 211, 0.22)); --tui-swatch-fg: var(--enum-fuchsia-fg, #c026d3); }
+		.tui-ci-btn[data-color="rose"] { --tui-swatch-bg: var(--enum-rose-bg, rgba(225, 29, 72, 0.22)); --tui-swatch-fg: var(--enum-rose-fg, #e11d48); }
+		.tui-ci-btn[data-color="stone"] { --tui-swatch-bg: var(--enum-stone-bg, rgba(120, 113, 108, 0.22)); --tui-swatch-fg: var(--enum-stone-fg, #78716c); }
+		.tui-ci-btn[data-color="teal"] { --tui-swatch-bg: var(--enum-teal-bg, rgba(13, 148, 136, 0.22)); --tui-swatch-fg: var(--enum-teal-fg, #0d9488); }
+		.tui-ci-btn[data-color="sky"] { --tui-swatch-bg: var(--enum-sky-bg, rgba(2, 132, 199, 0.22)); --tui-swatch-fg: var(--enum-sky-fg, #0284c7); }
+		.tui-ci-btn[data-color="indigo"] { --tui-swatch-bg: var(--enum-indigo-bg, rgba(79, 70, 229, 0.22)); --tui-swatch-fg: var(--enum-indigo-fg, #4f46e5); }
+		.tui-ci-btn[data-color="zinc"] { --tui-swatch-bg: var(--enum-zinc-bg, rgba(113, 113, 122, 0.22)); --tui-swatch-fg: var(--enum-zinc-fg, #71717a); }
 
 		.tui-ci-popover {
 			width: 268px;
@@ -1283,7 +1312,15 @@ export function buildThymerUICSS() {
 				font-size: 12px;
 			}
 			.tui-settings-scroll {
-				padding: 16px 16px 14px;
+				padding: 16px 14px 18px;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
+				touch-action: pan-y;
+			}
+			.tui-settings-nav {
+				flex-shrink: 0;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
 			}
 			.tui-option-grid {
 				grid-template-columns: 1fr;

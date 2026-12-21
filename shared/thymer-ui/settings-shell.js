@@ -20,7 +20,7 @@ export function attachScrollLock(backdropEl) {
 		document.body?.classList?.add('tui-modal-open');
 	} catch {}
 
-	const SCROLLABLE_SELECTOR = '.tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu';
+	const SCROLLABLE_SELECTOR = '.tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-rep-matrix-wrap';
 
 	const onWheel = (ev) => {
 		const target = ev.target;
@@ -82,9 +82,10 @@ export function attachScrollLock(backdropEl) {
 export function openSettingsModal(opts) {
 	ensureThymerUIStyles(opts.ui);
 
-	let activeTab = opts.initialTab || opts.navItems?.[0]?.id || '';
+	let activeTab = opts.initialTab || (typeof opts.navItems === 'function' ? opts.navItems()?.[0]?.id : opts.navItems?.[0]?.id) || '';
 	let searchQuery = '';
 	let closed = false;
+	const previouslyFocused = typeof document !== 'undefined' ? document.activeElement : null;
 
 	const backdrop = document.createElement('div');
 	backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : 'tui-backdrop';
@@ -132,11 +133,12 @@ export function openSettingsModal(opts) {
 	const footer = document.createElement('div');
 	footer.className = 'tui-settings-foot';
 
+	let footerNoteEl = null;
 	if (opts.footerNote) {
-		const note = document.createElement('span');
-		note.className = 'tui-settings-foot-note';
-		note.textContent = opts.footerNote;
-		footer.appendChild(note);
+		footerNoteEl = document.createElement('span');
+		footerNoteEl.className = 'tui-settings-foot-note';
+		footerNoteEl.textContent = typeof opts.footerNote === 'function' ? opts.footerNote() : opts.footerNote;
+		footer.appendChild(footerNoteEl);
 	}
 
 	const releaseScrollLock = attachScrollLock(backdrop);
@@ -148,17 +150,33 @@ export function openSettingsModal(opts) {
 		releaseScrollLock();
 		document.removeEventListener('keydown', onKeyDown, true);
 		backdrop.remove();
+		try {
+			if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === 'function') {
+				previouslyFocused.focus();
+			}
+		} catch {}
 		opts.onClose?.();
 	};
 
+	let lastFilteredNav = [];
 	const renderNav = () => {
 		navList.innerHTML = '';
 		const q = searchQuery.trim().toLowerCase();
-		const filtered = (opts.navItems || []).filter((item) => {
+		const navItems = typeof opts.navItems === 'function' ? (opts.navItems() || []) : (opts.navItems || []);
+		const filtered = navItems.filter((item) => {
 			if (!q) return true;
 			const hay = `${item.label || ''} ${item.group || ''} ${item.keywords || ''}`.toLowerCase();
 			return hay.includes(q);
 		});
+		lastFilteredNav = filtered;
+
+		if (filtered.length === 0) {
+			const empty = document.createElement('div');
+			empty.className = 'tui-nav-empty';
+			empty.textContent = 'No matching pages';
+			navList.appendChild(empty);
+			return;
+		}
 
 		let lastGroup = null;
 		for (const item of filtered) {
@@ -188,9 +206,11 @@ export function openSettingsModal(opts) {
 		}
 	};
 
+	let lastRenderedTab = null;
 	const ctx = {
 		setTab: (id) => {
 			activeTab = id;
+			scrollPane.scrollTop = 0;
 			rerender();
 		},
 		rerender: () => rerender(),
@@ -198,25 +218,54 @@ export function openSettingsModal(opts) {
 	};
 
 	const rerender = () => {
+		const keepScroll = lastRenderedTab === activeTab ? scrollPane.scrollTop : 0;
+		lastRenderedTab = activeTab;
+		opts.onBeforeRender?.();
 		renderNav();
+		syncFooter();
 		scrollPane.innerHTML = '';
 		opts.renderPage(activeTab, scrollPane, ctx);
+		scrollPane.scrollTop = keepScroll;
 	};
 
+	const footerButtons = [];
 	for (const act of opts.footerActions || []) {
-		footer.appendChild(
-			createButton({
-				label: act.label,
-				variant: act.variant || 'default',
-				onClick: () => act.onClick(ctx)
-			})
-		);
+		const btn = createButton({
+			label: typeof act.getLabel === 'function' ? act.getLabel() : act.label,
+			variant: act.variant || 'default',
+			onClick: () => act.onClick(ctx)
+		});
+		if (typeof act.isDisabled === 'function') {
+			btn.disabled = Boolean(act.isDisabled());
+		}
+		footerButtons.push({ act, btn });
+		footer.appendChild(btn);
 	}
+
+	const syncFooter = () => {
+		if (footerNoteEl && typeof opts.footerNote === 'function') {
+			footerNoteEl.textContent = opts.footerNote();
+		}
+		for (const { act, btn } of footerButtons) {
+			if (typeof act.getLabel === 'function') {
+				btn.textContent = act.getLabel();
+			}
+			if (typeof act.isDisabled === 'function') {
+				btn.disabled = Boolean(act.isDisabled());
+			}
+		}
+	};
 
 	closeBtn.addEventListener('click', close);
 	searchInput.addEventListener('input', () => {
 		searchQuery = searchInput.value;
 		renderNav();
+	});
+	searchInput.addEventListener('keydown', (ev) => {
+		if (ev.key === 'Enter' && lastFilteredNav.length > 0) {
+			ev.preventDefault();
+			ctx.setTab(lastFilteredNav[0].id);
+		}
 	});
 	backdrop.addEventListener('mousedown', (ev) => {
 		if (ev.target === backdrop) {
@@ -227,6 +276,13 @@ export function openSettingsModal(opts) {
 			close();
 		}
 	});
+	// Prevent Thymer's global editor bubble listener from intercepting Space in modal inputs
+	backdrop.addEventListener('keydown', (ev) => {
+		const tag = ev.target?.tagName;
+		if (tag === 'INPUT' || tag === 'TEXTAREA') {
+			ev.stopPropagation();
+		}
+	}, false);
 
 	const onKeyDown = (ev) => {
 		if (ev.key === 'Escape') {
