@@ -1186,14 +1186,22 @@ var plugins = (() => {
 			color: var(--text-default);
 			font-weight: 500;
 		}
+		.tui-nav-empty {
+			padding: 12px 10px;
+			font-size: 12.5px;
+			color: var(--text-muted);
+			text-align: center;
+		}
 
 		.tui-settings-main {
 			flex: 1;
 			min-width: 0;
+			min-height: 0;
 			display: flex;
 			flex-direction: column;
 			position: relative;
 			background: var(--panel-bg-color, var(--cards-bg));
+			overflow: hidden;
 		}
 
 		.tui-close-btn {
@@ -1775,6 +1783,20 @@ var plugins = (() => {
 		.tui-color-dot[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
 		.tui-color-swatch-btn[data-color="pink"],
 		.tui-color-dot[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+		.tui-color-swatch-btn[data-color="fuchsia"],
+		.tui-color-dot[data-color="fuchsia"] { --tui-swatch-bg: var(--enum-fuchsia-bg, rgba(192, 38, 211, 0.22)); --tui-swatch-fg: var(--enum-fuchsia-fg, #c026d3); }
+		.tui-color-swatch-btn[data-color="rose"],
+		.tui-color-dot[data-color="rose"] { --tui-swatch-bg: var(--enum-rose-bg, rgba(225, 29, 72, 0.22)); --tui-swatch-fg: var(--enum-rose-fg, #e11d48); }
+		.tui-color-swatch-btn[data-color="stone"],
+		.tui-color-dot[data-color="stone"] { --tui-swatch-bg: var(--enum-stone-bg, rgba(120, 113, 108, 0.22)); --tui-swatch-fg: var(--enum-stone-fg, #78716c); }
+		.tui-color-swatch-btn[data-color="teal"],
+		.tui-color-dot[data-color="teal"] { --tui-swatch-bg: var(--enum-teal-bg, rgba(13, 148, 136, 0.22)); --tui-swatch-fg: var(--enum-teal-fg, #0d9488); }
+		.tui-color-swatch-btn[data-color="sky"],
+		.tui-color-dot[data-color="sky"] { --tui-swatch-bg: var(--enum-sky-bg, rgba(2, 132, 199, 0.22)); --tui-swatch-fg: var(--enum-sky-fg, #0284c7); }
+		.tui-color-swatch-btn[data-color="indigo"],
+		.tui-color-dot[data-color="indigo"] { --tui-swatch-bg: var(--enum-indigo-bg, rgba(79, 70, 229, 0.22)); --tui-swatch-fg: var(--enum-indigo-fg, #4f46e5); }
+		.tui-color-swatch-btn[data-color="zinc"],
+		.tui-color-dot[data-color="zinc"] { --tui-swatch-bg: var(--enum-zinc-bg, rgba(113, 113, 122, 0.22)); --tui-swatch-fg: var(--enum-zinc-fg, #71717a); }
 
 		/* ====== Floating Popovers (Select / Color / Icon) ====== */
 		.tui-popover {
@@ -1916,6 +1938,13 @@ var plugins = (() => {
 		.tui-ci-btn[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
 		.tui-ci-btn[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
 		.tui-ci-btn[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+		.tui-ci-btn[data-color="fuchsia"] { --tui-swatch-bg: var(--enum-fuchsia-bg, rgba(192, 38, 211, 0.22)); --tui-swatch-fg: var(--enum-fuchsia-fg, #c026d3); }
+		.tui-ci-btn[data-color="rose"] { --tui-swatch-bg: var(--enum-rose-bg, rgba(225, 29, 72, 0.22)); --tui-swatch-fg: var(--enum-rose-fg, #e11d48); }
+		.tui-ci-btn[data-color="stone"] { --tui-swatch-bg: var(--enum-stone-bg, rgba(120, 113, 108, 0.22)); --tui-swatch-fg: var(--enum-stone-fg, #78716c); }
+		.tui-ci-btn[data-color="teal"] { --tui-swatch-bg: var(--enum-teal-bg, rgba(13, 148, 136, 0.22)); --tui-swatch-fg: var(--enum-teal-fg, #0d9488); }
+		.tui-ci-btn[data-color="sky"] { --tui-swatch-bg: var(--enum-sky-bg, rgba(2, 132, 199, 0.22)); --tui-swatch-fg: var(--enum-sky-fg, #0284c7); }
+		.tui-ci-btn[data-color="indigo"] { --tui-swatch-bg: var(--enum-indigo-bg, rgba(79, 70, 229, 0.22)); --tui-swatch-fg: var(--enum-indigo-fg, #4f46e5); }
+		.tui-ci-btn[data-color="zinc"] { --tui-swatch-bg: var(--enum-zinc-bg, rgba(113, 113, 122, 0.22)); --tui-swatch-fg: var(--enum-zinc-fg, #71717a); }
 
 		.tui-ci-popover {
 			width: 268px;
@@ -2301,7 +2330,15 @@ var plugins = (() => {
 				font-size: 12px;
 			}
 			.tui-settings-scroll {
-				padding: 16px 16px 14px;
+				padding: 16px 14px 18px;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
+				touch-action: pan-y;
+			}
+			.tui-settings-nav {
+				flex-shrink: 0;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
 			}
 			.tui-option-grid {
 				grid-template-columns: 1fr;
@@ -2606,7 +2643,7 @@ var plugins = (() => {
       document.body?.classList?.add("tui-modal-open");
     } catch {
     }
-    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu";
+    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-rep-matrix-wrap";
     const onWheel = /* @__PURE__ */ __name((ev) => {
       const target = ev.target;
       const scrollable = target?.closest?.(SCROLLABLE_SELECTOR);
@@ -2644,9 +2681,10 @@ var plugins = (() => {
   __name(attachScrollLock, "attachScrollLock");
   function openSettingsModal(opts) {
     ensureThymerUIStyles(opts.ui);
-    let activeTab = opts.initialTab || opts.navItems?.[0]?.id || "";
+    let activeTab = opts.initialTab || (typeof opts.navItems === "function" ? opts.navItems()?.[0]?.id : opts.navItems?.[0]?.id) || "";
     let searchQuery = "";
     let closed = false;
+    const previouslyFocused = typeof document !== "undefined" ? document.activeElement : null;
     const backdrop = document.createElement("div");
     backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : "tui-backdrop";
     const shell = document.createElement("div");
@@ -2679,11 +2717,12 @@ var plugins = (() => {
     scrollPane.className = "tui-settings-scroll";
     const footer = document.createElement("div");
     footer.className = "tui-settings-foot";
+    let footerNoteEl = null;
     if (opts.footerNote) {
-      const note = document.createElement("span");
-      note.className = "tui-settings-foot-note";
-      note.textContent = opts.footerNote;
-      footer.appendChild(note);
+      footerNoteEl = document.createElement("span");
+      footerNoteEl.className = "tui-settings-foot-note";
+      footerNoteEl.textContent = typeof opts.footerNote === "function" ? opts.footerNote() : opts.footerNote;
+      footer.appendChild(footerNoteEl);
     }
     const releaseScrollLock = attachScrollLock(backdrop);
     const close = /* @__PURE__ */ __name(() => {
@@ -2693,16 +2732,32 @@ var plugins = (() => {
       releaseScrollLock();
       document.removeEventListener("keydown", onKeyDown, true);
       backdrop.remove();
+      try {
+        if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") {
+          previouslyFocused.focus();
+        }
+      } catch {
+      }
       opts.onClose?.();
     }, "close");
+    let lastFilteredNav = [];
     const renderNav = /* @__PURE__ */ __name(() => {
       navList.innerHTML = "";
       const q = searchQuery.trim().toLowerCase();
-      const filtered = (opts.navItems || []).filter((item) => {
+      const navItems = typeof opts.navItems === "function" ? opts.navItems() || [] : opts.navItems || [];
+      const filtered = navItems.filter((item) => {
         if (!q) return true;
         const hay = `${item.label || ""} ${item.group || ""} ${item.keywords || ""}`.toLowerCase();
         return hay.includes(q);
       });
+      lastFilteredNav = filtered;
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "tui-nav-empty";
+        empty.textContent = "No matching pages";
+        navList.appendChild(empty);
+        return;
+      }
       let lastGroup = null;
       for (const item of filtered) {
         if (item.group && item.group !== lastGroup) {
@@ -2726,32 +2781,62 @@ var plugins = (() => {
         navList.appendChild(btn);
       }
     }, "renderNav");
+    let lastRenderedTab = null;
     const ctx = {
       setTab: /* @__PURE__ */ __name((id) => {
         activeTab = id;
+        scrollPane.scrollTop = 0;
         rerender();
       }, "setTab"),
       rerender: /* @__PURE__ */ __name(() => rerender(), "rerender"),
       close
     };
     const rerender = /* @__PURE__ */ __name(() => {
+      const keepScroll = lastRenderedTab === activeTab ? scrollPane.scrollTop : 0;
+      lastRenderedTab = activeTab;
+      opts.onBeforeRender?.();
       renderNav();
+      syncFooter();
       scrollPane.innerHTML = "";
       opts.renderPage(activeTab, scrollPane, ctx);
+      scrollPane.scrollTop = keepScroll;
     }, "rerender");
+    const footerButtons = [];
     for (const act of opts.footerActions || []) {
-      footer.appendChild(
-        createButton({
-          label: act.label,
-          variant: act.variant || "default",
-          onClick: /* @__PURE__ */ __name(() => act.onClick(ctx), "onClick")
-        })
-      );
+      const btn = createButton({
+        label: typeof act.getLabel === "function" ? act.getLabel() : act.label,
+        variant: act.variant || "default",
+        onClick: /* @__PURE__ */ __name(() => act.onClick(ctx), "onClick")
+      });
+      if (typeof act.isDisabled === "function") {
+        btn.disabled = Boolean(act.isDisabled());
+      }
+      footerButtons.push({ act, btn });
+      footer.appendChild(btn);
     }
+    const syncFooter = /* @__PURE__ */ __name(() => {
+      if (footerNoteEl && typeof opts.footerNote === "function") {
+        footerNoteEl.textContent = opts.footerNote();
+      }
+      for (const { act, btn } of footerButtons) {
+        if (typeof act.getLabel === "function") {
+          btn.textContent = act.getLabel();
+        }
+        if (typeof act.isDisabled === "function") {
+          btn.disabled = Boolean(act.isDisabled());
+        }
+      }
+    }, "syncFooter");
     closeBtn.addEventListener("click", close);
     searchInput.addEventListener("input", () => {
       searchQuery = searchInput.value;
       renderNav();
+    });
+    searchInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && lastFilteredNav.length > 0) {
+        ev.preventDefault();
+        ctx.setTab(lastFilteredNav[0].id);
+      }
     });
     backdrop.addEventListener("mousedown", (ev) => {
       if (ev.target === backdrop) {
@@ -2762,6 +2847,12 @@ var plugins = (() => {
         close();
       }
     });
+    backdrop.addEventListener("keydown", (ev) => {
+      const tag = ev.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        ev.stopPropagation();
+      }
+    }, false);
     const onKeyDown = /* @__PURE__ */ __name((ev) => {
       if (ev.key === "Escape") {
         ev.preventDefault();
@@ -3023,7 +3114,7 @@ var plugins = (() => {
 		.teq-hl-backdrop,
 		.teq-textarea {
 			width: 100%;
-			min-height: 28px;
+			min-height: 30px;
 			max-height: 180px;
 			padding: 4px 8px;
 			margin: 0;
@@ -3086,8 +3177,9 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: center;
 			gap: 5px;
-			height: 30px;
+			height: 32px;
 			padding: 0 12px;
+			box-sizing: border-box;
 			border: 1px solid var(--button-primary-border-color, transparent);
 			border-radius: var(--button-radius, var(--radius-normal, 5px));
 			background: var(--button-primary-bg-color, var(--color-primary-500));
@@ -3334,12 +3426,25 @@ var plugins = (() => {
 				padding: 6px 10px;
 			}
 			.teq-done-btn {
-				height: 36px;
+				height: 38px;
 				padding: 0 14px;
 				font-size: 14px;
 			}
 			.teq-mobile-bar {
 				display: flex;
+				gap: 6px;
+				margin-top: 8px;
+				padding-top: 8px;
+				padding-bottom: 2px;
+				touch-action: pan-x;
+			}
+			.teq-mobile-key {
+				min-width: 44px;
+				height: 40px;
+				padding: 0 11px;
+				font-size: 16px;
+				border-radius: var(--radius-normal, 6px);
+				touch-action: pan-x;
 			}
 			.teq-ac-container {
 				flex-direction: column;
@@ -3456,7 +3561,27 @@ var plugins = (() => {
         kb.type = "button";
         kb.className = "teq-mobile-key";
         kb.textContent = qk.label;
+        let tapStart = null;
+        kb.addEventListener("mousedown", (ev) => {
+          ev.preventDefault();
+        });
         kb.addEventListener("pointerdown", (ev) => {
+          tapStart = {
+            x: ev.clientX,
+            y: ev.clientY,
+            scrollLeft: mobileBar.scrollLeft
+          };
+        }, { passive: true });
+        kb.addEventListener("pointercancel", () => {
+          tapStart = null;
+        }, { passive: true });
+        kb.addEventListener("pointerup", (ev) => {
+          if (!tapStart) return;
+          const dx = Math.abs(ev.clientX - tapStart.x);
+          const dy = Math.abs(ev.clientY - tapStart.y);
+          const ds = Math.abs(mobileBar.scrollLeft - tapStart.scrollLeft);
+          tapStart = null;
+          if (dx > 10 || dy > 10 || ds > 6) return;
           ev.preventDefault();
           ev.stopPropagation();
           const s = textarea.selectionStart;
@@ -3501,9 +3626,17 @@ var plugins = (() => {
       };
       document.body.classList.add("teq-editing-active");
       this.clearTallCaret();
+      const isMobileViewport = /* @__PURE__ */ __name(() => {
+        try {
+          return Boolean(window.matchMedia?.("(hover: none), (max-width: 640px)")?.matches);
+        } catch {
+          return false;
+        }
+      }, "isMobileViewport");
       const resize = /* @__PURE__ */ __name(() => {
         textarea.style.height = "auto";
-        const h = Math.min(180, Math.max(28, textarea.scrollHeight));
+        const minH = isMobileViewport() ? 36 : 30;
+        const h = Math.min(180, Math.max(minH, textarea.scrollHeight));
         textarea.style.height = `${h}px`;
         backdrop.style.height = `${h}px`;
         backdrop.scrollTop = textarea.scrollTop;
@@ -3523,12 +3656,36 @@ var plugins = (() => {
         if (!cont || !popover.isConnected) return;
         const pr = popover.getBoundingClientRect();
         const cr = cont.getBoundingClientRect();
-        let top = pr.bottom + 5;
-        if (top + cr.height > window.innerHeight - 10) top = Math.max(10, pr.top - cr.height - 5);
-        const left = Math.max(10, Math.min(window.innerWidth - cr.width - 10, pr.left));
+        const vv = typeof window !== "undefined" ? window.visualViewport : null;
+        const vpTop = vv ? vv.offsetTop : 0;
+        const vpLeft = vv ? vv.offsetLeft : 0;
+        const vpWidth = vv ? vv.width : window.innerWidth;
+        const vpHeight = vv ? vv.height : window.innerHeight;
+        let top;
+        if (isMobileViewport()) {
+          const aboveTop = pr.top - cr.height - 6;
+          if (aboveTop >= vpTop + 8) {
+            top = aboveTop;
+          } else {
+            const maxAvailAbove = Math.max(100, pr.top - vpTop - 14);
+            const menuEl = cont.querySelector(".teq-ac-menu");
+            if (menuEl) menuEl.style.maxHeight = `${Math.round(maxAvailAbove)}px`;
+            const updatedCr = cont.getBoundingClientRect();
+            top = Math.max(vpTop + 8, pr.top - updatedCr.height - 6);
+          }
+        } else {
+          top = pr.bottom + 5;
+          if (top + cr.height > vpTop + vpHeight - 10) {
+            top = Math.max(vpTop + 10, pr.top - cr.height - 5);
+          }
+        }
+        const left = Math.max(vpLeft + 8, Math.min(vpLeft + vpWidth - cr.width - 8, pr.left));
         cont.style.top = `${Math.round(top)}px`;
         cont.style.left = `${Math.round(left)}px`;
       }, "posAC");
+      if (this.activeSession) {
+        this.activeSession.posAC = posAC;
+      }
       const applyAC = /* @__PURE__ */ __name((item) => {
         if (!this.activeSession || !item) return;
         const s = this.activeSession.acStart;
@@ -3825,17 +3982,47 @@ var plugins = (() => {
       const vpLeft = vv ? vv.offsetLeft : 0;
       const vpWidth = vv ? vv.width : window.innerWidth;
       const vpHeight = vv ? vv.height : window.innerHeight;
-      let top = rect.bottom + 5;
-      if (top + pop.height > vpTop + vpHeight - 10) {
-        if (rect.top - pop.height - 5 >= vpTop + 8) {
-          top = rect.top - pop.height - 5;
-        } else {
-          top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 10);
+      const isMobile = Boolean(
+        typeof window !== "undefined" && window.matchMedia?.("(hover: none), (max-width: 640px)")?.matches
+      );
+      let top;
+      if (isMobile) {
+        top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 8);
+        const safeTop = vpTop + 56;
+        const safeBottom = top - 16;
+        if (rect.bottom > safeBottom || rect.top < safeTop) {
+          let scroller = widgetEl.parentElement;
+          while (scroller && scroller !== document.body) {
+            const st = getComputedStyle(scroller);
+            if (/(auto|scroll)/.test(st.overflowY) && scroller.scrollHeight > scroller.clientHeight + 4) {
+              break;
+            }
+            scroller = scroller.parentElement;
+          }
+          const targetY = safeTop + Math.max(12, Math.min(80, (safeBottom - safeTop - rect.height) * 0.45));
+          const delta = rect.top - targetY;
+          if (Math.abs(delta) > 6) {
+            if (scroller && scroller !== document.body) {
+              scroller.scrollTop += delta;
+            } else {
+              window.scrollBy(0, delta);
+            }
+          }
+        }
+      } else {
+        top = rect.bottom + 5;
+        if (top + pop.height > vpTop + vpHeight - 10) {
+          if (rect.top - pop.height - 5 >= vpTop + 8) {
+            top = rect.top - pop.height - 5;
+          } else {
+            top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 10);
+          }
         }
       }
-      const left = Math.max(vpLeft + 8, Math.min(vpLeft + vpWidth - pop.width - 8, rect.left));
+      const left = isMobile ? Math.max(vpLeft + 8, Math.round(vpLeft + (vpWidth - pop.width) / 2)) : Math.max(vpLeft + 8, Math.min(vpLeft + vpWidth - pop.width - 8, rect.left));
       popoverEl.style.top = `${Math.round(top)}px`;
       popoverEl.style.left = `${Math.round(left)}px`;
+      this.activeSession.posAC?.();
     },
     /**
      * Dispara estritamente UM único clique sintético (nunca `pointerdown` + `mousedown` duplicados):
@@ -4292,6 +4479,29 @@ var plugins = (() => {
         customPreamble: this.settings.customPreamble || ""
       }), "cloneDraftFromSettings");
       let draft = cloneDraftFromSettings();
+      const initialSnapshot = JSON.stringify(draft);
+      const isDirty = /* @__PURE__ */ __name(() => JSON.stringify(draft) !== initialSnapshot, "isDirty");
+      const saveAll = /* @__PURE__ */ __name(async () => {
+        const macrosObj = {};
+        for (const m of draft.macros) {
+          const k = (m.key || "").trim();
+          if (k && k !== "\\" && m.val) macrosObj[k.startsWith("\\") ? k : `\\${k}`] = m.val;
+        }
+        await this.saveSettings({
+          showAutocompleteDocs: draft.showAutocompleteDocs,
+          showInputHints: draft.showInputHints,
+          macros: macrosObj,
+          environments: draft.environments.filter((e) => e.name && e.name.trim()),
+          counters: draft.counters.filter((c) => c.name && c.name.trim()),
+          customPreamble: draft.customPreamble
+        });
+        this.closeSettingsModal();
+        this.ui.addToaster({
+          title: "Equation Settings saved",
+          dismissible: true,
+          autoDestroyTime: 2e3
+        });
+      }, "saveAll");
       const handle = openSettingsModal({
         title: "Equation Settings",
         iconHtml: SQRT_X_SVG,
@@ -4308,6 +4518,7 @@ var plugins = (() => {
           {
             label: "Revert changes",
             variant: "ghost",
+            isDisabled: /* @__PURE__ */ __name(() => !isDirty(), "isDisabled"),
             onClick: /* @__PURE__ */ __name(({ rerender }) => {
               draft = cloneDraftFromSettings();
               rerender();
@@ -4316,27 +4527,7 @@ var plugins = (() => {
           {
             label: "Save",
             variant: "primary",
-            onClick: /* @__PURE__ */ __name(async () => {
-              const macrosObj = {};
-              for (const m of draft.macros) {
-                const k = (m.key || "").trim();
-                if (k && k !== "\\" && m.val) macrosObj[k.startsWith("\\") ? k : `\\${k}`] = m.val;
-              }
-              await this.saveSettings({
-                showAutocompleteDocs: draft.showAutocompleteDocs,
-                showInputHints: draft.showInputHints,
-                macros: macrosObj,
-                environments: draft.environments.filter((e) => e.name && e.name.trim()),
-                counters: draft.counters.filter((c) => c.name && c.name.trim()),
-                customPreamble: draft.customPreamble
-              });
-              this.closeSettingsModal();
-              this.ui.addToaster({
-                title: "Equation Settings saved",
-                dismissible: true,
-                autoDestroyTime: 2e3
-              });
-            }, "onClick")
+            onClick: saveAll
           }
         ],
         renderPage: /* @__PURE__ */ __name((activeTab, scrollPane, { rerender }) => {
@@ -4595,6 +4786,13 @@ var plugins = (() => {
           scrollPane.appendChild(editor);
         }, "renderPage")
       });
+      handle.backdrop?.addEventListener("keydown", (ev) => {
+        if ((ev.ctrlKey || ev.metaKey) && (ev.key === "s" || ev.key === "S" || ev.key === "Enter")) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          saveAll();
+        }
+      }, true);
       this.settingsModalHandle = handle;
       this.settingsModalEl = handle.backdrop;
     },

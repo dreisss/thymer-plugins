@@ -28,6 +28,30 @@ export const settingsModalMethods = {
 		});
 
 		let draft = cloneDraftFromSettings();
+		const initialSnapshot = JSON.stringify(draft);
+		const isDirty = () => JSON.stringify(draft) !== initialSnapshot;
+
+		const saveAll = async () => {
+			const macrosObj = {};
+			for (const m of draft.macros) {
+				const k = (m.key || '').trim();
+				if (k && k !== '\\' && m.val) macrosObj[k.startsWith('\\') ? k : `\\${k}`] = m.val;
+			}
+			await this.saveSettings({
+				showAutocompleteDocs: draft.showAutocompleteDocs,
+				showInputHints: draft.showInputHints,
+				macros: macrosObj,
+				environments: draft.environments.filter((e) => e.name && e.name.trim()),
+				counters: draft.counters.filter((c) => c.name && c.name.trim()),
+				customPreamble: draft.customPreamble
+			});
+			this.closeSettingsModal();
+			this.ui.addToaster({
+				title: 'Equation Settings saved',
+				dismissible: true,
+				autoDestroyTime: 2000
+			});
+		};
 
 		const handle = openSettingsModal({
 			title: 'Equation Settings',
@@ -45,6 +69,7 @@ export const settingsModalMethods = {
 				{
 					label: 'Revert changes',
 					variant: 'ghost',
+					isDisabled: () => !isDirty(),
 					onClick: ({ rerender }) => {
 						draft = cloneDraftFromSettings();
 						rerender();
@@ -53,27 +78,7 @@ export const settingsModalMethods = {
 				{
 					label: 'Save',
 					variant: 'primary',
-					onClick: async () => {
-						const macrosObj = {};
-						for (const m of draft.macros) {
-							const k = (m.key || '').trim();
-							if (k && k !== '\\' && m.val) macrosObj[k.startsWith('\\') ? k : `\\${k}`] = m.val;
-						}
-						await this.saveSettings({
-							showAutocompleteDocs: draft.showAutocompleteDocs,
-							showInputHints: draft.showInputHints,
-							macros: macrosObj,
-							environments: draft.environments.filter((e) => e.name && e.name.trim()),
-							counters: draft.counters.filter((c) => c.name && c.name.trim()),
-							customPreamble: draft.customPreamble
-						});
-						this.closeSettingsModal();
-						this.ui.addToaster({
-							title: 'Equation Settings saved',
-							dismissible: true,
-							autoDestroyTime: 2000
-						});
-					}
+					onClick: saveAll
 				}
 			],
 			renderPage: (activeTab, scrollPane, { rerender }) => {
@@ -299,6 +304,14 @@ export const settingsModalMethods = {
 				scrollPane.appendChild(editor);
 			}
 		});
+
+		handle.backdrop?.addEventListener('keydown', (ev) => {
+			if ((ev.ctrlKey || ev.metaKey) && (ev.key === 's' || ev.key === 'S' || ev.key === 'Enter')) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				saveAll();
+			}
+		}, true);
 
 		this.settingsModalHandle = handle;
 		this.settingsModalEl = handle.backdrop;

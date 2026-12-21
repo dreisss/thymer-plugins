@@ -120,7 +120,29 @@ export const popoverMethods = {
 			kb.type = 'button';
 			kb.className = 'teq-mobile-key';
 			kb.textContent = qk.label;
+			let tapStart = null;
+			kb.addEventListener('mousedown', (ev) => {
+				// Prevent stealing focus from textarea on mouse click without blocking touch scroll
+				ev.preventDefault();
+			});
 			kb.addEventListener('pointerdown', (ev) => {
+				tapStart = {
+					x: ev.clientX,
+					y: ev.clientY,
+					scrollLeft: mobileBar.scrollLeft
+				};
+			}, { passive: true });
+			kb.addEventListener('pointercancel', () => {
+				tapStart = null;
+			}, { passive: true });
+			kb.addEventListener('pointerup', (ev) => {
+				if (!tapStart) return;
+				const dx = Math.abs(ev.clientX - tapStart.x);
+				const dy = Math.abs(ev.clientY - tapStart.y);
+				const ds = Math.abs(mobileBar.scrollLeft - tapStart.scrollLeft);
+				tapStart = null;
+				// Ignore swipe/scroll gestures on the horizontal quick bar
+				if (dx > 10 || dy > 10 || ds > 6) return;
 				ev.preventDefault();
 				ev.stopPropagation();
 				const s = textarea.selectionStart;
@@ -170,9 +192,18 @@ export const popoverMethods = {
 		document.body.classList.add('teq-editing-active');
 		this.clearTallCaret();
 
+		const isMobileViewport = () => {
+			try {
+				return Boolean(window.matchMedia?.('(hover: none), (max-width: 640px)')?.matches);
+			} catch {
+				return false;
+			}
+		};
+
 		const resize = () => {
 			textarea.style.height = 'auto';
-			const h = Math.min(180, Math.max(28, textarea.scrollHeight));
+			const minH = isMobileViewport() ? 36 : 30;
+			const h = Math.min(180, Math.max(minH, textarea.scrollHeight));
 			textarea.style.height = `${h}px`;
 			backdrop.style.height = `${h}px`;
 			backdrop.scrollTop = textarea.scrollTop;
@@ -194,12 +225,39 @@ export const popoverMethods = {
 			if (!cont || !popover.isConnected) return;
 			const pr = popover.getBoundingClientRect();
 			const cr = cont.getBoundingClientRect();
-			let top = pr.bottom + 5;
-			if (top + cr.height > window.innerHeight - 10) top = Math.max(10, pr.top - cr.height - 5);
-			const left = Math.max(10, Math.min(window.innerWidth - cr.width - 10, pr.left));
+			const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+			const vpTop = vv ? vv.offsetTop : 0;
+			const vpLeft = vv ? vv.offsetLeft : 0;
+			const vpWidth = vv ? vv.width : window.innerWidth;
+			const vpHeight = vv ? vv.height : window.innerHeight;
+
+			let top;
+			if (isMobileViewport()) {
+				// On mobile, always place suggestions ABOVE the popover so they stay clear of the virtual keyboard
+				const aboveTop = pr.top - cr.height - 6;
+				if (aboveTop >= vpTop + 8) {
+					top = aboveTop;
+				} else {
+					const maxAvailAbove = Math.max(100, pr.top - vpTop - 14);
+					const menuEl = cont.querySelector('.teq-ac-menu');
+					if (menuEl) menuEl.style.maxHeight = `${Math.round(maxAvailAbove)}px`;
+					const updatedCr = cont.getBoundingClientRect();
+					top = Math.max(vpTop + 8, pr.top - updatedCr.height - 6);
+				}
+			} else {
+				top = pr.bottom + 5;
+				if (top + cr.height > vpTop + vpHeight - 10) {
+					top = Math.max(vpTop + 10, pr.top - cr.height - 5);
+				}
+			}
+			const left = Math.max(vpLeft + 8, Math.min(vpLeft + vpWidth - cr.width - 8, pr.left));
 			cont.style.top = `${Math.round(top)}px`;
 			cont.style.left = `${Math.round(left)}px`;
 		};
+
+		if (this.activeSession) {
+			this.activeSession.posAC = posAC;
+		}
 
 		const applyAC = (item) => {
 			if (!this.activeSession || !item) return;
@@ -522,19 +580,54 @@ export const popoverMethods = {
 		const vpLeft = vv ? vv.offsetLeft : 0;
 		const vpWidth = vv ? vv.width : window.innerWidth;
 		const vpHeight = vv ? vv.height : window.innerHeight;
+		const isMobile = Boolean(
+			typeof window !== 'undefined' &&
+			window.matchMedia?.('(hover: none), (max-width: 640px)')?.matches
+		);
 
-		let top = rect.bottom + 5;
-		if (top + pop.height > vpTop + vpHeight - 10) {
-			if (rect.top - pop.height - 5 >= vpTop + 8) {
-				top = rect.top - pop.height - 5;
-			} else {
-				// Keep visible above the mobile virtual keyboard
-				top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 10);
+		let top;
+		if (isMobile) {
+			// Anchor popover cleanly above the mobile virtual keyboard
+			top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 8);
+			// Ensure the rendered equation stays clearly visible ABOVE the popover
+			const safeTop = vpTop + 56;
+			const safeBottom = top - 16;
+			if (rect.bottom > safeBottom || rect.top < safeTop) {
+				let scroller = widgetEl.parentElement;
+				while (scroller && scroller !== document.body) {
+					const st = getComputedStyle(scroller);
+					if (/(auto|scroll)/.test(st.overflowY) && scroller.scrollHeight > scroller.clientHeight + 4) {
+						break;
+					}
+					scroller = scroller.parentElement;
+				}
+				const targetY = safeTop + Math.max(12, Math.min(80, (safeBottom - safeTop - rect.height) * 0.45));
+				const delta = rect.top - targetY;
+				if (Math.abs(delta) > 6) {
+					if (scroller && scroller !== document.body) {
+						scroller.scrollTop += delta;
+					} else {
+						window.scrollBy(0, delta);
+					}
+				}
+			}
+		} else {
+			top = rect.bottom + 5;
+			if (top + pop.height > vpTop + vpHeight - 10) {
+				if (rect.top - pop.height - 5 >= vpTop + 8) {
+					top = rect.top - pop.height - 5;
+				} else {
+					top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 10);
+				}
 			}
 		}
-		const left = Math.max(vpLeft + 8, Math.min(vpLeft + vpWidth - pop.width - 8, rect.left));
+
+		const left = isMobile
+			? Math.max(vpLeft + 8, Math.round(vpLeft + (vpWidth - pop.width) / 2))
+			: Math.max(vpLeft + 8, Math.min(vpLeft + vpWidth - pop.width - 8, rect.left));
 		popoverEl.style.top = `${Math.round(top)}px`;
 		popoverEl.style.left = `${Math.round(left)}px`;
+		this.activeSession.posAC?.();
 	},
 
 	/**

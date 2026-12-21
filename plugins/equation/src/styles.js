@@ -235,7 +235,7 @@ export function buildCSS() {
 		.teq-hl-backdrop,
 		.teq-textarea {
 			width: 100%;
-			min-height: 28px;
+			min-height: 30px;
 			max-height: 180px;
 			padding: 4px 8px;
 			margin: 0;
@@ -298,8 +298,9 @@ export function buildCSS() {
 			align-items: center;
 			justify-content: center;
 			gap: 5px;
-			height: 30px;
+			height: 32px;
 			padding: 0 12px;
+			box-sizing: border-box;
 			border: 1px solid var(--button-primary-border-color, transparent);
 			border-radius: var(--button-radius, var(--radius-normal, 5px));
 			background: var(--button-primary-bg-color, var(--color-primary-500));
@@ -546,12 +547,25 @@ export function buildCSS() {
 				padding: 6px 10px;
 			}
 			.teq-done-btn {
-				height: 36px;
+				height: 38px;
 				padding: 0 14px;
 				font-size: 14px;
 			}
 			.teq-mobile-bar {
 				display: flex;
+				gap: 6px;
+				margin-top: 8px;
+				padding-top: 8px;
+				padding-bottom: 2px;
+				touch-action: pan-x;
+			}
+			.teq-mobile-key {
+				min-width: 44px;
+				height: 40px;
+				padding: 0 11px;
+				font-size: 16px;
+				border-radius: var(--radius-normal, 6px);
+				touch-action: pan-x;
 			}
 			.teq-ac-container {
 				flex-direction: column;
