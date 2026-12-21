@@ -2,7 +2,7 @@
   "id": "dreisss.habit-tracker",
   "name": "Habit Tracker",
   "author": "dreisss",
-  "version": "1.2.14",
+  "version": "1.2.15",
   "type": "global",
   "description": "Collapsible habit tracker and daily activities log for Thymer Journal pages, with progress cards, 6 field types (including Quit/Limit timers), weekday schedules, goals, streaks, reports, colored time-of-day periods, and non-destructive archiving.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/habit-tracker",

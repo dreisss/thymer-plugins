@@ -27,6 +27,7 @@ export function buildStyles() {
 			align-items: center;
 			justify-content: space-between;
 			gap: 8px;
+			min-height: 22px;
 			padding-bottom: 4px;
 			font-size: var(--text-size-small, 14px);
 			color: var(--text-muted, currentColor);
@@ -1009,6 +1010,8 @@ export function buildStyles() {
 			gap: 2px;
 			max-height: 220px;
 			overflow-y: auto;
+			padding-right: 4px;
+			box-sizing: border-box;
 		}
 
 		.tht-dropdown-item {
@@ -1017,14 +1020,15 @@ export function buildStyles() {
 			justify-content: space-between;
 			gap: 8px;
 			width: 100%;
-			padding: 5px 7px;
+			padding: 5px 8px;
 			border: none;
-			border-radius: var(--radius-normal, 3px);
+			border-radius: var(--radius-normal, 4px);
 			background: transparent;
 			color: inherit;
 			font: inherit;
 			cursor: pointer;
 			text-align: left;
+			box-sizing: border-box;
 		}
 
 		.tht-dropdown-item:hover {
@@ -1057,9 +1061,10 @@ export function buildStyles() {
 
 		.tht-dropdown-add {
 			display: flex;
-			gap: 4px;
-			margin-top: 5px;
-			padding-top: 5px;
+			align-items: center;
+			gap: 6px;
+			margin-top: 6px;
+			padding-top: 6px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.18)));
 		}
 
@@ -1858,17 +1863,95 @@ export function buildStyles() {
 				padding: 3px 8px;
 			}
 			.tht-dropdown {
-				min-width: 240px;
+				min-width: 268px;
 				max-width: calc(100vw - 24px);
+				padding: 8px;
 				font-size: 15px;
 			}
+			.tht-dropdown-list {
+				max-height: 270px;
+				gap: 4px;
+				padding-right: 6px;
+			}
 			.tht-dropdown-item {
-				padding: 9px 10px;
+				min-height: 42px;
+				padding: 8px 10px;
+			}
+			.tht-dropdown-add {
+				margin-top: 8px;
+				padding-top: 8px;
+				gap: 8px;
 			}
 			.tht-dropdown-input {
-				height: 34px;
+				height: 38px;
+				padding: 0 10px;
 				font-size: 16px;
 			}
+			.tht-dropdown-add-btn {
+				width: 38px;
+				height: 38px;
+			}
+			.tht-dropdown-add-btn svg {
+				width: 16px;
+				height: 16px;
+			}
+			.tht-header {
+				min-height: 30px;
+			}
+			.tht-rep-toolbar {
+				flex-direction: column;
+				align-items: stretch;
+				gap: 8px;
+			}
+			.tht-rep-segmented {
+				width: 100%;
+			}
+			.tht-rep-seg-btn {
+				flex: 1;
+				min-height: 36px;
+				font-size: 13.5px;
+			}
+			.tht-rep-nav {
+				justify-content: space-between;
+				width: 100%;
+			}
+			.tht-rep-kpis {
+				grid-template-columns: repeat(2, 1fr) !important;
+			}
+			.tht-rep-matrix-wrap {
+				overflow-x: auto;
+				-webkit-overflow-scrolling: touch;
+				touch-action: pan-x pan-y;
+			}
+			.tht-reports-modal .tui-settings-search {
+				display: none;
+			}
+			.tht-reports-modal .tui-settings-foot-note {
+				display: none;
+			}
+		}
+
+		.tht-rep-progress-bar {
+			height: 5px;
+			border-radius: 999px;
+			background: var(--thin-divider-color, rgba(128, 128, 128, 0.2));
+			overflow: hidden;
+			margin: 2px 0 8px;
+		}
+		.tht-rep-progress-fill {
+			height: 100%;
+			border-radius: 999px;
+			background: var(--hab-fg, var(--color-primary-500));
+			transition: width 180ms ease;
+		}
+		.tht-rep-card-sub {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			font-size: 11.5px;
+			color: var(--text-muted);
+			margin-bottom: 6px;
 		}
 
 		@media (max-width: 560px) {

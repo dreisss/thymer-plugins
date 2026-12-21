@@ -7,8 +7,10 @@ class Plugin extends JournalCorePlugin {
 
 		this.ui.injectCSS(`
 			.upcoming-container .id--tooltip-upcoming {
-				display: inline-flex;
+				display: flex;
 				align-items: center;
+				min-height: 22px;
+				font-size: var(--text-size-small, 14px);
 			}
 			.upcoming-container .lbl-upcoming {
 				cursor: pointer;
@@ -16,6 +18,9 @@ class Plugin extends JournalCorePlugin {
 				display: inline-flex;
 				align-items: center;
 				gap: 6px;
+				padding: 0;
+				margin: 0;
+				font-size: var(--text-size-small, 14px);
 				line-height: 1;
 			}
 			.upcoming-container .lbl-upcoming::before {
@@ -41,7 +46,7 @@ class Plugin extends JournalCorePlugin {
 				box-sizing: border-box;
 				min-width: 18px;
 				height: 18px;
-				padding: 1px 5px 0;
+				padding: 0 6px;
 				font-size: 11px;
 				font-weight: 500;
 				font-variant-numeric: tabular-nums;
@@ -50,6 +55,19 @@ class Plugin extends JournalCorePlugin {
 				color: var(--text-muted, currentColor);
 				background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14));
 				opacity: 0.85;
+			}
+			@media (max-width: 768px), (pointer: coarse) {
+				.upcoming-container .id--tooltip-upcoming {
+					min-height: 30px;
+				}
+				.upcoming-container .lbl-upcoming {
+					font-size: 16px;
+				}
+				.upcoming-container .lbl-upcoming[data-upcoming-count]::after {
+					height: 20px;
+					font-size: 12px;
+					padding: 0 7px;
+				}
 			}
 			.upcoming-container.is-upcoming-collapsed .id--auxiliary-listview {
 				display: none !important;

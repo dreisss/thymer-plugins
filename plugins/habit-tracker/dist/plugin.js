@@ -1348,6 +1348,7 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: space-between;
 			gap: 8px;
+			min-height: 22px;
 			padding-bottom: 4px;
 			font-size: var(--text-size-small, 14px);
 			color: var(--text-muted, currentColor);
@@ -2330,6 +2331,8 @@ var plugins = (() => {
 			gap: 2px;
 			max-height: 220px;
 			overflow-y: auto;
+			padding-right: 4px;
+			box-sizing: border-box;
 		}
 
 		.tht-dropdown-item {
@@ -2338,14 +2341,15 @@ var plugins = (() => {
 			justify-content: space-between;
 			gap: 8px;
 			width: 100%;
-			padding: 5px 7px;
+			padding: 5px 8px;
 			border: none;
-			border-radius: var(--radius-normal, 3px);
+			border-radius: var(--radius-normal, 4px);
 			background: transparent;
 			color: inherit;
 			font: inherit;
 			cursor: pointer;
 			text-align: left;
+			box-sizing: border-box;
 		}
 
 		.tht-dropdown-item:hover {
@@ -2378,9 +2382,10 @@ var plugins = (() => {
 
 		.tht-dropdown-add {
 			display: flex;
-			gap: 4px;
-			margin-top: 5px;
-			padding-top: 5px;
+			align-items: center;
+			gap: 6px;
+			margin-top: 6px;
+			padding-top: 6px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.18)));
 		}
 
@@ -3179,17 +3184,95 @@ var plugins = (() => {
 				padding: 3px 8px;
 			}
 			.tht-dropdown {
-				min-width: 240px;
+				min-width: 268px;
 				max-width: calc(100vw - 24px);
+				padding: 8px;
 				font-size: 15px;
 			}
+			.tht-dropdown-list {
+				max-height: 270px;
+				gap: 4px;
+				padding-right: 6px;
+			}
 			.tht-dropdown-item {
-				padding: 9px 10px;
+				min-height: 42px;
+				padding: 8px 10px;
+			}
+			.tht-dropdown-add {
+				margin-top: 8px;
+				padding-top: 8px;
+				gap: 8px;
 			}
 			.tht-dropdown-input {
-				height: 34px;
+				height: 38px;
+				padding: 0 10px;
 				font-size: 16px;
 			}
+			.tht-dropdown-add-btn {
+				width: 38px;
+				height: 38px;
+			}
+			.tht-dropdown-add-btn svg {
+				width: 16px;
+				height: 16px;
+			}
+			.tht-header {
+				min-height: 30px;
+			}
+			.tht-rep-toolbar {
+				flex-direction: column;
+				align-items: stretch;
+				gap: 8px;
+			}
+			.tht-rep-segmented {
+				width: 100%;
+			}
+			.tht-rep-seg-btn {
+				flex: 1;
+				min-height: 36px;
+				font-size: 13.5px;
+			}
+			.tht-rep-nav {
+				justify-content: space-between;
+				width: 100%;
+			}
+			.tht-rep-kpis {
+				grid-template-columns: repeat(2, 1fr) !important;
+			}
+			.tht-rep-matrix-wrap {
+				overflow-x: auto;
+				-webkit-overflow-scrolling: touch;
+				touch-action: pan-x pan-y;
+			}
+			.tht-reports-modal .tui-settings-search {
+				display: none;
+			}
+			.tht-reports-modal .tui-settings-foot-note {
+				display: none;
+			}
+		}
+
+		.tht-rep-progress-bar {
+			height: 5px;
+			border-radius: 999px;
+			background: var(--thin-divider-color, rgba(128, 128, 128, 0.2));
+			overflow: hidden;
+			margin: 2px 0 8px;
+		}
+		.tht-rep-progress-fill {
+			height: 100%;
+			border-radius: 999px;
+			background: var(--hab-fg, var(--color-primary-500));
+			transition: width 180ms ease;
+		}
+		.tht-rep-card-sub {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			font-size: 11.5px;
+			color: var(--text-muted);
+			margin-bottom: 6px;
 		}
 
 		@media (max-width: 560px) {
@@ -3367,14 +3450,22 @@ var plugins = (() => {
 			color: var(--text-default);
 			font-weight: 500;
 		}
+		.tui-nav-empty {
+			padding: 12px 10px;
+			font-size: 12.5px;
+			color: var(--text-muted);
+			text-align: center;
+		}
 
 		.tui-settings-main {
 			flex: 1;
 			min-width: 0;
+			min-height: 0;
 			display: flex;
 			flex-direction: column;
 			position: relative;
 			background: var(--panel-bg-color, var(--cards-bg));
+			overflow: hidden;
 		}
 
 		.tui-close-btn {
@@ -3956,6 +4047,20 @@ var plugins = (() => {
 		.tui-color-dot[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
 		.tui-color-swatch-btn[data-color="pink"],
 		.tui-color-dot[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+		.tui-color-swatch-btn[data-color="fuchsia"],
+		.tui-color-dot[data-color="fuchsia"] { --tui-swatch-bg: var(--enum-fuchsia-bg, rgba(192, 38, 211, 0.22)); --tui-swatch-fg: var(--enum-fuchsia-fg, #c026d3); }
+		.tui-color-swatch-btn[data-color="rose"],
+		.tui-color-dot[data-color="rose"] { --tui-swatch-bg: var(--enum-rose-bg, rgba(225, 29, 72, 0.22)); --tui-swatch-fg: var(--enum-rose-fg, #e11d48); }
+		.tui-color-swatch-btn[data-color="stone"],
+		.tui-color-dot[data-color="stone"] { --tui-swatch-bg: var(--enum-stone-bg, rgba(120, 113, 108, 0.22)); --tui-swatch-fg: var(--enum-stone-fg, #78716c); }
+		.tui-color-swatch-btn[data-color="teal"],
+		.tui-color-dot[data-color="teal"] { --tui-swatch-bg: var(--enum-teal-bg, rgba(13, 148, 136, 0.22)); --tui-swatch-fg: var(--enum-teal-fg, #0d9488); }
+		.tui-color-swatch-btn[data-color="sky"],
+		.tui-color-dot[data-color="sky"] { --tui-swatch-bg: var(--enum-sky-bg, rgba(2, 132, 199, 0.22)); --tui-swatch-fg: var(--enum-sky-fg, #0284c7); }
+		.tui-color-swatch-btn[data-color="indigo"],
+		.tui-color-dot[data-color="indigo"] { --tui-swatch-bg: var(--enum-indigo-bg, rgba(79, 70, 229, 0.22)); --tui-swatch-fg: var(--enum-indigo-fg, #4f46e5); }
+		.tui-color-swatch-btn[data-color="zinc"],
+		.tui-color-dot[data-color="zinc"] { --tui-swatch-bg: var(--enum-zinc-bg, rgba(113, 113, 122, 0.22)); --tui-swatch-fg: var(--enum-zinc-fg, #71717a); }
 
 		/* ====== Floating Popovers (Select / Color / Icon) ====== */
 		.tui-popover {
@@ -4097,6 +4202,13 @@ var plugins = (() => {
 		.tui-ci-btn[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
 		.tui-ci-btn[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
 		.tui-ci-btn[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+		.tui-ci-btn[data-color="fuchsia"] { --tui-swatch-bg: var(--enum-fuchsia-bg, rgba(192, 38, 211, 0.22)); --tui-swatch-fg: var(--enum-fuchsia-fg, #c026d3); }
+		.tui-ci-btn[data-color="rose"] { --tui-swatch-bg: var(--enum-rose-bg, rgba(225, 29, 72, 0.22)); --tui-swatch-fg: var(--enum-rose-fg, #e11d48); }
+		.tui-ci-btn[data-color="stone"] { --tui-swatch-bg: var(--enum-stone-bg, rgba(120, 113, 108, 0.22)); --tui-swatch-fg: var(--enum-stone-fg, #78716c); }
+		.tui-ci-btn[data-color="teal"] { --tui-swatch-bg: var(--enum-teal-bg, rgba(13, 148, 136, 0.22)); --tui-swatch-fg: var(--enum-teal-fg, #0d9488); }
+		.tui-ci-btn[data-color="sky"] { --tui-swatch-bg: var(--enum-sky-bg, rgba(2, 132, 199, 0.22)); --tui-swatch-fg: var(--enum-sky-fg, #0284c7); }
+		.tui-ci-btn[data-color="indigo"] { --tui-swatch-bg: var(--enum-indigo-bg, rgba(79, 70, 229, 0.22)); --tui-swatch-fg: var(--enum-indigo-fg, #4f46e5); }
+		.tui-ci-btn[data-color="zinc"] { --tui-swatch-bg: var(--enum-zinc-bg, rgba(113, 113, 122, 0.22)); --tui-swatch-fg: var(--enum-zinc-fg, #71717a); }
 
 		.tui-ci-popover {
 			width: 268px;
@@ -4482,7 +4594,15 @@ var plugins = (() => {
 				font-size: 12px;
 			}
 			.tui-settings-scroll {
-				padding: 16px 16px 14px;
+				padding: 16px 14px 18px;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
+				touch-action: pan-y;
+			}
+			.tui-settings-nav {
+				flex-shrink: 0;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
 			}
 			.tui-option-grid {
 				grid-template-columns: 1fr;
@@ -4861,30 +4981,50 @@ var plugins = (() => {
     el.innerHTML = renderIconHtml(icon, fallback);
   }
   __name(setIconContent, "setIconContent");
+  function isCoarsePointer() {
+    try {
+      return Boolean(window.matchMedia?.("(pointer: coarse)")?.matches || window.innerWidth <= 640);
+    } catch {
+      return false;
+    }
+  }
+  __name(isCoarsePointer, "isCoarsePointer");
   function positionPopover(popover, triggerEl, minWidth = 0) {
     const rect = triggerEl.getBoundingClientRect();
-    const vw = typeof window !== "undefined" ? window.innerWidth : 1024;
-    const vh = typeof window !== "undefined" ? window.innerHeight : 768;
-    popover.style.minWidth = `${Math.max(minWidth, Math.round(rect.width))}px`;
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const vpTop = vv ? vv.offsetTop : 0;
+    const vpLeft = vv ? vv.offsetLeft : 0;
+    const vw = vv ? vv.width : typeof window !== "undefined" ? window.innerWidth : 1024;
+    const vh = vv ? vv.height : typeof window !== "undefined" ? window.innerHeight : 768;
+    if (minWidth > 0) {
+      popover.style.minWidth = `${Math.min(Math.max(minWidth, Math.round(rect.width)), vw - 24)}px`;
+    }
+    popover.style.maxWidth = `${Math.max(180, vw - 24)}px`;
+    popover.style.maxHeight = `${Math.max(180, vh - 24)}px`;
     popover.style.left = `${Math.round(rect.left)}px`;
     popover.style.top = `${Math.round(rect.bottom + 4)}px`;
     const popRect = popover.getBoundingClientRect();
     let left = rect.left;
     let top = rect.bottom + 4;
-    if (left + popRect.width > vw - 12) {
-      left = Math.max(12, rect.right - popRect.width);
+    if (left + popRect.width > vpLeft + vw - 12) {
+      left = Math.max(vpLeft + 12, rect.right - popRect.width);
     }
-    if (top + popRect.height > vh - 12 && rect.top - popRect.height - 4 > 12) {
-      top = rect.top - popRect.height - 4;
+    if (top + popRect.height > vpTop + vh - 12) {
+      if (rect.top - popRect.height - 4 >= vpTop + 12) {
+        top = rect.top - popRect.height - 4;
+      } else {
+        top = Math.max(vpTop + 12, vpTop + vh - popRect.height - 12);
+      }
     }
-    popover.style.left = `${Math.round(Math.max(12, left))}px`;
-    popover.style.top = `${Math.round(Math.max(12, top))}px`;
+    popover.style.left = `${Math.round(Math.max(vpLeft + 12, left))}px`;
+    popover.style.top = `${Math.round(Math.max(vpTop + 12, top))}px`;
   }
   __name(positionPopover, "positionPopover");
   function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
     closeActivePopover();
     document.body.appendChild(popover);
     positionPopover(popover, triggerEl, minWidth);
+    let lastWidth = typeof window !== "undefined" ? window.innerWidth : 0;
     const onPointerDown = /* @__PURE__ */ __name((ev) => {
       if (popover.contains(ev.target) || triggerEl.contains(ev.target)) return;
       closeActivePopover();
@@ -4897,13 +5037,27 @@ var plugins = (() => {
       }
     }, "onKeyDown");
     const onResize = /* @__PURE__ */ __name(() => {
-      closeActivePopover();
+      const curWidth = typeof window !== "undefined" ? window.innerWidth : lastWidth;
+      if (Math.abs(curWidth - lastWidth) > 2) {
+        closeActivePopover();
+        return;
+      }
+      if (popover.isConnected && triggerEl.isConnected) {
+        positionPopover(popover, triggerEl, minWidth);
+      }
     }, "onResize");
+    const onViewportChange = /* @__PURE__ */ __name(() => {
+      if (popover.isConnected && triggerEl.isConnected) {
+        positionPopover(popover, triggerEl, minWidth);
+      }
+    }, "onViewportChange");
     const timerId = setTimeout(() => {
       document.addEventListener("pointerdown", onPointerDown, true);
       document.addEventListener("keydown", onKeyDown, true);
       if (typeof window !== "undefined") {
         window.addEventListener("resize", onResize, { passive: true });
+        window.visualViewport?.addEventListener("resize", onViewportChange, { passive: true });
+        window.visualViewport?.addEventListener("scroll", onViewportChange, { passive: true });
       }
     }, 0);
     activePopoverTrigger = triggerEl;
@@ -4913,6 +5067,8 @@ var plugins = (() => {
       document.removeEventListener("keydown", onKeyDown, true);
       if (typeof window !== "undefined") {
         window.removeEventListener("resize", onResize);
+        window.visualViewport?.removeEventListener("resize", onViewportChange);
+        window.visualViewport?.removeEventListener("scroll", onViewportChange);
       }
       popover.remove();
     }, "activePopoverCleanup");
@@ -5045,7 +5201,7 @@ var plugins = (() => {
       });
       renderMenu();
       mountPopover(pop, trigger, { minWidth: Math.max(minWidth, 180) });
-      searchInput.focus();
+      if (!isCoarsePointer()) searchInput.focus();
     });
     return {
       el: trigger,
@@ -5224,7 +5380,7 @@ var plugins = (() => {
       }
       pop.appendChild(list);
       mountPopover(pop, trigger, { minWidth: 268 });
-      searchInput.focus();
+      if (!isCoarsePointer()) searchInput.focus();
     });
     return {
       el: trigger,
@@ -5327,7 +5483,7 @@ var plugins = (() => {
       document.body?.classList?.add("tui-modal-open");
     } catch {
     }
-    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu";
+    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-rep-matrix-wrap";
     const onWheel = /* @__PURE__ */ __name((ev) => {
       const target = ev.target;
       const scrollable = target?.closest?.(SCROLLABLE_SELECTOR);
@@ -5365,9 +5521,10 @@ var plugins = (() => {
   __name(attachScrollLock, "attachScrollLock");
   function openSettingsModal(opts) {
     ensureThymerUIStyles(opts.ui);
-    let activeTab = opts.initialTab || opts.navItems?.[0]?.id || "";
+    let activeTab = opts.initialTab || (typeof opts.navItems === "function" ? opts.navItems()?.[0]?.id : opts.navItems?.[0]?.id) || "";
     let searchQuery = "";
     let closed = false;
+    const previouslyFocused = typeof document !== "undefined" ? document.activeElement : null;
     const backdrop = document.createElement("div");
     backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : "tui-backdrop";
     const shell = document.createElement("div");
@@ -5400,11 +5557,12 @@ var plugins = (() => {
     scrollPane.className = "tui-settings-scroll";
     const footer = document.createElement("div");
     footer.className = "tui-settings-foot";
+    let footerNoteEl = null;
     if (opts.footerNote) {
-      const note = document.createElement("span");
-      note.className = "tui-settings-foot-note";
-      note.textContent = opts.footerNote;
-      footer.appendChild(note);
+      footerNoteEl = document.createElement("span");
+      footerNoteEl.className = "tui-settings-foot-note";
+      footerNoteEl.textContent = typeof opts.footerNote === "function" ? opts.footerNote() : opts.footerNote;
+      footer.appendChild(footerNoteEl);
     }
     const releaseScrollLock = attachScrollLock(backdrop);
     const close = /* @__PURE__ */ __name(() => {
@@ -5414,16 +5572,32 @@ var plugins = (() => {
       releaseScrollLock();
       document.removeEventListener("keydown", onKeyDown, true);
       backdrop.remove();
+      try {
+        if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") {
+          previouslyFocused.focus();
+        }
+      } catch {
+      }
       opts.onClose?.();
     }, "close");
+    let lastFilteredNav = [];
     const renderNav = /* @__PURE__ */ __name(() => {
       navList.innerHTML = "";
       const q = searchQuery.trim().toLowerCase();
-      const filtered = (opts.navItems || []).filter((item) => {
+      const navItems = typeof opts.navItems === "function" ? opts.navItems() || [] : opts.navItems || [];
+      const filtered = navItems.filter((item) => {
         if (!q) return true;
         const hay = `${item.label || ""} ${item.group || ""} ${item.keywords || ""}`.toLowerCase();
         return hay.includes(q);
       });
+      lastFilteredNav = filtered;
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "tui-nav-empty";
+        empty.textContent = "No matching pages";
+        navList.appendChild(empty);
+        return;
+      }
       let lastGroup = null;
       for (const item of filtered) {
         if (item.group && item.group !== lastGroup) {
@@ -5447,32 +5621,62 @@ var plugins = (() => {
         navList.appendChild(btn);
       }
     }, "renderNav");
+    let lastRenderedTab = null;
     const ctx = {
       setTab: /* @__PURE__ */ __name((id) => {
         activeTab = id;
+        scrollPane.scrollTop = 0;
         rerender();
       }, "setTab"),
       rerender: /* @__PURE__ */ __name(() => rerender(), "rerender"),
       close
     };
     const rerender = /* @__PURE__ */ __name(() => {
+      const keepScroll = lastRenderedTab === activeTab ? scrollPane.scrollTop : 0;
+      lastRenderedTab = activeTab;
+      opts.onBeforeRender?.();
       renderNav();
+      syncFooter();
       scrollPane.innerHTML = "";
       opts.renderPage(activeTab, scrollPane, ctx);
+      scrollPane.scrollTop = keepScroll;
     }, "rerender");
+    const footerButtons = [];
     for (const act of opts.footerActions || []) {
-      footer.appendChild(
-        createButton({
-          label: act.label,
-          variant: act.variant || "default",
-          onClick: /* @__PURE__ */ __name(() => act.onClick(ctx), "onClick")
-        })
-      );
+      const btn = createButton({
+        label: typeof act.getLabel === "function" ? act.getLabel() : act.label,
+        variant: act.variant || "default",
+        onClick: /* @__PURE__ */ __name(() => act.onClick(ctx), "onClick")
+      });
+      if (typeof act.isDisabled === "function") {
+        btn.disabled = Boolean(act.isDisabled());
+      }
+      footerButtons.push({ act, btn });
+      footer.appendChild(btn);
     }
+    const syncFooter = /* @__PURE__ */ __name(() => {
+      if (footerNoteEl && typeof opts.footerNote === "function") {
+        footerNoteEl.textContent = opts.footerNote();
+      }
+      for (const { act, btn } of footerButtons) {
+        if (typeof act.getLabel === "function") {
+          btn.textContent = act.getLabel();
+        }
+        if (typeof act.isDisabled === "function") {
+          btn.disabled = Boolean(act.isDisabled());
+        }
+      }
+    }, "syncFooter");
     closeBtn.addEventListener("click", close);
     searchInput.addEventListener("input", () => {
       searchQuery = searchInput.value;
       renderNav();
+    });
+    searchInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && lastFilteredNav.length > 0) {
+        ev.preventDefault();
+        ctx.setTab(lastFilteredNav[0].id);
+      }
     });
     backdrop.addEventListener("mousedown", (ev) => {
       if (ev.target === backdrop) {
@@ -5483,6 +5687,12 @@ var plugins = (() => {
         close();
       }
     });
+    backdrop.addEventListener("keydown", (ev) => {
+      const tag = ev.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        ev.stopPropagation();
+      }
+    }, false);
     const onKeyDown = /* @__PURE__ */ __name((ev) => {
       if (ev.key === "Escape") {
         ev.preventDefault();
@@ -7494,6 +7704,19 @@ var plugins = (() => {
         rightPart.innerHTML += `<span class="tht-rep-rate">${stats.rate}%</span>`;
         head.append(titlePart, rightPart);
         card.appendChild(head);
+        const subRow = document.createElement("div");
+        subRow.className = "tht-rep-card-sub";
+        const scheduledDays = stats.scheduledDays ?? period.dates.length;
+        const avgNumStr = habit.type === "number" && stats.completedDays > 0 ? ` \xB7 avg ${Math.round(stats.totalValue / stats.completedDays * 10) / 10}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ""}` : "";
+        subRow.innerHTML = `
+				<span>${stats.completedDays}/${scheduledDays} days${avgNumStr}</span>
+				<span>Best streak: ${stats.bestStreak || 0}d</span>
+			`;
+        card.appendChild(subRow);
+        const progBar = document.createElement("div");
+        progBar.className = "tht-rep-progress-bar";
+        progBar.innerHTML = `<div class="tht-rep-progress-fill" style="width:${Math.max(0, Math.min(100, stats.rate))}%"></div>`;
+        card.appendChild(progBar);
         if (habit.type === "number" && mode !== "year") {
           const chart = document.createElement("div");
           chart.className = "tht-rep-bars";
@@ -7650,6 +7873,26 @@ var plugins = (() => {
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
       pane.appendChild(bar);
       const { tags, periods, memories } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
+      const totalTagLogs = tags.reduce((s, t) => s + (t.count || 0), 0);
+      const topTagLabel = tags[0]?.label || "\u2014";
+      const activeActivityDays = period.dates.filter((iso) => {
+        const act = entriesByDate[iso]?.activities || {};
+        return Object.values(act).some((arr) => Array.isArray(arr) && arr.length > 0);
+      }).length;
+      const actKpis = document.createElement("div");
+      actKpis.className = "tht-rep-kpis";
+      for (const k of [
+        { label: "Activities Logged", value: String(totalTagLogs) },
+        { label: "Top Activity", value: topTagLabel },
+        { label: "Active Days", value: `${activeActivityDays}/${period.dates.length}` },
+        { label: "Memories", value: String(memories.length) }
+      ]) {
+        const c = document.createElement("div");
+        c.className = "tht-rep-kpi";
+        c.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
+        actKpis.appendChild(c);
+      }
+      pane.appendChild(actKpis);
       const tagHeading = document.createElement("div");
       tagHeading.className = "tui-field-label";
       tagHeading.textContent = "Top Activities";
@@ -7665,13 +7908,14 @@ var plugins = (() => {
           row.className = "tht-rep-tag-row";
           row.dataset.color = t.color;
           const pct = Math.max(6, Math.round(t.count / maxCount * 100));
+          const share = totalTagLogs > 0 ? Math.round(t.count / totalTagLogs * 100) : 0;
           row.innerHTML = `
 					<span class="tht-pill" data-color="${escapeHtml(t.color)}">
 						${t.icon ? `<span class="tht-pill-icon">${renderIconHtml(t.icon)}</span>` : ""}
 						<span>${escapeHtml(t.label)}</span>
 					</span>
 					<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${pct}%"></span></span>
-					<span class="tht-rep-tag-count">${t.count}</span>
+					<span class="tht-rep-tag-count">${t.count} \xB7 ${share}%</span>
 				`;
           tagList.appendChild(row);
         }
@@ -7776,6 +8020,7 @@ var plugins = (() => {
     handle = openSettingsModal({
       title: "Habit Reports",
       iconClass: "ti-chart-bar",
+      backdropClass: "tht-reports-modal",
       navItems,
       initialTab,
       searchPlaceholder: "Search reports...",

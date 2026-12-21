@@ -242,6 +242,24 @@ export function openReportsModal({
 			head.append(titlePart, rightPart);
 			card.appendChild(head);
 
+			// Metric sub-row + visual completion bar
+			const subRow = document.createElement('div');
+			subRow.className = 'tht-rep-card-sub';
+			const scheduledDays = stats.scheduledDays ?? period.dates.length;
+			const avgNumStr = habit.type === 'number' && stats.completedDays > 0
+				? ` · avg ${Math.round((stats.totalValue / stats.completedDays) * 10) / 10}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ''}`
+				: '';
+			subRow.innerHTML = `
+				<span>${stats.completedDays}/${scheduledDays} days${avgNumStr}</span>
+				<span>Best streak: ${stats.bestStreak || 0}d</span>
+			`;
+			card.appendChild(subRow);
+
+			const progBar = document.createElement('div');
+			progBar.className = 'tht-rep-progress-bar';
+			progBar.innerHTML = `<div class="tht-rep-progress-fill" style="width:${Math.max(0, Math.min(100, stats.rate))}%"></div>`;
+			card.appendChild(progBar);
+
 			// Visualization: Bar chart for numeric habits in week/month, Heatmap grid otherwise
 			if (habit.type === 'number' && mode !== 'year') {
 				const chart = document.createElement('div');
@@ -400,6 +418,29 @@ export function openReportsModal({
 
 		const { tags, periods, memories } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
 
+		// Activities KPI summary strip
+		const totalTagLogs = tags.reduce((s, t) => s + (t.count || 0), 0);
+		const topTagLabel = tags[0]?.label || '—';
+		const activeActivityDays = period.dates.filter((iso) => {
+			const act = entriesByDate[iso]?.activities || {};
+			return Object.values(act).some((arr) => Array.isArray(arr) && arr.length > 0);
+		}).length;
+
+		const actKpis = document.createElement('div');
+		actKpis.className = 'tht-rep-kpis';
+		for (const k of [
+			{ label: 'Activities Logged', value: String(totalTagLogs) },
+			{ label: 'Top Activity', value: topTagLabel },
+			{ label: 'Active Days', value: `${activeActivityDays}/${period.dates.length}` },
+			{ label: 'Memories', value: String(memories.length) }
+		]) {
+			const c = document.createElement('div');
+			c.className = 'tht-rep-kpi';
+			c.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
+			actKpis.appendChild(c);
+		}
+		pane.appendChild(actKpis);
+
 		// Top Activity Tags horizontal bars
 		const tagHeading = document.createElement('div');
 		tagHeading.className = 'tui-field-label';
@@ -417,13 +458,14 @@ export function openReportsModal({
 				row.className = 'tht-rep-tag-row';
 				row.dataset.color = t.color;
 				const pct = Math.max(6, Math.round((t.count / maxCount) * 100));
+				const share = totalTagLogs > 0 ? Math.round((t.count / totalTagLogs) * 100) : 0;
 				row.innerHTML = `
 					<span class="tht-pill" data-color="${escapeHtml(t.color)}">
 						${t.icon ? `<span class="tht-pill-icon">${renderIconHtml(t.icon)}</span>` : ''}
 						<span>${escapeHtml(t.label)}</span>
 					</span>
 					<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${pct}%"></span></span>
-					<span class="tht-rep-tag-count">${t.count}</span>
+					<span class="tht-rep-tag-count">${t.count} · ${share}%</span>
 				`;
 				tagList.appendChild(row);
 			}
@@ -534,6 +576,7 @@ export function openReportsModal({
 	handle = openSettingsModal({
 		title: 'Habit Reports',
 		iconClass: 'ti-chart-bar',
+		backdropClass: 'tht-reports-modal',
 		navItems,
 		initialTab,
 		searchPlaceholder: 'Search reports...',
