@@ -1,0 +1,17 @@
+{
+  "ver": 1,
+  "name": "Property Manager",
+  "icon": "adjustments",
+  "description": "Centralized manager to synchronize shared properties, apply templates, rearrange fields, and set default values.",
+  "custom": {
+    "globalProperties": {
+      "version": 1,
+      "properties": [],
+      "templates": [],
+      "defaults": {
+        "enabled": true,
+        "rules": []
+      }
+    }
+  }
+}
