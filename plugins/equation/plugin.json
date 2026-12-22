@@ -2,7 +2,7 @@
   "ver": 1,
   "name": "Equation",
   "icon": "math-function",
-  "description": "Inline and block LaTeX equations with live KaTeX preview, syntax highlighting, autocomplete with docs, and custom macros, environments, counters, and global preamble.",
+  "description": "Write inline and block LaTeX in Thymer with KaTeX rendering, a live editor, command autocomplete, and custom macros.",
   "custom": {
     "showAutocompleteDocs": true,
     "showInputHints": true,

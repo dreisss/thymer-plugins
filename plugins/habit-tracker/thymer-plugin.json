@@ -1,10 +1,11 @@
 {
+  "manifestVersion": 1,
   "id": "dreisss.habit-tracker",
   "name": "Habit Tracker",
   "author": "dreisss",
-  "version": "1.2.22",
+  "version": "1.2.23",
   "type": "global",
-  "description": "Collapsible habit tracker and daily activities log for Thymer Journal pages, with progress cards, 6 field types (including Quit/Limit timers), weekday schedules, goals, streaks, reports, colored time-of-day periods, and non-destructive archiving.",
+  "description": "Track habits, daily activities, and memories on Journal pages. Review streaks and reports, and archive items without losing history.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/habit-tracker",
   "files": {
     "config": "plugin.json",

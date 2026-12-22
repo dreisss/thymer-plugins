@@ -9,7 +9,7 @@ Shared UI helpers used across plugins in this repository so settings screens and
 - `openSettingsModal(opts)` — 2-column settings modal (searchable grouped sidebar, scrollable content, fixed footer, mobile layout, built on `createModalShell`).
 - `attachScrollLock(backdropEl)` — locks background workspace scrolling while custom modals/popups are open.
 - `openDialog(opts)` — compact modal dialog for prompts and confirmations (built on `createModalShell`).
-- `createSyncedConfigStore(opts)` / `createThymerCustomConfigStore(opts)` — reload-safe Global Plugin configuration store with workspace-scoped `localStorage` timestamp guard, editing-session deferred flush, and `reload` race protection.
+- `createSyncedConfigStore(opts)` / `createThymerCustomConfigStore(opts)` — reload-safe Global Plugin configuration store with workspace-scoped `localStorage` timestamp guard, editing-session deferred flush, `reload` race protection, and optional migration from legacy local mirrors.
 - `ensureThymerUIStyles(ui)` — injects and updates the shared stylesheet once per document (including the `.tui-scroll` ASCII shade scrollbar, `:focus-visible` rings, and `prefers-reduced-motion` rules).
 - `buildThymerUICSS()` — returns the shared CSS string.
 

@@ -1,51 +1,38 @@
 # Videos
 
-> **Personal Collection Plugin:** Built for my own `Videos` and `Humans` collections. Do not install it as a Global Plugin.
+> **Personal Collection Plugin.** This folder contains a collection-specific setup for a `Videos` / `Humans` workspace. It is not a drop-in public plugin and is not included in the Global Plugin directory submission.
 
-Collection plugin for [Thymer](https://thymer.com) that automatically fills video metadata, banners, and author links in a `Videos` collection.
+The plugin enriches video records with titles and thumbnails, normalizes video links, optionally matches authors to a `Humans` collection, and sets an initial status.
 
-## What it does
+## Features
 
-- **Title:** Fetches the video title when creating a record from a URL, and updates it when running `Videos: Update Current Video`.
-- **Banner:** Picks the highest-resolution thumbnail available (`maxresdefault` → `sddefault` → `hqdefault` → `mqdefault`, skipping YouTube's placeholder), converts it to WebP, and uploads it locally as a Thymer blob (falling back to the image URL if offline).
-- **Author:** Matches the channel against records in a `Humans` collection (by name, `@handle`, or channel URL). If no match is found, prompts to create one and remembers dismissed authors in `localStorage`.
-- **Link:** Normalizes YouTube links to `https://youtu.be/<ID>` and strips tracking parameters (`si`, `pp`, `feature`, `utm_*`).
-- **Status:** Sets `defaultStatus` (`"Not Started"`) when empty.
+- Creates a record from a video URL and fetches metadata for YouTube and Vimeo.
+- Tries available YouTube thumbnail sizes, converts a thumbnail to WebP, and uploads it to Thymer when possible.
+- Matches channel information to author records and can offer to create a missing author.
+- Removes common tracking parameters and normalizes YouTube links to `youtu.be` URLs.
+- Can fill a configured default status when the record has no status.
 
-## Install
+## Before installing
 
-1. Create or open your `Videos` collection (and a `Humans` collection if you want author matching).
-2. Under **Edit Code → Configuration**:
-   - New collection: paste `plugins/videos/plugin.json`.
-   - Existing collection: keep your fields and merge only the `"custom"` block (make sure `Link`, `Status`, and `Author` fields exist).
-3. Under **Edit Code → Custom Code**, paste `plugins/videos/dist/plugin.js` and save.
+This source and the included `plugin.json` contain assumptions about collection fields and relationships from one workspace, including collection and property identifiers. Do not paste the included configuration into another workspace unchanged. First make a backup, then adapt the collection identifiers, field IDs or labels, author relationship, status choices, and custom settings to your schema. Test in a non-production collection before enabling automatic updates.
 
-## Usage
+The plugin requests video metadata and thumbnails from the relevant video provider endpoints and `noembed.com`. When `uploadBannerAsBlob` is enabled, it uploads the chosen image to Thymer. Review the providers' privacy terms before using it with sensitive URLs.
 
-- **Command Palette → `Videos: Add Video from URL`**: pastes a link, creates the record with its real title, inserts a link to it at your cursor, navigates to the new page, and fills banner/author/status.
-- **Editing `Link`**: automatically enriches the record when the `Link` property changes.
-- **Command Palette → `Videos: Update Current Video`**: re-fetches title, banner, and author for the open record.
+## Install after adapting
 
-## Configuration (`custom` block)
+1. Create or choose the target video collection and confirm its Link, Status, and Author properties.
+2. Update the collection-specific IDs and setting names in `src/` and `plugin.json` to match that workspace.
+3. From the repository root, build with `bun run build videos`.
+4. Open that collection's **Edit Code** panel. Merge only the adapted configuration into its existing collection configuration; preserve the existing fields and views.
+5. Paste `plugins/videos/dist/plugin.js` into **Custom Code**, preview the plugin, then save.
 
-```json
-{
-  "custom": {
-    "autoFillOnLinkChange": true,
-    "defaultStatus": "Not Started",
-    "humanCollectionName": "Humans",
-    "uploadBannerAsBlob": true,
-    "bannerFormat": "webp",
-    "bannerQuality": 0.8,
-    "bannerMaxWidth": 1280,
-    "fields": {
-      "status": "Status",
-      "author": "Author",
-      "link": "Link"
-    }
-  }
-}
-```
+Do not use **Global Plugins → Install from URL** for this personal collection setup. Do not publish its current manifest as a general-purpose install link until the workspace-specific identifiers and defaults have been removed or made configurable.
+
+## Commands and behavior
+
+- **Videos: Add Video from URL** creates a record, adds a reference at the cursor, and enriches the record.
+- Changing a record's Link can trigger enrichment when enabled.
+- **Videos: Update Current Video** fetches metadata again for the open record.
 
 ## Development
 

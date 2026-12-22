@@ -1,4 +1,16 @@
 export const BTN_ID = 'tmsb-search-fab';
+export const SEARCH_OVERLAY_SELECTOR = '.cmdpal--dialog, .tui-backdrop, .tui-popover, .teq-popover, .tht-dropdown';
+
+/** Return whether an observed DOM mutation can change the button's overlay state. */
+export function isSearchOverlayMutation(mutation, cachedPlusConnected = true) {
+	if (!cachedPlusConnected) return true;
+	for (const node of [...(mutation?.addedNodes || []), ...(mutation?.removedNodes || [])]) {
+		if (node?.nodeType === 1 && (
+			node.matches?.(SEARCH_OVERLAY_SELECTOR) || node.querySelector?.(SEARCH_OVERLAY_SELECTOR)
+		)) return true;
+	}
+	return false;
+}
 
 /**
  * Locate Thymer's mobile floating "+" button in the bottom-right quadrant.

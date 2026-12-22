@@ -2,6 +2,6 @@
   "ver": 1,
   "name": "Mobile Search Button",
   "icon": "search",
-  "description": "Floating Search button positioned right above the '+' button on mobile.",
+  "description": "Theme-matched floating Search button above the mobile + button; returns when Search closes.",
   "custom": {}
 }

@@ -21,7 +21,7 @@ Adds a compact **Tracker** button to the Journal properties bar (right-aligned) 
 
 ## Install
 
-1. Open the Command Palette (`Ctrl+P` / `Cmd+P`) and go to **Plugins → Global Plugins → Add plugin → Install from URL**.
+1. Open **Plugins → Global Plugins → Add plugin → Install from URL**.
 2. Paste:
 
    ```text
@@ -30,11 +30,23 @@ Adds a compact **Tracker** button to the Journal properties bar (right-aligned) 
 
 3. Click **Load Plugin** and **Install**.
 
+To update later, use **Plugins → Check for updates** and review the release before applying it.
+
 ## Usage
 
 - Open any daily Journal page and click the **Tracker** button in the properties bar to log habits, activities, and daily memories.
 - Inside the popup, click **Settings** (or run **Command Palette → `Habit Tracker: Settings`**) to manage habits, activities, periods, groups, and archived items.
 - Inside the popup, click **Reports** (or run **Command Palette → `Habit Tracker: Reports`**) to view weekly, monthly, and yearly reports or export CSV/JSON.
+
+## Data and privacy
+
+Habit definitions and settings are stored in the plugin's workspace configuration. Daily habit values, activity logs, and memories are stored on each Journal day record in a hidden `tracker_data` property, so the history travels with your workspace data. The plugin does not send this information to an external service. Reports read the Journal history and exports are initiated by you.
+
+## Troubleshooting
+
+- **Tracker button is missing:** Open a daily Journal page, confirm the plugin is enabled, then reload the page once the plugin finishes installing.
+- **A renamed habit seems to have lost history:** Renaming keeps the habit's stable ID. Confirm the old item was renamed rather than permanently deleted; archived items can be restored in **Settings → Archived**.
+- **Update warning mentions edited JavaScript:** Save custom code in your own fork before updating. Your catalog and Journal records are separate from the generated JavaScript.
 
 ## Development
 

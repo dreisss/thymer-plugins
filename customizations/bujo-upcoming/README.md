@@ -1,18 +1,22 @@
-# Journal — Collapsible `Upcoming`
+# Journal Upcoming: collapsible section
 
-Small `JournalCorePlugin` snippet for Thymer's Journal collection.
+A small `JournalCorePlugin` customization that collapses Thymer's built-in **Upcoming** section and shows a count of its visible tasks.
 
-## What it does
+## Features
 
-- Makes the `Upcoming` heading collapsible on click, persisting its state in `localStorage`.
-- Shows a task count pill next to `Upcoming` (hidden when `0`).
-- Uses Thymer's active theme CSS variables and stays compatible with plugins like `Query Builder`.
+- Click the Upcoming heading to expand or collapse the task list.
+- Stores the collapsed preference in browser `localStorage` on that device.
+- Uses Thymer theme variables and respects reduced-motion settings.
+
+## Requirements and scope
+
+This is a code snippet for the built-in Journal plugin, not a Global Plugin. It uses Thymer's current Upcoming DOM classes (`.upcoming-container`, `.lbl-upcoming`, and `.id--auxiliary-listview`). A Thymer UI change to these classes may require an update. The preference is local to the browser profile and is not synced as workspace plugin configuration.
 
 ## Install
 
-> This is a **Journal collection customization**, not a Global Plugin. Do not install it via *Install from URL*.
+1. Open **Plugins → Collections** and select the Journal collection.
+2. Open **Edit Code → Custom Code**.
+3. Back up the existing code, then paste the contents of [`custom-code.js`](custom-code.js) into the Journal code editor.
+4. Save and open a Journal day to check the Upcoming section.
 
-1. In Thymer, open **Plugins → Collections** and select your Journal collection.
-2. Open the menu (`⋯`) → **Edit code → Custom Code**.
-3. Replace the default `class Plugin extends JournalCorePlugin {}` with [`custom-code.js`](custom-code.js).
-4. Click **Save**.
+To remove it, restore the backup or remove this snippet from the Journal code editor. The local collapsed preference can be cleared by removing the `dreisss.bujo.upcomingCollapsed.v1` key from that browser's local storage.

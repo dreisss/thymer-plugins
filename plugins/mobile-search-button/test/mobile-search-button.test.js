@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { findMobilePlusButton, computeSearchButtonStyle, triggerThymerSearch } from '../src/helpers.js';
+import {
+	findMobilePlusButton,
+	computeSearchButtonStyle,
+	triggerThymerSearch,
+	SEARCH_OVERLAY_SELECTOR,
+	isSearchOverlayMutation
+} from '../src/helpers.js';
 
 test('findMobilePlusButton locates bottom-right floating + button', () => {
 	const fakePlus = {
@@ -94,4 +100,11 @@ test('computeSearchButtonStyle aligns exact geometry and mirrors visual style of
 	assert.equal(res.visual.backgroundColor, 'rgb(22, 24, 29)');
 	assert.equal(res.visual.border, '1px solid rgb(112, 130, 165)');
 	assert.equal(res.visual.color, 'rgb(220, 232, 255)');
+});
+
+test('removing the native search dialog requests a visibility refresh', () => {
+	const dialog = { nodeType: 1, matches: (selector) => selector.includes('.cmdpal--dialog') };
+	const mutation = { addedNodes: [], removedNodes: [dialog] };
+	assert.ok(SEARCH_OVERLAY_SELECTOR.includes('.cmdpal--dialog'));
+	assert.equal(isSearchOverlayMutation(mutation, true), true);
 });

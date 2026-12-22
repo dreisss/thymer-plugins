@@ -1,19 +1,26 @@
-# Calendar — Event Defaults, Title Sync & Unique Names
+# Calendar Events: defaults, title sync, and unique names
 
-Small `CollectionPlugin` customization for a Thymer `Calendar` collection synced with the Google Calendar plugin.
+A `CollectionPlugin` customization for a Calendar collection. It adds a native event-creation dialog, applies missing event defaults, keeps linked event titles aligned, and disambiguates duplicate names.
 
-## What it does
+## Features
 
-- **`Calendar: New Event` Command Palette modal:** Creates an event from anywhere (including a daily Journal page or the Calendar view) with its real title, date (pre-filled from the active Journal day or clicked calendar cell), optional time, calendar choice, and `Confirmed` status in a single step — avoiding `"Untitled"` events being pushed to Google Calendar.
-- **Automatic defaults on newly created events:** Fills missing `Date`, default `Calendar`, and `Event Status` (`Confirmed`) when creating an event outside the Calendar view so two-way Google Calendar sync can pick it up.
-- **`Title` ↔ `Google Title` sync (post-link):** Once an event is linked to Google Calendar (`Google Link` populated), keeps the Thymer page title and `Google Title` aligned on local renames (stripping any deduplication suffix before writing to `Google Title`), while leaving `Google Title` empty on brand-new events so Google Calendar sync creates them and fills `Google Link` automatically.
-- **Unique event names:** Appends `(YYYY-MM-DD)`, `(YYYY-MM-DD HH:MM)`, or `#2` only when duplicate event titles exist in the collection.
+- **Calendar: New Event** opens a date, time, calendar, and status dialog from the Command Palette.
+- New records can inherit the selected Calendar and active Journal or clicked calendar date.
+- Fills missing Date, Calendar, and Event Status values on newly created records.
+- Keeps `Title` and `Google Title` aligned after an event has a Google Link.
+- Adds a date or sequence suffix only when event titles collide.
+
+## Requirements and scope
+
+This is a manual Calendar collection customization, not a Global Plugin. It is designed to work alongside the Google Calendar sync plugin, but does not replace that plugin or perform Google authentication itself. It expects properties named `Date`, `Calendar`, `Event Status`, `Google Title`, and `Google Link` (or corresponding recognized IDs), plus a `Confirmed` status choice if that is the desired default. The built-in Calendar field IDs may vary by workspace. Review and adapt field IDs, labels, and default status to your collection before use.
+
+The snippet can update Calendar collection records. Back up existing collection code and try it in a test collection before enabling it on a live synced Calendar. Its event defaults and title synchronization can affect records that the external sync plugin processes.
 
 ## Install
 
-> This is a **`Calendar` collection customization**, not a Global Plugin. Do not install it via *Install from URL*.
+1. Open the target Calendar collection's **Edit Code** panel.
+2. Back up the existing collection code.
+3. Adapt the property IDs and labels in [`custom-code.js`](custom-code.js) to match the target collection.
+4. Paste the complete file into **Custom Code**, save, and try creating a test event.
 
-1. In Thymer, open **Plugins → Collections** and select your `Calendar` collection.
-2. Open the menu (`⋯`) → **Edit code → Custom Code**.
-3. Replace the default `class Plugin extends CollectionPlugin {}` with [`custom-code.js`](custom-code.js).
-4. Click **Save**.
+To remove it, restore the previous collection code. This snippet has no separate build step.

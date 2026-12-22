@@ -5,7 +5,14 @@
  * floating action button, automatically hiding while the virtual keyboard or a modal is open.
  */
 
-import { BTN_ID, findMobilePlusButton, computeSearchButtonStyle, triggerThymerSearch } from './helpers.js';
+import {
+	BTN_ID,
+	SEARCH_OVERLAY_SELECTOR,
+	isSearchOverlayMutation,
+	findMobilePlusButton,
+	computeSearchButtonStyle,
+	triggerThymerSearch
+} from './helpers.js';
 
 const STYLE_ID = 'tmsb-styles';
 
@@ -104,31 +111,14 @@ export class Plugin extends AppPlugin {
 		}
 
 		// Only react to overlay/modal changes or if the cached '+' button detached (zero work while typing)
-		const OVERLAY_SEL = '.tui-backdrop, .tui-popover, .teq-popover, .tht-dropdown';
 		this._observer = new MutationObserver((mutations) => {
 			if (!this._isMobileViewport()) return;
-			let relevant = !this._cachedPlusBtn?.isConnected;
-			if (!relevant) {
-				for (const m of mutations) {
-					for (const n of m.addedNodes) {
-						if (n.nodeType === 1 && (n.matches?.(OVERLAY_SEL) || n.querySelector?.(OVERLAY_SEL))) {
-							relevant = true;
-							break;
-						}
-					}
-					if (relevant) break;
-					for (const n of m.removedNodes) {
-						if (n.nodeType === 1 && (n.matches?.(OVERLAY_SEL) || n.querySelector?.(OVERLAY_SEL))) {
-							relevant = true;
-							break;
-						}
-					}
-					if (relevant) break;
-				}
-			}
+			const relevant = mutations.some((mutation) =>
+				isSearchOverlayMutation(mutation, Boolean(this._cachedPlusBtn?.isConnected))
+			);
 			if (relevant) this._schedulePosition();
 		});
-		this._observer.observe(document.body, { childList: true });
+		this._observer.observe(document.body, { childList: true, subtree: true });
 
 		this._themeObserver = new MutationObserver(() => this._schedulePosition());
 		this._themeObserver.observe(document.documentElement, {
@@ -232,7 +222,7 @@ export class Plugin extends AppPlugin {
 		);
 		const overlayOpen = Boolean(
 			document.body?.classList?.contains('is-cmdpal-open') ||
-			document.querySelector('.cmdpal--dialog, .tui-backdrop, .tui-popover, .teq-popover, .tht-dropdown')
+			document.querySelector(SEARCH_OVERLAY_SELECTOR)
 		);
 		this._btn.classList.toggle('is-hidden', kbOpen || overlayOpen);
 		if (kbOpen || overlayOpen) return;

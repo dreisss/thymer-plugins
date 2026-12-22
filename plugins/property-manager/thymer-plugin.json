@@ -1,10 +1,11 @@
 {
+  "manifestVersion": 1,
   "id": "dreisss.property-manager",
   "name": "Property Manager",
   "author": "dreisss",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "type": "global",
-  "description": "Centralized property manager for Thymer: synchronize shared properties and Choice options across collections, apply property templates, reorder collection fields, and set default values on record creation.",
+  "description": "Manage shared properties and Choice options across collections, apply reusable templates, reorder fields, and set defaults for new records.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/property-manager",
   "files": {
     "config": "plugin.json",

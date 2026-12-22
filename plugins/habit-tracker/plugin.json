@@ -2,7 +2,7 @@
   "ver": 1,
   "name": "Habit Tracker",
   "icon": "checkbox",
-  "description": "Collapsible habit tracker and daily activities log for Journal pages.",
+  "description": "Track habits, daily activities, and memories on Journal pages, then review streaks and reports.",
   "custom": {
     "tracker": {
       "version": 1,

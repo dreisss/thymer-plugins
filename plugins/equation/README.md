@@ -21,7 +21,7 @@ Inline and block LaTeX equations for [Thymer](https://thymer.com), rendered with
 
 ### From URL (recommended)
 
-1. Open the Command Palette (`Ctrl+P` / `Cmd+P`) and go to **Plugins → Add plugin → Install from URL**.
+1. Open **Plugins → Global Plugins → Add plugin → Install from URL**.
 2. Paste:
 
    ```text
@@ -30,7 +30,7 @@ Inline and block LaTeX equations for [Thymer](https://thymer.com), rendered with
 
 3. Click **Load Plugin** and **Install**.
 
-To update later, open **Plugins → Check for updates**.
+To update later, open **Plugins → Check for updates**, review the release, then click **Update**. Your macros, environments, counters, preamble, and preferences are plugin configuration and carry over. The plugin also migrates settings from its older local cache on first load.
 
 ### Manual install
 
@@ -59,4 +59,10 @@ bun run dev equation
 bun run build equation
 ```
 
-> KaTeX (`0.16.11`) is loaded at runtime from jsDelivr / unpkg to keep the bundle small.
+> KaTeX (`0.16.11`) is loaded at runtime from jsDelivr, with unpkg as a fallback. Equation needs an internet connection to load the renderer; equation content and settings stay in Thymer.
+
+## Troubleshooting
+
+- **Equations do not render:** Check that Thymer can reach jsDelivr or unpkg, then reload the page.
+- **Autocomplete does not open:** Check that autocomplete is enabled in **Equation: Settings** and that the cursor is inside the equation editor.
+- **A local code edit warning appears during update:** The update replaces edited JavaScript or CSS. Export your custom code to your own fork before applying it; your Equation settings are separate.

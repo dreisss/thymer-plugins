@@ -1,107 +1,54 @@
-# thymer-plugins
+# Thymer Community Plugins
 
-Plugins and workspace customizations for [Thymer](https://thymer.com).
-
-- **Global Plugins** (`plugins/<name>/` with `"type": "global"`) — work in any Thymer workspace via **Install from URL**.
-- **Collection Plugins & Customizations** (`plugins/videos/`, `customizations/`) — tied to specific collections and installed via the collection's **Edit Code** panel.
-
----
+Small plugins and collection customizations for [Thymer](https://thymer.com). The four Global Plugins below can be installed from a link in any workspace. Each has a dedicated guide with features, setup, usage, and plugin-specific notes.
 
 ## Global Plugins
 
-| Plugin | Version | Manifest | Description |
+| Plugin | Version | Category | What it does |
 | --- | --- | --- | --- |
-| [Equation](plugins/equation/) | `1.0.16` | [thymer-plugin.json](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, popover editor, command autocomplete with docs, Markdown `$...$`/`$$...$$` conversion, and custom macros/environments/counters. |
-| [Property Manager](plugins/property-manager/) | `1.0.4` | [thymer-plugin.json](plugins/property-manager/thymer-plugin.json) | Centralized property manager: synchronize shared properties and Choice options across collections, apply property templates, reorder collection fields, and set default values on record creation. |
-| [Habit Tracker](plugins/habit-tracker/) | `1.2.22` | [thymer-plugin.json](plugins/habit-tracker/thymer-plugin.json) | Right-aligned Journal properties-bar **Tracker** button opening a clean popup for daily habits and activities, with line charts, per-option breakdowns, streaks, goals, reports, and non-destructive archiving. |
-| [Mobile Search Button](plugins/mobile-search-button/) | `1.0.3` | [thymer-plugin.json](plugins/mobile-search-button/thymer-plugin.json) | Adds a theme-native floating Search button directly above the mobile `+` button for quick thumb-friendly access to Search / Command Palette. |
+| [Equation](plugins/equation/) | `1.0.17` | Editor | Write and edit inline or block LaTeX equations, with KaTeX rendering, autocomplete, and custom macros. |
+| [Habit Tracker](plugins/habit-tracker/) | `1.2.23` | Journal · Productivity | Track habits, daily activities, and memories, then review streaks and reports. |
+| [Property Manager](plugins/property-manager/) | `1.0.5` | Collections · Productivity | Keep collection properties and Choice options consistent, apply templates, reorder fields, and set defaults. |
+| [Mobile Search Button](plugins/mobile-search-button/) | `1.0.4` | Search · Interface | Add a floating Search button above Thymer's mobile `+` button. |
 
-### Installing a Global Plugin
+Each plugin directory contains an installable [`thymer-plugin.json`](plugins/equation/thymer-plugin.json) manifest and ready-to-run JavaScript bundle. Use its README for the correct folder link and setup instructions.
 
-1. Open the Command Palette (`Ctrl+P` / `Cmd+P`) and go to **Plugins → Add plugin → Install from URL**.
-2. Paste the GitHub folder URL (e.g. `https://github.com/dreisss/thymer-plugins/tree/main/plugins/equation`).
-3. Click **Load Plugin** and **Install**.
-4. To update later, open **Plugins → Check for updates**.
+### Install and update
 
-### Updates and saved data
+1. In Thymer, open **Plugins → Global Plugins → Add plugin → Install from URL**.
+2. Paste the GitHub folder link listed in the plugin's README and select **Load Plugin**.
+3. Review the plugin details, then select **Install**.
+4. To update a manifest-based install, open **Plugins → Check for updates**, review the update, then apply it.
 
-Thymer updates the plugin's JavaScript from its manifest URL. Existing plugin configuration is retained and merged with the new version. Habit Tracker catalogs and Equation settings are stored in that configuration; Habit Tracker daily entries remain on their Journal records. The plugins also migrate their supported legacy local settings caches on first load after an update.
+Thymer keeps and merges existing plugin configuration during a normal update. Plugin data stored in workspace records, such as Habit Tracker entries on Journal pages, stays in the workspace. Some plugins also migrate older local settings caches. If the update review warns that local JavaScript or CSS edits will be replaced, those code edits are separate from plugin settings and will be replaced by the published release. Preserve custom code in your own fork and install from that fork.
 
-If Thymer says **“Your edits will be replaced”** or **“Updating replaces your current JavaScript”**, it found JavaScript or CSS edits made in Thymer's editor. Those code edits are replaced by the published release and are separate from plugin settings and workspace records. Copy any custom code changes into your own fork before updating; otherwise, install and update from the official manifest URL without editing the generated JavaScript.
+Community plugins run with access to the workspace. Review a plugin and its network behavior before installing it. Equation loads KaTeX from jsDelivr, with unpkg as a fallback. Habit Tracker, Property Manager, and Mobile Search Button do not send workspace data to external services.
 
----
+## Collection plugin and customizations
 
-## Collection Plugins & Customizations
+These are documented for adaptation and manual installation; they are not part of the Global Plugin directory submission. They rely on collection code and schemas that may differ between workspaces.
 
-Do not install these via Global Plugins → Install from URL.
+| Project | Type | Guide |
+| --- | --- | --- |
+| Videos | Personal Collection Plugin | [Read before adapting or installing](plugins/videos/README.md) |
+| Journal Upcoming | Journal customization snippet | [Setup and requirements](customizations/bujo-upcoming/README.md) |
+| Calendar Events | Calendar customization snippet | [Setup and requirements](customizations/calendar-events/README.md) |
 
-| Name | Type | Target Collection | Files | Description |
-| --- | --- | --- | --- | --- |
-| [Videos](plugins/videos/) | Personal Collection Plugin (`0.1.1`) | `Videos` | [Manifest](plugins/videos/thymer-plugin.json) · [README](plugins/videos/README.md) | Personal plugin for my `Videos` / `Humans` setup: offline WebP thumbnails, author matching, short `youtu.be` links, default status, and cursor link insertion. |
-| [Journal Upcoming](customizations/bujo-upcoming/) | Journal Customization | Journal | [custom-code.js](customizations/bujo-upcoming/custom-code.js) · [README](customizations/bujo-upcoming/README.md) | Makes the built-in `Upcoming` section collapsible with persisted state and a task count pill. |
-| [Calendar Events](customizations/calendar-events/) | Collection Customization | `Calendar` | [custom-code.js](customizations/calendar-events/custom-code.js) · [README](customizations/calendar-events/README.md) | Adds `Calendar: New Event` modal, auto-fills Date/Calendar/Status defaults, syncs `Title` ↔ `Google Title`, and deduplicates identical event names. |
+## Community sharing
 
----
+Draft directory submission and English / Portuguese Discord announcements are in [docs/community/launch-copy.md](docs/community/launch-copy.md). Thymer currently asks authors to email the public plugin link to its team for directory listing.
 
-## Repository Layout
+## Contributing and development
 
-```text
-thymer-plugins/
-├─ plugins/
-│  ├─ equation/                 # Global plugin (URL install)
-│  ├─ property-manager/         # Global plugin (URL install)
-│  ├─ habit-tracker/            # Global plugin (URL install)
-│  ├─ mobile-search-button/     # Global plugin (URL install)
-│  └─ videos/                   # Personal collection plugin
-├─ shared/
-│  └─ thymer-ui/                # Shared settings shell, dialogs, and scrollbar styles
-├─ customizations/
-│  ├─ bujo-upcoming/            # Collapsible Upcoming snippet for Journal
-│  └─ calendar-events/          # Calendar event defaults, title sync & deduplication
-├─ scripts/
-│  ├─ dev.js                    # esbuild bundler + Chrome CDP hot reload
-│  └─ new-plugin.js             # Scaffolds a new plugin under plugins/
-├─ types/
-│  └─ thymer.d.ts               # Thymer Plugin SDK type definitions
-└─ package.json
-```
-
-## Development
-
-Requires Node.js 20+ or [Bun](https://bun.sh).
+Requires Node.js 20+ or [Bun](https://bun.sh). From the repository root:
 
 ```bash
 bun install
 npm test
+npm run build:all
 ```
 
-### Hot Reload
-
-1. Launch Chrome with remote debugging on port `9222`:
-
-   ```bash
-   google-chrome \
-     --remote-debugging-port=9222 \
-     --user-data-dir="$HOME/.chrome-thymer-debug" \
-     --no-first-run \
-     https://yourworkspace.thymer.com
-   ```
-
-2. In Thymer, open **Plugins → `<plugin>` → Edit Code → Developer Tools → Enable Plugin Hot Reload**.
-3. Run:
-
-   ```bash
-   bun run dev equation
-   ```
-
-### Building & Scaffolding
-
-```bash
-bun run build equation          # Build one plugin
-bun run build:all               # Build all plugins
-bun run new my-plugin           # New global plugin
-bun run new my-col --collection # New collection plugin
-```
+For hot reload, start Chrome with remote debugging enabled, turn on **Enable Plugin Hot Reload** in the plugin's Developer Tools panel, then run `bun run dev <plugin-name>`. Build one plugin with `bun run build <plugin-name>`. See [Thymer's plugin guide](https://thymer.com/docs/plugins) and [SDK publishing guide](https://thymer.com/docs/plugins/developing-with-the-sdk).
 
 ## License
 

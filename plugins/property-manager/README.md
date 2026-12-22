@@ -13,7 +13,7 @@ Centralized property manager for Thymer: synchronize shared properties and `Choi
 
 ## Installation
 
-1. Open the Command Palette (`Ctrl+P` / `Cmd+P`) and go to **Plugins → Add plugin → Install from URL**.
+1. Open **Plugins → Global Plugins → Add plugin → Install from URL**.
 2. Paste:
 
    ```text
@@ -22,8 +22,22 @@ Centralized property manager for Thymer: synchronize shared properties and `Choi
 
 3. Click **Load Plugin** and **Install**.
 
+To update later, use **Plugins → Check for updates** and review the release before applying it.
+
 ## Usage
 
 1. Open the Command Palette and run **`Property Manager`**.
 2. Use **Discover & Import** or **New Property** to manage shared properties and click **Sync** / **Sync All**.
 3. Open **Templates**, **Rearrange**, or **Default Values** under **Tools** in the sidebar to manage bundles, field order, and automatic defaults.
+
+## Data and safety
+
+Property Manager stores its managed property definitions, templates, and default-value rules in the plugin's workspace configuration. Applying or syncing changes edits the selected collections' configurations. Review the per-collection diff before using **Sync** or **Sync All**. The plugin does not send workspace data to an external service.
+
+Choice options retain their existing IDs when renamed or reordered. Removed options can be archived and restored. Property templates apply additively; existing collection properties and values are not overwritten by a template. Default-value rules fill empty fields only.
+
+## Troubleshooting
+
+- **A property is missing from discovery:** Open Property Manager again to refresh the workspace scan, and check that the property is active in its collection.
+- **A collection shows drift:** Use **Pull** to bring the collection's current definition into the manager, or inspect the diff before syncing the managed definition back.
+- **Update warning mentions edited JavaScript:** The published bundle replaces local code edits. Keep custom code in your own fork; the manager's configuration is stored separately.

@@ -1,10 +1,11 @@
 {
+  "manifestVersion": 1,
   "id": "dreisss.equation",
   "name": "Equation",
   "author": "dreisss",
-  "version": "1.0.16",
+  "version": "1.0.17",
   "type": "global",
-  "description": "Inline and block LaTeX equations powered by KaTeX with live preview, syntax highlighting, command autocomplete with docs, Markdown conversion, and custom macros.",
+  "description": "Write inline and block LaTeX in Thymer with KaTeX rendering, a live editor, command autocomplete, and custom macros.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/equation",
   "screenshot": "screenshot.png",
   "files": {

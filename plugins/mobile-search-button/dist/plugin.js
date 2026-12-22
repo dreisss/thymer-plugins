@@ -26,6 +26,15 @@ var plugins = (() => {
 
   // plugins/mobile-search-button/src/helpers.js
   var BTN_ID = "tmsb-search-fab";
+  var SEARCH_OVERLAY_SELECTOR = ".cmdpal--dialog, .tui-backdrop, .tui-popover, .teq-popover, .tht-dropdown";
+  function isSearchOverlayMutation(mutation, cachedPlusConnected = true) {
+    if (!cachedPlusConnected) return true;
+    for (const node of [...mutation?.addedNodes || [], ...mutation?.removedNodes || []]) {
+      if (node?.nodeType === 1 && (node.matches?.(SEARCH_OVERLAY_SELECTOR) || node.querySelector?.(SEARCH_OVERLAY_SELECTOR))) return true;
+    }
+    return false;
+  }
+  __name(isSearchOverlayMutation, "isSearchOverlayMutation");
   function findMobilePlusButton(doc = document, win = window) {
     if (!doc || !win) return null;
     const vw = win.innerWidth || 0;
@@ -237,31 +246,14 @@ var plugins = (() => {
           this._schedulePosition();
         });
       }
-      const OVERLAY_SEL = ".tui-backdrop, .tui-popover, .teq-popover, .tht-dropdown";
       this._observer = new MutationObserver((mutations) => {
         if (!this._isMobileViewport()) return;
-        let relevant = !this._cachedPlusBtn?.isConnected;
-        if (!relevant) {
-          for (const m of mutations) {
-            for (const n of m.addedNodes) {
-              if (n.nodeType === 1 && (n.matches?.(OVERLAY_SEL) || n.querySelector?.(OVERLAY_SEL))) {
-                relevant = true;
-                break;
-              }
-            }
-            if (relevant) break;
-            for (const n of m.removedNodes) {
-              if (n.nodeType === 1 && (n.matches?.(OVERLAY_SEL) || n.querySelector?.(OVERLAY_SEL))) {
-                relevant = true;
-                break;
-              }
-            }
-            if (relevant) break;
-          }
-        }
+        const relevant = mutations.some(
+          (mutation) => isSearchOverlayMutation(mutation, Boolean(this._cachedPlusBtn?.isConnected))
+        );
         if (relevant) this._schedulePosition();
       });
-      this._observer.observe(document.body, { childList: true });
+      this._observer.observe(document.body, { childList: true, subtree: true });
       this._themeObserver = new MutationObserver(() => this._schedulePosition());
       this._themeObserver.observe(document.documentElement, {
         attributes: true,
@@ -354,7 +346,7 @@ var plugins = (() => {
         isEditing && vv && window.innerHeight > 0 && vv.height < window.innerHeight * 0.82
       );
       const overlayOpen = Boolean(
-        document.body?.classList?.contains("is-cmdpal-open") || document.querySelector(".cmdpal--dialog, .tui-backdrop, .tui-popover, .teq-popover, .tht-dropdown")
+        document.body?.classList?.contains("is-cmdpal-open") || document.querySelector(SEARCH_OVERLAY_SELECTOR)
       );
       this._btn.classList.toggle("is-hidden", kbOpen || overlayOpen);
       if (kbOpen || overlayOpen) return;
