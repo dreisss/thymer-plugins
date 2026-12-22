@@ -43,6 +43,8 @@ import {
 	buildPeriodDates,
 	computeHabitStreak,
 	computeHabitStats,
+	computeOptionBreakdown,
+	computeNumericLineChartData,
 	computeActivitiesBreakdown,
 	exportReportAsCsv,
 	exportReportAsJson
@@ -398,4 +400,66 @@ test('drag-and-drop move helpers reorder habits, groups, and periods cleanly', (
 	cat = moveActivityPeriod(cat, 3, 0);
 	const orderedPeriods = [...cat.activities.periods].sort((a, b) => a.order - b.order).map((p) => p.id);
 	assert.equal(orderedPeriods[0], 'night');
+});
+
+test('computeOptionBreakdown aggregates select and multiselect habits by option with shares', () => {
+	let cat = normalizeCatalog(null);
+	cat = addHabit(cat, {
+		name: 'Go to Work',
+		groupId: 'tasks',
+		type: 'select',
+		options: [
+			{ id: 'bus', label: 'Bus', color: 'blue', icon: 'ti-bus' },
+			{ id: 'bike', label: 'Bike', color: 'green', icon: 'ti-bike' }
+		]
+	});
+	const workHabit = cat.habits.find((h) => h.id === 'go_to_work');
+	const exHabit = cat.habits.find((h) => h.id === 'exercise');
+
+	const entries = {
+		'2026-12-01': { values: { go_to_work: 'bus', exercise: ['walk', 'gym'] } },
+		'2026-12-02': { values: { go_to_work: 'bus', exercise: ['walk'] } },
+		'2026-12-03': { values: { go_to_work: 'bike', exercise: ['run', 'walk'] } }
+	};
+	const dates = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'];
+
+	const workStats = computeHabitStats(workHabit, entries, dates, '2026-12-04');
+	assert.equal(workStats.optionBreakdown.totalSelections, 3);
+	assert.deepEqual(
+		workStats.optionBreakdown.items.map((i) => ({ id: i.id, count: i.count, pct: i.pct })),
+		[
+			{ id: 'bus', count: 2, pct: 67 },
+			{ id: 'bike', count: 1, pct: 33 }
+		]
+	);
+
+	const exBreakdown = computeOptionBreakdown(exHabit, entries, dates);
+	assert.equal(exBreakdown.totalSelections, 5);
+	assert.equal(exBreakdown.items[0].id, 'walk');
+	assert.equal(exBreakdown.items[0].count, 3);
+	assert.equal(exBreakdown.items[0].pct, 60);
+});
+
+test('computeNumericLineChartData computes scaled coordinates and excludes future days from polyline', () => {
+	const cat = normalizeCatalog(null);
+	const pagesHabit = cat.habits.find((h) => h.id === 'pages_read');
+	const entries = {
+		'2026-12-01': { values: { pages_read: 10 } },
+		'2026-12-02': { values: { pages_read: 30 } },
+		'2026-12-03': { values: { pages_read: 0 } }
+	};
+	const dates = ['2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04'];
+	const stats = computeHabitStats(pagesHabit, entries, dates, '2026-12-03');
+	const chart = computeNumericLineChartData(stats.series, stats.target, { width: 120, height: 80, padX: 10, padTop: 10, padBottom: 10 });
+
+	assert.equal(chart.maxY, 30);
+	assert.equal(chart.points.length, 4);
+	assert.equal(chart.elapsedPoints.length, 3);
+	assert.equal(chart.points[3].isFuture, true);
+	// Day 2 has max value (30), so y should equal padTop (10)
+	assert.equal(chart.points[1].y, 10);
+	// Day 3 has 0, so y should equal baselineY (70)
+	assert.equal(chart.points[2].y, 70);
+	assert.ok(chart.targetY > 10 && chart.targetY < 70);
+	assert.equal(chart.polylinePoints.split(' ').length, 3);
 });

@@ -1,4 +1,4 @@
-import { addOptionToHabit, addActivityTag, resetQuitHabit, getLocalIsoDate } from './schema.js';
+import { addOptionToHabit, addActivityTag, resetQuitHabit, computeDayProgress, getLocalIsoDate } from './schema.js';
 import {
 	findJournalCollection,
 	ensureTrackerField,
@@ -7,10 +7,6 @@ import {
 	loadCatalog,
 	cacheCatalogLocally,
 	saveCatalog,
-	loadSectionCollapsed,
-	saveSectionCollapsed,
-	loadActivitiesCollapsed,
-	saveActivitiesCollapsed,
 	loadCollapsedGroups,
 	saveCollapsedGroups
 } from './storage.js';
@@ -20,11 +16,13 @@ import {
 } from './analytics.js';
 import { buildStyles } from './styles.js';
 import {
-	createTrackerSection,
 	closeActiveTrackerDropdown,
 	stopQuitTimers
 } from './tracker-section.js';
-import { createActivitiesSection } from './activities-section.js';
+import {
+	openDayTrackerModal,
+	closeActiveDayModal
+} from './day-modal.js';
 import {
 	openManageHabitsModal,
 	closeActiveManageModal
@@ -51,9 +49,8 @@ export class Plugin extends AppPlugin {
 		this._historyByDate = {};
 
 		this._catalog = loadCatalog(this);
-		this._collapsed = loadSectionCollapsed();
-		this._activitiesCollapsed = loadActivitiesCollapsed();
 		this._collapsedGroups = loadCollapsedGroups();
+		this._activeDayModal = null;
 
 		this.ui.injectCSS(buildStyles());
 		this._registerCommands();
@@ -71,6 +68,7 @@ export class Plugin extends AppPlugin {
 	onUnload() {
 		this._unloaded = true;
 		closeActiveTrackerDropdown();
+		closeActiveDayModal();
 		closeActiveManageModal();
 		closeActiveReportsModal();
 		stopQuitTimers();
@@ -91,7 +89,7 @@ export class Plugin extends AppPlugin {
 		this._uiHandles = [];
 
 		if (typeof document !== 'undefined') {
-			document.querySelectorAll('.tht-container').forEach((el) => el.remove());
+			document.querySelectorAll('.tht-container, .tht-journal-trigger').forEach((el) => el.remove());
 		}
 	}
 
@@ -227,20 +225,25 @@ export class Plugin extends AppPlugin {
 		}
 	}
 
-	_findMountTarget(panelEl) {
+	_findPropsBarTarget(panelEl) {
 		if (!panelEl) return null;
-		const upcoming = panelEl.querySelector('.upcoming-container');
-		if (upcoming && upcoming.parentElement) {
-			return { parent: upcoming.parentElement, before: upcoming };
-		}
-		// Fallback on days where Upcoming might not be rendered: mount right before the main listview-editor
-		const editors = panelEl.querySelectorAll('listview-editor');
-		for (const ed of editors) {
-			if (!ed.closest('.id--auxiliary-listview') && ed.parentElement) {
-				return { parent: ed.parentElement, before: ed };
+		const pills = panelEl.querySelector('.page-props-pills');
+		if (pills) return pills;
+		const fallbackBtn = panelEl.querySelector('.page-props-inline-button, .page-props-view-trigger');
+		return fallbackBtn?.parentElement || null;
+	}
+
+	_updateTriggerProgress(record, dayIso) {
+		if (!record || typeof document === 'undefined') return;
+		const entry = readDayEntry(record);
+		const { done, total } = computeDayProgress(this._catalog, entry.values, dayIso);
+		document.querySelectorAll(`.tht-journal-trigger[data-record-guid="${record.guid}"]`).forEach((btn) => {
+			const badge = btn.querySelector('.tht-journal-trigger-badge');
+			if (badge) {
+				badge.textContent = `${done}/${total}`;
+				badge.classList.toggle('is-complete', total > 0 && done === total);
 			}
-		}
-		return null;
+		});
 	}
 
 	_syncAllPanels(forceRerender = false) {
@@ -255,18 +258,19 @@ export class Plugin extends AppPlugin {
 			const panelEl = panel?.getElement?.();
 			if (!panelEl) continue;
 
+			// Remove any legacy embedded sections if present
+			panelEl.querySelectorAll('.tht-container').forEach((el) => el.remove());
+
 			const record = panel.getActiveRecord?.();
-			const existingTracker = panelEl.querySelector('.tht-container:not(.tht-activities-container)');
-			const existingActivities = panelEl.querySelector('.tht-activities-container');
+			const existingBtn = panelEl.querySelector('.tht-journal-trigger');
 
 			if (!record || !this._isJournalRecord(record)) {
-				if (existingTracker) existingTracker.remove();
-				if (existingActivities) existingActivities.remove();
+				if (existingBtn) existingBtn.remove();
 				continue;
 			}
 
-			const mount = this._findMountTarget(panelEl);
-			if (!mount) {
+			const bar = this._findPropsBarTarget(panelEl);
+			if (!bar) {
 				needsRetry = true;
 				continue;
 			}
@@ -274,100 +278,111 @@ export class Plugin extends AppPlugin {
 			const verStr = String(this._catalogVersion);
 			if (
 				!forceRerender &&
-				existingTracker &&
-				existingActivities &&
-				existingTracker.dataset.recordGuid === record.guid &&
-				existingTracker.dataset.catalogVersion === verStr &&
-				existingTracker.parentElement === mount.parent &&
-				existingActivities.parentElement === mount.parent
+				existingBtn &&
+				existingBtn.dataset.recordGuid === record.guid &&
+				existingBtn.dataset.catalogVersion === verStr &&
+				existingBtn.parentElement === bar
 			) {
-				// Ensure order stays: Tracker -> Activities -> Upcoming
-				if (existingActivities.nextElementSibling !== mount.before) {
-					mount.parent.insertBefore(existingActivities, mount.before);
-				}
-				if (existingTracker.nextElementSibling !== existingActivities) {
-					mount.parent.insertBefore(existingTracker, existingActivities);
-				}
 				continue;
 			}
 
-			if (existingTracker) existingTracker.remove();
-			if (existingActivities) existingActivities.remove();
+			if (existingBtn) existingBtn.remove();
 
 			const dayEntry = readDayEntry(record);
 			const dayIso = extractIsoDateFromRecord(record);
+			const { done, total } = computeDayProgress(this._catalog, dayEntry.values, dayIso);
 
-			const trackerEl = createTrackerSection({
-				recordGuid: record.guid,
-				dayIso,
-				catalog: this._catalog,
-				values: dayEntry.values,
-				streaks: this._streaksByHabitId,
-				collapsed: this._collapsed,
-				collapsedGroups: this._collapsedGroups,
-				onToggleSection: () => this._toggleSection(false),
-				onToggleGroup: (groupId) => this._toggleGroup(groupId),
-				onValueChange: (habitId, nextVal) => {
-					const current = readDayEntry(record);
-					current.values[habitId] = nextVal;
-					writeDayEntry(record, current, this._journalCol);
-					this._updateHabitStreakLive(habitId, dayIso, current);
-				},
-				onAddOption: async (habitId, label) => {
-					const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
-					if (!option) return null;
-					this._catalog = cacheCatalogLocally(nextCatalog);
-					this._catalogVersion++;
-					this._pendingInlineSave = true;
-					return option;
-				},
-				onDropdownClose: () => this._flushInlineCatalogSave(),
-				onResetQuit: async (habitId, atIso) => {
-					this._catalog = resetQuitHabit(this._catalog, habitId, atIso);
-					this._catalogVersion++;
-					await saveCatalog(this, this._catalog);
-				},
-				onOpenManage: () => this._openManageModal('active'),
-				onOpenReports: () => this._openReportsModal('overview')
+			const triggerBtn = document.createElement('button');
+			triggerBtn.type = 'button';
+			triggerBtn.className = 'tht-journal-trigger button-none button-small button-minimal-hover';
+			triggerBtn.dataset.recordGuid = record.guid;
+			triggerBtn.dataset.catalogVersion = verStr;
+			triggerBtn.title = 'Open Habit Tracker & Activities';
+			triggerBtn.setAttribute('aria-label', 'Open Habit Tracker & Activities');
+			triggerBtn.innerHTML = `
+				<span class="ti ti-checkbox" aria-hidden="true"></span>
+				<span class="tht-journal-trigger-label">Tracker</span>
+				<span class="tht-journal-trigger-badge${total > 0 && done === total ? ' is-complete' : ''}">${done}/${total}</span>
+			`;
+			triggerBtn.addEventListener('click', (ev) => {
+				ev.stopPropagation();
+				this._openDayModal(record);
 			});
-			trackerEl.dataset.catalogVersion = verStr;
 
-			const activitiesEl = createActivitiesSection({
-				recordGuid: record.guid,
-				catalog: this._catalog,
-				activities: dayEntry.activities,
-				memory: dayEntry.memory,
-				collapsed: this._activitiesCollapsed,
-				onToggleSection: () => this._toggleActivitiesSection(false),
-				onPeriodChange: (periodId, tagIds) => {
-					const current = readDayEntry(record);
-					current.activities[periodId] = tagIds;
-					writeDayEntry(record, current, this._journalCol);
-				},
-				onMemoryChange: (nextMemory) => {
-					const current = readDayEntry(record);
-					current.memory = nextMemory;
-					writeDayEntry(record, current, this._journalCol);
-				},
-				onAddActivityTag: async (label) => {
-					const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
-					if (!tag) return null;
-					this._catalog = cacheCatalogLocally(nextCatalog);
-					this._catalogVersion++;
-					this._pendingInlineSave = true;
-					return tag;
-				},
-				onDropdownClose: () => this._flushInlineCatalogSave(),
-				onOpenManage: () => this._openManageModal('activities'),
-				onOpenReports: () => this._openReportsModal('activities')
-			});
-			activitiesEl.dataset.catalogVersion = verStr;
+			bar.appendChild(triggerBtn);
+		}
 
-			mount.parent.insertBefore(trackerEl, mount.before);
-			mount.parent.insertBefore(activitiesEl, mount.before);
+		if (this._activeDayModal && this._activeDayModal.recordGuid && forceRerender) {
+			this._activeDayModal.rerender(this._catalog);
 		}
 
 		return needsRetry;
+	}
+
+	_openDayModal(record) {
+		if (!record) return;
+		closeActiveManageModal();
+		closeActiveReportsModal();
+		const dayIso = extractIsoDateFromRecord(record);
+		const dayLabel = (typeof record.getName === 'function' ? record.getName() : record.name) || dayIso || 'Today';
+
+		this._activeDayModal = openDayTrackerModal({
+			recordGuid: record.guid,
+			dayIso,
+			dayLabel,
+			catalog: this._catalog,
+			getEntry: () => readDayEntry(record),
+			streaks: this._streaksByHabitId,
+			collapsedGroups: this._collapsedGroups,
+			ui: this.ui,
+			onToggleGroup: (groupId) => this._toggleGroup(groupId),
+			onValueChange: (habitId, nextVal) => {
+				const current = readDayEntry(record);
+				current.values[habitId] = nextVal;
+				writeDayEntry(record, current, this._journalCol);
+				this._updateHabitStreakLive(habitId, dayIso, current);
+				this._updateTriggerProgress(record, dayIso);
+			},
+			onAddOption: async (habitId, label) => {
+				const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
+				if (!option) return null;
+				this._catalog = cacheCatalogLocally(nextCatalog);
+				this._catalogVersion++;
+				this._pendingInlineSave = true;
+				return option;
+			},
+			onPeriodChange: (periodId, tagIds) => {
+				const current = readDayEntry(record);
+				current.activities[periodId] = tagIds;
+				writeDayEntry(record, current, this._journalCol);
+			},
+			onMemoryChange: (nextMemory) => {
+				const current = readDayEntry(record);
+				current.memory = nextMemory;
+				writeDayEntry(record, current, this._journalCol);
+			},
+			onAddActivityTag: async (label) => {
+				const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
+				if (!tag) return null;
+				this._catalog = cacheCatalogLocally(nextCatalog);
+				this._catalogVersion++;
+				this._pendingInlineSave = true;
+				return tag;
+			},
+			onDropdownClose: () => this._flushInlineCatalogSave(),
+			onResetQuit: async (habitId, atIso) => {
+				this._catalog = resetQuitHabit(this._catalog, habitId, atIso);
+				this._catalogVersion++;
+				await saveCatalog(this, this._catalog);
+			},
+			onOpenManage: (tab = 'active') => this._openManageModal(tab),
+			onOpenReports: (tab = 'overview') => this._openReportsModal(tab),
+			onClose: () => {
+				this._activeDayModal = null;
+				this._flushInlineCatalogSave();
+				this._updateTriggerProgress(record, dayIso);
+			}
+		});
 	}
 
 	async _flushInlineCatalogSave() {
@@ -378,26 +393,6 @@ export class Plugin extends AppPlugin {
 			await saveCatalog(this, this._catalog);
 		} finally {
 			this._savingCatalog = false;
-		}
-	}
-
-	_toggleSection(syncDom = true) {
-		this._collapsed = !this._collapsed;
-		saveSectionCollapsed(this._collapsed);
-		if (syncDom && typeof document !== 'undefined') {
-			document.querySelectorAll('.tht-container:not(.tht-activities-container)').forEach((el) => {
-				el.classList.toggle('is-collapsed', this._collapsed);
-			});
-		}
-	}
-
-	_toggleActivitiesSection(syncDom = true) {
-		this._activitiesCollapsed = !this._activitiesCollapsed;
-		saveActivitiesCollapsed(this._activitiesCollapsed);
-		if (syncDom && typeof document !== 'undefined') {
-			document.querySelectorAll('.tht-activities-container').forEach((el) => {
-				el.classList.toggle('is-collapsed', this._activitiesCollapsed);
-			});
 		}
 	}
 

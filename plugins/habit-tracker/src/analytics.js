@@ -301,6 +301,9 @@ export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLoc
 	const rate = Math.min(100, Math.round((completedDays / denom) * 100));
 	const avgValue = completedDays > 0 ? Math.round((totalValue / completedDays) * 10) / 10 : 0;
 	const streaks = computeHabitStreak(habit, entriesByDate, todayIso);
+	const optionBreakdown = (habit.type === 'select' || habit.type === 'multiselect')
+		? computeOptionBreakdown(habit, entriesByDate, dates)
+		: { items: [], totalSelections: 0 };
 
 	return {
 		completedDays,
@@ -314,7 +317,126 @@ export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLoc
 		targetHits,
 		currentStreak: streaks.current,
 		bestStreak: streaks.best,
+		optionBreakdown,
 		series
+	};
+}
+
+/**
+ * Aggregate per-option counts and shares for `select` / `multiselect` habits across `dates`.
+ * @param {any} habit
+ * @param {Record<string, {values?: Record<string, any>}>} entriesByDate
+ * @param {string[]} dates
+ * @returns {{items: Array<{id: string, label: string, color: string, icon: string, count: number, pct: number}>, totalSelections: number}}
+ */
+export function computeOptionBreakdown(habit, entriesByDate, dates) {
+	if (!habit || (habit.type !== 'select' && habit.type !== 'multiselect')) {
+		return { items: [], totalSelections: 0 };
+	}
+	const counts = new Map();
+	let totalSelections = 0;
+
+	for (const iso of dates || []) {
+		const val = entriesByDate?.[iso]?.values?.[habit.id];
+		if (habit.type === 'select') {
+			if (typeof val === 'string' && val.trim()) {
+				const id = val.trim();
+				counts.set(id, (counts.get(id) || 0) + 1);
+				totalSelections++;
+			}
+		} else if (Array.isArray(val)) {
+			const seenToday = new Set();
+			for (const rawId of val) {
+				if (typeof rawId !== 'string' || !rawId.trim()) continue;
+				const id = rawId.trim();
+				if (seenToday.has(id)) continue;
+				seenToday.add(id);
+				counts.set(id, (counts.get(id) || 0) + 1);
+				totalSelections++;
+			}
+		}
+	}
+
+	const optDefs = Array.isArray(habit.options) ? habit.options : [];
+	const items = [...counts.entries()]
+		.map(([id, count]) => {
+			const def = optDefs.find((o) => o.id === id);
+			return {
+				id,
+				label: def?.label || id,
+				color: def?.color || habit.color || 'blue',
+				icon: def?.icon || '',
+				count,
+				pct: totalSelections > 0 ? Math.round((count / totalSelections) * 100) : 0
+			};
+		})
+		.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+
+	return { items, totalSelections };
+}
+
+/**
+ * Compute SVG line-chart coordinates for a numeric habit's daily series.
+ * Only non-future points are connected into the polyline/area so future days do not drop to 0.
+ * @param {Array<{iso: string, numVal: number, isFuture: boolean}>} series
+ * @param {number} [target=0]
+ * @param {{width?: number, height?: number, padX?: number, padTop?: number, padBottom?: number}} [dims]
+ */
+export function computeNumericLineChartData(
+	series = [],
+	target = 0,
+	{ width = 560, height = 96, padX = 10, padTop = 12, padBottom = 18 } = {}
+) {
+	const plotW = Math.max(1, width - padX * 2);
+	const baselineY = height - padBottom;
+	const plotH = Math.max(1, baselineY - padTop);
+
+	let maxSeriesVal = 0;
+	for (const pt of series) {
+		if (!pt.isFuture && pt.numVal > maxSeriesVal) maxSeriesVal = pt.numVal;
+	}
+	const safeTarget = typeof target === 'number' && Number.isFinite(target) && target > 0 ? target : 0;
+	const maxY = Math.max(safeTarget, maxSeriesVal, 1);
+
+	const yFor = (val) => {
+		const clamped = Math.max(0, Math.min(maxY, val));
+		return Number((baselineY - (clamped / maxY) * plotH).toFixed(2));
+	};
+
+	const n = series.length;
+	const points = series.map((pt, idx) => {
+		const x = n <= 1
+			? Number((padX + plotW / 2).toFixed(2))
+			: Number((padX + (idx / (n - 1)) * plotW).toFixed(2));
+		const y = yFor(pt.numVal || 0);
+		return {
+			iso: pt.iso,
+			numVal: pt.numVal || 0,
+			isFuture: Boolean(pt.isFuture),
+			hasValue: (pt.numVal || 0) > 0,
+			x,
+			y
+		};
+	});
+
+	const elapsed = points.filter((p) => !p.isFuture);
+	const polylinePoints = elapsed.map((p) => `${p.x},${p.y}`).join(' ');
+	const areaPoints = elapsed.length > 0
+		? `${elapsed[0].x},${baselineY} ${polylinePoints} ${elapsed[elapsed.length - 1].x},${baselineY}`
+		: '';
+	const targetY = safeTarget > 0 ? yFor(safeTarget) : null;
+
+	return {
+		width,
+		height,
+		maxY,
+		target: safeTarget,
+		targetY,
+		baselineY,
+		points,
+		elapsedPoints: elapsed,
+		polylinePoints,
+		areaPoints
 	};
 }
 

@@ -5,11 +5,12 @@
  * adapted 100% to Thymer's native theme tokens.
  */
 
-import { getLocalIsoDate } from './schema.js';
+import { getLocalIsoDate, hasRecordedValue } from './schema.js';
 import {
 	buildPeriodDates,
 	shiftPeriodAnchor,
 	computeHabitStats,
+	computeNumericLineChartData,
 	computeActivitiesBreakdown,
 	exportReportAsCsv,
 	exportReportAsJson,
@@ -172,21 +173,26 @@ export function openReportsModal({
 		const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
 		pane.appendChild(bar);
 
-		const activeHabits = catalog.habits.filter((h) => h.active);
-		if (activeHabits.length === 0) {
-			pane.appendChild(createEmptyHint('No active habits.'));
+		const visibleHabits = catalog.habits.filter(
+			(h) => h.active || period.dates.some((iso) => hasRecordedValue(h, entriesByDate[iso]?.values?.[h.id]))
+		);
+		if (visibleHabits.length === 0) {
+			pane.appendChild(createEmptyHint('No habits in this period.'));
 			return;
 		}
 
-		const allStats = activeHabits.map((h) => ({
+		const allStats = visibleHabits.map((h) => ({
 			habit: h,
 			stats: computeHabitStats(h, entriesByDate, period.dates, todayIso)
 		}));
 
+		const activeStats = allStats.filter((s) => s.habit.active);
+		const kpiStats = activeStats.length > 0 ? activeStats : allStats;
+
 		// Summary KPI cards
-		const avgRate = Math.round(allStats.reduce((sum, s) => sum + s.stats.rate, 0) / allStats.length);
-		const bestCurrentStreak = allStats.reduce((max, s) => Math.max(max, s.stats.currentStreak), 0);
-		const totalChecks = allStats.reduce((sum, s) => sum + s.stats.completedDays, 0);
+		const avgRate = Math.round(kpiStats.reduce((sum, s) => sum + s.stats.rate, 0) / kpiStats.length);
+		const bestCurrentStreak = kpiStats.reduce((max, s) => Math.max(max, s.stats.currentStreak), 0);
+		const totalChecks = kpiStats.reduce((sum, s) => sum + s.stats.completedDays, 0);
 		const loggedDays = period.dates.filter((iso) => {
 			const e = entriesByDate[iso];
 			return e && (Object.keys(e.values || {}).length > 0 || Object.keys(e.activities || {}).length > 0);
@@ -224,10 +230,12 @@ export function openReportsModal({
 			const goalMeta = habit.type === 'number' && stats.target > 0
 				? `<span class="tht-rep-meta">· ${stats.target}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ''}/day</span>`
 				: '';
+			const archivedBadge = !habit.active ? '<span class="tht-badge-archived">archived</span>' : '';
 			titlePart.innerHTML = `
 				<span class="tht-rep-card-icon">${renderIconHtml(habit.icon)}</span>
 				<span class="tht-rep-card-name">${escapeHtml(habit.name)}</span>
 				${goalMeta}
+				${archivedBadge}
 			`;
 
 			const rightPart = document.createElement('div');
@@ -262,29 +270,113 @@ export function openReportsModal({
 			progBar.innerHTML = `<div class="tht-rep-progress-fill" style="width:${Math.max(0, Math.min(100, stats.rate))}%"></div>`;
 			card.appendChild(progBar);
 
-			// Visualization: Bar chart for numeric habits in week/month, Heatmap grid otherwise
-			if (habit.type === 'number' && mode !== 'year') {
-				const chart = document.createElement('div');
-				chart.className = 'tht-rep-bars';
-				const denom = Math.max(stats.target || 0, stats.maxValue || 1);
-				for (const pt of stats.series) {
-					const col = document.createElement('button');
-					col.type = 'button';
-					col.className = `tht-rep-bar-col${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
-					const pct = pt.numVal > 0 ? Math.max(8, Math.min(100, Math.round((pt.numVal / denom) * 100))) : 0;
-					const dayNum = pt.iso.slice(8).replace(/^0/, '');
-					col.title = `${pt.iso}: ${pt.numVal}${habit.unit ? ` ${habit.unit}` : ''}`;
-					col.innerHTML = `
-						<span class="tht-rep-bar-track"><span class="tht-rep-bar-fill" style="height:${pct}%"></span></span>
-						<span class="tht-rep-bar-lbl">${escapeHtml(dayNum)}</span>
-					`;
-					const rec = recordsByDate[pt.iso];
-					if (rec && typeof onOpenRecord === 'function') {
-						col.addEventListener('click', () => { handle?.close(); onOpenRecord(rec); });
-					}
-					chart.appendChild(col);
+			// Visualization: Line chart for numeric habits, Week grid or Heatmap grid otherwise
+			if (habit.type === 'number') {
+				const chartWrap = document.createElement('div');
+				chartWrap.className = 'tht-rep-line-wrap';
+
+				const chartData = computeNumericLineChartData(stats.series, stats.target);
+				const svgNS = 'http://www.w3.org/2000/svg';
+				const svg = document.createElementNS(svgNS, 'svg');
+				svg.setAttribute('class', 'tht-rep-line-svg');
+				svg.setAttribute('viewBox', `0 0 ${chartData.width} ${chartData.height}`);
+				svg.setAttribute('preserveAspectRatio', 'none');
+
+				const gradId = `tht-line-grad-${String(habit.id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+				const defs = document.createElementNS(svgNS, 'defs');
+				const grad = document.createElementNS(svgNS, 'linearGradient');
+				grad.setAttribute('id', gradId);
+				grad.setAttribute('x1', '0');
+				grad.setAttribute('y1', '0');
+				grad.setAttribute('x2', '0');
+				grad.setAttribute('y2', '1');
+				const stop1 = document.createElementNS(svgNS, 'stop');
+				stop1.setAttribute('offset', '0%');
+				stop1.setAttribute('stop-color', 'var(--rep-fg)');
+				stop1.setAttribute('stop-opacity', '0.26');
+				const stop2 = document.createElementNS(svgNS, 'stop');
+				stop2.setAttribute('offset', '100%');
+				stop2.setAttribute('stop-color', 'var(--rep-fg)');
+				stop2.setAttribute('stop-opacity', '0.02');
+				grad.append(stop1, stop2);
+				defs.appendChild(grad);
+				svg.appendChild(defs);
+
+				const baseLine = document.createElementNS(svgNS, 'line');
+				baseLine.setAttribute('x1', '10');
+				baseLine.setAttribute('y1', String(chartData.baselineY));
+				baseLine.setAttribute('x2', String(chartData.width - 10));
+				baseLine.setAttribute('y2', String(chartData.baselineY));
+				baseLine.setAttribute('class', 'tht-rep-line-baseline');
+				svg.appendChild(baseLine);
+
+				if (chartData.targetY !== null) {
+					const targetLine = document.createElementNS(svgNS, 'line');
+					targetLine.setAttribute('x1', '10');
+					targetLine.setAttribute('y1', String(chartData.targetY));
+					targetLine.setAttribute('x2', String(chartData.width - 10));
+					targetLine.setAttribute('y2', String(chartData.targetY));
+					targetLine.setAttribute('class', 'tht-rep-line-target');
+					svg.appendChild(targetLine);
 				}
-				card.appendChild(chart);
+
+				if (chartData.areaPoints) {
+					const area = document.createElementNS(svgNS, 'polygon');
+					area.setAttribute('points', chartData.areaPoints);
+					area.setAttribute('fill', `url(#${gradId})`);
+					svg.appendChild(area);
+				}
+
+				if (chartData.polylinePoints) {
+					const line = document.createElementNS(svgNS, 'polyline');
+					line.setAttribute('points', chartData.polylinePoints);
+					line.setAttribute('class', 'tht-rep-line-path');
+					svg.appendChild(line);
+				}
+
+				chartWrap.appendChild(svg);
+
+				// Interactive clickable dot overlay in week & month modes
+				if (mode !== 'year') {
+					const dotsLayer = document.createElement('div');
+					dotsLayer.className = 'tht-rep-line-dots';
+					const unitStr = habit.unit ? ` ${habit.unit}` : '';
+					for (const pt of chartData.elapsedPoints) {
+						const dotBtn = document.createElement('button');
+						dotBtn.type = 'button';
+						dotBtn.className = `tht-rep-line-dot${pt.hasValue ? ' is-val' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
+						dotBtn.style.left = `${(pt.x / chartData.width) * 100}%`;
+						dotBtn.style.top = `${(pt.y / chartData.height) * 100}%`;
+						dotBtn.title = `${pt.iso}: ${pt.numVal}${unitStr}`;
+						const rec = recordsByDate[pt.iso];
+						if (rec && typeof onOpenRecord === 'function') {
+							dotBtn.addEventListener('click', () => { handle?.close(); onOpenRecord(rec); });
+						}
+						dotsLayer.appendChild(dotBtn);
+					}
+					chartWrap.appendChild(dotsLayer);
+				}
+
+				const axis = document.createElement('div');
+				axis.className = 'tht-rep-line-axis';
+				const unitStr = habit.unit ? ` ${escapeHtml(habit.unit)}` : '';
+				if (mode === 'week') {
+					axis.innerHTML = stats.series.map((pt) => {
+						const d = fromIsoDate(pt.iso);
+						const lbl = `${d.toLocaleDateString('en-US', { weekday: 'short' })} ${d.getDate()}`;
+						return `<span class="${pt.iso === todayIso ? 'is-today' : ''}">${escapeHtml(lbl)}</span>`;
+					}).join('');
+				} else if (mode === 'year') {
+					axis.innerHTML = `<span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span><span>Max: ${stats.maxValue}${unitStr}</span>`;
+				} else {
+					const midIdx = Math.floor(stats.series.length / 2);
+					const startLbl = stats.series[0]?.iso.slice(8).replace(/^0/, '') || '1';
+					const midLbl = stats.series[midIdx]?.iso.slice(8).replace(/^0/, '') || '15';
+					const endLbl = stats.series[stats.series.length - 1]?.iso.slice(8).replace(/^0/, '') || '30';
+					axis.innerHTML = `<span>${startLbl}</span><span>${midLbl}</span><span>${endLbl}</span><span>Max: ${stats.maxValue}${unitStr}</span>`;
+				}
+				chartWrap.appendChild(axis);
+				card.appendChild(chartWrap);
 			} else if (mode === 'week') {
 				const weekGrid = document.createElement('div');
 				weekGrid.className = 'tht-rep-week-grid';
@@ -324,6 +416,37 @@ export function openReportsModal({
 				card.appendChild(heat);
 			}
 
+			// Option breakdown for select / multiselect habits ("by type")
+			if (stats.optionBreakdown?.items?.length > 0) {
+				const bdWrap = document.createElement('div');
+				bdWrap.className = 'tht-rep-opt-breakdown';
+				const bdTitle = document.createElement('div');
+				bdTitle.className = 'tht-rep-opt-title';
+				bdTitle.textContent = `By type (${stats.optionBreakdown.totalSelections})`;
+				bdWrap.appendChild(bdTitle);
+
+				const optList = document.createElement('div');
+				optList.className = 'tht-rep-tag-bars';
+				const maxOptCount = stats.optionBreakdown.items[0].count || 1;
+				for (const item of stats.optionBreakdown.items) {
+					const row = document.createElement('div');
+					row.className = 'tht-rep-tag-row';
+					row.dataset.color = item.color;
+					const barPct = Math.max(6, Math.round((item.count / maxOptCount) * 100));
+					row.innerHTML = `
+						<span class="tht-pill" data-color="${escapeHtml(item.color)}">
+							${item.icon ? `<span class="tht-pill-icon">${renderIconHtml(item.icon)}</span>` : ''}
+							<span>${escapeHtml(item.label)}</span>
+						</span>
+						<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${barPct}%"></span></span>
+						<span class="tht-rep-tag-count">${item.count} · ${item.pct}%</span>
+					`;
+					optList.appendChild(row);
+				}
+				bdWrap.appendChild(optList);
+				card.appendChild(bdWrap);
+			}
+
 			cardsWrap.appendChild(card);
 		}
 
@@ -341,9 +464,11 @@ export function openReportsModal({
 		const { bar, period } = createPeriodToolbar({ allowModeSwitch: false });
 		pane.appendChild(bar);
 
-		const activeHabits = catalog.habits.filter((h) => h.active);
-		if (activeHabits.length === 0) {
-			pane.appendChild(createEmptyHint('No active habits.'));
+		const visibleHabits = catalog.habits.filter(
+			(h) => h.active || period.dates.some((iso) => hasRecordedValue(h, entriesByDate[iso]?.values?.[h.id]))
+		);
+		if (visibleHabits.length === 0) {
+			pane.appendChild(createEmptyHint('No habits in this period.'));
 			return;
 		}
 
@@ -376,14 +501,15 @@ export function openReportsModal({
 		table.appendChild(thead);
 
 		const tbody = document.createElement('tbody');
-		for (const habit of activeHabits) {
+		for (const habit of visibleHabits) {
 			const stats = computeHabitStats(habit, entriesByDate, period.dates, todayIso);
 			const tr = document.createElement('tr');
 			tr.dataset.color = habit.color || 'blue';
 
 			const nameTd = document.createElement('td');
 			nameTd.className = 'tht-matrix-habit-col';
-			nameTd.innerHTML = `<span class="tht-matrix-habit-lbl"><span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span>${escapeHtml(habit.name)}</span></span>`;
+			const archivedBadge = !habit.active ? '<span class="tht-badge-archived">archived</span>' : '';
+			nameTd.innerHTML = `<span class="tht-matrix-habit-lbl"><span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span>${escapeHtml(habit.name)}</span>${archivedBadge}</span>`;
 			tr.appendChild(nameTd);
 
 			for (const pt of stats.series) {

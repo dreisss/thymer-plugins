@@ -2,7 +2,7 @@
 
 Habit tracker and daily activities log for [Thymer](https://thymer.com) Journal pages.
 
-Adds two collapsible sections (`Tracker` and `Activities`) at the top of each daily Journal note, right above `Upcoming`.
+Adds a compact **Tracker** button to the Journal properties bar (right-aligned) that opens a clean popup for logging daily habits and activities, with quick links to **Reports** and **Settings** (centered dialog on desktop, full-screen on mobile).
 
 ## Features
 
@@ -12,7 +12,7 @@ Adds two collapsible sections (`Tracker` and `Activities`) at the top of each da
   - Inline option creation and one-click removal (`×`) on selected pills.
 - **Daily Activities (`Activities`):** Log what you did across customizable, color-coded periods of the day (e.g. morning, after lunch, before night, night) using a shared pool of activity tags, plus an optional `Memory` line.
 - **Activity settings:** Manage shared activity tags in alphabetical order and filter them with the settings search field. Existing workspace tags stay in the synced plugin configuration; the built-in defaults remain unchanged.
-- **Overview Reports:** Click the chart icon on either section header to open weekly, monthly, and yearly reports with streaks, completion heatmaps, per-habit statistics, activity breakdowns, and a daily memories timeline.
+- **Overview Reports:** Click **Reports** inside the Tracker popup (or run `Habit Tracker: Reports`) to open weekly, monthly, and yearly reports with streaks, completion heatmaps, line charts for numeric habits, per-option breakdowns for select/multi-select habits, per-habit statistics, activity breakdowns, and a daily memories timeline.
 - **History-safe editing & archiving:**
   - Habits, options, periods, and tags use stable IDs, so renaming or reordering via drag-and-drop always preserves historical data.
   - Deactivating a habit or period hides it from future days while keeping past days with recorded data visible (marked as `archived`), with permanent delete available for archived items.
@@ -31,9 +31,9 @@ Adds two collapsible sections (`Tracker` and `Activities`) at the top of each da
 
 ## Usage
 
-- Open any daily Journal page to view and toggle `Tracker` and `Activities`.
-- Run **Command Palette → `Habit Tracker: Settings`** (or click the gear icon on either section header) to manage habits, activities, periods, groups, and archived items.
-- Run **Command Palette → `Habit Tracker: Reports`** (or click the chart icon on either section header) to view weekly, monthly, and yearly reports or export CSV/JSON.
+- Open any daily Journal page and click the **Tracker** button in the properties bar to log habits, activities, and daily memories.
+- Inside the popup, click **Settings** (or run **Command Palette → `Habit Tracker: Settings`**) to manage habits, activities, periods, groups, and archived items.
+- Inside the popup, click **Reports** (or run **Command Palette → `Habit Tracker: Reports`**) to view weekly, monthly, and yearly reports or export CSV/JSON.
 
 ## Development
 

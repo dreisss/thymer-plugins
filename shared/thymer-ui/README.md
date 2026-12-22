@@ -6,6 +6,7 @@ Shared UI helpers used across plugins in this repository so settings screens and
 
 ### Shells & Styles
 - `openSettingsModal(opts)` — 2-column settings modal (searchable grouped sidebar, scrollable content, fixed footer, mobile layout, scroll lock, layered `Escape` dismissal).
+- `attachScrollLock(backdropEl)` — locks background workspace scrolling while custom modals/popups are open.
 - `openDialog(opts)` — compact modal dialog for prompts and confirmations.
 - `ensureThymerUIStyles(ui)` — injects and updates the shared stylesheet once per document (including the `.tui-scroll` ASCII shade scrollbar, `:focus-visible` rings, and `prefers-reduced-motion` rules).
 - `buildThymerUICSS()` — returns the shared CSS string.

@@ -1,5 +1,5 @@
 export { buildThymerUICSS, ensureThymerUIStyles } from './styles.js';
-export { openSettingsModal } from './settings-shell.js';
+export { openSettingsModal, attachScrollLock } from './settings-shell.js';
 export { openDialog } from './dialog.js';
 export {
 	escapeHtml,

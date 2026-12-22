@@ -783,8 +783,6 @@ var plugins = (() => {
   __name(deleteActivityTag, "deleteActivityTag");
 
   // plugins/habit-tracker/src/storage.js
-  var COLLAPSED_KEY = "dreisss.habitTracker.collapsed.v1";
-  var ACTIVITIES_COLLAPSED_KEY = "dreisss.habitTracker.activitiesCollapsed.v1";
   var COLLAPSED_GROUPS_KEY = "dreisss.habitTracker.collapsedGroups.v1";
   var CATALOG_CACHE_KEY = "dreisss.habitTracker.catalog.v1";
   var CATALOG_SAVED_AT_KEY = "dreisss.habitTracker.catalogSavedAt.v1";
@@ -928,39 +926,6 @@ var plugins = (() => {
     return false;
   }
   __name(saveCatalog, "saveCatalog");
-  function readBoolFlag(key) {
-    try {
-      return typeof localStorage !== "undefined" && localStorage.getItem(key) === "1";
-    } catch {
-      return false;
-    }
-  }
-  __name(readBoolFlag, "readBoolFlag");
-  function writeBoolFlag(key, value) {
-    try {
-      if (typeof localStorage !== "undefined") {
-        localStorage.setItem(key, value ? "1" : "0");
-      }
-    } catch {
-    }
-  }
-  __name(writeBoolFlag, "writeBoolFlag");
-  function loadSectionCollapsed() {
-    return readBoolFlag(COLLAPSED_KEY);
-  }
-  __name(loadSectionCollapsed, "loadSectionCollapsed");
-  function saveSectionCollapsed(collapsed) {
-    writeBoolFlag(COLLAPSED_KEY, collapsed);
-  }
-  __name(saveSectionCollapsed, "saveSectionCollapsed");
-  function loadActivitiesCollapsed() {
-    return readBoolFlag(ACTIVITIES_COLLAPSED_KEY);
-  }
-  __name(loadActivitiesCollapsed, "loadActivitiesCollapsed");
-  function saveActivitiesCollapsed(collapsed) {
-    writeBoolFlag(ACTIVITIES_COLLAPSED_KEY, collapsed);
-  }
-  __name(saveActivitiesCollapsed, "saveActivitiesCollapsed");
   function loadCollapsedGroups() {
     try {
       if (typeof localStorage === "undefined") return /* @__PURE__ */ new Set();
@@ -1196,6 +1161,7 @@ var plugins = (() => {
     const rate = Math.min(100, Math.round(completedDays / denom * 100));
     const avgValue = completedDays > 0 ? Math.round(totalValue / completedDays * 10) / 10 : 0;
     const streaks = computeHabitStreak(habit, entriesByDate, todayIso);
+    const optionBreakdown = habit.type === "select" || habit.type === "multiselect" ? computeOptionBreakdown(habit, entriesByDate, dates) : { items: [], totalSelections: 0 };
     return {
       completedDays,
       elapsedDays: scheduledElapsedDays,
@@ -1208,10 +1174,97 @@ var plugins = (() => {
       targetHits,
       currentStreak: streaks.current,
       bestStreak: streaks.best,
+      optionBreakdown,
       series
     };
   }
   __name(computeHabitStats, "computeHabitStats");
+  function computeOptionBreakdown(habit, entriesByDate, dates) {
+    if (!habit || habit.type !== "select" && habit.type !== "multiselect") {
+      return { items: [], totalSelections: 0 };
+    }
+    const counts = /* @__PURE__ */ new Map();
+    let totalSelections = 0;
+    for (const iso of dates || []) {
+      const val = entriesByDate?.[iso]?.values?.[habit.id];
+      if (habit.type === "select") {
+        if (typeof val === "string" && val.trim()) {
+          const id = val.trim();
+          counts.set(id, (counts.get(id) || 0) + 1);
+          totalSelections++;
+        }
+      } else if (Array.isArray(val)) {
+        const seenToday = /* @__PURE__ */ new Set();
+        for (const rawId of val) {
+          if (typeof rawId !== "string" || !rawId.trim()) continue;
+          const id = rawId.trim();
+          if (seenToday.has(id)) continue;
+          seenToday.add(id);
+          counts.set(id, (counts.get(id) || 0) + 1);
+          totalSelections++;
+        }
+      }
+    }
+    const optDefs = Array.isArray(habit.options) ? habit.options : [];
+    const items = [...counts.entries()].map(([id, count]) => {
+      const def = optDefs.find((o) => o.id === id);
+      return {
+        id,
+        label: def?.label || id,
+        color: def?.color || habit.color || "blue",
+        icon: def?.icon || "",
+        count,
+        pct: totalSelections > 0 ? Math.round(count / totalSelections * 100) : 0
+      };
+    }).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    return { items, totalSelections };
+  }
+  __name(computeOptionBreakdown, "computeOptionBreakdown");
+  function computeNumericLineChartData(series = [], target = 0, { width = 560, height = 96, padX = 10, padTop = 12, padBottom = 18 } = {}) {
+    const plotW = Math.max(1, width - padX * 2);
+    const baselineY = height - padBottom;
+    const plotH = Math.max(1, baselineY - padTop);
+    let maxSeriesVal = 0;
+    for (const pt of series) {
+      if (!pt.isFuture && pt.numVal > maxSeriesVal) maxSeriesVal = pt.numVal;
+    }
+    const safeTarget = typeof target === "number" && Number.isFinite(target) && target > 0 ? target : 0;
+    const maxY = Math.max(safeTarget, maxSeriesVal, 1);
+    const yFor = /* @__PURE__ */ __name((val) => {
+      const clamped = Math.max(0, Math.min(maxY, val));
+      return Number((baselineY - clamped / maxY * plotH).toFixed(2));
+    }, "yFor");
+    const n = series.length;
+    const points = series.map((pt, idx) => {
+      const x = n <= 1 ? Number((padX + plotW / 2).toFixed(2)) : Number((padX + idx / (n - 1) * plotW).toFixed(2));
+      const y = yFor(pt.numVal || 0);
+      return {
+        iso: pt.iso,
+        numVal: pt.numVal || 0,
+        isFuture: Boolean(pt.isFuture),
+        hasValue: (pt.numVal || 0) > 0,
+        x,
+        y
+      };
+    });
+    const elapsed = points.filter((p) => !p.isFuture);
+    const polylinePoints = elapsed.map((p) => `${p.x},${p.y}`).join(" ");
+    const areaPoints = elapsed.length > 0 ? `${elapsed[0].x},${baselineY} ${polylinePoints} ${elapsed[elapsed.length - 1].x},${baselineY}` : "";
+    const targetY = safeTarget > 0 ? yFor(safeTarget) : null;
+    return {
+      width,
+      height,
+      maxY,
+      target: safeTarget,
+      targetY,
+      baselineY,
+      points,
+      elapsedPoints: elapsed,
+      polylinePoints,
+      areaPoints
+    };
+  }
+  __name(computeNumericLineChartData, "computeNumericLineChartData");
   function computeActivitiesBreakdown(catalog, entriesByDate, dates) {
     const tagCounts = /* @__PURE__ */ new Map();
     const periodCounts = /* @__PURE__ */ new Map();
@@ -2881,6 +2934,115 @@ var plugins = (() => {
 			font-weight: 700;
 		}
 
+		.tht-rep-line-wrap {
+			position: relative;
+			padding-top: 2px;
+		}
+
+		.tht-rep-line-svg {
+			display: block;
+			width: 100%;
+			height: 96px;
+			overflow: visible;
+		}
+
+		.tht-rep-line-baseline {
+			stroke: var(--thin-divider-color, var(--divider-color));
+			stroke-width: 1;
+		}
+
+		.tht-rep-line-target {
+			stroke: var(--text-muted);
+			stroke-width: 1;
+			stroke-dasharray: 4 3;
+			opacity: 0.55;
+		}
+
+		.tht-rep-line-path {
+			fill: none;
+			stroke: var(--rep-fg);
+			stroke-width: 2;
+			stroke-linecap: round;
+			stroke-linejoin: round;
+			vector-effect: non-scaling-stroke;
+		}
+
+		.tht-rep-line-dots {
+			position: absolute;
+			top: 2px;
+			left: 0;
+			right: 0;
+			height: 96px;
+			pointer-events: none;
+		}
+
+		.tht-rep-line-dot {
+			position: absolute;
+			width: 8px;
+			height: 8px;
+			padding: 0;
+			border-radius: 999px;
+			border: 1.5px solid var(--rep-fg);
+			background: var(--panel-bg-color, #1e1e1e);
+			transform: translate(-50%, -50%);
+			pointer-events: auto;
+			cursor: pointer;
+			opacity: 0.55;
+			transition: transform 0.12s ease, opacity 0.12s ease;
+		}
+
+		.tht-rep-line-dot.is-val {
+			background: var(--rep-fg);
+			opacity: 1;
+		}
+
+		.tht-rep-line-dot.is-today {
+			width: 10px;
+			height: 10px;
+			box-shadow: 0 0 0 2px var(--panel-bg-color, #1e1e1e), 0 0 0 3.5px var(--text-default);
+			opacity: 1;
+		}
+
+		.tht-rep-line-dot:hover,
+		.tht-rep-line-dot:focus-visible {
+			transform: translate(-50%, -50%) scale(1.35);
+			opacity: 1;
+			outline: none;
+		}
+
+		.tht-rep-line-axis {
+			display: flex;
+			justify-content: space-between;
+			align-items: center;
+			font-size: 10px;
+			color: var(--text-muted);
+			font-variant-numeric: tabular-nums;
+			margin-top: 2px;
+			padding: 0 4px;
+		}
+
+		.tht-rep-line-axis .is-today {
+			color: var(--text-default);
+			font-weight: 700;
+		}
+
+		.tht-rep-opt-breakdown {
+			margin-top: 10px;
+			padding-top: 10px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.tht-rep-opt-title {
+			font-size: 11px;
+			font-weight: 600;
+			color: var(--text-muted);
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+		}
+
 		/* ====== Monthly Dot Matrix (Bullet Journal style) ====== */
 		.tht-matrix-wrap {
 			overflow-x: auto;
@@ -3223,6 +3385,225 @@ var plugins = (() => {
 			font-size: 11.5px;
 			color: var(--text-muted);
 			margin-bottom: 6px;
+		}
+
+		/* ====== Journal Header Trigger & Clean Day Popup Modal ====== */
+		.tht-journal-trigger {
+			margin-left: auto;
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			height: 27px;
+			padding: 0 7px;
+			border-radius: 3px;
+			color: var(--text-muted);
+			font-size: 14px;
+			font-weight: 400;
+			cursor: pointer;
+		}
+
+		.tht-journal-trigger:hover {
+			color: var(--text-default);
+		}
+
+		.tht-journal-trigger:focus-visible {
+			outline: 2px solid var(--input-border-focus, #3b82f6);
+			outline-offset: 2px;
+		}
+
+		.tht-journal-trigger .ti {
+			font-size: 14px;
+		}
+
+		.tht-journal-trigger-badge {
+			font-size: 11.5px;
+			font-variant-numeric: tabular-nums;
+			padding: 1px 6px;
+			border-radius: 999px;
+			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14));
+			color: var(--text-muted);
+			font-weight: 600;
+			line-height: 1.3;
+		}
+
+		.tht-journal-trigger-badge.is-complete {
+			background: var(--enum-green-bg, rgba(34, 197, 94, 0.2));
+			color: var(--enum-green-fg, #4ade80);
+		}
+
+		/* Match .tui-settings-shell exact desktop dimensions & tokens */
+		.tht-day-shell {
+			position: relative;
+			width: 1120px;
+			max-width: calc(100vw - 64px);
+			height: 760px;
+			max-height: calc(100vh - 64px);
+			background: var(--panel-bg-color, var(--cards-bg));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			border-radius: var(--modal-radius, 10px);
+			box-shadow: 0 28px 80px color-mix(in srgb, #000 52%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+			animation: tui-pop-in 125ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tht-day-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 12px;
+			padding: 14px 22px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cmdpal-bg-color, var(--panel-bg-color));
+			flex-shrink: 0;
+		}
+
+		.tht-day-head-title {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 14px;
+			font-weight: 600;
+			color: var(--text-default);
+			min-width: 0;
+		}
+
+		.tht-day-head-title i {
+			font-size: 16px;
+			color: var(--text-muted);
+		}
+
+		.tht-day-head-date {
+			font-size: 13px;
+			font-weight: 500;
+			color: var(--text-muted);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.tht-day-head-actions {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			flex-shrink: 0;
+		}
+
+		.tht-day-close {
+			position: static !important;
+			margin-left: 4px;
+		}
+
+		/* Desktop 2-column layout: Tracker (left) | Activities & Memory (right) */
+		.tht-day-body {
+			flex: 1;
+			overflow-y: auto;
+			padding: 22px 26px 26px;
+			display: grid;
+			grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+			gap: 28px;
+			align-items: start;
+			-webkit-overflow-scrolling: touch;
+			overscroll-behavior: contain;
+			touch-action: pan-y;
+		}
+
+		.tht-day-body .tht-container {
+			margin: 0;
+			font-size: 13.5px;
+		}
+
+		.tht-day-body .tht-container + .tht-container {
+			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
+			padding-left: 28px;
+		}
+
+		.tht-day-body .tht-header {
+			cursor: default;
+			pointer-events: none;
+			padding: 0 0 8px;
+			font-size: 14px;
+		}
+
+		.tht-day-body .tht-header-actions,
+		.tht-day-body .tht-header .tht-caret {
+			display: none;
+		}
+
+		/* Unified typography scale inside the day popup */
+		.tht-day-body .tht-group-label,
+		.tht-day-body .tht-card-title,
+		.tht-day-body .tht-row-label,
+		.tht-day-body .tht-pill,
+		.tht-day-body .tht-select-trigger,
+		.tht-day-body .tht-num-input,
+		.tht-day-body .tht-text-input,
+		.tht-day-body .tht-memory-input {
+			font-size: 13.5px;
+		}
+
+		.tht-day-body .tht-progress,
+		.tht-day-body .tht-group-count,
+		.tht-day-body .tht-streak-pill,
+		.tht-day-body .tht-card-sub,
+		.tht-day-body .tht-num-unit,
+		.tht-day-body .tht-badge-archived {
+			font-size: 11.5px;
+		}
+
+		.tht-day-foot {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 8px;
+			padding: 12px 22px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cmdpal-bg-color, var(--panel-bg-color));
+			flex-shrink: 0;
+		}
+
+		@media (max-width: 860px) {
+			.tht-day-body {
+				grid-template-columns: 1fr;
+				gap: 18px;
+			}
+			.tht-day-body .tht-container + .tht-container {
+				border-left: none;
+				padding-left: 0;
+				padding-top: 16px;
+				border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			}
+		}
+
+		@media (max-width: 640px) {
+			.tui-backdrop.tht-day-modal {
+				padding: 0;
+			}
+			.tht-day-shell {
+				width: 100vw;
+				max-width: 100vw;
+				height: 100vh;
+				height: 100dvh;
+				max-height: 100vh;
+				max-height: 100dvh;
+				border-radius: 0;
+				border: none;
+			}
+			.tht-day-head {
+				padding: 12px 14px;
+			}
+			.tht-day-body {
+				padding: 14px 14px 20px;
+			}
+			.tht-day-foot {
+				padding: 10px 14px;
+			}
+			.tht-day-head-actions .tui-icon-btn-lbl {
+				display: none;
+			}
 		}
 
 		@media (max-width: 560px) {
@@ -7130,6 +7511,192 @@ var plugins = (() => {
   }
   __name(createActivitiesSection, "createActivitiesSection");
 
+  // plugins/habit-tracker/src/day-modal.js
+  var activeDayModalHandle = null;
+  function closeActiveDayModal() {
+    if (activeDayModalHandle) {
+      const h = activeDayModalHandle;
+      activeDayModalHandle = null;
+      h.close();
+    }
+  }
+  __name(closeActiveDayModal, "closeActiveDayModal");
+  function openDayTrackerModal(opts) {
+    closeActiveDayModal();
+    ensureThymerUIStyles(opts.ui);
+    let closed = false;
+    const previouslyFocused = typeof document !== "undefined" ? document.activeElement : null;
+    const backdrop = document.createElement("div");
+    backdrop.className = "tui-backdrop tht-day-modal";
+    const shell = document.createElement("div");
+    shell.className = "tht-day-shell";
+    shell.setAttribute("role", "dialog");
+    shell.setAttribute("aria-modal", "true");
+    shell.setAttribute("aria-label", opts.dayLabel ? `Habit Tracker \u2014 ${opts.dayLabel}` : "Habit Tracker");
+    backdrop.appendChild(shell);
+    const header = document.createElement("div");
+    header.className = "tht-day-head";
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "tht-day-head-title";
+    const dateText = opts.dayLabel || opts.dayIso || "Today";
+    titleWrap.innerHTML = `
+		<i class="ti ti-checkbox" aria-hidden="true"></i>
+		<span>Habit Tracker</span>
+		<span class="tht-day-head-date">${escapeHtml(dateText)}</span>
+	`;
+    const headActions = document.createElement("div");
+    headActions.className = "tht-day-head-actions";
+    const reportsBtn = createIconButton({
+      icon: "ti-chart-bar",
+      label: "Reports",
+      title: "Open Habit Reports",
+      variant: "ghost",
+      onClick: /* @__PURE__ */ __name(() => {
+        close();
+        opts.onOpenReports?.("overview");
+      }, "onClick")
+    });
+    const settingsBtn = createIconButton({
+      icon: "ti-settings",
+      label: "Settings",
+      title: "Open Habit Tracker Settings",
+      variant: "ghost",
+      onClick: /* @__PURE__ */ __name(() => {
+        close();
+        opts.onOpenManage?.("active");
+      }, "onClick")
+    });
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "tui-close-btn tht-day-close";
+    closeBtn.setAttribute("aria-label", "Close");
+    closeBtn.innerHTML = "&times;";
+    headActions.append(reportsBtn, settingsBtn, closeBtn);
+    header.append(titleWrap, headActions);
+    const body = document.createElement("div");
+    body.className = "tht-day-body tui-scroll";
+    const footer = document.createElement("div");
+    footer.className = "tht-day-foot";
+    const doneBtn = createButton({
+      label: "Done",
+      variant: "primary",
+      onClick: /* @__PURE__ */ __name(() => close(), "onClick")
+    });
+    footer.appendChild(doneBtn);
+    shell.append(header, body, footer);
+    const renderContent = /* @__PURE__ */ __name(() => {
+      closeActiveTrackerDropdown();
+      stopQuitTimers();
+      body.innerHTML = "";
+      const entry = opts.getEntry();
+      const trackerEl = createTrackerSection({
+        recordGuid: opts.recordGuid,
+        dayIso: opts.dayIso,
+        catalog: opts.catalog,
+        values: entry.values,
+        streaks: opts.streaks,
+        collapsed: false,
+        collapsedGroups: opts.collapsedGroups,
+        onToggleSection: /* @__PURE__ */ __name(() => {
+        }, "onToggleSection"),
+        onToggleGroup: opts.onToggleGroup,
+        onValueChange: opts.onValueChange,
+        onAddOption: opts.onAddOption,
+        onDropdownClose: opts.onDropdownClose,
+        onResetQuit: opts.onResetQuit,
+        onOpenManage: /* @__PURE__ */ __name(() => {
+          close();
+          opts.onOpenManage?.("active");
+        }, "onOpenManage"),
+        onOpenReports: /* @__PURE__ */ __name(() => {
+          close();
+          opts.onOpenReports?.("overview");
+        }, "onOpenReports")
+      });
+      const activitiesEl = createActivitiesSection({
+        recordGuid: opts.recordGuid,
+        catalog: opts.catalog,
+        activities: entry.activities,
+        memory: entry.memory,
+        collapsed: false,
+        onToggleSection: /* @__PURE__ */ __name(() => {
+        }, "onToggleSection"),
+        onPeriodChange: opts.onPeriodChange,
+        onMemoryChange: opts.onMemoryChange,
+        onAddActivityTag: opts.onAddActivityTag,
+        onDropdownClose: opts.onDropdownClose,
+        onOpenManage: /* @__PURE__ */ __name(() => {
+          close();
+          opts.onOpenManage?.("activities");
+        }, "onOpenManage"),
+        onOpenReports: /* @__PURE__ */ __name(() => {
+          close();
+          opts.onOpenReports?.("activities");
+        }, "onOpenReports")
+      });
+      body.append(trackerEl, activitiesEl);
+    }, "renderContent");
+    const close = /* @__PURE__ */ __name(() => {
+      if (closed) return;
+      closed = true;
+      if (activeDayModalHandle === handle) activeDayModalHandle = null;
+      closeActiveTrackerDropdown();
+      closeActivePopover();
+      stopQuitTimers();
+      detachScrollLock?.();
+      document.removeEventListener("keydown", onKeyDown, true);
+      backdrop.remove();
+      opts.onClose?.();
+      if (previouslyFocused && typeof previouslyFocused.focus === "function") {
+        try {
+          previouslyFocused.focus();
+        } catch {
+        }
+      }
+    }, "close");
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") {
+        if (document.querySelector(".tht-dropdown") || hasActivePopover()) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          closeActiveTrackerDropdown();
+          closeActivePopover({ restoreFocus: true });
+          return;
+        }
+        ev.preventDefault();
+        ev.stopPropagation();
+        close();
+      }
+    }, "onKeyDown");
+    closeBtn.addEventListener("click", close);
+    backdrop.addEventListener("mousedown", (ev) => {
+      if (ev.target === backdrop) {
+        if (document.querySelector(".tht-dropdown") || hasActivePopover()) {
+          closeActiveTrackerDropdown();
+          closeActivePopover();
+          return;
+        }
+        close();
+      }
+    });
+    document.body.appendChild(backdrop);
+    const detachScrollLock = attachScrollLock(backdrop);
+    document.addEventListener("keydown", onKeyDown, true);
+    renderContent();
+    const handle = {
+      backdrop,
+      recordGuid: opts.recordGuid,
+      close,
+      rerender: /* @__PURE__ */ __name((nextCatalog) => {
+        if (nextCatalog) opts.catalog = nextCatalog;
+        if (!closed) renderContent();
+      }, "rerender")
+    };
+    activeDayModalHandle = handle;
+    return handle;
+  }
+  __name(openDayTrackerModal, "openDayTrackerModal");
+
   // plugins/habit-tracker/src/manage-modal.js
   var RESTORE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5"/></svg>';
   function createInlineRenameInput({ getValue, onCommit, placeholder = "" }) {
@@ -8139,18 +8706,22 @@ var plugins = (() => {
       );
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
       pane.appendChild(bar);
-      const activeHabits = catalog.habits.filter((h) => h.active);
-      if (activeHabits.length === 0) {
-        pane.appendChild(createEmptyHint("No active habits."));
+      const visibleHabits = catalog.habits.filter(
+        (h) => h.active || period.dates.some((iso) => hasRecordedValue(h, entriesByDate[iso]?.values?.[h.id]))
+      );
+      if (visibleHabits.length === 0) {
+        pane.appendChild(createEmptyHint("No habits in this period."));
         return;
       }
-      const allStats = activeHabits.map((h) => ({
+      const allStats = visibleHabits.map((h) => ({
         habit: h,
         stats: computeHabitStats(h, entriesByDate, period.dates, todayIso)
       }));
-      const avgRate = Math.round(allStats.reduce((sum, s) => sum + s.stats.rate, 0) / allStats.length);
-      const bestCurrentStreak = allStats.reduce((max, s) => Math.max(max, s.stats.currentStreak), 0);
-      const totalChecks = allStats.reduce((sum, s) => sum + s.stats.completedDays, 0);
+      const activeStats = allStats.filter((s) => s.habit.active);
+      const kpiStats = activeStats.length > 0 ? activeStats : allStats;
+      const avgRate = Math.round(kpiStats.reduce((sum, s) => sum + s.stats.rate, 0) / kpiStats.length);
+      const bestCurrentStreak = kpiStats.reduce((max, s) => Math.max(max, s.stats.currentStreak), 0);
+      const totalChecks = kpiStats.reduce((sum, s) => sum + s.stats.completedDays, 0);
       const loggedDays = period.dates.filter((iso) => {
         const e = entriesByDate[iso];
         return e && (Object.keys(e.values || {}).length > 0 || Object.keys(e.activities || {}).length > 0);
@@ -8180,10 +8751,12 @@ var plugins = (() => {
         const titlePart = document.createElement("div");
         titlePart.className = "tht-rep-card-title";
         const goalMeta = habit.type === "number" && stats.target > 0 ? `<span class="tht-rep-meta">\xB7 ${stats.target}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ""}/day</span>` : "";
+        const archivedBadge = !habit.active ? '<span class="tht-badge-archived">archived</span>' : "";
         titlePart.innerHTML = `
 				<span class="tht-rep-card-icon">${renderIconHtml(habit.icon)}</span>
 				<span class="tht-rep-card-name">${escapeHtml(habit.name)}</span>
 				${goalMeta}
+				${archivedBadge}
 			`;
         const rightPart = document.createElement("div");
         rightPart.className = "tht-rep-card-stats";
@@ -8210,31 +8783,105 @@ var plugins = (() => {
         progBar.className = "tht-rep-progress-bar";
         progBar.innerHTML = `<div class="tht-rep-progress-fill" style="width:${Math.max(0, Math.min(100, stats.rate))}%"></div>`;
         card.appendChild(progBar);
-        if (habit.type === "number" && mode !== "year") {
-          const chart = document.createElement("div");
-          chart.className = "tht-rep-bars";
-          const denom = Math.max(stats.target || 0, stats.maxValue || 1);
-          for (const pt of stats.series) {
-            const col = document.createElement("button");
-            col.type = "button";
-            col.className = `tht-rep-bar-col${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
-            const pct = pt.numVal > 0 ? Math.max(8, Math.min(100, Math.round(pt.numVal / denom * 100))) : 0;
-            const dayNum = pt.iso.slice(8).replace(/^0/, "");
-            col.title = `${pt.iso}: ${pt.numVal}${habit.unit ? ` ${habit.unit}` : ""}`;
-            col.innerHTML = `
-						<span class="tht-rep-bar-track"><span class="tht-rep-bar-fill" style="height:${pct}%"></span></span>
-						<span class="tht-rep-bar-lbl">${escapeHtml(dayNum)}</span>
-					`;
-            const rec = recordsByDate[pt.iso];
-            if (rec && typeof onOpenRecord === "function") {
-              col.addEventListener("click", () => {
-                handle?.close();
-                onOpenRecord(rec);
-              });
-            }
-            chart.appendChild(col);
+        if (habit.type === "number") {
+          const chartWrap = document.createElement("div");
+          chartWrap.className = "tht-rep-line-wrap";
+          const chartData = computeNumericLineChartData(stats.series, stats.target);
+          const svgNS = "http://www.w3.org/2000/svg";
+          const svg = document.createElementNS(svgNS, "svg");
+          svg.setAttribute("class", "tht-rep-line-svg");
+          svg.setAttribute("viewBox", `0 0 ${chartData.width} ${chartData.height}`);
+          svg.setAttribute("preserveAspectRatio", "none");
+          const gradId = `tht-line-grad-${String(habit.id).replace(/[^a-zA-Z0-9_-]/g, "_")}`;
+          const defs = document.createElementNS(svgNS, "defs");
+          const grad = document.createElementNS(svgNS, "linearGradient");
+          grad.setAttribute("id", gradId);
+          grad.setAttribute("x1", "0");
+          grad.setAttribute("y1", "0");
+          grad.setAttribute("x2", "0");
+          grad.setAttribute("y2", "1");
+          const stop1 = document.createElementNS(svgNS, "stop");
+          stop1.setAttribute("offset", "0%");
+          stop1.setAttribute("stop-color", "var(--rep-fg)");
+          stop1.setAttribute("stop-opacity", "0.26");
+          const stop2 = document.createElementNS(svgNS, "stop");
+          stop2.setAttribute("offset", "100%");
+          stop2.setAttribute("stop-color", "var(--rep-fg)");
+          stop2.setAttribute("stop-opacity", "0.02");
+          grad.append(stop1, stop2);
+          defs.appendChild(grad);
+          svg.appendChild(defs);
+          const baseLine = document.createElementNS(svgNS, "line");
+          baseLine.setAttribute("x1", "10");
+          baseLine.setAttribute("y1", String(chartData.baselineY));
+          baseLine.setAttribute("x2", String(chartData.width - 10));
+          baseLine.setAttribute("y2", String(chartData.baselineY));
+          baseLine.setAttribute("class", "tht-rep-line-baseline");
+          svg.appendChild(baseLine);
+          if (chartData.targetY !== null) {
+            const targetLine = document.createElementNS(svgNS, "line");
+            targetLine.setAttribute("x1", "10");
+            targetLine.setAttribute("y1", String(chartData.targetY));
+            targetLine.setAttribute("x2", String(chartData.width - 10));
+            targetLine.setAttribute("y2", String(chartData.targetY));
+            targetLine.setAttribute("class", "tht-rep-line-target");
+            svg.appendChild(targetLine);
           }
-          card.appendChild(chart);
+          if (chartData.areaPoints) {
+            const area = document.createElementNS(svgNS, "polygon");
+            area.setAttribute("points", chartData.areaPoints);
+            area.setAttribute("fill", `url(#${gradId})`);
+            svg.appendChild(area);
+          }
+          if (chartData.polylinePoints) {
+            const line = document.createElementNS(svgNS, "polyline");
+            line.setAttribute("points", chartData.polylinePoints);
+            line.setAttribute("class", "tht-rep-line-path");
+            svg.appendChild(line);
+          }
+          chartWrap.appendChild(svg);
+          if (mode !== "year") {
+            const dotsLayer = document.createElement("div");
+            dotsLayer.className = "tht-rep-line-dots";
+            const unitStr2 = habit.unit ? ` ${habit.unit}` : "";
+            for (const pt of chartData.elapsedPoints) {
+              const dotBtn = document.createElement("button");
+              dotBtn.type = "button";
+              dotBtn.className = `tht-rep-line-dot${pt.hasValue ? " is-val" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
+              dotBtn.style.left = `${pt.x / chartData.width * 100}%`;
+              dotBtn.style.top = `${pt.y / chartData.height * 100}%`;
+              dotBtn.title = `${pt.iso}: ${pt.numVal}${unitStr2}`;
+              const rec = recordsByDate[pt.iso];
+              if (rec && typeof onOpenRecord === "function") {
+                dotBtn.addEventListener("click", () => {
+                  handle?.close();
+                  onOpenRecord(rec);
+                });
+              }
+              dotsLayer.appendChild(dotBtn);
+            }
+            chartWrap.appendChild(dotsLayer);
+          }
+          const axis = document.createElement("div");
+          axis.className = "tht-rep-line-axis";
+          const unitStr = habit.unit ? ` ${escapeHtml(habit.unit)}` : "";
+          if (mode === "week") {
+            axis.innerHTML = stats.series.map((pt) => {
+              const d = fromIsoDate(pt.iso);
+              const lbl = `${d.toLocaleDateString("en-US", { weekday: "short" })} ${d.getDate()}`;
+              return `<span class="${pt.iso === todayIso ? "is-today" : ""}">${escapeHtml(lbl)}</span>`;
+            }).join("");
+          } else if (mode === "year") {
+            axis.innerHTML = `<span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span><span>Max: ${stats.maxValue}${unitStr}</span>`;
+          } else {
+            const midIdx = Math.floor(stats.series.length / 2);
+            const startLbl = stats.series[0]?.iso.slice(8).replace(/^0/, "") || "1";
+            const midLbl = stats.series[midIdx]?.iso.slice(8).replace(/^0/, "") || "15";
+            const endLbl = stats.series[stats.series.length - 1]?.iso.slice(8).replace(/^0/, "") || "30";
+            axis.innerHTML = `<span>${startLbl}</span><span>${midLbl}</span><span>${endLbl}</span><span>Max: ${stats.maxValue}${unitStr}</span>`;
+          }
+          chartWrap.appendChild(axis);
+          card.appendChild(chartWrap);
         } else if (mode === "week") {
           const weekGrid = document.createElement("div");
           weekGrid.className = "tht-rep-week-grid";
@@ -8279,6 +8926,34 @@ var plugins = (() => {
           }
           card.appendChild(heat);
         }
+        if (stats.optionBreakdown?.items?.length > 0) {
+          const bdWrap = document.createElement("div");
+          bdWrap.className = "tht-rep-opt-breakdown";
+          const bdTitle = document.createElement("div");
+          bdTitle.className = "tht-rep-opt-title";
+          bdTitle.textContent = `By type (${stats.optionBreakdown.totalSelections})`;
+          bdWrap.appendChild(bdTitle);
+          const optList = document.createElement("div");
+          optList.className = "tht-rep-tag-bars";
+          const maxOptCount = stats.optionBreakdown.items[0].count || 1;
+          for (const item of stats.optionBreakdown.items) {
+            const row = document.createElement("div");
+            row.className = "tht-rep-tag-row";
+            row.dataset.color = item.color;
+            const barPct = Math.max(6, Math.round(item.count / maxOptCount * 100));
+            row.innerHTML = `
+						<span class="tht-pill" data-color="${escapeHtml(item.color)}">
+							${item.icon ? `<span class="tht-pill-icon">${renderIconHtml(item.icon)}</span>` : ""}
+							<span>${escapeHtml(item.label)}</span>
+						</span>
+						<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${barPct}%"></span></span>
+						<span class="tht-rep-tag-count">${item.count} \xB7 ${item.pct}%</span>
+					`;
+            optList.appendChild(row);
+          }
+          bdWrap.appendChild(optList);
+          card.appendChild(bdWrap);
+        }
         cardsWrap.appendChild(card);
       }
       pane.appendChild(cardsWrap);
@@ -8292,9 +8967,11 @@ var plugins = (() => {
       );
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: false });
       pane.appendChild(bar);
-      const activeHabits = catalog.habits.filter((h) => h.active);
-      if (activeHabits.length === 0) {
-        pane.appendChild(createEmptyHint("No active habits."));
+      const visibleHabits = catalog.habits.filter(
+        (h) => h.active || period.dates.some((iso) => hasRecordedValue(h, entriesByDate[iso]?.values?.[h.id]))
+      );
+      if (visibleHabits.length === 0) {
+        pane.appendChild(createEmptyHint("No habits in this period."));
         return;
       }
       const scrollWrap = document.createElement("div");
@@ -8325,13 +9002,14 @@ var plugins = (() => {
       thead.appendChild(hRow);
       table.appendChild(thead);
       const tbody = document.createElement("tbody");
-      for (const habit of activeHabits) {
+      for (const habit of visibleHabits) {
         const stats = computeHabitStats(habit, entriesByDate, period.dates, todayIso);
         const tr = document.createElement("tr");
         tr.dataset.color = habit.color || "blue";
         const nameTd = document.createElement("td");
         nameTd.className = "tht-matrix-habit-col";
-        nameTd.innerHTML = `<span class="tht-matrix-habit-lbl"><span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span>${escapeHtml(habit.name)}</span></span>`;
+        const archivedBadge = !habit.active ? '<span class="tht-badge-archived">archived</span>' : "";
+        nameTd.innerHTML = `<span class="tht-matrix-habit-lbl"><span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span>${escapeHtml(habit.name)}</span>${archivedBadge}</span>`;
         tr.appendChild(nameTd);
         for (const pt of stats.series) {
           const td = document.createElement("td");
@@ -8554,9 +9232,8 @@ var plugins = (() => {
       this._streaksByHabitId = {};
       this._historyByDate = {};
       this._catalog = loadCatalog(this);
-      this._collapsed = loadSectionCollapsed();
-      this._activitiesCollapsed = loadActivitiesCollapsed();
       this._collapsedGroups = loadCollapsedGroups();
+      this._activeDayModal = null;
       this.ui.injectCSS(buildStyles());
       this._registerCommands();
       this._registerEvents();
@@ -8571,6 +9248,7 @@ var plugins = (() => {
     onUnload() {
       this._unloaded = true;
       closeActiveTrackerDropdown();
+      closeActiveDayModal();
       closeActiveManageModal();
       closeActiveReportsModal();
       stopQuitTimers();
@@ -8593,7 +9271,7 @@ var plugins = (() => {
       }
       this._uiHandles = [];
       if (typeof document !== "undefined") {
-        document.querySelectorAll(".tht-container").forEach((el) => el.remove());
+        document.querySelectorAll(".tht-container, .tht-journal-trigger").forEach((el) => el.remove());
       }
     }
     async _initJournal() {
@@ -8714,19 +9392,24 @@ var plugins = (() => {
         });
       }
     }
-    _findMountTarget(panelEl) {
+    _findPropsBarTarget(panelEl) {
       if (!panelEl) return null;
-      const upcoming = panelEl.querySelector(".upcoming-container");
-      if (upcoming && upcoming.parentElement) {
-        return { parent: upcoming.parentElement, before: upcoming };
-      }
-      const editors = panelEl.querySelectorAll("listview-editor");
-      for (const ed of editors) {
-        if (!ed.closest(".id--auxiliary-listview") && ed.parentElement) {
-          return { parent: ed.parentElement, before: ed };
+      const pills = panelEl.querySelector(".page-props-pills");
+      if (pills) return pills;
+      const fallbackBtn = panelEl.querySelector(".page-props-inline-button, .page-props-view-trigger");
+      return fallbackBtn?.parentElement || null;
+    }
+    _updateTriggerProgress(record, dayIso) {
+      if (!record || typeof document === "undefined") return;
+      const entry = readDayEntry(record);
+      const { done, total } = computeDayProgress(this._catalog, entry.values, dayIso);
+      document.querySelectorAll(`.tht-journal-trigger[data-record-guid="${record.guid}"]`).forEach((btn) => {
+        const badge = btn.querySelector(".tht-journal-trigger-badge");
+        if (badge) {
+          badge.textContent = `${done}/${total}`;
+          badge.classList.toggle("is-complete", total > 0 && done === total);
         }
-      }
-      return null;
+      });
     }
     _syncAllPanels(forceRerender = false) {
       if (this._unloaded || typeof document === "undefined") return false;
@@ -8737,101 +9420,112 @@ var plugins = (() => {
       for (const panel of panels) {
         const panelEl = panel?.getElement?.();
         if (!panelEl) continue;
+        panelEl.querySelectorAll(".tht-container").forEach((el) => el.remove());
         const record = panel.getActiveRecord?.();
-        const existingTracker = panelEl.querySelector(".tht-container:not(.tht-activities-container)");
-        const existingActivities = panelEl.querySelector(".tht-activities-container");
+        const existingBtn = panelEl.querySelector(".tht-journal-trigger");
         if (!record || !this._isJournalRecord(record)) {
-          if (existingTracker) existingTracker.remove();
-          if (existingActivities) existingActivities.remove();
+          if (existingBtn) existingBtn.remove();
           continue;
         }
-        const mount = this._findMountTarget(panelEl);
-        if (!mount) {
+        const bar = this._findPropsBarTarget(panelEl);
+        if (!bar) {
           needsRetry = true;
           continue;
         }
         const verStr = String(this._catalogVersion);
-        if (!forceRerender && existingTracker && existingActivities && existingTracker.dataset.recordGuid === record.guid && existingTracker.dataset.catalogVersion === verStr && existingTracker.parentElement === mount.parent && existingActivities.parentElement === mount.parent) {
-          if (existingActivities.nextElementSibling !== mount.before) {
-            mount.parent.insertBefore(existingActivities, mount.before);
-          }
-          if (existingTracker.nextElementSibling !== existingActivities) {
-            mount.parent.insertBefore(existingTracker, existingActivities);
-          }
+        if (!forceRerender && existingBtn && existingBtn.dataset.recordGuid === record.guid && existingBtn.dataset.catalogVersion === verStr && existingBtn.parentElement === bar) {
           continue;
         }
-        if (existingTracker) existingTracker.remove();
-        if (existingActivities) existingActivities.remove();
+        if (existingBtn) existingBtn.remove();
         const dayEntry = readDayEntry(record);
         const dayIso = extractIsoDateFromRecord(record);
-        const trackerEl = createTrackerSection({
-          recordGuid: record.guid,
-          dayIso,
-          catalog: this._catalog,
-          values: dayEntry.values,
-          streaks: this._streaksByHabitId,
-          collapsed: this._collapsed,
-          collapsedGroups: this._collapsedGroups,
-          onToggleSection: /* @__PURE__ */ __name(() => this._toggleSection(false), "onToggleSection"),
-          onToggleGroup: /* @__PURE__ */ __name((groupId) => this._toggleGroup(groupId), "onToggleGroup"),
-          onValueChange: /* @__PURE__ */ __name((habitId, nextVal) => {
-            const current = readDayEntry(record);
-            current.values[habitId] = nextVal;
-            writeDayEntry(record, current, this._journalCol);
-            this._updateHabitStreakLive(habitId, dayIso, current);
-          }, "onValueChange"),
-          onAddOption: /* @__PURE__ */ __name(async (habitId, label) => {
-            const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
-            if (!option) return null;
-            this._catalog = cacheCatalogLocally(nextCatalog);
-            this._catalogVersion++;
-            this._pendingInlineSave = true;
-            return option;
-          }, "onAddOption"),
-          onDropdownClose: /* @__PURE__ */ __name(() => this._flushInlineCatalogSave(), "onDropdownClose"),
-          onResetQuit: /* @__PURE__ */ __name(async (habitId, atIso) => {
-            this._catalog = resetQuitHabit(this._catalog, habitId, atIso);
-            this._catalogVersion++;
-            await saveCatalog(this, this._catalog);
-          }, "onResetQuit"),
-          onOpenManage: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenManage"),
-          onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports")
+        const { done, total } = computeDayProgress(this._catalog, dayEntry.values, dayIso);
+        const triggerBtn = document.createElement("button");
+        triggerBtn.type = "button";
+        triggerBtn.className = "tht-journal-trigger button-none button-small button-minimal-hover";
+        triggerBtn.dataset.recordGuid = record.guid;
+        triggerBtn.dataset.catalogVersion = verStr;
+        triggerBtn.title = "Open Habit Tracker & Activities";
+        triggerBtn.setAttribute("aria-label", "Open Habit Tracker & Activities");
+        triggerBtn.innerHTML = `
+				<span class="ti ti-checkbox" aria-hidden="true"></span>
+				<span class="tht-journal-trigger-label">Tracker</span>
+				<span class="tht-journal-trigger-badge${total > 0 && done === total ? " is-complete" : ""}">${done}/${total}</span>
+			`;
+        triggerBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          this._openDayModal(record);
         });
-        trackerEl.dataset.catalogVersion = verStr;
-        const activitiesEl = createActivitiesSection({
-          recordGuid: record.guid,
-          catalog: this._catalog,
-          activities: dayEntry.activities,
-          memory: dayEntry.memory,
-          collapsed: this._activitiesCollapsed,
-          onToggleSection: /* @__PURE__ */ __name(() => this._toggleActivitiesSection(false), "onToggleSection"),
-          onPeriodChange: /* @__PURE__ */ __name((periodId, tagIds) => {
-            const current = readDayEntry(record);
-            current.activities[periodId] = tagIds;
-            writeDayEntry(record, current, this._journalCol);
-          }, "onPeriodChange"),
-          onMemoryChange: /* @__PURE__ */ __name((nextMemory) => {
-            const current = readDayEntry(record);
-            current.memory = nextMemory;
-            writeDayEntry(record, current, this._journalCol);
-          }, "onMemoryChange"),
-          onAddActivityTag: /* @__PURE__ */ __name(async (label) => {
-            const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
-            if (!tag) return null;
-            this._catalog = cacheCatalogLocally(nextCatalog);
-            this._catalogVersion++;
-            this._pendingInlineSave = true;
-            return tag;
-          }, "onAddActivityTag"),
-          onDropdownClose: /* @__PURE__ */ __name(() => this._flushInlineCatalogSave(), "onDropdownClose"),
-          onOpenManage: /* @__PURE__ */ __name(() => this._openManageModal("activities"), "onOpenManage"),
-          onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("activities"), "onOpenReports")
-        });
-        activitiesEl.dataset.catalogVersion = verStr;
-        mount.parent.insertBefore(trackerEl, mount.before);
-        mount.parent.insertBefore(activitiesEl, mount.before);
+        bar.appendChild(triggerBtn);
+      }
+      if (this._activeDayModal && this._activeDayModal.recordGuid && forceRerender) {
+        this._activeDayModal.rerender(this._catalog);
       }
       return needsRetry;
+    }
+    _openDayModal(record) {
+      if (!record) return;
+      closeActiveManageModal();
+      closeActiveReportsModal();
+      const dayIso = extractIsoDateFromRecord(record);
+      const dayLabel = (typeof record.getName === "function" ? record.getName() : record.name) || dayIso || "Today";
+      this._activeDayModal = openDayTrackerModal({
+        recordGuid: record.guid,
+        dayIso,
+        dayLabel,
+        catalog: this._catalog,
+        getEntry: /* @__PURE__ */ __name(() => readDayEntry(record), "getEntry"),
+        streaks: this._streaksByHabitId,
+        collapsedGroups: this._collapsedGroups,
+        ui: this.ui,
+        onToggleGroup: /* @__PURE__ */ __name((groupId) => this._toggleGroup(groupId), "onToggleGroup"),
+        onValueChange: /* @__PURE__ */ __name((habitId, nextVal) => {
+          const current = readDayEntry(record);
+          current.values[habitId] = nextVal;
+          writeDayEntry(record, current, this._journalCol);
+          this._updateHabitStreakLive(habitId, dayIso, current);
+          this._updateTriggerProgress(record, dayIso);
+        }, "onValueChange"),
+        onAddOption: /* @__PURE__ */ __name(async (habitId, label) => {
+          const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
+          if (!option) return null;
+          this._catalog = cacheCatalogLocally(nextCatalog);
+          this._catalogVersion++;
+          this._pendingInlineSave = true;
+          return option;
+        }, "onAddOption"),
+        onPeriodChange: /* @__PURE__ */ __name((periodId, tagIds) => {
+          const current = readDayEntry(record);
+          current.activities[periodId] = tagIds;
+          writeDayEntry(record, current, this._journalCol);
+        }, "onPeriodChange"),
+        onMemoryChange: /* @__PURE__ */ __name((nextMemory) => {
+          const current = readDayEntry(record);
+          current.memory = nextMemory;
+          writeDayEntry(record, current, this._journalCol);
+        }, "onMemoryChange"),
+        onAddActivityTag: /* @__PURE__ */ __name(async (label) => {
+          const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
+          if (!tag) return null;
+          this._catalog = cacheCatalogLocally(nextCatalog);
+          this._catalogVersion++;
+          this._pendingInlineSave = true;
+          return tag;
+        }, "onAddActivityTag"),
+        onDropdownClose: /* @__PURE__ */ __name(() => this._flushInlineCatalogSave(), "onDropdownClose"),
+        onResetQuit: /* @__PURE__ */ __name(async (habitId, atIso) => {
+          this._catalog = resetQuitHabit(this._catalog, habitId, atIso);
+          this._catalogVersion++;
+          await saveCatalog(this, this._catalog);
+        }, "onResetQuit"),
+        onOpenManage: /* @__PURE__ */ __name((tab = "active") => this._openManageModal(tab), "onOpenManage"),
+        onOpenReports: /* @__PURE__ */ __name((tab = "overview") => this._openReportsModal(tab), "onOpenReports"),
+        onClose: /* @__PURE__ */ __name(() => {
+          this._activeDayModal = null;
+          this._flushInlineCatalogSave();
+          this._updateTriggerProgress(record, dayIso);
+        }, "onClose")
+      });
     }
     async _flushInlineCatalogSave() {
       if (!this._pendingInlineSave || this._unloaded) return;
@@ -8841,24 +9535,6 @@ var plugins = (() => {
         await saveCatalog(this, this._catalog);
       } finally {
         this._savingCatalog = false;
-      }
-    }
-    _toggleSection(syncDom = true) {
-      this._collapsed = !this._collapsed;
-      saveSectionCollapsed(this._collapsed);
-      if (syncDom && typeof document !== "undefined") {
-        document.querySelectorAll(".tht-container:not(.tht-activities-container)").forEach((el) => {
-          el.classList.toggle("is-collapsed", this._collapsed);
-        });
-      }
-    }
-    _toggleActivitiesSection(syncDom = true) {
-      this._activitiesCollapsed = !this._activitiesCollapsed;
-      saveActivitiesCollapsed(this._activitiesCollapsed);
-      if (syncDom && typeof document !== "undefined") {
-        document.querySelectorAll(".tht-activities-container").forEach((el) => {
-          el.classList.toggle("is-collapsed", this._activitiesCollapsed);
-        });
       }
     }
     _toggleGroup(groupId) {
