@@ -2124,28 +2124,53 @@ export function buildStyles() {
 			color: var(--text-muted);
 		}
 
+		.tht-day-head-date {
+			font-size: 13px;
+			font-weight: 500;
+			color: var(--text-muted);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
 		.tht-day-nav {
 			display: inline-flex;
 			align-items: center;
-			gap: 6px;
+			gap: 2px;
 			flex-shrink: 0;
 		}
 
-		.tht-day-picker .tui-dt-btn {
-			width: 148px;
-			height: 30px;
-			font-size: 12.5px;
-		}
-
 		.tht-day-today-btn {
-			height: 30px;
-			padding: 0 11px;
-			font-size: 12.5px;
+			height: 28px;
+			padding: 0 10px;
+			font-size: 13px;
+			font-weight: 500;
 		}
 
-		.tht-day-nav .tui-icon-btn {
-			width: 30px;
-			height: 30px;
+		.tht-day-nav .tui-icon-btn,
+		.tht-day-picker.tui-select-btn {
+			width: 28px;
+			min-width: 28px;
+			height: 28px;
+			padding: 0;
+			justify-content: center;
+			background: transparent;
+			border-color: transparent;
+			color: var(--text-muted);
+		}
+
+		.tht-day-picker.tui-select-btn:hover {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tht-day-picker .tui-select-btn-label {
+			justify-content: center;
+		}
+
+		.tht-day-picker .tui-select-btn-label > span:last-child,
+		.tht-day-picker .tui-select-chevron {
+			display: none;
 		}
 
 		.tht-day-close {
@@ -2273,26 +2298,26 @@ export function buildStyles() {
 			.tht-day-head-brand {
 				display: none;
 			}
-			.tht-day-nav {
-				gap: 4px;
-				flex: 1;
-				justify-content: center;
+			.tht-day-head-date {
+				font-size: 13.5px;
+				font-weight: 600;
+				color: var(--text-default);
 			}
-			.tht-day-picker .tui-dt-btn {
-				width: 120px;
-				min-width: 0;
-				height: 34px;
-				font-size: 12.5px;
-				padding: 0 8px;
+			.tht-day-nav {
+				gap: 2px;
+				flex: 1;
+				justify-content: flex-end;
 			}
 			.tht-day-today-btn {
-				height: 34px;
-				padding: 0 10px;
+				height: 32px;
+				padding: 0 8px;
 				font-size: 12.5px;
 			}
-			.tht-day-nav .tui-icon-btn {
-				width: 34px;
-				height: 34px;
+			.tht-day-nav .tui-icon-btn,
+			.tht-day-picker.tui-select-btn {
+				width: 32px;
+				min-width: 32px;
+				height: 32px;
 			}
 			.tht-day-body .tht-select-trigger {
 				min-height: 34px;

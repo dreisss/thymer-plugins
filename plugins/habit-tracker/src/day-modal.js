@@ -15,7 +15,7 @@ import {
 	escapeHtml
 } from '../../../shared/thymer-ui/index.js';
 import { getLocalIsoDate } from './schema.js';
-import { addDaysIso } from './analytics.js';
+import { addDaysIso, fromIsoDate } from './analytics.js';
 import {
 	createTrackerSection,
 	closeActiveTrackerDropdown,
@@ -83,10 +83,18 @@ export function openDayTrackerModal(opts) {
 
 	const titleWrap = document.createElement('div');
 	titleWrap.className = 'tht-day-head-title';
-	titleWrap.innerHTML = `
-		<i class="ti ti-checkbox" aria-hidden="true"></i>
-		<span class="tht-day-head-brand">Habit Tracker</span>
-	`;
+	const formatShortDate = (iso) => {
+		const d = fromIsoDate(iso);
+		return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+	};
+	const renderTitle = () => {
+		titleWrap.innerHTML = `
+			<i class="ti ti-checkbox" aria-hidden="true"></i>
+			<span class="tht-day-head-brand">Habit Tracker</span>
+			<span class="tht-day-head-date">${escapeHtml(formatShortDate(currentDayIso))}</span>
+		`;
+	};
+	renderTitle();
 
 	const dayNav = document.createElement('div');
 	dayNav.className = 'tht-day-nav';
@@ -110,6 +118,7 @@ export function openDayTrackerModal(opts) {
 			currentRecordGuid = nextState.recordGuid;
 			currentDayIso = nextState.dayIso || nextIso;
 			handle.recordGuid = currentRecordGuid;
+			renderTitle();
 			renderDayNav();
 			renderContent();
 		} finally {
@@ -121,38 +130,42 @@ export function openDayTrackerModal(opts) {
 		dayNav.innerHTML = '';
 		const prevBtn = createIconButton({
 			icon: 'ti-chevron-left',
-			variant: 'default',
+			variant: 'ghost',
 			title: 'Previous day',
 			onClick: () => selectDate(addDaysIso(currentDayIso, -1))
 		});
 		prevBtn.setAttribute('aria-label', 'Previous day');
 
-		const datePicker = createDateTimePicker({
-			value: currentDayIso,
-			includeTime: false,
-			placeholder: currentDayIso,
-			onChange: (nextIso) => {
-				if (nextIso) selectDate(nextIso);
-			}
-		});
-		datePicker.el.classList.add('tht-day-picker');
-
 		const todayBtn = document.createElement('button');
 		todayBtn.type = 'button';
-		todayBtn.className = 'tui-btn tht-day-today-btn';
+		todayBtn.className = 'tui-btn tui-btn-ghost tht-day-today-btn';
 		todayBtn.textContent = 'Today';
 		todayBtn.disabled = currentDayIso === todayIso;
+		todayBtn.title = 'Jump to Today';
 		todayBtn.addEventListener('click', () => selectDate(todayIso));
 
 		const nextBtn = createIconButton({
 			icon: 'ti-chevron-right',
-			variant: 'default',
+			variant: 'ghost',
 			title: 'Next day',
 			onClick: () => selectDate(addDaysIso(currentDayIso, 1))
 		});
 		nextBtn.setAttribute('aria-label', 'Next day');
 
-		dayNav.append(prevBtn, datePicker.el, todayBtn, nextBtn);
+		const datePicker = createDateTimePicker({
+			value: fromIsoDate(currentDayIso),
+			title: 'Select date',
+			onChange: (nextIsoStr) => {
+				if (!nextIsoStr) return;
+				const parsed = new Date(nextIsoStr);
+				if (!Number.isNaN(parsed.getTime())) {
+					selectDate(getLocalIsoDate(parsed));
+				}
+			}
+		});
+		datePicker.el.classList.add('tht-day-picker');
+
+		dayNav.append(prevBtn, todayBtn, nextBtn, datePicker.el);
 	};
 
 	const body = document.createElement('div');

@@ -3498,28 +3498,53 @@ var plugins = (() => {
 			color: var(--text-muted);
 		}
 
+		.tht-day-head-date {
+			font-size: 13px;
+			font-weight: 500;
+			color: var(--text-muted);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
 		.tht-day-nav {
 			display: inline-flex;
 			align-items: center;
-			gap: 6px;
+			gap: 2px;
 			flex-shrink: 0;
 		}
 
-		.tht-day-picker .tui-dt-btn {
-			width: 148px;
-			height: 30px;
-			font-size: 12.5px;
-		}
-
 		.tht-day-today-btn {
-			height: 30px;
-			padding: 0 11px;
-			font-size: 12.5px;
+			height: 28px;
+			padding: 0 10px;
+			font-size: 13px;
+			font-weight: 500;
 		}
 
-		.tht-day-nav .tui-icon-btn {
-			width: 30px;
-			height: 30px;
+		.tht-day-nav .tui-icon-btn,
+		.tht-day-picker.tui-select-btn {
+			width: 28px;
+			min-width: 28px;
+			height: 28px;
+			padding: 0;
+			justify-content: center;
+			background: transparent;
+			border-color: transparent;
+			color: var(--text-muted);
+		}
+
+		.tht-day-picker.tui-select-btn:hover {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tht-day-picker .tui-select-btn-label {
+			justify-content: center;
+		}
+
+		.tht-day-picker .tui-select-btn-label > span:last-child,
+		.tht-day-picker .tui-select-chevron {
+			display: none;
 		}
 
 		.tht-day-close {
@@ -3647,26 +3672,26 @@ var plugins = (() => {
 			.tht-day-head-brand {
 				display: none;
 			}
-			.tht-day-nav {
-				gap: 4px;
-				flex: 1;
-				justify-content: center;
+			.tht-day-head-date {
+				font-size: 13.5px;
+				font-weight: 600;
+				color: var(--text-default);
 			}
-			.tht-day-picker .tui-dt-btn {
-				width: 120px;
-				min-width: 0;
-				height: 34px;
-				font-size: 12.5px;
-				padding: 0 8px;
+			.tht-day-nav {
+				gap: 2px;
+				flex: 1;
+				justify-content: flex-end;
 			}
 			.tht-day-today-btn {
-				height: 34px;
-				padding: 0 10px;
+				height: 32px;
+				padding: 0 8px;
 				font-size: 12.5px;
 			}
-			.tht-day-nav .tui-icon-btn {
-				width: 34px;
-				height: 34px;
+			.tht-day-nav .tui-icon-btn,
+			.tht-day-picker.tui-select-btn {
+				width: 32px;
+				min-width: 32px;
+				height: 32px;
 			}
 			.tht-day-body .tht-select-trigger {
 				min-height: 34px;
@@ -7642,10 +7667,18 @@ var plugins = (() => {
     header.className = "tht-day-head";
     const titleWrap = document.createElement("div");
     titleWrap.className = "tht-day-head-title";
-    titleWrap.innerHTML = `
-		<i class="ti ti-checkbox" aria-hidden="true"></i>
-		<span class="tht-day-head-brand">Habit Tracker</span>
-	`;
+    const formatShortDate = /* @__PURE__ */ __name((iso) => {
+      const d = fromIsoDate(iso);
+      return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+    }, "formatShortDate");
+    const renderTitle = /* @__PURE__ */ __name(() => {
+      titleWrap.innerHTML = `
+			<i class="ti ti-checkbox" aria-hidden="true"></i>
+			<span class="tht-day-head-brand">Habit Tracker</span>
+			<span class="tht-day-head-date">${escapeHtml(formatShortDate(currentDayIso))}</span>
+		`;
+    }, "renderTitle");
+    renderTitle();
     const dayNav = document.createElement("div");
     dayNav.className = "tht-day-nav";
     const closeBtn = document.createElement("button");
@@ -7665,6 +7698,7 @@ var plugins = (() => {
         currentRecordGuid = nextState.recordGuid;
         currentDayIso = nextState.dayIso || nextIso;
         handle.recordGuid = currentRecordGuid;
+        renderTitle();
         renderDayNav();
         renderContent();
       } finally {
@@ -7675,34 +7709,38 @@ var plugins = (() => {
       dayNav.innerHTML = "";
       const prevBtn = createIconButton({
         icon: "ti-chevron-left",
-        variant: "default",
+        variant: "ghost",
         title: "Previous day",
         onClick: /* @__PURE__ */ __name(() => selectDate(addDaysIso(currentDayIso, -1)), "onClick")
       });
       prevBtn.setAttribute("aria-label", "Previous day");
-      const datePicker = createDateTimePicker({
-        value: currentDayIso,
-        includeTime: false,
-        placeholder: currentDayIso,
-        onChange: /* @__PURE__ */ __name((nextIso) => {
-          if (nextIso) selectDate(nextIso);
-        }, "onChange")
-      });
-      datePicker.el.classList.add("tht-day-picker");
       const todayBtn = document.createElement("button");
       todayBtn.type = "button";
-      todayBtn.className = "tui-btn tht-day-today-btn";
+      todayBtn.className = "tui-btn tui-btn-ghost tht-day-today-btn";
       todayBtn.textContent = "Today";
       todayBtn.disabled = currentDayIso === todayIso;
+      todayBtn.title = "Jump to Today";
       todayBtn.addEventListener("click", () => selectDate(todayIso));
       const nextBtn = createIconButton({
         icon: "ti-chevron-right",
-        variant: "default",
+        variant: "ghost",
         title: "Next day",
         onClick: /* @__PURE__ */ __name(() => selectDate(addDaysIso(currentDayIso, 1)), "onClick")
       });
       nextBtn.setAttribute("aria-label", "Next day");
-      dayNav.append(prevBtn, datePicker.el, todayBtn, nextBtn);
+      const datePicker = createDateTimePicker({
+        value: fromIsoDate(currentDayIso),
+        title: "Select date",
+        onChange: /* @__PURE__ */ __name((nextIsoStr) => {
+          if (!nextIsoStr) return;
+          const parsed = new Date(nextIsoStr);
+          if (!Number.isNaN(parsed.getTime())) {
+            selectDate(getLocalIsoDate(parsed));
+          }
+        }, "onChange")
+      });
+      datePicker.el.classList.add("tht-day-picker");
+      dayNav.append(prevBtn, todayBtn, nextBtn, datePicker.el);
     }, "renderDayNav");
     const body = document.createElement("div");
     body.className = "tht-day-body tui-scroll";
