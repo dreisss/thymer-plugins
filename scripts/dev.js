@@ -9,6 +9,7 @@
  * Options:
  *   --once                        # Build once without watching
  *   --all                         # Target all plugins (with --once)
+ *   --push-config                 # Also push plugin.json on startup & JS changes
  *   --print-code                  # Print JS & JSON before pushing
  *   --port=9222                   # Chrome remote debugging port (default: 9222)
  */
@@ -29,6 +30,7 @@ const MAX_MANIFEST_BYTES = 256 * 1024;    // Thymer installer limit: 256 KiB man
 const args = process.argv.slice(2);
 const once = args.includes('--once');
 const buildAll = args.includes('--all');
+const pushConfig = args.includes('--push-config');
 const printCode = args.includes('--print-code');
 const portArg = args.find((a) => a.startsWith('--port='));
 const debugPort = portArg ? Number(portArg.slice('--port='.length)) || 9222 : 9222;
@@ -52,6 +54,7 @@ function getPluginPaths(name) {
 		entry: path.join(dir, 'src', 'plugin.js'),
 		outFile: path.join(dir, 'dist', 'plugin.js'),
 		devOutFile: path.join(ROOT, 'cache', `${name}.dev.js`),
+		devConfigFile: path.join(ROOT, 'cache', `${name}.plugin.json`),
 		configFile: path.join(dir, 'plugin.json'),
 		manifestFile: path.join(dir, 'thymer-plugin.json')
 	};
@@ -259,8 +262,8 @@ try {
 	process.exit(1);
 }
 
-function push(jsCodeStr, jsonConfStr) {
-	console.log(`⚡ Pushing "${target.name}" to Thymer...`);
+function push(jsCodeStr, jsonConfStr, cfgLabel = 'plugin.json') {
+	console.log(`⚡ Pushing "${target.name}" to Thymer (code + ${cfgLabel})...`);
 
 	if (printCode) {
 		console.log('\n📄 JavaScript Code:\n' + '='.repeat(50));
@@ -294,15 +297,18 @@ function push(jsCodeStr, jsonConfStr) {
 }
 
 let pushTimer = null;
-function schedulePush(reason) {
+function schedulePush(reason, forcePublicConfig = false) {
 	if (pushTimer) clearTimeout(pushTimer);
 	pushTimer = setTimeout(() => {
 		pushTimer = null;
 		console.log(`📝 ${reason}`);
 		try {
 			const jsCodeStr = fs.readFileSync(target.devOutFile, 'utf8');
-			const jsonConfStr = fs.readFileSync(target.configFile, 'utf8');
-			push(jsCodeStr, jsonConfStr);
+			const useDevOverride = !forcePublicConfig && !pushConfig && fs.existsSync(target.devConfigFile);
+			const cfgPath = useDevOverride ? target.devConfigFile : target.configFile;
+			const cfgLabel = path.relative(ROOT, cfgPath);
+			const jsonConfStr = fs.readFileSync(cfgPath, 'utf8');
+			push(jsCodeStr, jsonConfStr, cfgLabel);
 		} catch (err) {
 			console.error('❌ Error reading built files:', err);
 		}
@@ -311,8 +317,9 @@ function schedulePush(reason) {
 
 schedulePush('Initial sync on startup');
 
-chokidar.watch([target.devOutFile, target.configFile], { ignoreInitial: true }).on('all', (event, filePath) => {
+chokidar.watch([target.devOutFile, target.configFile, target.devConfigFile], { ignoreInitial: true }).on('all', (event, filePath) => {
 	if (event === 'add' || event === 'change') {
-		schedulePush(`File ${event}: ${path.relative(ROOT, filePath)}`);
+		const isPublicConfig = path.resolve(filePath) === path.resolve(target.configFile);
+		schedulePush(`File ${event}: ${path.relative(ROOT, filePath)}`, isPublicConfig);
 	}
 });
