@@ -638,390 +638,6 @@ var plugins = (() => {
   }
   __name(highlightLatex, "highlightLatex");
 
-  // plugins/equation/src/constants.js
-  var EQ_URL_PREFIX = "https://thymer.eq/#";
-  var EQ_NEW_TOKEN = "__new__";
-  var EQ_ANCHOR_CHAR = "\u2211";
-  var EQ_SELECTOR = 'a[href^="https://thymer.eq/#"], [data-teq-href^="https://thymer.eq/#"], [data-href^="https://thymer.eq/#"], [data-url^="https://thymer.eq/#"], [data-link^="https://thymer.eq/#"]';
-  var SETTINGS_STORAGE_KEY = "thymer.equation.settings.v1";
-  var KATEX_CACHE_MAX = 400;
-  var DIM_CACHE_MAX = 250;
-  var KATEX_CDNS = [
-    {
-      js: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js",
-      css: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
-    },
-    {
-      js: "https://unpkg.com/katex@0.16.11/dist/katex.min.js",
-      css: "https://unpkg.com/katex@0.16.11/dist/katex.min.css"
-    }
-  ];
-  var SQRT_X_SVG = '<svg class="teq-icon" width="15" height="14" viewBox="0 0 18 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M1.5 9.2L4.1 13.5L7.6 2.5H16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.2 6.8L14.8 12.2M14.8 6.8L10.2 12.2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>';
-  var SETTINGS_NAV = [
-    { id: "general", group: "Preferences", label: "Autocomplete", icon: "ti-sparkles", keywords: "autocomplete docs hints documentation suggestions" },
-    { id: "macros", group: "LaTeX Engine", label: "Macros", icon: "ti-math-function", keywords: "macros newcommand shortcuts commands" },
-    { id: "environments", group: "LaTeX Engine", label: "Environments", icon: "ti-brackets", keywords: "environments begin end newenvironment" },
-    { id: "counters", group: "LaTeX Engine", label: "Counters", icon: "ti-hash", keywords: "counters stepcounter setcounter numbering" },
-    { id: "preamble", group: "LaTeX Engine", label: "Global Preamble", icon: "ti-code", keywords: "preamble global custom latex code header" }
-  ];
-
-  // plugins/equation/src/segments.js
-  function escapeHtml(str) {
-    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-  __name(escapeHtml, "escapeHtml");
-  function getEquationHref(el) {
-    if (!el || !el.getAttribute) return "";
-    return el.dataset?.teqHref || el.getAttribute("href") || el.getAttribute("data-href") || el.getAttribute("data-url") || el.getAttribute("data-link") || "";
-  }
-  __name(getEquationHref, "getEquationHref");
-  function encodeEquationUrl(latex) {
-    return EQ_URL_PREFIX + encodeURIComponent(latex);
-  }
-  __name(encodeEquationUrl, "encodeEquationUrl");
-  function decodeEquationUrl(url) {
-    if (!url || typeof url !== "string" || !url.startsWith(EQ_URL_PREFIX)) return null;
-    try {
-      return decodeURIComponent(url.slice(EQ_URL_PREFIX.length));
-    } catch {
-      return url.slice(EQ_URL_PREFIX.length);
-    }
-  }
-  __name(decodeEquationUrl, "decodeEquationUrl");
-  function makeEquationSegment(latex) {
-    return {
-      type: "linkobj",
-      text: { link: encodeEquationUrl(latex), title: EQ_ANCHOR_CHAR }
-    };
-  }
-  __name(makeEquationSegment, "makeEquationSegment");
-  function isEquationSegment(seg) {
-    return Boolean(
-      seg && seg.type === "linkobj" && seg.text && typeof seg.text.link === "string" && seg.text.link.startsWith(EQ_URL_PREFIX)
-    );
-  }
-  __name(isEquationSegment, "isEquationSegment");
-  function parseLegacyDollarTokens(text) {
-    if (!text || text.indexOf("$") === -1) {
-      return [{ type: "text", raw: text || "", start: 0, end: (text || "").length }];
-    }
-    const tokens = [];
-    const len = text.length;
-    let i = 0;
-    let textStart = 0;
-    const isEscaped = /* @__PURE__ */ __name((idx) => {
-      let bs = 0;
-      for (let k = idx - 1; k >= 0 && text[k] === "\\"; k--) bs++;
-      return bs % 2 === 1;
-    }, "isEscaped");
-    const flush = /* @__PURE__ */ __name((endIdx) => {
-      if (endIdx > textStart) {
-        tokens.push({ type: "text", raw: text.slice(textStart, endIdx), start: textStart, end: endIdx });
-      }
-    }, "flush");
-    while (i < len) {
-      if (text[i] === "$" && !isEscaped(i)) {
-        if (i + 1 < len && text[i + 1] === "$") {
-          let close = -1;
-          for (let j = i + 2; j < len - 1; j++) {
-            if (text[j] === "$" && text[j + 1] === "$" && !isEscaped(j)) {
-              close = j;
-              break;
-            }
-          }
-          if (close !== -1) {
-            const inner = text.slice(i + 2, close).trim();
-            if (inner.length > 0) {
-              flush(i);
-              tokens.push({ type: "math", raw: text.slice(i, close + 2), latex: inner, start: i, end: close + 2 });
-              i = close + 2;
-              textStart = i;
-              continue;
-            }
-          }
-        }
-        if (i + 1 < len && text[i + 1] !== " " && text[i + 1] !== "	" && text[i + 1] !== "$") {
-          let close = -1;
-          for (let j = i + 1; j < len; j++) {
-            if (text[j] === "\\") {
-              j++;
-              continue;
-            }
-            if (text[j] === "$" && text[j - 1] !== " " && text[j - 1] !== "	") {
-              close = j;
-              break;
-            }
-          }
-          if (close !== -1) {
-            const inner = text.slice(i + 1, close);
-            if (inner.trim().length > 0) {
-              flush(i);
-              tokens.push({ type: "math", raw: text.slice(i, close + 1), latex: inner, start: i, end: close + 1 });
-              i = close + 1;
-              textStart = i;
-              continue;
-            }
-          }
-        }
-      }
-      i++;
-    }
-    flush(len);
-    return tokens;
-  }
-  __name(parseLegacyDollarTokens, "parseLegacyDollarTokens");
-  function formatEquationMarkdown(latex) {
-    const clean = (latex || "").trim();
-    if (!clean || clean === EQ_NEW_TOKEN) return "";
-    return `$$${clean}$$`;
-  }
-  __name(formatEquationMarkdown, "formatEquationMarkdown");
-  function replaceEqLinksInPlain(text, fallbackLatexList = null) {
-    if (!text || typeof text !== "string") return text;
-    let out = text;
-    out = out.replace(/\[[^\]]*\]\((https:\/\/thymer\.eq\/#[^)\s]+)\)/g, (_, url) => {
-      const dec = decodeEquationUrl(url);
-      return dec !== null ? formatEquationMarkdown(dec) : _;
-    });
-    out = out.replace(/https:\/\/thymer\.eq\/#[^\s)<>"']+/g, (url) => {
-      const dec = decodeEquationUrl(url);
-      return dec !== null ? formatEquationMarkdown(dec) : url;
-    });
-    if (out.includes(EQ_ANCHOR_CHAR) && Array.isArray(fallbackLatexList) && fallbackLatexList.length > 0) {
-      let idx = 0;
-      out = out.replaceAll(EQ_ANCHOR_CHAR, () => {
-        const latex = fallbackLatexList[idx++];
-        return latex ? formatEquationMarkdown(latex) : EQ_ANCHOR_CHAR;
-      });
-    }
-    return out.replace(/\u200b/g, "");
-  }
-  __name(replaceEqLinksInPlain, "replaceEqLinksInPlain");
-  function extractEqLatexFromHtml(html) {
-    if (!html || typeof html !== "string") return [];
-    const found = [];
-    const re = /href=["'](https:\/\/thymer\.eq\/#[^"']+)["']/gi;
-    let m;
-    while ((m = re.exec(html)) !== null) {
-      const dec = decodeEquationUrl(m[1]);
-      if (dec !== null && dec !== EQ_NEW_TOKEN) found.push(dec);
-    }
-    return found;
-  }
-  __name(extractEqLatexFromHtml, "extractEqLatexFromHtml");
-  function replaceEqLinksInHtml(html) {
-    if (!html || typeof html !== "string" || !html.includes("thymer.eq/#")) return html;
-    return html.replace(/<a\b[^>]*href=["'](https:\/\/thymer\.eq\/#[^"']+)["'][^>]*>[\s\S]*?<\/a>/gi, (full, url) => {
-      const dec = decodeEquationUrl(url);
-      return dec !== null ? escapeHtml(formatEquationMarkdown(dec)) : full;
-    });
-  }
-  __name(replaceEqLinksInHtml, "replaceEqLinksInHtml");
-  function getLinePlainText(segments) {
-    if (!Array.isArray(segments)) return "";
-    return segments.map((s) => typeof s.text === "string" ? s.text : "").join("");
-  }
-  __name(getLinePlainText, "getLinePlainText");
-  function convertDollarTokensInSegments(segments, caretOffset, forceAll = false, isValidLatex = null) {
-    if (!Array.isArray(segments)) return { changed: false, segments: [], convertedEqIndex: -1 };
-    let changed = false;
-    let segOffset = 0;
-    let eqCount = 0;
-    let lastConvertedEqIdx = -1;
-    const out = [];
-    const pushText = /* @__PURE__ */ __name((txt) => {
-      if (!txt) return;
-      if (out.length > 0 && out[out.length - 1].type === "text" && typeof out[out.length - 1].text === "string") {
-        out[out.length - 1].text += txt;
-      } else {
-        out.push({ type: "text", text: txt });
-      }
-    }, "pushText");
-    for (const seg of segments) {
-      if (seg.type === "text" && typeof seg.text === "string") {
-        if (seg.text.includes("$")) {
-          const tokens = parseLegacyDollarTokens(seg.text);
-          if (tokens.some((t) => t.type === "math")) {
-            for (const tok of tokens) {
-              if (tok.type === "text") {
-                pushText(tok.raw);
-              } else {
-                const absStart = segOffset + tok.start;
-                const absEnd = segOffset + tok.end;
-                const outside = forceAll || caretOffset === null || caretOffset < absStart || caretOffset > absEnd;
-                const valid = !isValidLatex || isValidLatex(tok.latex);
-                if (outside && valid) {
-                  changed = true;
-                  out.push(makeEquationSegment(tok.latex));
-                  lastConvertedEqIdx = eqCount;
-                  eqCount++;
-                } else {
-                  pushText(tok.raw);
-                }
-              }
-            }
-            segOffset += seg.text.length;
-            continue;
-          }
-        }
-        pushText(seg.text);
-        segOffset += seg.text.length;
-        continue;
-      }
-      if (isEquationSegment(seg)) eqCount++;
-      out.push({ type: seg.type, text: seg.text });
-      segOffset += typeof seg.text === "string" ? seg.text.length : isEquationSegment(seg) ? 1 : typeof seg.text?.title === "string" ? seg.text.title.length : 1;
-    }
-    if (changed && out.length > 0 && isEquationSegment(out[out.length - 1])) {
-      out.push({ type: "text", text: " " });
-    }
-    return { changed, segments: out, convertedEqIndex: lastConvertedEqIdx };
-  }
-  __name(convertDollarTokensInSegments, "convertDollarTokensInSegments");
-  function findBoundaryDollarToken(segments, caretOffset, dir) {
-    if (!Array.isArray(segments) || typeof caretOffset !== "number") return null;
-    let segOffset = 0;
-    for (const seg of segments) {
-      if (seg.type === "text" && typeof seg.text === "string") {
-        if (seg.text.includes("$")) {
-          for (const tok of parseLegacyDollarTokens(seg.text)) {
-            if (tok.type !== "math") continue;
-            const absStart = segOffset + tok.start;
-            const absEnd = segOffset + tok.end;
-            if (dir === "right" && caretOffset === absEnd) return { ...tok, absStart, absEnd };
-            if (dir === "left" && caretOffset === absStart) return { ...tok, absStart, absEnd };
-          }
-        }
-        segOffset += seg.text.length;
-      } else {
-        segOffset += typeof seg.text === "string" ? seg.text.length : isEquationSegment(seg) ? 1 : typeof seg.text?.title === "string" ? seg.text.title.length : 1;
-      }
-    }
-    return null;
-  }
-  __name(findBoundaryDollarToken, "findBoundaryDollarToken");
-  function splitSegmentsAroundEquation(segments, targetEqIndex) {
-    if (!Array.isArray(segments)) return null;
-    let eqIdx = 0;
-    let splitPos = -1;
-    for (let i = 0; i < segments.length; i++) {
-      if (isEquationSegment(segments[i])) {
-        if (eqIdx === targetEqIndex) {
-          splitPos = i;
-          break;
-        }
-        eqIdx++;
-      }
-    }
-    if (splitPos === -1) return null;
-    const cloneList = /* @__PURE__ */ __name((arr) => arr.map((s) => ({ type: s.type, text: s.text })), "cloneList");
-    const before = cloneList(segments.slice(0, splitPos));
-    const eqSeg = [{ type: segments[splitPos].type, text: segments[splitPos].text }];
-    const after = cloneList(segments.slice(splitPos + 1));
-    while (before.length > 0 && before[before.length - 1].type === "text" && typeof before[before.length - 1].text === "string") {
-      const trimmed = before[before.length - 1].text.replace(/\s+$/, "");
-      if (trimmed.length === 0) before.pop();
-      else {
-        before[before.length - 1].text = trimmed;
-        break;
-      }
-    }
-    while (after.length > 0 && after[0].type === "text" && typeof after[0].text === "string") {
-      const trimmed = after[0].text.replace(/^\s+/, "");
-      if (trimmed.length === 0) after.shift();
-      else {
-        after[0].text = trimmed;
-        break;
-      }
-    }
-    const hasMeaningful = /* @__PURE__ */ __name((list) => list.some((s) => s.type !== "text" || typeof s.text === "string" && s.text.trim().length > 0), "hasMeaningful");
-    return {
-      before,
-      eqSeg,
-      after,
-      hasBefore: hasMeaningful(before),
-      hasAfter: hasMeaningful(after)
-    };
-  }
-  __name(splitSegmentsAroundEquation, "splitSegmentsAroundEquation");
-  function updateEquationLinkSegment(segments, targetEqIndex, newLatex, remove, matchNewToken) {
-    if (!Array.isArray(segments)) return { changed: false, segments: [] };
-    let eqIdx = 0;
-    let changed = false;
-    const next = [];
-    for (const seg of segments) {
-      if (!changed && isEquationSegment(seg)) {
-        const decoded = decodeEquationUrl(seg.text.link);
-        const isTarget = matchNewToken ? decoded === EQ_NEW_TOKEN : eqIdx === targetEqIndex;
-        if (isTarget) {
-          changed = true;
-          const clean = (newLatex || "").trim();
-          if (!remove && clean.length > 0) next.push(makeEquationSegment(clean));
-          eqIdx++;
-          continue;
-        }
-        eqIdx++;
-      }
-      next.push({ type: seg.type, text: seg.text });
-    }
-    if (next.length === 0) next.push({ type: "text", text: "" });
-    return { changed, segments: next };
-  }
-  __name(updateEquationLinkSegment, "updateEquationLinkSegment");
-  function insertEquationAtOffset(segments, caretOffset) {
-    const list = Array.isArray(segments) ? segments.map((s) => ({ type: s.type, text: s.text })) : [];
-    if (list.length === 0 || list.length === 1 && list[0].type === "text" && list[0].text === "") {
-      return [makeEquationSegment(EQ_NEW_TOKEN), { type: "text", text: " " }];
-    }
-    if (typeof caretOffset !== "number" || caretOffset < 0 || Number.isNaN(caretOffset)) {
-      const out2 = [...list];
-      out2.push(makeEquationSegment(EQ_NEW_TOKEN));
-      out2.push({ type: "text", text: " " });
-      return out2;
-    }
-    let rem = Math.max(0, Math.floor(caretOffset));
-    const out = [];
-    let inserted = false;
-    for (let i = 0; i < list.length; i++) {
-      const seg = list[i];
-      if (!inserted) {
-        if (typeof seg.text === "string") {
-          const len = seg.text.length;
-          if (rem <= len) {
-            const before = seg.text.slice(0, rem);
-            const after = seg.text.slice(rem);
-            if (before.length > 0) out.push({ type: seg.type, text: before });
-            out.push(makeEquationSegment(EQ_NEW_TOKEN));
-            if (after.length > 0) {
-              out.push({ type: seg.type, text: after });
-            } else if (i === list.length - 1) {
-              out.push({ type: "text", text: " " });
-            }
-            inserted = true;
-            continue;
-          }
-          rem -= len;
-        } else {
-          const segLen = isEquationSegment(seg) ? 1 : typeof seg.text?.title === "string" ? seg.text.title.length : 1;
-          if (rem === 0) {
-            out.push(makeEquationSegment(EQ_NEW_TOKEN));
-            out.push(seg);
-            inserted = true;
-            continue;
-          }
-          rem = Math.max(0, rem - segLen);
-        }
-      }
-      out.push(seg);
-    }
-    if (!inserted) {
-      out.push(makeEquationSegment(EQ_NEW_TOKEN));
-      out.push({ type: "text", text: " " });
-    }
-    return out;
-  }
-  __name(insertEquationAtOffset, "insertEquationAtOffset");
-
   // shared/thymer-ui/styles.js
   var STYLE_ELEMENT_ID = "thymer-shared-ui-styles-v1";
   function buildThymerUICSS() {
@@ -2651,10 +2267,10 @@ var plugins = (() => {
   __name(ensureThymerUIStyles, "ensureThymerUIStyles");
 
   // shared/thymer-ui/components.js
-  function escapeHtml2(str) {
+  function escapeHtml(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
-  __name(escapeHtml2, "escapeHtml");
+  __name(escapeHtml, "escapeHtml");
   function createPageHeader(title, description = "") {
     const frag = document.createDocumentFragment();
     const h = document.createElement("h2");
@@ -2709,7 +2325,7 @@ var plugins = (() => {
     const baseClass = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
     btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
     if (icon) {
-      btn.innerHTML = `<i class="ti ${escapeHtml2(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml2(label)}</span>`;
+      btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
       btn.setAttribute("aria-label", label);
       btn.title = title || label;
     } else {
@@ -2747,6 +2363,63 @@ var plugins = (() => {
     return wrap;
   }
   __name(createCodeEditor, "createCodeEditor");
+
+  // shared/thymer-ui/scroll-lock.js
+  var openModalCount = 0;
+  function attachScrollLock(backdropEl) {
+    openModalCount++;
+    try {
+      document.documentElement?.classList?.add("tui-modal-open");
+      document.body?.classList?.add("tui-modal-open");
+    } catch {
+    }
+    const scrollableSelector = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
+    const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
+      let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(scrollableSelector) : null;
+      while (cur && backdropEl.contains(cur)) {
+        const hasOverflow = axis === "x" ? cur.scrollWidth > cur.clientWidth + 1 : cur.scrollHeight > cur.clientHeight + 1;
+        if (hasOverflow) return cur;
+        cur = cur.parentElement?.closest?.(scrollableSelector) || null;
+      }
+      return null;
+    }, "findScrollableAncestor");
+    const onWheel = /* @__PURE__ */ __name((ev) => {
+      const target = ev.target;
+      const isHorizontal = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
+      const scrollable = findScrollableAncestor(target, isHorizontal ? "x" : "y");
+      if (!scrollable) {
+        ev.preventDefault();
+        return;
+      }
+      if (isHorizontal) {
+        const atLeft = scrollable.scrollLeft <= 0 && ev.deltaX < 0;
+        const atRight = scrollable.scrollLeft + scrollable.clientWidth >= scrollable.scrollWidth - 1 && ev.deltaX > 0;
+        if (atLeft || atRight) ev.preventDefault();
+      } else {
+        const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
+        const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
+        if (atTop || atBottom) ev.preventDefault();
+      }
+    }, "onWheel");
+    const onTouchMove = /* @__PURE__ */ __name((ev) => {
+      if (!ev.target?.closest?.(scrollableSelector)) ev.preventDefault();
+    }, "onTouchMove");
+    backdropEl.addEventListener("wheel", onWheel, { passive: false });
+    backdropEl.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      backdropEl.removeEventListener?.("wheel", onWheel);
+      backdropEl.removeEventListener?.("touchmove", onTouchMove);
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        try {
+          document.documentElement?.classList?.remove("tui-modal-open");
+          document.body?.classList?.remove("tui-modal-open");
+        } catch {
+        }
+      }
+    };
+  }
+  __name(attachScrollLock, "attachScrollLock");
 
   // shared/thymer-ui/pickers.js
   var TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
@@ -2815,9 +2488,9 @@ var plugins = (() => {
     const clean = String(icon || "").trim() || fallback;
     if (isTablerIcon(clean)) {
       const resolved = isAvailableTablerIcon(clean) ? clean : fallback;
-      return `<i class="ti ${escapeHtml2(resolved)}" aria-hidden="true"></i>`;
+      return `<i class="ti ${escapeHtml(resolved)}" aria-hidden="true"></i>`;
     }
-    return escapeHtml2(clean);
+    return escapeHtml(clean);
   }
   __name(renderIconHtml, "renderIconHtml");
   function createIconButton({ icon = "", iconHtml = "", label = "", variant = "ghost", title = "", disabled = false, onClick }) {
@@ -2826,7 +2499,7 @@ var plugins = (() => {
     const variantCls = variant === "primary" ? " tui-btn-primary" : variant === "ghost" ? " tui-btn-ghost" : variant === "danger" ? " tui-btn-danger" : "";
     btn.className = `tui-btn tui-icon-btn${label ? " tui-icon-btn-labeled" : ""}${variantCls}`;
     const glyph = iconHtml || renderIconHtml(icon);
-    btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml2(label)}</span>` : ""}`;
+    btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml(label)}</span>` : ""}`;
     if (title) {
       btn.title = title;
       btn.setAttribute("aria-label", title);
@@ -2917,85 +2590,103 @@ var plugins = (() => {
   }
   __name(makeSortableList, "makeSortableList");
 
-  // shared/thymer-ui/settings-shell.js
-  var openModalCount = 0;
-  function attachScrollLock(backdropEl) {
-    openModalCount++;
-    try {
-      document.documentElement?.classList?.add("tui-modal-open");
-      document.body?.classList?.add("tui-modal-open");
-    } catch {
+  // shared/thymer-ui/modal-shell.js
+  var activeGroupModals = /* @__PURE__ */ new Map();
+  function closeModalGroup(groupName) {
+    const handle = activeGroupModals.get(groupName);
+    if (handle) {
+      activeGroupModals.delete(groupName);
+      handle.close();
     }
-    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
-    const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
-      let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(SCROLLABLE_SELECTOR) : null;
-      while (cur && backdropEl.contains(cur)) {
-        const hasOverflow = axis === "x" ? cur.scrollWidth > cur.clientWidth + 1 : cur.scrollHeight > cur.clientHeight + 1;
-        if (hasOverflow) return cur;
-        cur = cur.parentElement?.closest?.(SCROLLABLE_SELECTOR) || null;
-      }
-      return null;
-    }, "findScrollableAncestor");
-    const onWheel = /* @__PURE__ */ __name((ev) => {
-      const target = ev.target;
-      const isHorizontal = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
-      const scrollable = findScrollableAncestor(target, isHorizontal ? "x" : "y");
-      if (!scrollable) {
-        ev.preventDefault();
-        return;
-      }
-      if (isHorizontal) {
-        const atLeft = scrollable.scrollLeft <= 0 && ev.deltaX < 0;
-        const atRight = scrollable.scrollLeft + scrollable.clientWidth >= scrollable.scrollWidth - 1 && ev.deltaX > 0;
-        if (atLeft || atRight) ev.preventDefault();
-      } else {
-        const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
-        const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
-        if (atTop || atBottom) ev.preventDefault();
-      }
-    }, "onWheel");
-    const onTouchMove = /* @__PURE__ */ __name((ev) => {
-      const target = ev.target;
-      if (!target?.closest?.(SCROLLABLE_SELECTOR)) {
-        ev.preventDefault();
-      }
-    }, "onTouchMove");
-    backdropEl.addEventListener("wheel", onWheel, { passive: false });
-    backdropEl.addEventListener("touchmove", onTouchMove, { passive: false });
-    return () => {
-      backdropEl.removeEventListener?.("wheel", onWheel);
-      backdropEl.removeEventListener?.("touchmove", onTouchMove);
-      openModalCount = Math.max(0, openModalCount - 1);
-      if (openModalCount === 0) {
-        try {
-          document.documentElement?.classList?.remove("tui-modal-open");
-          document.body?.classList?.remove("tui-modal-open");
-        } catch {
-        }
-      }
-    };
   }
-  __name(attachScrollLock, "attachScrollLock");
-  function openSettingsModal(opts) {
+  __name(closeModalGroup, "closeModalGroup");
+  function createModalShell(opts) {
     ensureThymerUIStyles(opts.ui);
-    let activeTab = opts.initialTab || (typeof opts.navItems === "function" ? opts.navItems()?.[0]?.id : opts.navItems?.[0]?.id) || "";
-    let searchQuery = "";
+    if (opts.replaceGroup) {
+      closeModalGroup(opts.replaceGroup);
+    }
     let closed = false;
     const previouslyFocused = typeof document !== "undefined" ? document.activeElement : null;
     const backdrop = document.createElement("div");
     backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : "tui-backdrop";
+    backdrop.appendChild(opts.shellEl);
+    const releaseScrollLock = attachScrollLock(backdrop);
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (hasActivePopover()) {
+          closeActivePopover({ restoreFocus: true });
+          return;
+        }
+        if (typeof opts.onBeforeEscape === "function" && opts.onBeforeEscape() === true) {
+          return;
+        }
+        close();
+      }
+    }, "onKeyDown");
+    const close = /* @__PURE__ */ __name(() => {
+      if (closed) return;
+      closed = true;
+      if (opts.replaceGroup && activeGroupModals.get(opts.replaceGroup) === handle) {
+        activeGroupModals.delete(opts.replaceGroup);
+      }
+      closeActivePopover();
+      releaseScrollLock();
+      document.removeEventListener("keydown", onKeyDown, true);
+      backdrop.remove();
+      try {
+        if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") {
+          previouslyFocused.focus();
+        }
+      } catch {
+      }
+      opts.onClose?.();
+    }, "close");
+    backdrop.addEventListener("mousedown", (ev) => {
+      if (ev.target === backdrop) {
+        if (hasActivePopover()) {
+          closeActivePopover();
+          return;
+        }
+        close();
+      }
+    });
+    backdrop.addEventListener("keydown", (ev) => {
+      const tag = ev.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        ev.stopPropagation();
+      }
+    }, false);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.body.appendChild(backdrop);
+    const handle = {
+      backdrop,
+      close,
+      isClosed: /* @__PURE__ */ __name(() => closed, "isClosed")
+    };
+    if (opts.replaceGroup) {
+      activeGroupModals.set(opts.replaceGroup, handle);
+    }
+    return handle;
+  }
+  __name(createModalShell, "createModalShell");
+
+  // shared/thymer-ui/settings-shell.js
+  function openSettingsModal(opts) {
+    let activeTab = opts.initialTab || (typeof opts.navItems === "function" ? opts.navItems()?.[0]?.id : opts.navItems?.[0]?.id) || "";
+    let searchQuery = "";
     const shell = document.createElement("div");
     shell.className = "tui-settings-shell";
     shell.setAttribute("role", "dialog");
     shell.setAttribute("aria-modal", "true");
     shell.setAttribute("aria-label", opts.title);
-    backdrop.appendChild(shell);
     const navCol = document.createElement("div");
     navCol.className = "tui-settings-nav";
     const brand = document.createElement("div");
     brand.className = "tui-settings-brand";
-    const brandIcon = opts.iconHtml ? opts.iconHtml : opts.iconClass ? `<i class="ti ${escapeHtml2(opts.iconClass)}" aria-hidden="true"></i>` : "";
-    brand.innerHTML = `${brandIcon}<span>${escapeHtml2(opts.title)}</span>`;
+    const brandIcon = opts.iconHtml ? opts.iconHtml : opts.iconClass ? `<i class="ti ${escapeHtml(opts.iconClass)}" aria-hidden="true"></i>` : "";
+    brand.innerHTML = `${brandIcon}<span>${escapeHtml(opts.title)}</span>`;
     const searchInput = document.createElement("input");
     searchInput.className = "tui-settings-search";
     searchInput.type = "text";
@@ -3021,22 +2712,8 @@ var plugins = (() => {
       footerNoteEl.textContent = typeof opts.footerNote === "function" ? opts.footerNote() : opts.footerNote;
       footer.appendChild(footerNoteEl);
     }
-    const releaseScrollLock = attachScrollLock(backdrop);
-    const close = /* @__PURE__ */ __name(() => {
-      if (closed) return;
-      closed = true;
-      closeActivePopover();
-      releaseScrollLock();
-      document.removeEventListener("keydown", onKeyDown, true);
-      backdrop.remove();
-      try {
-        if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") {
-          previouslyFocused.focus();
-        }
-      } catch {
-      }
-      opts.onClose?.();
-    }, "close");
+    let modal = null;
+    const close = /* @__PURE__ */ __name(() => modal?.close(), "close");
     let lastFilteredNav = [];
     const renderNav = /* @__PURE__ */ __name(() => {
       navList.innerHTML = "";
@@ -3067,10 +2744,10 @@ var plugins = (() => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = `tui-nav-btn${activeTab === item.id ? " tui-nav-active" : ""}`;
-        const iconPart = item.icon ? `<i class="ti ${escapeHtml2(item.icon)}" aria-hidden="true"></i>` : "";
+        const iconPart = item.icon ? `<i class="ti ${escapeHtml(item.icon)}" aria-hidden="true"></i>` : "";
         const badgeVal = typeof item.badge === "function" ? item.badge() : item.badge;
-        const badgePart = badgeVal !== void 0 && badgeVal !== null && badgeVal !== "" ? `<span class="tui-nav-badge">${escapeHtml2(badgeVal)}</span>` : "";
-        btn.innerHTML = `<span class="tui-nav-btn-main">${iconPart}<span>${escapeHtml2(item.label)}</span></span>${badgePart}`;
+        const badgePart = badgeVal !== void 0 && badgeVal !== null && badgeVal !== "" ? `<span class="tui-nav-badge">${escapeHtml(badgeVal)}</span>` : "";
+        btn.innerHTML = `<span class="tui-nav-btn-main">${iconPart}<span>${escapeHtml(item.label)}</span></span>${badgePart}`;
         btn.addEventListener("click", () => {
           activeTab = item.id;
           rerender();
@@ -3140,45 +2817,22 @@ var plugins = (() => {
         ctx.setTab(lastFilteredNav[0].id);
       }
     });
-    backdrop.addEventListener("mousedown", (ev) => {
-      if (ev.target === backdrop) {
-        if (hasActivePopover()) {
-          closeActivePopover();
-          return;
-        }
-        close();
-      }
-    });
-    backdrop.addEventListener("keydown", (ev) => {
-      const tag = ev.target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") {
-        ev.stopPropagation();
-      }
-    }, false);
-    const onKeyDown = /* @__PURE__ */ __name((ev) => {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (hasActivePopover()) {
-          closeActivePopover({ restoreFocus: true });
-          return;
-        }
-        if (typeof opts.onBeforeEscape === "function" && opts.onBeforeEscape() === true) {
-          return;
-        }
-        close();
-      }
-    }, "onKeyDown");
-    document.addEventListener("keydown", onKeyDown, true);
     mainCol.appendChild(scrollPane);
     if (opts.footerNote || opts.footerActions && opts.footerActions.length > 0) {
       mainCol.appendChild(footer);
     }
     shell.append(closeBtn, navCol, mainCol);
-    document.body.appendChild(backdrop);
+    modal = createModalShell({
+      shellEl: shell,
+      backdropClass: opts.backdropClass,
+      replaceGroup: opts.replaceGroup,
+      onBeforeEscape: opts.onBeforeEscape,
+      onClose: opts.onClose,
+      ui: opts.ui
+    });
     rerender();
     return {
-      backdrop,
+      backdrop: modal.backdrop,
       close,
       rerender,
       syncFooter,
@@ -3186,6 +2840,567 @@ var plugins = (() => {
     };
   }
   __name(openSettingsModal, "openSettingsModal");
+
+  // shared/thymer-ui/config-store.js
+  function createSyncedConfigStore({
+    loadRemote,
+    saveRemote,
+    normalize = /* @__PURE__ */ __name((x) => x, "normalize"),
+    cacheKey = "tui.config.v1",
+    guardMs = 6e3,
+    storage = typeof localStorage !== "undefined" ? localStorage : null,
+    now = /* @__PURE__ */ __name(() => Date.now(), "now"),
+    onUpdate = null
+  }) {
+    let current = normalize(null);
+    let editingDepth = 0;
+    let dirty = false;
+    let saving = false;
+    let pendingFlush = false;
+    const readLocal = /* @__PURE__ */ __name(() => {
+      if (!storage || typeof storage.getItem !== "function") return null;
+      try {
+        const raw = storage.getItem(cacheKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && "data" in parsed) {
+          return {
+            savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : 0,
+            data: normalize(parsed.data)
+          };
+        }
+      } catch {
+      }
+      return null;
+    }, "readLocal");
+    const writeLocal = /* @__PURE__ */ __name((data, stampSave) => {
+      if (!storage || typeof storage.setItem !== "function") return;
+      try {
+        const existing = readLocal();
+        const savedAt = stampSave ? now() : existing?.savedAt || 0;
+        storage.setItem(cacheKey, JSON.stringify({ savedAt, data }));
+      } catch {
+      }
+    }, "writeLocal");
+    const isWithinGuard = /* @__PURE__ */ __name((cached) => {
+      if (!cached || !cached.savedAt) return false;
+      const age = now() - cached.savedAt;
+      return age >= 0 && age < guardMs;
+    }, "isWithinGuard");
+    const load = /* @__PURE__ */ __name(() => {
+      const cached = readLocal();
+      const remoteRaw = typeof loadRemote === "function" ? loadRemote() : null;
+      if (cached && isWithinGuard(cached)) {
+        current = cached.data;
+        return current;
+      }
+      if (remoteRaw !== void 0 && remoteRaw !== null) {
+        current = normalize(remoteRaw);
+        writeLocal(current, false);
+        return current;
+      }
+      current = cached ? cached.data : normalize(null);
+      return current;
+    }, "load");
+    const get = /* @__PURE__ */ __name(() => current, "get");
+    const stage = /* @__PURE__ */ __name((nextRaw) => {
+      current = normalize(nextRaw);
+      dirty = true;
+      writeLocal(current, true);
+      onUpdate?.(current, { source: "stage" });
+      return current;
+    }, "stage");
+    const beginEdit = /* @__PURE__ */ __name(() => {
+      editingDepth++;
+    }, "beginEdit");
+    const flush = /* @__PURE__ */ __name(async () => {
+      if (!dirty) return false;
+      if (saving) {
+        pendingFlush = true;
+        return false;
+      }
+      saving = true;
+      let ok = false;
+      try {
+        do {
+          pendingFlush = false;
+          const snapshot = current;
+          dirty = false;
+          writeLocal(snapshot, true);
+          if (typeof saveRemote === "function") {
+            const result = await saveRemote(snapshot);
+            ok = result !== false;
+            if (!ok) {
+              dirty = true;
+              break;
+            }
+          } else {
+            ok = true;
+          }
+        } while (pendingFlush);
+      } catch (err) {
+        dirty = true;
+        throw err;
+      } finally {
+        saving = false;
+      }
+      return ok;
+    }, "flush");
+    const endEdit = /* @__PURE__ */ __name(async () => {
+      editingDepth = Math.max(0, editingDepth - 1);
+      if (editingDepth === 0 && dirty) {
+        return flush();
+      }
+      return false;
+    }, "endEdit");
+    const commit = /* @__PURE__ */ __name(async (nextRaw) => {
+      stage(nextRaw);
+      if (editingDepth > 0) return false;
+      return flush();
+    }, "commit");
+    const handleReload = /* @__PURE__ */ __name(() => {
+      if (saving || dirty || editingDepth > 0) return current;
+      const cached = readLocal();
+      if (cached && isWithinGuard(cached)) return current;
+      const remoteRaw = typeof loadRemote === "function" ? loadRemote() : null;
+      if (remoteRaw !== void 0 && remoteRaw !== null) {
+        current = normalize(remoteRaw);
+        writeLocal(current, false);
+        onUpdate?.(current, { source: "reload" });
+      }
+      return current;
+    }, "handleReload");
+    return {
+      load,
+      get,
+      beginEdit,
+      stage,
+      endEdit,
+      flush,
+      commit,
+      handleReload,
+      isSaving: /* @__PURE__ */ __name(() => saving, "isSaving"),
+      isDirty: /* @__PURE__ */ __name(() => dirty, "isDirty"),
+      isEditing: /* @__PURE__ */ __name(() => editingDepth > 0, "isEditing")
+    };
+  }
+  __name(createSyncedConfigStore, "createSyncedConfigStore");
+  function createThymerCustomConfigStore({
+    plugin,
+    customKey,
+    cachePrefix,
+    normalize,
+    guardMs = 6e3,
+    onUpdate = null
+  }) {
+    const ws = plugin?.getWorkspaceGuid?.() || "default";
+    return createSyncedConfigStore({
+      cacheKey: `${cachePrefix}_${ws}`,
+      guardMs,
+      normalize,
+      onUpdate,
+      loadRemote: /* @__PURE__ */ __name(() => {
+        const cfg = plugin?.getConfiguration?.();
+        return customKey ? cfg?.custom?.[customKey] : cfg?.custom;
+      }, "loadRemote"),
+      saveRemote: /* @__PURE__ */ __name(async (snapshot) => {
+        const guid = plugin?.getGuid?.();
+        const pluginApi = guid ? plugin?.data?.getPluginByGuid?.(guid) : null;
+        const cfg = pluginApi?.getConfiguration?.() || plugin?.getConfiguration?.();
+        if (!pluginApi || typeof pluginApi.saveConfiguration !== "function" || !cfg) {
+          return false;
+        }
+        const nextCustom = customKey ? { ...cfg.custom || {}, [customKey]: snapshot } : { ...cfg.custom || {}, ...snapshot };
+        await pluginApi.saveConfiguration({ ...cfg, custom: nextCustom });
+        return true;
+      }, "saveRemote")
+    });
+  }
+  __name(createThymerCustomConfigStore, "createThymerCustomConfigStore");
+
+  // plugins/equation/src/constants.js
+  var EQ_URL_PREFIX = "https://thymer.eq/#";
+  var EQ_NEW_TOKEN = "__new__";
+  var EQ_ANCHOR_CHAR = "\u2211";
+  var EQ_SELECTOR = 'a[href^="https://thymer.eq/#"], [data-teq-href^="https://thymer.eq/#"], [data-href^="https://thymer.eq/#"], [data-url^="https://thymer.eq/#"], [data-link^="https://thymer.eq/#"]';
+  var SETTINGS_STORAGE_KEY = "thymer.equation.settings.v1";
+  var KATEX_CACHE_MAX = 400;
+  var DIM_CACHE_MAX = 250;
+  var KATEX_CDNS = [
+    {
+      js: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js",
+      css: "https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css"
+    },
+    {
+      js: "https://unpkg.com/katex@0.16.11/dist/katex.min.js",
+      css: "https://unpkg.com/katex@0.16.11/dist/katex.min.css"
+    }
+  ];
+  var SQRT_X_SVG = '<svg class="teq-icon" width="15" height="14" viewBox="0 0 18 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><path d="M1.5 9.2L4.1 13.5L7.6 2.5H16.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.2 6.8L14.8 12.2M14.8 6.8L10.2 12.2" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>';
+  var SETTINGS_NAV = [
+    { id: "general", group: "Preferences", label: "Autocomplete", icon: "ti-sparkles", keywords: "autocomplete docs hints documentation suggestions" },
+    { id: "macros", group: "LaTeX Engine", label: "Macros", icon: "ti-math-function", keywords: "macros newcommand shortcuts commands" },
+    { id: "environments", group: "LaTeX Engine", label: "Environments", icon: "ti-brackets", keywords: "environments begin end newenvironment" },
+    { id: "counters", group: "LaTeX Engine", label: "Counters", icon: "ti-hash", keywords: "counters stepcounter setcounter numbering" },
+    { id: "preamble", group: "LaTeX Engine", label: "Global Preamble", icon: "ti-code", keywords: "preamble global custom latex code header" }
+  ];
+
+  // plugins/equation/src/segments.js
+  function escapeHtml2(str) {
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  __name(escapeHtml2, "escapeHtml");
+  function getEquationHref(el) {
+    if (!el || !el.getAttribute) return "";
+    return el.dataset?.teqHref || el.getAttribute("href") || el.getAttribute("data-href") || el.getAttribute("data-url") || el.getAttribute("data-link") || "";
+  }
+  __name(getEquationHref, "getEquationHref");
+  function encodeEquationUrl(latex) {
+    return EQ_URL_PREFIX + encodeURIComponent(latex);
+  }
+  __name(encodeEquationUrl, "encodeEquationUrl");
+  function decodeEquationUrl(url) {
+    if (!url || typeof url !== "string" || !url.startsWith(EQ_URL_PREFIX)) return null;
+    try {
+      return decodeURIComponent(url.slice(EQ_URL_PREFIX.length));
+    } catch {
+      return url.slice(EQ_URL_PREFIX.length);
+    }
+  }
+  __name(decodeEquationUrl, "decodeEquationUrl");
+  function makeEquationSegment(latex) {
+    return {
+      type: "linkobj",
+      text: { link: encodeEquationUrl(latex), title: EQ_ANCHOR_CHAR }
+    };
+  }
+  __name(makeEquationSegment, "makeEquationSegment");
+  function isEquationSegment(seg) {
+    return Boolean(
+      seg && seg.type === "linkobj" && seg.text && typeof seg.text.link === "string" && seg.text.link.startsWith(EQ_URL_PREFIX)
+    );
+  }
+  __name(isEquationSegment, "isEquationSegment");
+  function parseLegacyDollarTokens(text) {
+    if (!text || text.indexOf("$") === -1) {
+      return [{ type: "text", raw: text || "", start: 0, end: (text || "").length }];
+    }
+    const tokens = [];
+    const len = text.length;
+    let i = 0;
+    let textStart = 0;
+    const isEscaped = /* @__PURE__ */ __name((idx) => {
+      let bs = 0;
+      for (let k = idx - 1; k >= 0 && text[k] === "\\"; k--) bs++;
+      return bs % 2 === 1;
+    }, "isEscaped");
+    const flush = /* @__PURE__ */ __name((endIdx) => {
+      if (endIdx > textStart) {
+        tokens.push({ type: "text", raw: text.slice(textStart, endIdx), start: textStart, end: endIdx });
+      }
+    }, "flush");
+    while (i < len) {
+      if (text[i] === "$" && !isEscaped(i)) {
+        if (i + 1 < len && text[i + 1] === "$") {
+          let close = -1;
+          for (let j = i + 2; j < len - 1; j++) {
+            if (text[j] === "$" && text[j + 1] === "$" && !isEscaped(j)) {
+              close = j;
+              break;
+            }
+          }
+          if (close !== -1) {
+            const inner = text.slice(i + 2, close).trim();
+            if (inner.length > 0) {
+              flush(i);
+              tokens.push({ type: "math", raw: text.slice(i, close + 2), latex: inner, start: i, end: close + 2 });
+              i = close + 2;
+              textStart = i;
+              continue;
+            }
+          }
+        }
+        if (i + 1 < len && text[i + 1] !== " " && text[i + 1] !== "	" && text[i + 1] !== "$") {
+          let close = -1;
+          for (let j = i + 1; j < len; j++) {
+            if (text[j] === "\\") {
+              j++;
+              continue;
+            }
+            if (text[j] === "$" && text[j - 1] !== " " && text[j - 1] !== "	") {
+              close = j;
+              break;
+            }
+          }
+          if (close !== -1) {
+            const inner = text.slice(i + 1, close);
+            if (inner.trim().length > 0) {
+              flush(i);
+              tokens.push({ type: "math", raw: text.slice(i, close + 1), latex: inner, start: i, end: close + 1 });
+              i = close + 1;
+              textStart = i;
+              continue;
+            }
+          }
+        }
+      }
+      i++;
+    }
+    flush(len);
+    return tokens;
+  }
+  __name(parseLegacyDollarTokens, "parseLegacyDollarTokens");
+  function formatEquationMarkdown(latex) {
+    const clean = (latex || "").trim();
+    if (!clean || clean === EQ_NEW_TOKEN) return "";
+    return `$$${clean}$$`;
+  }
+  __name(formatEquationMarkdown, "formatEquationMarkdown");
+  function replaceEqLinksInPlain(text, fallbackLatexList = null) {
+    if (!text || typeof text !== "string") return text;
+    let out = text;
+    out = out.replace(/\[[^\]]*\]\((https:\/\/thymer\.eq\/#[^)\s]+)\)/g, (_, url) => {
+      const dec = decodeEquationUrl(url);
+      return dec !== null ? formatEquationMarkdown(dec) : _;
+    });
+    out = out.replace(/https:\/\/thymer\.eq\/#[^\s)<>"']+/g, (url) => {
+      const dec = decodeEquationUrl(url);
+      return dec !== null ? formatEquationMarkdown(dec) : url;
+    });
+    if (out.includes(EQ_ANCHOR_CHAR) && Array.isArray(fallbackLatexList) && fallbackLatexList.length > 0) {
+      let idx = 0;
+      out = out.replaceAll(EQ_ANCHOR_CHAR, () => {
+        const latex = fallbackLatexList[idx++];
+        return latex ? formatEquationMarkdown(latex) : EQ_ANCHOR_CHAR;
+      });
+    }
+    return out.replace(/\u200b/g, "");
+  }
+  __name(replaceEqLinksInPlain, "replaceEqLinksInPlain");
+  function extractEqLatexFromHtml(html) {
+    if (!html || typeof html !== "string") return [];
+    const found = [];
+    const re = /href=["'](https:\/\/thymer\.eq\/#[^"']+)["']/gi;
+    let m;
+    while ((m = re.exec(html)) !== null) {
+      const dec = decodeEquationUrl(m[1]);
+      if (dec !== null && dec !== EQ_NEW_TOKEN) found.push(dec);
+    }
+    return found;
+  }
+  __name(extractEqLatexFromHtml, "extractEqLatexFromHtml");
+  function replaceEqLinksInHtml(html) {
+    if (!html || typeof html !== "string" || !html.includes("thymer.eq/#")) return html;
+    return html.replace(/<a\b[^>]*href=["'](https:\/\/thymer\.eq\/#[^"']+)["'][^>]*>[\s\S]*?<\/a>/gi, (full, url) => {
+      const dec = decodeEquationUrl(url);
+      return dec !== null ? escapeHtml2(formatEquationMarkdown(dec)) : full;
+    });
+  }
+  __name(replaceEqLinksInHtml, "replaceEqLinksInHtml");
+  function getLinePlainText(segments) {
+    if (!Array.isArray(segments)) return "";
+    return segments.map((s) => typeof s.text === "string" ? s.text : "").join("");
+  }
+  __name(getLinePlainText, "getLinePlainText");
+  function convertDollarTokensInSegments(segments, caretOffset, forceAll = false, isValidLatex = null) {
+    if (!Array.isArray(segments)) return { changed: false, segments: [], convertedEqIndex: -1 };
+    let changed = false;
+    let segOffset = 0;
+    let eqCount = 0;
+    let lastConvertedEqIdx = -1;
+    const out = [];
+    const pushText = /* @__PURE__ */ __name((txt) => {
+      if (!txt) return;
+      if (out.length > 0 && out[out.length - 1].type === "text" && typeof out[out.length - 1].text === "string") {
+        out[out.length - 1].text += txt;
+      } else {
+        out.push({ type: "text", text: txt });
+      }
+    }, "pushText");
+    for (const seg of segments) {
+      if (seg.type === "text" && typeof seg.text === "string") {
+        if (seg.text.includes("$")) {
+          const tokens = parseLegacyDollarTokens(seg.text);
+          if (tokens.some((t) => t.type === "math")) {
+            for (const tok of tokens) {
+              if (tok.type === "text") {
+                pushText(tok.raw);
+              } else {
+                const absStart = segOffset + tok.start;
+                const absEnd = segOffset + tok.end;
+                const outside = forceAll || caretOffset === null || caretOffset < absStart || caretOffset > absEnd;
+                const valid = !isValidLatex || isValidLatex(tok.latex);
+                if (outside && valid) {
+                  changed = true;
+                  out.push(makeEquationSegment(tok.latex));
+                  lastConvertedEqIdx = eqCount;
+                  eqCount++;
+                } else {
+                  pushText(tok.raw);
+                }
+              }
+            }
+            segOffset += seg.text.length;
+            continue;
+          }
+        }
+        pushText(seg.text);
+        segOffset += seg.text.length;
+        continue;
+      }
+      if (isEquationSegment(seg)) eqCount++;
+      out.push({ type: seg.type, text: seg.text });
+      segOffset += typeof seg.text === "string" ? seg.text.length : isEquationSegment(seg) ? 1 : typeof seg.text?.title === "string" ? seg.text.title.length : 1;
+    }
+    if (changed && out.length > 0 && isEquationSegment(out[out.length - 1])) {
+      out.push({ type: "text", text: " " });
+    }
+    return { changed, segments: out, convertedEqIndex: lastConvertedEqIdx };
+  }
+  __name(convertDollarTokensInSegments, "convertDollarTokensInSegments");
+  function findBoundaryDollarToken(segments, caretOffset, dir) {
+    if (!Array.isArray(segments) || typeof caretOffset !== "number") return null;
+    let segOffset = 0;
+    for (const seg of segments) {
+      if (seg.type === "text" && typeof seg.text === "string") {
+        if (seg.text.includes("$")) {
+          for (const tok of parseLegacyDollarTokens(seg.text)) {
+            if (tok.type !== "math") continue;
+            const absStart = segOffset + tok.start;
+            const absEnd = segOffset + tok.end;
+            if (dir === "right" && caretOffset === absEnd) return { ...tok, absStart, absEnd };
+            if (dir === "left" && caretOffset === absStart) return { ...tok, absStart, absEnd };
+          }
+        }
+        segOffset += seg.text.length;
+      } else {
+        segOffset += typeof seg.text === "string" ? seg.text.length : isEquationSegment(seg) ? 1 : typeof seg.text?.title === "string" ? seg.text.title.length : 1;
+      }
+    }
+    return null;
+  }
+  __name(findBoundaryDollarToken, "findBoundaryDollarToken");
+  function splitSegmentsAroundEquation(segments, targetEqIndex) {
+    if (!Array.isArray(segments)) return null;
+    let eqIdx = 0;
+    let splitPos = -1;
+    for (let i = 0; i < segments.length; i++) {
+      if (isEquationSegment(segments[i])) {
+        if (eqIdx === targetEqIndex) {
+          splitPos = i;
+          break;
+        }
+        eqIdx++;
+      }
+    }
+    if (splitPos === -1) return null;
+    const cloneList = /* @__PURE__ */ __name((arr) => arr.map((s) => ({ type: s.type, text: s.text })), "cloneList");
+    const before = cloneList(segments.slice(0, splitPos));
+    const eqSeg = [{ type: segments[splitPos].type, text: segments[splitPos].text }];
+    const after = cloneList(segments.slice(splitPos + 1));
+    while (before.length > 0 && before[before.length - 1].type === "text" && typeof before[before.length - 1].text === "string") {
+      const trimmed = before[before.length - 1].text.replace(/\s+$/, "");
+      if (trimmed.length === 0) before.pop();
+      else {
+        before[before.length - 1].text = trimmed;
+        break;
+      }
+    }
+    while (after.length > 0 && after[0].type === "text" && typeof after[0].text === "string") {
+      const trimmed = after[0].text.replace(/^\s+/, "");
+      if (trimmed.length === 0) after.shift();
+      else {
+        after[0].text = trimmed;
+        break;
+      }
+    }
+    const hasMeaningful = /* @__PURE__ */ __name((list) => list.some((s) => s.type !== "text" || typeof s.text === "string" && s.text.trim().length > 0), "hasMeaningful");
+    return {
+      before,
+      eqSeg,
+      after,
+      hasBefore: hasMeaningful(before),
+      hasAfter: hasMeaningful(after)
+    };
+  }
+  __name(splitSegmentsAroundEquation, "splitSegmentsAroundEquation");
+  function updateEquationLinkSegment(segments, targetEqIndex, newLatex, remove, matchNewToken) {
+    if (!Array.isArray(segments)) return { changed: false, segments: [] };
+    let eqIdx = 0;
+    let changed = false;
+    const next = [];
+    for (const seg of segments) {
+      if (!changed && isEquationSegment(seg)) {
+        const decoded = decodeEquationUrl(seg.text.link);
+        const isTarget = matchNewToken ? decoded === EQ_NEW_TOKEN : eqIdx === targetEqIndex;
+        if (isTarget) {
+          changed = true;
+          const clean = (newLatex || "").trim();
+          if (!remove && clean.length > 0) next.push(makeEquationSegment(clean));
+          eqIdx++;
+          continue;
+        }
+        eqIdx++;
+      }
+      next.push({ type: seg.type, text: seg.text });
+    }
+    if (next.length === 0) next.push({ type: "text", text: "" });
+    return { changed, segments: next };
+  }
+  __name(updateEquationLinkSegment, "updateEquationLinkSegment");
+  function insertEquationAtOffset(segments, caretOffset) {
+    const list = Array.isArray(segments) ? segments.map((s) => ({ type: s.type, text: s.text })) : [];
+    if (list.length === 0 || list.length === 1 && list[0].type === "text" && list[0].text === "") {
+      return [makeEquationSegment(EQ_NEW_TOKEN), { type: "text", text: " " }];
+    }
+    if (typeof caretOffset !== "number" || caretOffset < 0 || Number.isNaN(caretOffset)) {
+      const out2 = [...list];
+      out2.push(makeEquationSegment(EQ_NEW_TOKEN));
+      out2.push({ type: "text", text: " " });
+      return out2;
+    }
+    let rem = Math.max(0, Math.floor(caretOffset));
+    const out = [];
+    let inserted = false;
+    for (let i = 0; i < list.length; i++) {
+      const seg = list[i];
+      if (!inserted) {
+        if (typeof seg.text === "string") {
+          const len = seg.text.length;
+          if (rem <= len) {
+            const before = seg.text.slice(0, rem);
+            const after = seg.text.slice(rem);
+            if (before.length > 0) out.push({ type: seg.type, text: before });
+            out.push(makeEquationSegment(EQ_NEW_TOKEN));
+            if (after.length > 0) {
+              out.push({ type: seg.type, text: after });
+            } else if (i === list.length - 1) {
+              out.push({ type: "text", text: " " });
+            }
+            inserted = true;
+            continue;
+          }
+          rem -= len;
+        } else {
+          const segLen = isEquationSegment(seg) ? 1 : typeof seg.text?.title === "string" ? seg.text.title.length : 1;
+          if (rem === 0) {
+            out.push(makeEquationSegment(EQ_NEW_TOKEN));
+            out.push(seg);
+            inserted = true;
+            continue;
+          }
+          rem = Math.max(0, rem - segLen);
+        }
+      }
+      out.push(seg);
+    }
+    if (!inserted) {
+      out.push(makeEquationSegment(EQ_NEW_TOKEN));
+      out.push({ type: "text", text: " " });
+    }
+    return out;
+  }
+  __name(insertEquationAtOffset, "insertEquationAtOffset");
 
   // plugins/equation/src/styles.js
   function buildCSS() {
@@ -3809,7 +4024,7 @@ var plugins = (() => {
   __name(buildCSS, "buildCSS");
 
   // plugins/equation/src/popover.js
-  var popoverMethods = {
+  var popoverImpl = {
     // =========================================================================
     // 6. POPOVER NATIVO + SYNTAX HIGHLIGHTING + AUTOCOMPLETE COM DOCUMENTAÇÃO
     // =========================================================================
@@ -4045,15 +4260,15 @@ var plugins = (() => {
       const renderDocPanel = /* @__PURE__ */ __name((docEl, item) => {
         if (!docEl || !item) return;
         const previewRes = this.renderKaTeX(item.ex || item.cmd);
-        const previewHtml = previewRes.ok ? previewRes.html || "" : escapeHtml(item.ex || item.cmd);
+        const previewHtml = previewRes.ok ? previewRes.html || "" : escapeHtml2(item.ex || item.cmd);
         docEl.innerHTML = `
 				<div class="teq-doc-header">
-					<span class="teq-doc-sig">${escapeHtml(item.cmd)}${escapeHtml(item.args || "")}</span>
-					<span class="teq-doc-badge">${escapeHtml(item.cat)}</span>
+					<span class="teq-doc-sig">${escapeHtml2(item.cmd)}${escapeHtml2(item.args || "")}</span>
+					<span class="teq-doc-badge">${escapeHtml2(item.cat)}</span>
 				</div>
-				<div class="teq-doc-desc">${escapeHtml(item.doc || "")}</div>
+				<div class="teq-doc-desc">${escapeHtml2(item.doc || "")}</div>
 				<div class="teq-doc-preview">${previewHtml}</div>
-				<div class="teq-doc-code">${escapeHtml(item.ex || item.insert)}</div>
+				<div class="teq-doc-code">${escapeHtml2(item.ex || item.insert)}</div>
 			`;
       }, "renderDocPanel");
       const renderAC = /* @__PURE__ */ __name(() => {
@@ -4089,8 +4304,8 @@ var plugins = (() => {
           const b = document.createElement("button");
           b.type = "button";
           b.className = `teq-ac-item${i === this.activeSession.acIndex ? " teq-ac-selected" : ""}`;
-          const hintHtml = showHints && item.args ? `<span class="teq-ac-args">${escapeHtml(item.args)}</span>` : "";
-          b.innerHTML = `<span class="teq-ac-left"><span class="teq-ac-cmd">${escapeHtml(item.cmd)}</span>${hintHtml}</span><span class="teq-ac-cat">${escapeHtml(item.cat)}</span>`;
+          const hintHtml = showHints && item.args ? `<span class="teq-ac-args">${escapeHtml2(item.args)}</span>` : "";
+          b.innerHTML = `<span class="teq-ac-left"><span class="teq-ac-cmd">${escapeHtml2(item.cmd)}</span>${hintHtml}</span><span class="teq-ac-cat">${escapeHtml2(item.cat)}</span>`;
           b.addEventListener("mouseenter", () => {
             if (docEl) renderDocPanel(docEl, item);
           });
@@ -4169,7 +4384,7 @@ var plugins = (() => {
           doneBtn.disabled = false;
         } else {
           errorBox.style.display = "block";
-          errorBox.innerHTML = `<strong>Invalid equation:</strong> ${escapeHtml(res.error || "Syntax error")} <a class="teq-error-link" href="https://katex.org/docs/supported.html" target="_blank" rel="noopener noreferrer">Learn more</a>`;
+          errorBox.innerHTML = `<strong>Invalid equation:</strong> ${escapeHtml2(res.error || "Syntax error")} <a class="teq-error-link" href="https://katex.org/docs/supported.html" target="_blank" rel="noopener noreferrer">Learn more</a>`;
           doneBtn.disabled = true;
         }
         this.positionPopover();
@@ -4806,360 +5021,377 @@ var plugins = (() => {
       }
     }
   };
+  function createEquationPopoverController(host) {
+    const state = {
+      activeSession: null,
+      lastClosedEq: null,
+      lastThymerFocusEl: null
+    };
+    const receiver = new Proxy(host, {
+      get(target, property, proxy) {
+        if (Object.prototype.hasOwnProperty.call(state, property)) return state[property];
+        return Reflect.get(target, property, proxy);
+      },
+      set(target, property, value, proxy) {
+        if (Object.prototype.hasOwnProperty.call(state, property)) {
+          state[property] = value;
+          return true;
+        }
+        return Reflect.set(target, property, value, proxy);
+      }
+    });
+    const invoke = /* @__PURE__ */ __name((method, args) => popoverImpl[method].apply(receiver, args), "invoke");
+    return {
+      openEquationByElement: /* @__PURE__ */ __name((...args) => invoke("openEquationByElement", args), "openEquationByElement"),
+      openPopover: /* @__PURE__ */ __name((...args) => invoke("openPopover", args), "openPopover"),
+      positionPopover: /* @__PURE__ */ __name((...args) => invoke("positionPopover", args), "positionPopover"),
+      closePopover: /* @__PURE__ */ __name((...args) => invoke("closePopover", args), "closePopover"),
+      getActiveSession: /* @__PURE__ */ __name(() => state.activeSession, "getActiveSession"),
+      getLastClosedEquation: /* @__PURE__ */ __name(() => state.lastClosedEq, "getLastClosedEquation"),
+      setLastClosedEquation: /* @__PURE__ */ __name((value) => {
+        state.lastClosedEq = value;
+      }, "setLastClosedEquation"),
+      getLastThymerFocus: /* @__PURE__ */ __name(() => state.lastThymerFocusEl, "getLastThymerFocus"),
+      setLastThymerFocus: /* @__PURE__ */ __name((value) => {
+        state.lastThymerFocusEl = value;
+      }, "setLastThymerFocus")
+    };
+  }
+  __name(createEquationPopoverController, "createEquationPopoverController");
 
   // plugins/equation/src/settings-modal.js
-  var settingsModalMethods = {
-    // =========================================================================
-    // 7. MODAL DE CONFIGURAÇÕES (USANDO @shared/thymer-ui)
-    // =========================================================================
-    openSettingsModal() {
-      this.closeSettingsModal();
-      this.closePopover(true, "none");
-      const cloneDraftFromSettings = /* @__PURE__ */ __name(() => ({
-        showAutocompleteDocs: this.settings.showAutocompleteDocs !== false,
-        showInputHints: this.settings.showInputHints !== false,
-        macros: Object.entries(this.settings.macros || {}).map(([k, v]) => ({ key: k, val: v })),
-        environments: (this.settings.environments || []).map((e) => ({ ...e })),
-        counters: (this.settings.counters || []).map((c) => ({ ...c })),
-        customPreamble: this.settings.customPreamble || ""
-      }), "cloneDraftFromSettings");
-      let draft = cloneDraftFromSettings();
-      const initialSnapshot = JSON.stringify(draft);
-      const isDirty = /* @__PURE__ */ __name(() => JSON.stringify(draft) !== initialSnapshot, "isDirty");
-      const saveAll = /* @__PURE__ */ __name(async () => {
-        const macrosObj = {};
-        for (const m of draft.macros) {
-          const k = (m.key || "").trim();
-          if (k && k !== "\\" && m.val) macrosObj[k.startsWith("\\") ? k : `\\${k}`] = m.val;
+  function openEquationSettingsModal({ settings, ui, onSave }) {
+    const cloneDraftFromSettings = /* @__PURE__ */ __name(() => ({
+      showAutocompleteDocs: settings.showAutocompleteDocs !== false,
+      showInputHints: settings.showInputHints !== false,
+      macros: Object.entries(settings.macros || {}).map(([k, v]) => ({ key: k, val: v })),
+      environments: (settings.environments || []).map((e) => ({ ...e })),
+      counters: (settings.counters || []).map((c) => ({ ...c })),
+      customPreamble: settings.customPreamble || ""
+    }), "cloneDraftFromSettings");
+    let draft = cloneDraftFromSettings();
+    const initialSnapshot = JSON.stringify(draft);
+    const isDirty = /* @__PURE__ */ __name(() => JSON.stringify(draft) !== initialSnapshot, "isDirty");
+    let handle = null;
+    const saveAll = /* @__PURE__ */ __name(async () => {
+      const macrosObj = {};
+      for (const m of draft.macros) {
+        const k = (m.key || "").trim();
+        if (k && k !== "\\" && m.val) macrosObj[k.startsWith("\\") ? k : `\\${k}`] = m.val;
+      }
+      await onSave?.({
+        showAutocompleteDocs: draft.showAutocompleteDocs,
+        showInputHints: draft.showInputHints,
+        macros: macrosObj,
+        environments: draft.environments.filter((e) => e.name && e.name.trim()),
+        counters: draft.counters.filter((c) => c.name && c.name.trim()),
+        customPreamble: draft.customPreamble
+      });
+      handle?.close();
+      ui?.addToaster?.({
+        title: "Settings saved",
+        dismissible: true,
+        autoDestroyTime: 2e3
+      });
+    }, "saveAll");
+    handle = openSettingsModal({
+      title: "Equation",
+      iconHtml: SQRT_X_SVG,
+      navItems: SETTINGS_NAV,
+      initialTab: "general",
+      searchPlaceholder: "Search...",
+      backdropClass: "teq-modal-backdrop",
+      replaceGroup: "equation-settings",
+      ui,
+      footerActions: [
+        {
+          label: "Revert",
+          variant: "ghost",
+          isDisabled: /* @__PURE__ */ __name(() => !isDirty(), "isDisabled"),
+          onClick: /* @__PURE__ */ __name(({ rerender }) => {
+            draft = cloneDraftFromSettings();
+            rerender();
+          }, "onClick")
+        },
+        {
+          label: "Save",
+          variant: "primary",
+          onClick: saveAll
         }
-        await this.saveSettings({
-          showAutocompleteDocs: draft.showAutocompleteDocs,
-          showInputHints: draft.showInputHints,
-          macros: macrosObj,
-          environments: draft.environments.filter((e) => e.name && e.name.trim()),
-          counters: draft.counters.filter((c) => c.name && c.name.trim()),
-          customPreamble: draft.customPreamble
-        });
-        this.closeSettingsModal();
-        this.ui.addToaster({
-          title: "Settings saved",
-          dismissible: true,
-          autoDestroyTime: 2e3
-        });
-      }, "saveAll");
-      const handle = openSettingsModal({
-        title: "Equation",
-        iconHtml: SQRT_X_SVG,
-        navItems: SETTINGS_NAV,
-        initialTab: "general",
-        searchPlaceholder: "Search...",
-        backdropClass: "teq-modal-backdrop",
-        ui: this.ui,
-        onClose: /* @__PURE__ */ __name(() => {
-          this.settingsModalHandle = null;
-          this.settingsModalEl = null;
-        }, "onClose"),
-        footerActions: [
-          {
-            label: "Revert",
-            variant: "ghost",
-            isDisabled: /* @__PURE__ */ __name(() => !isDirty(), "isDisabled"),
-            onClick: /* @__PURE__ */ __name(({ rerender }) => {
-              draft = cloneDraftFromSettings();
-              rerender();
-            }, "onClick")
-          },
-          {
-            label: "Save",
-            variant: "primary",
-            onClick: saveAll
-          }
-        ],
-        renderPage: /* @__PURE__ */ __name((activeTab, scrollPane, { rerender, syncFooter }) => {
-          if (activeTab === "general") {
-            scrollPane.appendChild(
-              createPageHeader(
-                "Autocomplete",
-                "Command suggestions and docs while editing."
-              )
-            );
-            scrollPane.appendChild(
-              createToggleRow({
-                title: "Documentation panel",
-                description: "Show command signature and live preview next to suggestions.",
-                checked: draft.showAutocompleteDocs,
-                onChange: /* @__PURE__ */ __name((v) => {
-                  draft.showAutocompleteDocs = v;
-                  syncFooter();
-                }, "onChange")
-              })
-            );
-            scrollPane.appendChild(
-              createToggleRow({
-                title: "Argument hints",
-                description: "Show placeholders like {num}{den} next to commands.",
-                checked: draft.showInputHints,
-                onChange: /* @__PURE__ */ __name((v) => {
-                  draft.showInputHints = v;
-                  syncFooter();
-                }, "onChange")
-              })
-            );
-            return;
-          }
-          if (activeTab === "macros") {
-            scrollPane.appendChild(
-              createPageHeader(
-                "Macros",
-                "Custom commands available in all equations. Supports #1, #2, etc."
-              )
-            );
-            const list = document.createElement("div");
-            list.className = "tui-native-list";
-            if (draft.macros.length === 0) {
-              list.innerHTML = '<div class="tui-empty-hint">No macros yet. Example: <code>\\R</code> \u2192 <code>\\mathbb{R}</code>.</div>';
-            }
-            const rowEls = [];
-            draft.macros.forEach((m, idx) => {
-              const r = document.createElement("div");
-              r.className = "tui-native-row";
-              const grip = createDragHandle("Drag to reorder macro");
-              const kIn = document.createElement("input");
-              kIn.className = "tui-input tui-input-inline tui-mono teq-macro-key";
-              kIn.placeholder = "\\R";
-              kIn.value = m.key;
-              kIn.addEventListener("input", () => {
-                m.key = kIn.value;
+      ],
+      renderPage: /* @__PURE__ */ __name((activeTab, scrollPane, { rerender, syncFooter }) => {
+        if (activeTab === "general") {
+          scrollPane.appendChild(
+            createPageHeader(
+              "Autocomplete",
+              "Command suggestions and docs while editing."
+            )
+          );
+          scrollPane.appendChild(
+            createToggleRow({
+              title: "Documentation panel",
+              description: "Show command signature and live preview next to suggestions.",
+              checked: draft.showAutocompleteDocs,
+              onChange: /* @__PURE__ */ __name((v) => {
+                draft.showAutocompleteDocs = v;
                 syncFooter();
-              });
-              const vIn = document.createElement("input");
-              vIn.className = "tui-input tui-input-inline tui-mono";
-              vIn.placeholder = "\\mathbb{R}";
-              vIn.value = m.val;
-              vIn.addEventListener("input", () => {
-                m.val = vIn.value;
+              }, "onChange")
+            })
+          );
+          scrollPane.appendChild(
+            createToggleRow({
+              title: "Argument hints",
+              description: "Show placeholders like {num}{den} next to commands.",
+              checked: draft.showInputHints,
+              onChange: /* @__PURE__ */ __name((v) => {
+                draft.showInputHints = v;
                 syncFooter();
-              });
-              const acts = document.createElement("div");
-              acts.className = "tui-native-row-actions";
-              acts.appendChild(createIconButton({
-                icon: "ti-circle-minus",
-                variant: "ghost",
-                title: "Remove macro",
-                onClick: /* @__PURE__ */ __name(() => {
-                  draft.macros.splice(idx, 1);
-                  rerender();
-                }, "onClick")
-              }));
-              r.append(grip, kIn, vIn, acts);
-              list.appendChild(r);
-              rowEls.push(r);
+              }, "onChange")
+            })
+          );
+          return;
+        }
+        if (activeTab === "macros") {
+          scrollPane.appendChild(
+            createPageHeader(
+              "Macros",
+              "Custom commands available in all equations. Supports #1, #2, etc."
+            )
+          );
+          const list = document.createElement("div");
+          list.className = "tui-native-list";
+          if (draft.macros.length === 0) {
+            list.innerHTML = '<div class="tui-empty-hint">No macros yet. Example: <code>\\R</code> \u2192 <code>\\mathbb{R}</code>.</div>';
+          }
+          const rowEls = [];
+          draft.macros.forEach((m, idx) => {
+            const r = document.createElement("div");
+            r.className = "tui-native-row";
+            const grip = createDragHandle("Drag to reorder macro");
+            const kIn = document.createElement("input");
+            kIn.className = "tui-input tui-input-inline tui-mono teq-macro-key";
+            kIn.placeholder = "\\R";
+            kIn.value = m.key;
+            kIn.addEventListener("input", () => {
+              m.key = kIn.value;
+              syncFooter();
             });
-            makeSortableList(list, {
-              items: rowEls,
-              onReorder: /* @__PURE__ */ __name((from, to) => {
-                const [moved] = draft.macros.splice(from, 1);
-                draft.macros.splice(to, 0, moved);
-                rerender();
-              }, "onReorder")
+            const vIn = document.createElement("input");
+            vIn.className = "tui-input tui-input-inline tui-mono";
+            vIn.placeholder = "\\mathbb{R}";
+            vIn.value = m.val;
+            vIn.addEventListener("input", () => {
+              m.val = vIn.value;
+              syncFooter();
             });
-            const addBtn = createIconButton({
-              icon: "ti-plus",
-              label: "Add macro",
-              variant: "default",
-              title: "Add custom macro",
+            const acts = document.createElement("div");
+            acts.className = "tui-native-row-actions";
+            acts.appendChild(createIconButton({
+              icon: "ti-circle-minus",
+              variant: "ghost",
+              title: "Remove macro",
               onClick: /* @__PURE__ */ __name(() => {
-                draft.macros.push({ key: "\\", val: "" });
+                draft.macros.splice(idx, 1);
                 rerender();
               }, "onClick")
-            });
-            addBtn.style.marginTop = "12px";
-            scrollPane.append(list, addBtn);
-            return;
-          }
-          if (activeTab === "environments") {
-            scrollPane.innerHTML = `
+            }));
+            r.append(grip, kIn, vIn, acts);
+            list.appendChild(r);
+            rowEls.push(r);
+          });
+          makeSortableList(list, {
+            items: rowEls,
+            onReorder: /* @__PURE__ */ __name((from, to) => {
+              const [moved] = draft.macros.splice(from, 1);
+              draft.macros.splice(to, 0, moved);
+              rerender();
+            }, "onReorder")
+          });
+          const addBtn = createIconButton({
+            icon: "ti-plus",
+            label: "Add macro",
+            variant: "default",
+            title: "Add custom macro",
+            onClick: /* @__PURE__ */ __name(() => {
+              draft.macros.push({ key: "\\", val: "" });
+              rerender();
+            }, "onClick")
+          });
+          addBtn.style.marginTop = "12px";
+          scrollPane.append(list, addBtn);
+          return;
+        }
+        if (activeTab === "environments") {
+          scrollPane.innerHTML = `
 						<h2 class="tui-page-title">Environments</h2>
 						<p class="tui-page-desc">Wrap <code>\\begin{name}...\\end{name}</code> blocks with custom LaTeX.</p>
 					`;
-            const list = document.createElement("div");
-            list.className = "tui-native-list";
-            if (draft.environments.length === 0) {
-              list.innerHTML = '<div class="tui-empty-hint">No environments yet. Example: <code>box</code>, <code>\\boxed{</code>, <code>}</code>.</div>';
-            }
-            const rowEls = [];
-            draft.environments.forEach((env, idx) => {
-              const r = document.createElement("div");
-              r.className = "tui-native-row";
-              const grip = createDragHandle("Drag to reorder environment");
-              const nIn = document.createElement("input");
-              nIn.className = "tui-input tui-input-inline tui-mono teq-env-name";
-              nIn.placeholder = "name";
-              nIn.value = env.name || "";
-              nIn.addEventListener("input", () => {
-                env.name = nIn.value;
-                syncFooter();
-              });
-              const bIn = document.createElement("input");
-              bIn.className = "tui-input tui-input-inline tui-mono";
-              bIn.placeholder = "before (\\boxed{)";
-              bIn.value = env.before || "";
-              bIn.addEventListener("input", () => {
-                env.before = bIn.value;
-                syncFooter();
-              });
-              const aIn = document.createElement("input");
-              aIn.className = "tui-input tui-input-inline tui-mono";
-              aIn.placeholder = "after (})";
-              aIn.value = env.after || "";
-              aIn.addEventListener("input", () => {
-                env.after = aIn.value;
-                syncFooter();
-              });
-              const acts = document.createElement("div");
-              acts.className = "tui-native-row-actions";
-              acts.appendChild(createIconButton({
-                icon: "ti-circle-minus",
-                variant: "ghost",
-                title: "Remove environment",
-                onClick: /* @__PURE__ */ __name(() => {
-                  draft.environments.splice(idx, 1);
-                  rerender();
-                }, "onClick")
-              }));
-              r.append(grip, nIn, bIn, aIn, acts);
-              list.appendChild(r);
-              rowEls.push(r);
+          const list = document.createElement("div");
+          list.className = "tui-native-list";
+          if (draft.environments.length === 0) {
+            list.innerHTML = '<div class="tui-empty-hint">No environments yet. Example: <code>box</code>, <code>\\boxed{</code>, <code>}</code>.</div>';
+          }
+          const rowEls = [];
+          draft.environments.forEach((env, idx) => {
+            const r = document.createElement("div");
+            r.className = "tui-native-row";
+            const grip = createDragHandle("Drag to reorder environment");
+            const nIn = document.createElement("input");
+            nIn.className = "tui-input tui-input-inline tui-mono teq-env-name";
+            nIn.placeholder = "name";
+            nIn.value = env.name || "";
+            nIn.addEventListener("input", () => {
+              env.name = nIn.value;
+              syncFooter();
             });
-            makeSortableList(list, {
-              items: rowEls,
-              onReorder: /* @__PURE__ */ __name((from, to) => {
-                const [moved] = draft.environments.splice(from, 1);
-                draft.environments.splice(to, 0, moved);
-                rerender();
-              }, "onReorder")
+            const bIn = document.createElement("input");
+            bIn.className = "tui-input tui-input-inline tui-mono";
+            bIn.placeholder = "before (\\boxed{)";
+            bIn.value = env.before || "";
+            bIn.addEventListener("input", () => {
+              env.before = bIn.value;
+              syncFooter();
             });
-            const addBtn = createIconButton({
-              icon: "ti-plus",
-              label: "Add environment",
-              variant: "default",
-              title: "Add custom environment",
+            const aIn = document.createElement("input");
+            aIn.className = "tui-input tui-input-inline tui-mono";
+            aIn.placeholder = "after (})";
+            aIn.value = env.after || "";
+            aIn.addEventListener("input", () => {
+              env.after = aIn.value;
+              syncFooter();
+            });
+            const acts = document.createElement("div");
+            acts.className = "tui-native-row-actions";
+            acts.appendChild(createIconButton({
+              icon: "ti-circle-minus",
+              variant: "ghost",
+              title: "Remove environment",
               onClick: /* @__PURE__ */ __name(() => {
-                draft.environments.push({ name: "", args: 0, before: "", after: "" });
+                draft.environments.splice(idx, 1);
                 rerender();
               }, "onClick")
-            });
-            addBtn.style.marginTop = "12px";
-            scrollPane.append(list, addBtn);
-            return;
-          }
-          if (activeTab === "counters") {
-            scrollPane.innerHTML = `
+            }));
+            r.append(grip, nIn, bIn, aIn, acts);
+            list.appendChild(r);
+            rowEls.push(r);
+          });
+          makeSortableList(list, {
+            items: rowEls,
+            onReorder: /* @__PURE__ */ __name((from, to) => {
+              const [moved] = draft.environments.splice(from, 1);
+              draft.environments.splice(to, 0, moved);
+              rerender();
+            }, "onReorder")
+          });
+          const addBtn = createIconButton({
+            icon: "ti-plus",
+            label: "Add environment",
+            variant: "default",
+            title: "Add custom environment",
+            onClick: /* @__PURE__ */ __name(() => {
+              draft.environments.push({ name: "", args: 0, before: "", after: "" });
+              rerender();
+            }, "onClick")
+          });
+          addBtn.style.marginTop = "12px";
+          scrollPane.append(list, addBtn);
+          return;
+        }
+        if (activeTab === "counters") {
+          scrollPane.innerHTML = `
 						<h2 class="tui-page-title">Counters</h2>
 						<p class="tui-page-desc">Page-scoped counters for <code>\\stepcounter</code>, <code>\\setcounter</code>, and <code>\\the&lt;name&gt;</code>.</p>
 					`;
-            const list = document.createElement("div");
-            list.className = "tui-native-list";
-            if (draft.counters.length === 0) {
-              list.innerHTML = '<div class="tui-empty-hint">No counters yet. Example: <code>eq</code> starting at <code>0</code>.</div>';
-            }
-            const rowEls = [];
-            draft.counters.forEach((c, idx) => {
-              const r = document.createElement("div");
-              r.className = "tui-native-row";
-              const grip = createDragHandle("Drag to reorder counter");
-              const nIn = document.createElement("input");
-              nIn.className = "tui-input tui-input-inline tui-mono";
-              nIn.placeholder = "Name (e.g. eq)";
-              nIn.value = c.name || "";
-              nIn.addEventListener("input", () => {
-                c.name = nIn.value;
-                syncFooter();
-              });
-              const iIn = document.createElement("input");
-              iIn.type = "number";
-              iIn.className = "tui-input tui-input-inline tui-mono teq-counter-init";
-              iIn.placeholder = "0";
-              iIn.value = String(c.initial ?? 0);
-              iIn.addEventListener("input", () => {
-                c.initial = Number(iIn.value) || 0;
-                syncFooter();
-              });
-              const acts = document.createElement("div");
-              acts.className = "tui-native-row-actions";
-              acts.appendChild(createIconButton({
-                icon: "ti-circle-minus",
-                variant: "ghost",
-                title: "Remove counter",
-                onClick: /* @__PURE__ */ __name(() => {
-                  draft.counters.splice(idx, 1);
-                  rerender();
-                }, "onClick")
-              }));
-              r.append(grip, nIn, iIn, acts);
-              list.appendChild(r);
-              rowEls.push(r);
+          const list = document.createElement("div");
+          list.className = "tui-native-list";
+          if (draft.counters.length === 0) {
+            list.innerHTML = '<div class="tui-empty-hint">No counters yet. Example: <code>eq</code> starting at <code>0</code>.</div>';
+          }
+          const rowEls = [];
+          draft.counters.forEach((c, idx) => {
+            const r = document.createElement("div");
+            r.className = "tui-native-row";
+            const grip = createDragHandle("Drag to reorder counter");
+            const nIn = document.createElement("input");
+            nIn.className = "tui-input tui-input-inline tui-mono";
+            nIn.placeholder = "Name (e.g. eq)";
+            nIn.value = c.name || "";
+            nIn.addEventListener("input", () => {
+              c.name = nIn.value;
+              syncFooter();
             });
-            makeSortableList(list, {
-              items: rowEls,
-              onReorder: /* @__PURE__ */ __name((from, to) => {
-                const [moved] = draft.counters.splice(from, 1);
-                draft.counters.splice(to, 0, moved);
-                rerender();
-              }, "onReorder")
+            const iIn = document.createElement("input");
+            iIn.type = "number";
+            iIn.className = "tui-input tui-input-inline tui-mono teq-counter-init";
+            iIn.placeholder = "0";
+            iIn.value = String(c.initial ?? 0);
+            iIn.addEventListener("input", () => {
+              c.initial = Number(iIn.value) || 0;
+              syncFooter();
             });
-            const addBtn = createIconButton({
-              icon: "ti-plus",
-              label: "Add counter",
-              variant: "default",
-              title: "Add custom counter",
+            const acts = document.createElement("div");
+            acts.className = "tui-native-row-actions";
+            acts.appendChild(createIconButton({
+              icon: "ti-circle-minus",
+              variant: "ghost",
+              title: "Remove counter",
               onClick: /* @__PURE__ */ __name(() => {
-                draft.counters.push({ name: "", initial: 0 });
+                draft.counters.splice(idx, 1);
                 rerender();
               }, "onClick")
-            });
-            addBtn.style.marginTop = "12px";
-            scrollPane.append(list, addBtn);
-            return;
-          }
-          scrollPane.innerHTML = `
+            }));
+            r.append(grip, nIn, iIn, acts);
+            list.appendChild(r);
+            rowEls.push(r);
+          });
+          makeSortableList(list, {
+            items: rowEls,
+            onReorder: /* @__PURE__ */ __name((from, to) => {
+              const [moved] = draft.counters.splice(from, 1);
+              draft.counters.splice(to, 0, moved);
+              rerender();
+            }, "onReorder")
+          });
+          const addBtn = createIconButton({
+            icon: "ti-plus",
+            label: "Add counter",
+            variant: "default",
+            title: "Add custom counter",
+            onClick: /* @__PURE__ */ __name(() => {
+              draft.counters.push({ name: "", initial: 0 });
+              rerender();
+            }, "onClick")
+          });
+          addBtn.style.marginTop = "12px";
+          scrollPane.append(list, addBtn);
+          return;
+        }
+        scrollPane.innerHTML = `
 					<h2 class="tui-page-title">Global Preamble</h2>
 					<p class="tui-page-desc">LaTeX prepended to every equation (<code>\\newcommand</code>, <code>\\DeclareMathOperator</code>, <code>\\def</code>, <code>\\newenvironment</code>, <code>\\newcounter</code>).</p>
 				`;
-          const editor = createCodeEditor({
-            value: draft.customPreamble,
-            placeholder: "\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}",
-            onInput: /* @__PURE__ */ __name((val) => {
-              draft.customPreamble = val;
-              syncFooter();
-            }, "onInput")
-          });
-          editor.classList.add("teq-preamble-editor");
-          scrollPane.appendChild(editor);
-        }, "renderPage")
-      });
-      handle.backdrop?.addEventListener("keydown", (ev) => {
-        if ((ev.ctrlKey || ev.metaKey) && (ev.key === "s" || ev.key === "S" || ev.key === "Enter")) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          saveAll();
-        }
-      }, true);
-      this.settingsModalHandle = handle;
-      this.settingsModalEl = handle.backdrop;
-    },
-    closeSettingsModal() {
-      if (this.settingsModalHandle) {
-        const h = this.settingsModalHandle;
-        this.settingsModalHandle = null;
-        this.settingsModalEl = null;
-        h.close();
-      } else if (this.settingsModalEl) {
-        this.settingsModalEl.remove();
-        this.settingsModalEl = null;
+        const editor = createCodeEditor({
+          value: draft.customPreamble,
+          placeholder: "\\newcommand{\\R}{\\mathbb{R}}\n\\newcommand{\\norm}[1]{\\left\\|#1\\right\\|}\n\\DeclareMathOperator{\\Tr}{Tr}",
+          onInput: /* @__PURE__ */ __name((val) => {
+            draft.customPreamble = val;
+            syncFooter();
+          }, "onInput")
+        });
+        editor.classList.add("teq-preamble-editor");
+        scrollPane.appendChild(editor);
+      }, "renderPage")
+    });
+    handle.backdrop?.addEventListener("keydown", (ev) => {
+      if ((ev.ctrlKey || ev.metaKey) && (ev.key === "s" || ev.key === "S" || ev.key === "Enter")) {
+        ev.preventDefault();
+        ev.stopPropagation();
+        saveAll();
       }
-    }
-  };
+    }, true);
+    return handle;
+  }
+  __name(openEquationSettingsModal, "openEquationSettingsModal");
 
   // plugins/equation/src/plugin.js
   var Plugin = class extends AppPlugin {
@@ -5182,7 +5414,24 @@ var plugins = (() => {
       this.unloaded = false;
       this.isHydrating = false;
       this.isSyntheticPlacement = false;
-      this.settings = this.loadSettings();
+      this.popoverController = createEquationPopoverController(this);
+      this.configStore = createThymerCustomConfigStore({
+        plugin: this,
+        customKey: null,
+        cachePrefix: SETTINGS_STORAGE_KEY,
+        guardMs: 6e3,
+        normalize: /* @__PURE__ */ __name((raw) => {
+          const src = raw && typeof raw === "object" ? raw : {};
+          return {
+            ...DEFAULT_SETTINGS,
+            ...src,
+            macros: { ...src.macros || {} },
+            environments: Array.isArray(src.environments) ? src.environments : [],
+            counters: Array.isArray(src.counters) ? src.counters : []
+          };
+        }, "normalize")
+      });
+      this.settings = this.configStore.load();
       this.compiled = compileLatexConfig(this.settings);
       this.autocompleteList = buildAutocompleteList(this.compiled);
       this.activeRecordGuid = null;
@@ -5207,9 +5456,7 @@ var plugins = (() => {
       this.pendingScrollFadeEls = /* @__PURE__ */ new Set();
       this.hasEquationsInView = false;
       this.moveListenersAttached = false;
-      this.activeSession = null;
       this.settingsModalEl = null;
-      this.lastClosedEq = null;
       this.eqClickPending = null;
       this.origClipboardWriteText = null;
       this.lastCopyHandledSetData = false;
@@ -5228,7 +5475,6 @@ var plugins = (() => {
       this.onPaste = null;
       this.onWindowBlur = null;
       this.onReposition = null;
-      this.lastThymerFocusEl = null;
       try {
         this.ui.injectCSS(buildCSS());
         document.getElementById("teq-dim-cache")?.remove();
@@ -5381,39 +5627,17 @@ var plugins = (() => {
     // 1. CONFIGURAÇÕES (plugin.json + localStorage + saveConfiguration)
     // =========================================================================
     loadSettings() {
-      const fromConf = this.getConfiguration()?.custom || {};
-      let fromLocal = {};
-      try {
-        const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-        if (raw) fromLocal = JSON.parse(raw) || {};
-      } catch {
-      }
-      return {
-        ...DEFAULT_SETTINGS,
-        ...fromConf,
-        ...fromLocal,
-        macros: { ...fromConf.macros || {}, ...fromLocal.macros || {} },
-        environments: Array.isArray(fromLocal.environments) ? fromLocal.environments : Array.isArray(fromConf.environments) ? fromConf.environments : [],
-        counters: Array.isArray(fromLocal.counters) ? fromLocal.counters : Array.isArray(fromConf.counters) ? fromConf.counters : []
-      };
+      return this.configStore.load();
     }
     async saveSettings(next) {
-      this.settings = { ...DEFAULT_SETTINGS, ...next };
+      this.settings = this.configStore.stage(next);
       this.compiled = compileLatexConfig(this.settings);
       this.autocompleteList = buildAutocompleteList(this.compiled);
       this.katexCache.clear();
       this.dimCache.clear();
       if (this.dimStyleEl) this.dimStyleEl.textContent = "";
       try {
-        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
-      } catch {
-      }
-      try {
-        const api = this.data.getPluginByGuid(this.getGuid());
-        if (api && typeof api.saveConfiguration === "function") {
-          const curConf = api.getConfiguration() || {};
-          await api.saveConfiguration({ ...curConf, custom: this.settings });
-        }
+        await this.configStore.flush();
       } catch {
       }
       document.querySelectorAll(".teq-inline").forEach((el) => {
@@ -7622,7 +7846,45 @@ var plugins = (() => {
         console.error("[Equation] Failed to persist equation:", err);
       }
     }
+    openEquationByElement(widgetEl, entryMode = "click") {
+      return this.popoverController?.openEquationByElement(widgetEl, entryMode);
+    }
+    openPopover(opts) {
+      return this.popoverController?.openPopover(opts);
+    }
+    positionPopover() {
+      return this.popoverController?.positionPopover();
+    }
+    closePopover(commit = true, exitSide = "after", clickPoint = null) {
+      return this.popoverController?.closePopover(commit, exitSide, clickPoint);
+    }
+    openSettingsModal() {
+      this.closeSettingsModal();
+      this.closePopover(true, "none");
+      openEquationSettingsModal({
+        settings: this.settings,
+        ui: this.ui,
+        onSave: /* @__PURE__ */ __name((next) => this.saveSettings(next), "onSave")
+      });
+    }
+    closeSettingsModal() {
+      closeModalGroup("equation-settings");
+    }
+    get activeSession() {
+      return this.popoverController?.getActiveSession() || null;
+    }
+    get lastClosedEq() {
+      return this.popoverController?.getLastClosedEquation() || null;
+    }
+    set lastClosedEq(value) {
+      this.popoverController?.setLastClosedEquation(value);
+    }
+    get lastThymerFocusEl() {
+      return this.popoverController?.getLastThymerFocus() || null;
+    }
+    set lastThymerFocusEl(value) {
+      this.popoverController?.setLastThymerFocus(value);
+    }
   };
-  Object.assign(Plugin.prototype, popoverMethods, settingsModalMethods);
   return __toCommonJS(plugin_exports);
 })();

@@ -896,8 +896,6 @@ var plugins = (() => {
 
   // plugins/habit-tracker/src/storage.js
   var COLLAPSED_GROUPS_KEY = "dreisss.habitTracker.collapsedGroups.v1";
-  var CATALOG_CACHE_KEY = "dreisss.habitTracker.catalog.v1";
-  var CATALOG_SAVED_AT_KEY = "dreisss.habitTracker.catalogSavedAt.v1";
   async function findJournalCollection(dataApi) {
     if (!dataApi || typeof dataApi.getAllCollections !== "function") return null;
     try {
@@ -972,72 +970,6 @@ var plugins = (() => {
     return true;
   }
   __name(writeDayEntry, "writeDayEntry");
-  function loadCatalog(plugin) {
-    let cached = null;
-    let cachedAt = 0;
-    try {
-      if (typeof localStorage !== "undefined") {
-        const raw = localStorage.getItem(CATALOG_CACHE_KEY);
-        if (raw) cached = normalizeCatalog(JSON.parse(raw));
-        cachedAt = Number(localStorage.getItem(CATALOG_SAVED_AT_KEY) || 0) || 0;
-      }
-    } catch {
-      cached = null;
-    }
-    if (cached && cachedAt > 0 && Date.now() - cachedAt < 4e3) {
-      return cached;
-    }
-    const fromConfig = plugin?.getConfiguration?.()?.custom?.tracker;
-    if (fromConfig && typeof fromConfig === "object" && Array.isArray(fromConfig.habits)) {
-      const normalized = normalizeCatalog(fromConfig);
-      mirrorCatalogToLocalStorage(normalized, false);
-      return normalized;
-    }
-    if (cached) return cached;
-    return normalizeCatalog(null);
-  }
-  __name(loadCatalog, "loadCatalog");
-  function cacheCatalogLocally(catalog) {
-    const normalized = normalizeCatalog(catalog);
-    mirrorCatalogToLocalStorage(normalized, true);
-    return normalized;
-  }
-  __name(cacheCatalogLocally, "cacheCatalogLocally");
-  function mirrorCatalogToLocalStorage(catalog, stampLocalSave = false) {
-    try {
-      if (typeof localStorage !== "undefined") {
-        localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(catalog));
-        if (stampLocalSave) {
-          localStorage.setItem(CATALOG_SAVED_AT_KEY, String(Date.now()));
-        }
-      }
-    } catch {
-    }
-  }
-  __name(mirrorCatalogToLocalStorage, "mirrorCatalogToLocalStorage");
-  async function saveCatalog(plugin, catalog) {
-    const normalized = normalizeCatalog(catalog);
-    mirrorCatalogToLocalStorage(normalized, true);
-    try {
-      const guid = plugin?.getGuid?.();
-      const pluginApi = guid ? plugin?.data?.getPluginByGuid?.(guid) : null;
-      const cfg = pluginApi?.getConfiguration?.() || plugin?.getConfiguration?.();
-      if (pluginApi && typeof pluginApi.saveConfiguration === "function" && cfg) {
-        const nextCfg = {
-          ...cfg,
-          custom: {
-            ...cfg.custom || {},
-            tracker: normalized
-          }
-        };
-        return Boolean(await pluginApi.saveConfiguration(nextCfg));
-      }
-    } catch (err) {
-      console.error("[Habit Tracker] Failed to save catalog to plugin configuration:", err);
-    }
-    return false;
-  }
-  __name(saveCatalog, "saveCatalog");
   function loadCollapsedGroups() {
     try {
       if (typeof localStorage === "undefined") return /* @__PURE__ */ new Set();
@@ -1058,6 +990,3256 @@ var plugins = (() => {
     }
   }
   __name(saveCollapsedGroups, "saveCollapsedGroups");
+
+  // shared/thymer-ui/styles.js
+  var STYLE_ELEMENT_ID = "thymer-shared-ui-styles-v1";
+  function buildThymerUICSS() {
+    return (
+      /* css */
+      `
+		/* ====== Shared Backdrop ====== */
+		html.tui-modal-open,
+		body.tui-modal-open {
+			overflow: hidden !important;
+		}
+
+		.tui-backdrop {
+			position: fixed;
+			inset: 0;
+			z-index: 10010;
+			background: color-mix(in srgb, #000 54%, transparent);
+			backdrop-filter: blur(2px);
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			padding: 32px;
+			box-sizing: border-box;
+			overscroll-behavior: contain;
+			user-select: none;
+			-webkit-user-select: none;
+			animation: tui-fade-in 95ms ease-out;
+		}
+
+		@keyframes tui-fade-in {
+			from { opacity: 0; }
+			to { opacity: 1; }
+		}
+
+		@keyframes tui-pop-in {
+			from { opacity: 0; transform: scale(0.985) translateY(3px); }
+			to { opacity: 1; transform: scale(1) translateY(0); }
+		}
+
+		/* ====== 2-Column Settings Shell (matches Thymer's native Settings window size & spacing) ====== */
+		.tui-settings-shell {
+			position: relative;
+			width: 1120px;
+			max-width: calc(100vw - 64px);
+			height: 760px;
+			max-height: calc(100vh - 64px);
+			display: flex;
+			border-radius: var(--modal-radius, 10px);
+			background: var(--panel-bg-color, var(--cards-bg));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			box-shadow: 0 28px 80px color-mix(in srgb, #000 52%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			font-weight: var(--font-weight-normal, 400);
+			overflow: hidden;
+			animation: tui-pop-in 125ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-settings-nav {
+			width: 248px;
+			flex-shrink: 0;
+			display: flex;
+			flex-direction: column;
+			background: var(--side-bg-color, var(--cards-bg));
+			color: var(--side-fg-color, var(--text-default));
+			border-right: 1px solid var(--sidebar-divider-color, var(--divider-color));
+			padding: 20px 14px 16px;
+			box-sizing: border-box;
+			overflow-y: auto;
+			overscroll-behavior: contain;
+		}
+
+		.tui-settings-brand {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 16px;
+			font-weight: 700;
+			line-height: 1.25;
+			padding: 2px 6px 14px;
+			color: var(--text-default);
+		}
+		.tui-settings-brand .ti,
+		.tui-nav-btn-main .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+
+		.tui-settings-search {
+			width: 100%;
+			padding: 6px 9px;
+			margin-bottom: 14px;
+			border-radius: var(--radius-normal, 5px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--panel-bg-color));
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 12.5px;
+			box-sizing: border-box;
+			outline: none;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+		.tui-settings-search:focus {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+		.tui-settings-search::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-nav-group {
+			font-size: 11.5px;
+			font-weight: 500;
+			color: var(--text-muted);
+			padding: 12px 8px 5px;
+		}
+		.tui-nav-group:first-child {
+			padding-top: 4px;
+		}
+
+		.tui-nav-btn {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			width: 100%;
+			padding: 6px 8px;
+			margin-bottom: 2px;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--side-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			text-align: left;
+			cursor: pointer;
+			transition: background-color 80ms ease, color 80ms ease;
+		}
+		.tui-nav-btn-main {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			min-width: 0;
+		}
+		.tui-nav-badge {
+			font-size: 11px;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-muted);
+		}
+		.tui-nav-btn:hover {
+			background: var(--sidebar-bg-hover, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--sidebar-fg-hover, var(--text-default));
+		}
+		.tui-nav-btn.tui-nav-active {
+			background: var(--sidebar-bg-hover, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent)));
+			color: var(--text-default);
+			font-weight: 500;
+		}
+		.tui-nav-empty {
+			padding: 12px 10px;
+			font-size: 12.5px;
+			color: var(--text-muted);
+			text-align: center;
+		}
+
+		.tui-settings-main {
+			flex: 1;
+			min-width: 0;
+			min-height: 0;
+			display: flex;
+			flex-direction: column;
+			position: relative;
+			background: var(--panel-bg-color, var(--cards-bg));
+			overflow: hidden;
+		}
+
+		.tui-close-btn {
+			position: absolute;
+			top: 12px;
+			right: 12px;
+			z-index: 2;
+			width: 28px;
+			height: 28px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 14px;
+			cursor: pointer;
+		}
+		.tui-close-btn:hover {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tui-settings-scroll {
+			flex: 1;
+			overflow-y: auto;
+			scrollbar-gutter: stable;
+			overscroll-behavior: contain;
+			padding: 28px 34px 24px;
+			box-sizing: border-box;
+		}
+
+		.tui-settings-foot {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 10px;
+			padding: 14px 28px 18px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-settings-foot-note {
+			margin-right: auto;
+			font-size: 12px;
+			color: var(--text-muted);
+		}
+
+		/* ====== Compact Dialog Shell (e.g. URL prompts, confirmations) ====== */
+		.tui-dialog {
+			position: relative;
+			width: 520px;
+			max-width: calc(100vw - 32px);
+			padding: 18px 20px 16px;
+			border-radius: var(--modal-radius, 10px);
+			background: var(--panel-bg-color, var(--cards-bg));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			font-weight: var(--font-weight-normal, 400);
+			box-sizing: border-box;
+		}
+
+		.tui-dialog-title {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			font-size: 15px;
+			font-weight: 600;
+			margin: 0 28px 12px 0;
+			color: var(--text-default);
+		}
+
+		.tui-dialog-body {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.tui-dialog-actions {
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			gap: 8px;
+			margin-top: 14px;
+		}
+
+		/* ====== Typography & Section Primitives ====== */
+		.tui-page-title {
+			font-size: 22px;
+			font-weight: 700;
+			margin: 0 0 8px;
+			color: var(--text-default);
+		}
+
+		.tui-page-desc {
+			font-size: 13px;
+			line-height: 1.5;
+			color: var(--text-muted);
+			margin: 0 0 20px;
+		}
+
+		.tui-field-label {
+			font-size: 12.5px;
+			font-weight: 500;
+			color: var(--text-default);
+			margin: 0 0 8px;
+		}
+
+		.tui-field-block {
+			margin-bottom: 20px;
+		}
+
+		.tui-section-card {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			padding: 12px;
+			margin-bottom: 14px;
+			border-radius: var(--radius-normal, 7px);
+			background: var(--cards-bg, rgba(128, 128, 128, 0.05));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+		}
+
+		.tui-row-wrap {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			flex-wrap: wrap;
+		}
+
+		.tui-list {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+		}
+
+		.tui-list-item {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding: 8px 10px;
+			border-radius: var(--radius-normal, 6px);
+			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			font-size: 13px;
+		}
+
+		.tui-empty-hint {
+			padding: 16px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px dashed var(--divider-color);
+			color: var(--text-muted);
+			font-size: 12.5px;
+			line-height: 1.5;
+			margin-bottom: 10px;
+		}
+
+		/* ====== Radio / Option Cards ====== */
+		.tui-option-grid {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: 8px;
+		}
+
+		.tui-option-card {
+			display: flex;
+			align-items: center;
+			gap: 10px;
+			padding: 10px 12px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			background: var(--cards-bg, transparent);
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 13px;
+			text-align: left;
+			cursor: pointer;
+			transition: border-color 90ms ease, background-color 90ms ease;
+		}
+
+		.tui-option-card:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
+		}
+
+		.tui-option-card.tui-option-active {
+			border-color: var(--color-primary-500);
+			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-500) 40%, transparent);
+		}
+
+		.tui-radio-dot {
+			width: 14px;
+			height: 14px;
+			border-radius: 50%;
+			border: 1.5px solid var(--text-muted);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+			box-sizing: border-box;
+		}
+
+		.tui-option-card.tui-option-active .tui-radio-dot {
+			border-color: var(--color-primary-500);
+		}
+
+		.tui-option-card.tui-option-active .tui-radio-dot::after {
+			content: '';
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: var(--color-primary-500);
+		}
+
+		/* ====== Inputs & Buttons ====== */
+		.tui-input,
+		.tui-select {
+			flex: 1;
+			min-width: 0;
+			height: 30px;
+			padding: 0 10px;
+			border-radius: var(--radius-normal, 3px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			accent-color: var(--color-primary-500);
+			font-family: inherit;
+			font-size: 13px;
+			line-height: 1.3;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-select option {
+			background: var(--cmdpal-bg-color, var(--panel-bg-color));
+			color: var(--text-default, inherit);
+		}
+
+		.tui-select option:checked {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		/* ====== Keyboard Focus-Visible Rings ====== */
+		.tui-btn:focus-visible,
+		.tui-nav-btn:focus-visible,
+		.tui-close-btn:focus-visible,
+		.tui-select-btn:focus-visible,
+		.tui-icon-picker-btn:focus-visible,
+		.tui-ci-btn:focus-visible,
+		.tui-color-swatch-btn:focus-visible,
+		.tui-color-dot:focus-visible,
+		.tui-switch:focus-visible,
+		.tui-option-card:focus-visible,
+		.tui-dt-day:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
+
+		.tui-input.tui-mono {
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 12.5px;
+		}
+
+		.tui-input:focus,
+		.tui-select:focus {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+
+		/* Borderless-until-hover/focus inline row input (matches Thymer's native Choices editor) */
+		.tui-input.tui-input-inline {
+			border-color: transparent;
+			background: transparent;
+			transition: border-color 100ms ease, background-color 100ms ease, box-shadow 110ms ease;
+		}
+
+		.tui-input.tui-input-inline:hover {
+			border-color: var(--thin-divider-color, var(--divider-color));
+			background: color-mix(in srgb, var(--input-bg-color, var(--cards-bg)) 55%, transparent);
+		}
+
+		.tui-input.tui-input-inline:focus {
+			background: var(--input-bg-color, var(--panel-bg-color));
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+
+		/* ====== Native Toggle Switch Row ====== */
+		.tui-toggle-row {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 16px;
+			padding: 12px 0;
+			margin-bottom: 10px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-toggle-text {
+			min-width: 0;
+			flex: 1;
+		}
+
+		.tui-toggle-title {
+			font-size: 13.5px;
+			font-weight: 600;
+			color: var(--text-default);
+			line-height: 1.3;
+		}
+
+		.tui-toggle-desc {
+			font-size: 12.5px;
+			color: var(--text-muted);
+			line-height: 1.45;
+			margin-top: 3px;
+		}
+
+		.tui-switch {
+			position: relative;
+			width: 38px;
+			height: 22px;
+			padding: 0;
+			border: none;
+			border-radius: 999px;
+			background: color-mix(in srgb, var(--text-muted, #888) 32%, transparent);
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 150ms ease;
+		}
+
+		.tui-switch.is-on {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+		}
+
+		.tui-switch-thumb {
+			position: absolute;
+			top: 3px;
+			left: 3px;
+			width: 16px;
+			height: 16px;
+			border-radius: 50%;
+			background: var(--button-primary-fg-color, #ffffff);
+			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
+			transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1);
+		}
+
+		.tui-switch.is-on .tui-switch-thumb {
+			transform: translateX(16px);
+		}
+
+		.tui-input::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-input:disabled,
+		.tui-select:disabled {
+			opacity: 0.55;
+			cursor: not-allowed;
+		}
+
+		.tui-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 5px;
+			height: 30px;
+			padding: 0 12px;
+			border-radius: var(--button-radius, var(--radius-normal, 5px));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			background: var(--cards-bg, transparent);
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			line-height: 1;
+			cursor: pointer;
+			white-space: nowrap;
+			box-sizing: border-box;
+			transition: background-color 80ms ease, border-color 80ms ease, opacity 80ms ease;
+		}
+
+		.tui-btn:hover:not(:disabled) {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+		}
+
+		.tui-btn:disabled {
+			opacity: 0.42;
+			cursor: not-allowed;
+		}
+
+		.tui-btn-primary {
+			height: 30px;
+			padding: 0 13px;
+			background: var(--button-primary-bg-color, var(--color-primary-500));
+			color: var(--button-primary-fg-color, var(--color-primary-text-100, #ffffff));
+			border-color: var(--button-primary-border-color, transparent);
+		}
+
+		.tui-btn-primary:hover:not(:disabled) {
+			background: var(--button-primary-bg-hover-color, var(--color-primary-400, var(--button-primary-bg-color)));
+			border-color: var(--button-primary-border-hover-color, var(--button-primary-border-color, transparent));
+		}
+
+		.tui-btn-ghost {
+			border-color: transparent;
+			background: transparent;
+			color: var(--text-muted);
+		}
+
+		.tui-btn-ghost:hover:not(:disabled) {
+			color: var(--text-default);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 6%, transparent));
+		}
+
+		.tui-btn-danger {
+			border-color: color-mix(in srgb, var(--enum-red-fg, #e5484d) 45%, transparent);
+			background: var(--enum-red-bg, color-mix(in srgb, #e5484d 14%, transparent));
+			color: var(--enum-red-fg, #e5484d);
+		}
+
+		.tui-btn-danger:hover:not(:disabled) {
+			border-color: var(--enum-red-fg, #e5484d);
+			background: color-mix(in srgb, var(--enum-red-fg, #e5484d) 22%, transparent);
+		}
+
+		.tui-icon-btn {
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-btn .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-icon-btn svg {
+			width: 15px;
+			height: 15px;
+			display: block;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
+			width: 30px;
+			height: 30px;
+		}
+
+		.tui-icon-btn-labeled {
+			width: auto;
+			height: 28px;
+			padding: 0 9px;
+			font-size: 12px;
+			gap: 5px;
+		}
+
+		.tui-icon-btn-labeled.tui-btn-primary {
+			height: 30px;
+			padding: 0 12px;
+		}
+
+		/* ====== Custom Select, Icon Picker & Color Swatch ====== */
+		.tui-select-btn,
+		.tui-icon-picker-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			height: 30px;
+			padding: 0 9px;
+			border-radius: var(--button-radius, var(--radius-normal, 5px));
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			line-height: 1;
+			cursor: pointer;
+			white-space: nowrap;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: background-color 80ms ease, border-color 80ms ease;
+		}
+
+		.tui-select-btn:hover:not(:disabled),
+		.tui-icon-picker-btn:hover:not(:disabled) {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 7%, transparent));
+		}
+
+		.tui-select-btn:disabled,
+		.tui-icon-picker-btn:disabled {
+			opacity: 0.55;
+			cursor: not-allowed;
+		}
+
+		.tui-select-btn-label {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			min-width: 0;
+			line-height: 1.25;
+		}
+
+		.tui-select-opt-icon {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+			flex-shrink: 0;
+		}
+
+		.tui-select-opt-icon .ti,
+		.tui-icon-picker-preview .ti,
+		.tui-select-chevron {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-select-chevron {
+			font-size: 13px;
+			color: var(--text-muted);
+			opacity: 0.8;
+			flex-shrink: 0;
+		}
+
+		.tui-icon-picker-btn {
+			padding: 0 7px 0 8px;
+			gap: 4px;
+		}
+
+		.tui-icon-picker-preview {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			font-size: 15px;
+			line-height: 1;
+		}
+
+		.tui-icon-empty {
+			opacity: 0.55;
+		}
+
+		.tui-color-swatch-btn {
+			width: 22px;
+			height: 22px;
+			padding: 0;
+			border-radius: 5px;
+			border: 1.5px solid var(--tui-swatch-fg, var(--divider-color));
+			background: var(--tui-swatch-bg, var(--cards-bg));
+			cursor: pointer;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: transform 80ms ease, box-shadow 80ms ease;
+		}
+
+		.tui-color-swatch-btn:hover {
+			transform: scale(1.06);
+		}
+
+		.tui-color-swatch-btn[data-color="red"],
+		.tui-color-dot[data-color="red"] { --tui-swatch-bg: var(--enum-red-bg, rgba(229, 72, 77, 0.22)); --tui-swatch-fg: var(--enum-red-fg, #e5484d); }
+		.tui-color-swatch-btn[data-color="orange"],
+		.tui-color-dot[data-color="orange"] { --tui-swatch-bg: var(--enum-orange-bg, rgba(247, 107, 21, 0.22)); --tui-swatch-fg: var(--enum-orange-fg, #f76b15); }
+		.tui-color-swatch-btn[data-color="yellow"],
+		.tui-color-dot[data-color="yellow"] { --tui-swatch-bg: var(--enum-yellow-bg, rgba(235, 190, 40, 0.24)); --tui-swatch-fg: var(--enum-yellow-fg, #c29200); }
+		.tui-color-swatch-btn[data-color="green"],
+		.tui-color-dot[data-color="green"] { --tui-swatch-bg: var(--enum-green-bg, rgba(48, 164, 108, 0.22)); --tui-swatch-fg: var(--enum-green-fg, #30a46c); }
+		.tui-color-swatch-btn[data-color="cyan"],
+		.tui-color-dot[data-color="cyan"] { --tui-swatch-bg: var(--enum-cyan-bg, rgba(0, 162, 199, 0.22)); --tui-swatch-fg: var(--enum-cyan-fg, #00a2c7); }
+		.tui-color-swatch-btn[data-color="blue"],
+		.tui-color-dot[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
+		.tui-color-swatch-btn[data-color="purple"],
+		.tui-color-dot[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
+		.tui-color-swatch-btn[data-color="pink"],
+		.tui-color-dot[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+		.tui-color-swatch-btn[data-color="fuchsia"],
+		.tui-color-dot[data-color="fuchsia"] { --tui-swatch-bg: var(--enum-fuchsia-bg, rgba(192, 38, 211, 0.22)); --tui-swatch-fg: var(--enum-fuchsia-fg, #c026d3); }
+		.tui-color-swatch-btn[data-color="rose"],
+		.tui-color-dot[data-color="rose"] { --tui-swatch-bg: var(--enum-rose-bg, rgba(225, 29, 72, 0.22)); --tui-swatch-fg: var(--enum-rose-fg, #e11d48); }
+		.tui-color-swatch-btn[data-color="stone"],
+		.tui-color-dot[data-color="stone"] { --tui-swatch-bg: var(--enum-stone-bg, rgba(120, 113, 108, 0.22)); --tui-swatch-fg: var(--enum-stone-fg, #78716c); }
+		.tui-color-swatch-btn[data-color="teal"],
+		.tui-color-dot[data-color="teal"] { --tui-swatch-bg: var(--enum-teal-bg, rgba(13, 148, 136, 0.22)); --tui-swatch-fg: var(--enum-teal-fg, #0d9488); }
+		.tui-color-swatch-btn[data-color="sky"],
+		.tui-color-dot[data-color="sky"] { --tui-swatch-bg: var(--enum-sky-bg, rgba(2, 132, 199, 0.22)); --tui-swatch-fg: var(--enum-sky-fg, #0284c7); }
+		.tui-color-swatch-btn[data-color="indigo"],
+		.tui-color-dot[data-color="indigo"] { --tui-swatch-bg: var(--enum-indigo-bg, rgba(79, 70, 229, 0.22)); --tui-swatch-fg: var(--enum-indigo-fg, #4f46e5); }
+		.tui-color-swatch-btn[data-color="zinc"],
+		.tui-color-dot[data-color="zinc"] { --tui-swatch-bg: var(--enum-zinc-bg, rgba(113, 113, 122, 0.22)); --tui-swatch-fg: var(--enum-zinc-fg, #71717a); }
+
+		/* ====== Floating Popovers (Select / Color / Icon) ====== */
+		.tui-popover {
+			position: fixed;
+			z-index: 10030;
+			border-radius: var(--modal-radius, 8px);
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			box-sizing: border-box;
+			animation: tui-fade-in 75ms ease-out;
+		}
+
+		.tui-select-popover {
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-select-search {
+			width: 100%;
+			padding: 9px 12px;
+			border: none;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: var(--text-size-small, 13.5px);
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-select-search::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-select-empty {
+			padding: 8px 10px;
+			font-size: 12.5px;
+			color: var(--text-muted);
+		}
+
+		.tui-select-menu {
+			padding: 5px;
+			max-height: 260px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+
+		.tui-popover-item {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			width: 100%;
+			padding: 7px 10px;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: var(--text-size-small, 13.5px);
+			line-height: 1.3;
+			text-align: left;
+			cursor: pointer;
+			box-sizing: border-box;
+			transition: background-color 75ms ease, color 75ms ease;
+		}
+
+		.tui-popover-item-main {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			min-width: 0;
+		}
+
+		/* Matches Thymer's native select: current value = subtle surface, hover = hover surface, keyboard/active = theme accent */
+		.tui-popover-item.is-selected {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 10%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tui-popover-item:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent)));
+			color: var(--cmdpal-hover-fg-color, var(--text-default));
+		}
+
+		.tui-popover-item.is-highlighted,
+		.tui-popover-item.is-highlighted:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+
+		/* ====== Combined [\u25A0 icon] Picker & Native Flat Sortable Rows ====== */
+		.tui-ci-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border-radius: var(--radius-normal, 5px);
+			border: 1.5px solid var(--tui-swatch-fg, var(--divider-color));
+			background: var(--tui-swatch-bg, var(--cards-bg));
+			color: var(--tui-swatch-fg, var(--text-default));
+			font-size: 14px;
+			line-height: 1;
+			cursor: pointer;
+			flex-shrink: 0;
+			box-sizing: border-box;
+			transition: transform 80ms ease, border-color 90ms ease, background-color 90ms ease;
+		}
+
+		.tui-ci-btn .ti {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			line-height: 1;
+		}
+
+		.tui-ci-btn:hover {
+			transform: scale(1.06);
+		}
+
+		.tui-ci-btn[data-color="red"] { --tui-swatch-bg: var(--enum-red-bg, rgba(229, 72, 77, 0.22)); --tui-swatch-fg: var(--enum-red-fg, #e5484d); }
+		.tui-ci-btn[data-color="orange"] { --tui-swatch-bg: var(--enum-orange-bg, rgba(247, 107, 21, 0.22)); --tui-swatch-fg: var(--enum-orange-fg, #f76b15); }
+		.tui-ci-btn[data-color="yellow"] { --tui-swatch-bg: var(--enum-yellow-bg, rgba(235, 190, 40, 0.24)); --tui-swatch-fg: var(--enum-yellow-fg, #c29200); }
+		.tui-ci-btn[data-color="green"] { --tui-swatch-bg: var(--enum-green-bg, rgba(48, 164, 108, 0.22)); --tui-swatch-fg: var(--enum-green-fg, #30a46c); }
+		.tui-ci-btn[data-color="cyan"] { --tui-swatch-bg: var(--enum-cyan-bg, rgba(0, 162, 199, 0.22)); --tui-swatch-fg: var(--enum-cyan-fg, #00a2c7); }
+		.tui-ci-btn[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
+		.tui-ci-btn[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
+		.tui-ci-btn[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
+		.tui-ci-btn[data-color="fuchsia"] { --tui-swatch-bg: var(--enum-fuchsia-bg, rgba(192, 38, 211, 0.22)); --tui-swatch-fg: var(--enum-fuchsia-fg, #c026d3); }
+		.tui-ci-btn[data-color="rose"] { --tui-swatch-bg: var(--enum-rose-bg, rgba(225, 29, 72, 0.22)); --tui-swatch-fg: var(--enum-rose-fg, #e11d48); }
+		.tui-ci-btn[data-color="stone"] { --tui-swatch-bg: var(--enum-stone-bg, rgba(120, 113, 108, 0.22)); --tui-swatch-fg: var(--enum-stone-fg, #78716c); }
+		.tui-ci-btn[data-color="teal"] { --tui-swatch-bg: var(--enum-teal-bg, rgba(13, 148, 136, 0.22)); --tui-swatch-fg: var(--enum-teal-fg, #0d9488); }
+		.tui-ci-btn[data-color="sky"] { --tui-swatch-bg: var(--enum-sky-bg, rgba(2, 132, 199, 0.22)); --tui-swatch-fg: var(--enum-sky-fg, #0284c7); }
+		.tui-ci-btn[data-color="indigo"] { --tui-swatch-bg: var(--enum-indigo-bg, rgba(79, 70, 229, 0.22)); --tui-swatch-fg: var(--enum-indigo-fg, #4f46e5); }
+		.tui-ci-btn[data-color="zinc"] { --tui-swatch-bg: var(--enum-zinc-bg, rgba(113, 113, 122, 0.22)); --tui-swatch-fg: var(--enum-zinc-fg, #71717a); }
+
+		.tui-ci-popover {
+			width: 268px;
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-ci-palette {
+			display: grid;
+			grid-template-columns: repeat(8, 22px);
+			gap: 8px;
+			padding: 10px 12px;
+			justify-content: space-between;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-ci-palette .tui-color-dot {
+			width: 22px;
+			height: 22px;
+		}
+
+		/* Native flat row (matches Thymer's Choices editor: no heavy box per row, actions reveal on hover) */
+		.tui-native-list {
+			display: flex;
+			flex-direction: column;
+			gap: 3px;
+		}
+
+		.tui-native-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 3px 4px;
+			border-radius: var(--radius-normal, 6px);
+			background: transparent;
+			border: 1px solid transparent;
+			transition: background-color 85ms ease;
+		}
+
+		.tui-native-row-actions {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			opacity: 0;
+			transition: opacity 100ms ease;
+		}
+
+		.tui-native-row:hover .tui-native-row-actions,
+		.tui-native-row:focus-within .tui-native-row-actions {
+			opacity: 1;
+		}
+
+		@media (hover: none) {
+			.tui-native-row-actions {
+				opacity: 1;
+			}
+		}
+
+		.tui-add-inline-row {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			padding: 3px 4px;
+			margin-top: 2px;
+		}
+
+		.tui-dashed-swatch {
+			width: 24px;
+			height: 24px;
+			border-radius: var(--radius-normal, 5px);
+			border: 1.5px dashed var(--divider-color, var(--text-muted));
+			opacity: 0.55;
+			flex-shrink: 0;
+			box-sizing: border-box;
+		}
+
+		.tui-enter-hint {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			height: 20px;
+			padding: 0 6px;
+			border-radius: var(--radius-normal, 4px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, transparent);
+			color: var(--text-muted);
+			font-size: 11px;
+			line-height: 1;
+			flex-shrink: 0;
+			user-select: none;
+		}
+
+		/* ====== Pointer-based Live Drag-and-Drop Ghost & Placeholder ====== */
+		body.tui-is-dragging,
+		body.tui-is-dragging * {
+			cursor: grabbing !important;
+			user-select: none !important;
+			-webkit-user-select: none !important;
+		}
+
+		.tui-drag-placeholder {
+			opacity: 0.25 !important;
+			border: 1px dashed var(--divider-color, var(--text-muted)) !important;
+			background: color-mix(in srgb, var(--cards-bg, transparent) 50%, transparent) !important;
+		}
+
+		.tui-drag-ghost {
+			position: fixed !important;
+			z-index: 10050 !important;
+			pointer-events: none !important;
+			margin: 0 !important;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg))) !important;
+			border: 1px solid var(--divider-color, var(--cards-border-color)) !important;
+			border-radius: var(--radius-normal, 6px) !important;
+			box-shadow: 0 12px 30px color-mix(in srgb, #000 42%, transparent) !important;
+			opacity: 0.96 !important;
+			box-sizing: border-box !important;
+		}
+
+		/* ====== Drag-and-Drop Reorder Handle ====== */
+		.tui-drag-handle {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 18px;
+			height: 24px;
+			color: var(--text-muted);
+			opacity: 0.5;
+			cursor: grab;
+			flex-shrink: 0;
+			user-select: none;
+			touch-action: none;
+			transition: opacity 90ms ease, color 90ms ease;
+		}
+
+		.tui-drag-handle svg {
+			width: 11px;
+			height: 15px;
+			display: block;
+		}
+
+		.tui-sortable-item:hover .tui-drag-handle,
+		.tui-drag-handle:hover {
+			opacity: 1;
+			color: var(--text-default);
+		}
+
+		.tui-drag-handle:active {
+			cursor: grabbing;
+		}
+
+		.tui-popover-check {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 13px;
+			line-height: 1;
+			opacity: 0.9;
+			flex-shrink: 0;
+		}
+
+		.tui-color-popover {
+			padding: 10px;
+		}
+
+		.tui-color-grid {
+			display: grid;
+			grid-template-columns: repeat(4, 24px);
+			gap: 8px;
+			justify-content: center;
+		}
+
+		.tui-color-dot {
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border-radius: 50%;
+			border: 1.5px solid color-mix(in srgb, var(--tui-swatch-fg) 40%, transparent);
+			background: var(--tui-swatch-bg);
+			cursor: pointer;
+			box-sizing: border-box;
+			transition: transform 80ms ease, border-color 80ms ease;
+		}
+
+		.tui-color-dot:hover {
+			transform: scale(1.1);
+			border-color: var(--tui-swatch-fg);
+		}
+
+		.tui-color-dot.is-selected {
+			border: 2px solid var(--tui-swatch-fg);
+			box-shadow: 0 0 0 2px color-mix(in srgb, var(--tui-swatch-fg) 22%, transparent);
+		}
+
+		.tui-icon-popover {
+			width: 264px;
+			padding: 0;
+			overflow: hidden;
+			display: flex;
+			flex-direction: column;
+		}
+
+		.tui-icon-search {
+			width: 100%;
+			padding: 9px 11px;
+			border: none;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: var(--text-size-small, 13.5px);
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-icon-search::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-icon-list {
+			max-height: 260px;
+			padding: 4px;
+			overflow-y: auto;
+			display: flex;
+			flex-direction: column;
+			gap: 2px;
+		}
+
+		.tui-error {
+			margin: 2px 0 0;
+			font-size: 12px;
+			color: var(--enum-red-fg, #e5484d);
+		}
+
+		.tui-hint {
+			margin: 2px 0 0;
+			font-size: 12px;
+			color: var(--text-muted);
+		}
+
+		/* ====== Code Editor with Line Gutter ====== */
+		.tui-code-editor {
+			display: flex;
+			border-radius: var(--radius-normal, 6px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			overflow: hidden;
+			height: 290px;
+		}
+		.tui-code-editor:focus-within {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+		}
+		.tui-code-gutter {
+			width: 42px;
+			height: 100%;
+			padding: 10px 8px 10px 0;
+			text-align: right;
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 12.5px;
+			line-height: 1.55;
+			white-space: pre;
+			overflow: hidden;
+			color: var(--text-muted);
+			opacity: 0.6;
+			border-right: 1px solid var(--thin-divider-color, var(--divider-color));
+			user-select: none;
+			flex-shrink: 0;
+			box-sizing: border-box;
+		}
+		.tui-code-textarea {
+			flex: 1;
+			width: 100%;
+			height: 100%;
+			padding: 10px 12px;
+			border: none;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: var(--font-mono, ui-monospace, monospace);
+			font-size: 12.5px;
+			line-height: 1.55;
+			white-space: pre;
+			overflow: auto;
+			resize: none;
+			box-sizing: border-box;
+			outline: none;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		/* ====== Thymer-native ASCII Shade (\u2591) Scrollbar ====== */
+		.tui-scroll::-webkit-scrollbar,
+		.tui-settings-nav::-webkit-scrollbar,
+		.tui-settings-scroll::-webkit-scrollbar,
+		.tui-code-textarea::-webkit-scrollbar {
+			width: 14px;
+			height: 14px;
+		}
+
+		.tui-scroll::-webkit-scrollbar-track,
+		.tui-settings-nav::-webkit-scrollbar-track,
+		.tui-settings-scroll::-webkit-scrollbar-track,
+		.tui-code-textarea::-webkit-scrollbar-track {
+			background: transparent;
+		}
+
+		.tui-scroll::-webkit-scrollbar-thumb,
+		.tui-settings-nav::-webkit-scrollbar-thumb,
+		.tui-settings-scroll::-webkit-scrollbar-thumb,
+		.tui-code-textarea::-webkit-scrollbar-thumb {
+			background-color: transparent;
+			background-image: url("data:image/svg+xml;utf8,<svg width='10' height='10' xmlns='http://www.w3.org/2000/svg'><text x='0' y='10' font-size='14' fill='rgba(128,142,160,0.55)'>%E2%96%91</text></svg>");
+			background-repeat: repeat;
+			border-radius: 1px;
+		}
+
+		.tui-scroll::-webkit-scrollbar-thumb:hover,
+		.tui-settings-nav::-webkit-scrollbar-thumb:hover,
+		.tui-settings-scroll::-webkit-scrollbar-thumb:hover,
+		.tui-code-textarea::-webkit-scrollbar-thumb:hover {
+			background-image: url("data:image/svg+xml;utf8,<svg width='10' height='10' xmlns='http://www.w3.org/2000/svg'><text x='0' y='10' font-size='14' fill='rgba(148,163,184,0.92)'>%E2%96%91</text></svg>");
+		}
+
+		.tui-scroll::-webkit-scrollbar-corner,
+		.tui-settings-nav::-webkit-scrollbar-corner,
+		.tui-settings-scroll::-webkit-scrollbar-corner,
+		.tui-code-textarea::-webkit-scrollbar-corner {
+			background: transparent;
+		}
+
+		@supports not selector(::-webkit-scrollbar) {
+			.tui-scroll,
+			.tui-settings-nav,
+			.tui-settings-scroll,
+			.tui-code-textarea {
+				scrollbar-width: thin;
+				scrollbar-color: color-mix(in srgb, var(--text-muted, currentColor) 45%, transparent) transparent;
+			}
+		}
+
+		/* ====== Theme-Native Date & Time Picker Popover ====== */
+		.tui-dt-popover {
+			width: 268px;
+			padding: 10px;
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+		}
+
+		.tui-dt-month {
+			font-size: 13px;
+			font-weight: 600;
+			color: var(--text-default);
+			text-align: center;
+			flex: 1;
+		}
+
+		.tui-dt-weekdays,
+		.tui-dt-grid {
+			display: grid;
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+			gap: 2px;
+		}
+
+		.tui-dt-weekday {
+			font-size: 11px;
+			font-weight: 500;
+			color: var(--text-muted);
+			text-align: center;
+			padding: 2px 0;
+			user-select: none;
+		}
+
+		.tui-dt-day {
+			height: 28px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-variant-numeric: tabular-nums;
+			cursor: pointer;
+			transition: background-color 75ms ease, color 75ms ease;
+		}
+
+		.tui-dt-day:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+		}
+
+		.tui-dt-day.is-outside {
+			color: var(--text-muted);
+			opacity: 0.48;
+		}
+
+		.tui-dt-day.is-today {
+			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
+		}
+
+		.tui-dt-day.is-selected,
+		.tui-dt-day.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+			font-weight: 600;
+		}
+
+		.tui-dt-time {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding-top: 8px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-time-label {
+			font-size: 12px;
+			color: var(--text-muted);
+		}
+
+		.tui-dt-time-fields {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+		}
+
+		.tui-dt-time-input {
+			width: 46px;
+			flex: 0 0 46px;
+			text-align: center;
+			padding: 0 4px;
+			font-variant-numeric: tabular-nums;
+		}
+
+		.tui-dt-foot {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			padding-top: 6px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		/* ====== Standardized Date / Period Navigator (< Today > \u{1F4C5}) ====== */
+		.tui-date-nav {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			flex-shrink: 0;
+		}
+
+		.tui-date-nav-center {
+			height: 28px;
+			padding: 0 10px;
+			font-size: 13px;
+			font-weight: 500;
+		}
+
+		.tui-date-nav .tui-icon-btn,
+		.tui-date-nav-picker.tui-select-btn {
+			width: 28px;
+			min-width: 28px;
+			height: 28px;
+			padding: 0;
+			justify-content: center;
+			background: transparent;
+			border-color: transparent;
+			color: var(--text-muted);
+		}
+
+		.tui-date-nav-picker.tui-select-btn:hover {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tui-date-nav-picker .tui-select-btn-label {
+			justify-content: center;
+		}
+
+		.tui-date-nav-picker .tui-select-btn-label > span:last-child,
+		.tui-date-nav-picker .tui-select-chevron {
+			display: none;
+		}
+
+		/* ====== Mobile Responsive (<= 640px) ====== */
+		@media (max-width: 640px) {
+			.tui-backdrop {
+				padding: 10px;
+			}
+			.tui-settings-shell {
+				flex-direction: column;
+				width: 100%;
+				max-width: 100%;
+				height: 88vh;
+				height: 88dvh;
+				max-height: 88vh;
+				max-height: 88dvh;
+			}
+			.tui-dialog {
+				width: 100%;
+				max-width: 100%;
+				max-height: 88vh;
+				max-height: 88dvh;
+				overflow-y: auto;
+			}
+			.tui-close-btn {
+				top: 8px;
+				right: 8px;
+				width: 34px;
+				height: 34px;
+				font-size: 16px;
+			}
+			.tui-settings-nav {
+				width: 100%;
+				flex-shrink: 0;
+				border-right: none;
+				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
+				padding: 12px 12px 8px;
+				max-height: 36%;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
+			}
+			.tui-settings-brand {
+				padding: 0 36px 8px 4px;
+			}
+			.tui-settings-search {
+				margin-bottom: 8px;
+				font-size: 16px;
+				padding: 8px 10px;
+			}
+			.tui-nav-list {
+				display: flex;
+				flex-wrap: wrap;
+				gap: 4px;
+			}
+			.tui-nav-group {
+				display: none;
+			}
+			.tui-nav-btn {
+				width: auto;
+				margin-bottom: 0;
+				padding: 6px 10px;
+				font-size: 12.5px;
+			}
+			.tui-settings-scroll {
+				padding: 16px 14px 18px;
+				-webkit-overflow-scrolling: touch;
+				overscroll-behavior: contain;
+				touch-action: pan-y;
+			}
+			.tui-option-grid {
+				grid-template-columns: 1fr;
+			}
+			.tui-row {
+				flex-wrap: wrap;
+			}
+			.tui-input,
+			.tui-select {
+				height: 36px;
+				font-size: 16px;
+			}
+			.tui-btn,
+			.tui-select-btn,
+			.tui-icon-picker-btn {
+				min-height: 36px;
+				font-size: 13.5px;
+			}
+			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl {
+				display: none;
+			}
+			.tui-settings-foot .tui-btn-has-icon,
+			.tht-day-foot .tui-btn-has-icon {
+				min-width: 36px;
+				padding: 0 10px;
+				justify-content: center;
+			}
+			.tui-icon-btn {
+				width: 34px;
+				height: 34px;
+			}
+			.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
+				width: 36px;
+				height: 36px;
+			}
+			.tui-select-search,
+			.tui-icon-search {
+				font-size: 16px;
+				padding: 10px 12px;
+			}
+			.tui-popover-item {
+				min-height: 38px;
+				padding: 8px 10px;
+				font-size: 14.5px;
+			}
+			.tui-dt-day {
+				height: 34px;
+				font-size: 14px;
+			}
+			.tui-date-nav-center {
+				height: 32px;
+				padding: 0 8px;
+				font-size: 12.5px;
+			}
+			.tui-date-nav .tui-icon-btn,
+			.tui-date-nav-picker.tui-select-btn {
+				width: 32px;
+				min-width: 32px;
+				height: 32px;
+			}
+			.tui-settings-foot {
+				flex-wrap: wrap;
+				padding: 10px 14px 12px;
+				gap: 8px;
+			}
+			.tui-settings-foot-note {
+				flex-basis: 100%;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.tui-backdrop,
+			.tui-settings-shell,
+			.tui-popover,
+			.tui-select-popover,
+			.tui-ci-popover,
+			.tui-dt-popover {
+				animation: none !important;
+			}
+			.tui-nav-btn,
+			.tui-option-card,
+			.tui-input,
+			.tui-switch,
+			.tui-switch-thumb,
+			.tui-btn,
+			.tui-select-btn,
+			.tui-icon-picker-btn,
+			.tui-color-swatch-btn,
+			.tui-popover-item,
+			.tui-ci-btn,
+			.tui-native-row,
+			.tui-native-row-actions,
+			.tui-drag-handle,
+			.tui-color-dot,
+			.tui-dt-day {
+				transition: none !important;
+			}
+		}
+	`
+    );
+  }
+  __name(buildThymerUICSS, "buildThymerUICSS");
+  function ensureThymerUIStyles(ui = null) {
+    if (typeof document !== "undefined") {
+      const css = buildThymerUICSS();
+      let style = document.getElementById(STYLE_ELEMENT_ID);
+      if (!style) {
+        style = document.createElement("style");
+        style.id = STYLE_ELEMENT_ID;
+        document.head?.appendChild?.(style);
+      }
+      if (style.textContent !== css) {
+        style.textContent = css;
+      }
+      return;
+    }
+    if (ui && typeof ui.injectCSS === "function") {
+      ui.injectCSS(buildThymerUICSS());
+    }
+  }
+  __name(ensureThymerUIStyles, "ensureThymerUIStyles");
+
+  // shared/thymer-ui/components.js
+  function escapeHtml(str) {
+    return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  }
+  __name(escapeHtml, "escapeHtml");
+  function createPageHeader(title, description = "") {
+    const frag = document.createDocumentFragment();
+    const h = document.createElement("h2");
+    h.className = "tui-page-title";
+    h.textContent = title;
+    frag.appendChild(h);
+    if (description) {
+      const p = document.createElement("p");
+      p.className = "tui-page-desc";
+      p.textContent = description;
+      frag.appendChild(p);
+    }
+    return frag;
+  }
+  __name(createPageHeader, "createPageHeader");
+  function createToggleRow({ title, description = "", checked = false, onChange }) {
+    const row = document.createElement("div");
+    row.className = "tui-toggle-row";
+    const textWrap = document.createElement("div");
+    textWrap.className = "tui-toggle-text";
+    const titleEl = document.createElement("div");
+    titleEl.className = "tui-toggle-title";
+    titleEl.textContent = title;
+    textWrap.appendChild(titleEl);
+    if (description) {
+      const descEl = document.createElement("div");
+      descEl.className = "tui-toggle-desc";
+      descEl.textContent = description;
+      textWrap.appendChild(descEl);
+    }
+    const sw = document.createElement("button");
+    sw.type = "button";
+    sw.className = `tui-switch${checked ? " is-on" : ""}`;
+    sw.setAttribute("role", "switch");
+    sw.setAttribute("aria-checked", String(Boolean(checked)));
+    sw.setAttribute("aria-label", title);
+    sw.innerHTML = '<span class="tui-switch-thumb"></span>';
+    let isOn = Boolean(checked);
+    sw.addEventListener("click", () => {
+      isOn = !isOn;
+      sw.classList.toggle("is-on", isOn);
+      sw.setAttribute("aria-checked", String(isOn));
+      if (typeof onChange === "function") onChange(isOn);
+    });
+    row.append(textWrap, sw);
+    return row;
+  }
+  __name(createToggleRow, "createToggleRow");
+  function createEmptyHint(text) {
+    const el = document.createElement("div");
+    el.className = "tui-empty-hint";
+    el.textContent = text;
+    return el;
+  }
+  __name(createEmptyHint, "createEmptyHint");
+  function createButton({ label, icon = "", variant = "default", onClick, title, disabled = false }) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const baseClass = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
+    btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
+    if (icon) {
+      btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
+      btn.setAttribute("aria-label", label);
+      btn.title = title || label;
+    } else {
+      btn.textContent = label;
+      if (title) btn.title = title;
+    }
+    if (disabled) btn.disabled = true;
+    if (typeof onClick === "function") btn.addEventListener("click", onClick);
+    return btn;
+  }
+  __name(createButton, "createButton");
+
+  // shared/thymer-ui/scroll-lock.js
+  var openModalCount = 0;
+  function attachScrollLock(backdropEl) {
+    openModalCount++;
+    try {
+      document.documentElement?.classList?.add("tui-modal-open");
+      document.body?.classList?.add("tui-modal-open");
+    } catch {
+    }
+    const scrollableSelector = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
+    const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
+      let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(scrollableSelector) : null;
+      while (cur && backdropEl.contains(cur)) {
+        const hasOverflow = axis === "x" ? cur.scrollWidth > cur.clientWidth + 1 : cur.scrollHeight > cur.clientHeight + 1;
+        if (hasOverflow) return cur;
+        cur = cur.parentElement?.closest?.(scrollableSelector) || null;
+      }
+      return null;
+    }, "findScrollableAncestor");
+    const onWheel = /* @__PURE__ */ __name((ev) => {
+      const target = ev.target;
+      const isHorizontal = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
+      const scrollable = findScrollableAncestor(target, isHorizontal ? "x" : "y");
+      if (!scrollable) {
+        ev.preventDefault();
+        return;
+      }
+      if (isHorizontal) {
+        const atLeft = scrollable.scrollLeft <= 0 && ev.deltaX < 0;
+        const atRight = scrollable.scrollLeft + scrollable.clientWidth >= scrollable.scrollWidth - 1 && ev.deltaX > 0;
+        if (atLeft || atRight) ev.preventDefault();
+      } else {
+        const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
+        const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
+        if (atTop || atBottom) ev.preventDefault();
+      }
+    }, "onWheel");
+    const onTouchMove = /* @__PURE__ */ __name((ev) => {
+      if (!ev.target?.closest?.(scrollableSelector)) ev.preventDefault();
+    }, "onTouchMove");
+    backdropEl.addEventListener("wheel", onWheel, { passive: false });
+    backdropEl.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      backdropEl.removeEventListener?.("wheel", onWheel);
+      backdropEl.removeEventListener?.("touchmove", onTouchMove);
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        try {
+          document.documentElement?.classList?.remove("tui-modal-open");
+          document.body?.classList?.remove("tui-modal-open");
+        } catch {
+        }
+      }
+    };
+  }
+  __name(attachScrollLock, "attachScrollLock");
+
+  // shared/thymer-ui/pickers.js
+  var TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
+  var NEUTRAL_DEFAULT_ICON = "ti-circle";
+  var DEFAULT_ENUM_COLORS = [
+    "red",
+    "orange",
+    "yellow",
+    "green",
+    "cyan",
+    "blue",
+    "purple",
+    "pink"
+  ];
+  var CURATED_ICONS = [
+    { value: "ti-activity", label: "Activity", keywords: "pulse health heart" },
+    { value: "ti-adjustments", label: "Adjustments / Settings", keywords: "config options" },
+    { value: "ti-alarm", label: "Alarm", keywords: "wake clock morning time" },
+    { value: "ti-alert-triangle", label: "Alert", keywords: "warning important" },
+    { value: "ti-ambulance", label: "Ambulance", keywords: "emergency medical" },
+    { value: "ti-anchor", label: "Anchor", keywords: "stable habit" },
+    { value: "ti-apple", label: "Apple / Fruit / Health", keywords: "food nutrition diet" },
+    { value: "ti-archive", label: "Archive", keywords: "box store" },
+    { value: "ti-article", label: "Article", keywords: "read news blog" },
+    { value: "ti-atom", label: "Atom", keywords: "science physics" },
+    { value: "ti-backpack", label: "Backpack", keywords: "school travel bag" },
+    { value: "ti-badge", label: "Badge / ID", keywords: "award" },
+    { value: "ti-building-bank", label: "Bank / Finance", keywords: "money" },
+    { value: "ti-chart-bar", label: "Bar chart", keywords: "stats analytics" },
+    { value: "ti-barbell", label: "Barbell / Weight", keywords: "gym workout exercise fitness" },
+    { value: "ti-basket", label: "Basket", keywords: "groceries shop" },
+    { value: "ti-bath", label: "Bath", keywords: "shower relax hygiene" },
+    { value: "ti-battery", label: "Battery", keywords: "energy charge" },
+    { value: "ti-beach", label: "Beach / Vacation", keywords: "holiday rest" },
+    { value: "ti-bed", label: "Bed", keywords: "sleep rest night nap" },
+    { value: "ti-beer", label: "Beer", keywords: "drink alcohol social" },
+    { value: "ti-bell", label: "Bell", keywords: "reminder notification" },
+    { value: "ti-bike", label: "Bicycle", keywords: "cycling exercise ride sport" },
+    { value: "ti-bluetooth", label: "Bluetooth", keywords: "wireless tech" },
+    { value: "ti-book", label: "Book", keywords: "read reading pages" },
+    { value: "ti-bookmark", label: "Bookmark", keywords: "save read" },
+    { value: "ti-books", label: "Books", keywords: "study library reading" },
+    { value: "ti-soup", label: "Bowl / Soup / Food", keywords: "meal eat dinner" },
+    { value: "ti-box", label: "Box", keywords: "package organize" },
+    { value: "ti-brain", label: "Brain / Mental", keywords: "mind focus think meditation" },
+    { value: "ti-brush", label: "Brush", keywords: "art paint clean" },
+    { value: "ti-bug", label: "Bug", keywords: "code debug fix" },
+    { value: "ti-bus", label: "Bus / Transit", keywords: "commute transport" },
+    { value: "ti-building", label: "Business / Building", keywords: "office work" },
+    { value: "ti-cake", label: "Cake / Birthday", keywords: "celebration sweet" },
+    { value: "ti-calculator", label: "Calculator", keywords: "math budget finance" },
+    { value: "ti-calendar", label: "Calendar", keywords: "schedule plan date" },
+    { value: "ti-calendar-event", label: "Calendar event", keywords: "meeting appointment" },
+    { value: "ti-camera", label: "Camera", keywords: "photo memory" },
+    { value: "ti-car", label: "Car", keywords: "drive commute" },
+    { value: "ti-carrot", label: "Carrot / Vegetable", keywords: "healthy food diet" },
+    { value: "ti-cash", label: "Cash", keywords: "money finance" },
+    { value: "ti-cat", label: "Cat", keywords: "pet animal" },
+    { value: "ti-certificate", label: "Certificate", keywords: "course diploma" },
+    { value: "ti-chalkboard", label: "Chalkboard", keywords: "teach study class" },
+    { value: "ti-chart-line", label: "Chart line", keywords: "progress trend" },
+    { value: "ti-chart-pie", label: "Chart pie", keywords: "stats breakdown" },
+    { value: "ti-check", label: "Check", keywords: "done complete" },
+    { value: "ti-checkbox", label: "Checklist / To-do", keywords: "tasks habit list checkbox" },
+    { value: "ti-circle", label: "Circle (Neutral)", keywords: "default dot neutral" },
+    { value: "ti-clipboard", label: "Clipboard", keywords: "notes log" },
+    { value: "ti-clipboard-check", label: "Clipboard check", keywords: "review audit done" },
+    { value: "ti-clock", label: "Clock", keywords: "time period schedule" },
+    { value: "ti-cloud", label: "Cloud", keywords: "weather sync" },
+    { value: "ti-code", label: "Code", keywords: "programming dev" },
+    { value: "ti-coffee", label: "Coffee", keywords: "morning breakfast cafe" },
+    { value: "ti-coin", label: "Coin", keywords: "save money" },
+    { value: "ti-compass", label: "Compass", keywords: "direction goal explore" },
+    { value: "ti-confetti", label: "Confetti / Party", keywords: "celebrate fun" },
+    { value: "ti-credit-card", label: "Credit card", keywords: "spend finance" },
+    { value: "ti-crown", label: "Crown", keywords: "top win goal" },
+    { value: "ti-dashboard", label: "Dashboard", keywords: "overview metrics" },
+    { value: "ti-database", label: "Database", keywords: "data storage" },
+    { value: "ti-devices", label: "Devices", keywords: "screen tech" },
+    { value: "ti-diamond", label: "Diamond", keywords: "value gem" },
+    { value: "ti-dice", label: "Dice", keywords: "game board fun" },
+    { value: "ti-message-circle", label: "Discussion / Comment", keywords: "chat talk" },
+    { value: "ti-dna", label: "DNA", keywords: "biology health" },
+    { value: "ti-stethoscope", label: "Doctor / Medical", keywords: "health checkup" },
+    { value: "ti-file-text", label: "Document", keywords: "write note page" },
+    { value: "ti-dog", label: "Dog", keywords: "pet walk animal" },
+    { value: "ti-currency-dollar", label: "Dollar", keywords: "money finance" },
+    { value: "ti-glass", label: "Drink / Beverage", keywords: "water hydrate" },
+    { value: "ti-droplet", label: "Droplet", keywords: "water hydration drink" },
+    { value: "ti-bolt", label: "Energy / Bolt / Fuel", keywords: "focus power" },
+    { value: "ti-currency-euro", label: "Euro", keywords: "money finance" },
+    { value: "ti-eye", label: "Eye", keywords: "focus watch review" },
+    { value: "ti-feather", label: "Feather", keywords: "write light calm" },
+    { value: "ti-files", label: "Files", keywords: "docs organize" },
+    { value: "ti-first-aid-kit", label: "First Aid", keywords: "health medicine" },
+    { value: "ti-fish", label: "Fish", keywords: "food omega diet" },
+    { value: "ti-flag", label: "Flag / Milestone", keywords: "goal target" },
+    { value: "ti-flame", label: "Flame / Streak", keywords: "fire habit energy" },
+    { value: "ti-flower", label: "Flower", keywords: "nature garden calm" },
+    { value: "ti-folder", label: "Folder", keywords: "group category" },
+    { value: "ti-ball-football", label: "Football", keywords: "soccer sport exercise" },
+    { value: "ti-users", label: "Friends / Social", keywords: "people family" },
+    { value: "ti-device-gamepad-2", label: "Gaming", keywords: "games play fun" },
+    { value: "ti-headphones", label: "Headphones", keywords: "music podcast audio" },
+    { value: "ti-heart", label: "Heart", keywords: "health care love wellness" },
+    { value: "ti-heartbeat", label: "Heartbeat", keywords: "cardio pulse health" },
+    { value: "ti-help", label: "Help", keywords: "question" },
+    { value: "ti-hexagon", label: "Hexagon", keywords: "shape neutral" },
+    { value: "ti-home", label: "Home", keywords: "house chores family" },
+    { value: "ti-hourglass", label: "Hourglass / Time", keywords: "focus timer" },
+    { value: "ti-ice-cream", label: "Ice cream", keywords: "treat dessert" },
+    { value: "ti-infinity", label: "Infinity", keywords: "continuous loop" },
+    { value: "ti-tools-kitchen-2", label: "Knife / Fork / Meals", keywords: "lunch dinner cook eat" },
+    { value: "ti-lamp", label: "Lamp", keywords: "desk study evening" },
+    { value: "ti-device-laptop", label: "Laptop", keywords: "work computer code" },
+    { value: "ti-leaf", label: "Leaf", keywords: "nature outdoor calm" },
+    { value: "ti-bulb", label: "Lightbulb", keywords: "idea creative" },
+    { value: "ti-link", label: "Link / URL", keywords: "web connect" },
+    { value: "ti-list", label: "List", keywords: "items tasks" },
+    { value: "ti-location", label: "Location", keywords: "place travel" },
+    { value: "ti-luggage", label: "Luggage", keywords: "trip travel" },
+    { value: "ti-lungs", label: "Lungs", keywords: "breathing meditation cardio" },
+    { value: "ti-mail", label: "Mail", keywords: "email inbox" },
+    { value: "ti-map", label: "Map", keywords: "explore travel" },
+    { value: "ti-math", label: "Math", keywords: "study numbers" },
+    { value: "ti-award", label: "Medal / Achievement", keywords: "reward win" },
+    { value: "ti-mood-smile", label: "Mood", keywords: "happy feeling" },
+    { value: "ti-moon", label: "Moon / Night", keywords: "evening sleep" },
+    { value: "ti-music", label: "Music", keywords: "song instrument play" },
+    { value: "ti-notebook", label: "Notebook / Journal", keywords: "diary write bujo" },
+    { value: "ti-notes", label: "Notes", keywords: "write memo" },
+    { value: "ti-package", label: "Package", keywords: "delivery box" },
+    { value: "ti-palette", label: "Palette / Art", keywords: "creative draw design" },
+    { value: "ti-paperclip", label: "Paperclip", keywords: "attachment" },
+    { value: "ti-paw", label: "Paw", keywords: "pet animal" },
+    { value: "ti-pencil", label: "Pencil", keywords: "write edit draw" },
+    { value: "ti-phone", label: "Phone call", keywords: "call family friends" },
+    { value: "ti-pill", label: "Pill / Vitamins", keywords: "medicine supplement health" },
+    { value: "ti-pizza", label: "Pizza", keywords: "food meal" },
+    { value: "ti-plane", label: "Plane", keywords: "flight travel" },
+    { value: "ti-plant", label: "Plant / Garden", keywords: "water grow nature" },
+    { value: "ti-player-play", label: "Play / Media", keywords: "video movie watch" },
+    { value: "ti-plug", label: "Plug / Power", keywords: "disconnect recharge" },
+    { value: "ti-presentation", label: "Presentation", keywords: "meeting slides work" },
+    { value: "ti-puzzle", label: "Puzzle", keywords: "problem hobby" },
+    { value: "ti-refresh", label: "Refresh / Repeat", keywords: "repeat loop cycle habit recurring sync" },
+    { value: "ti-robot", label: "Robot", keywords: "ai tech automation" },
+    { value: "ti-rocket", label: "Rocket", keywords: "launch productivity" },
+    { value: "ti-ruler", label: "Ruler", keywords: "measure track" },
+    { value: "ti-run", label: "Running", keywords: "jog cardio exercise" },
+    { value: "ti-salad", label: "Salad / Food", keywords: "healthy diet greens" },
+    { value: "ti-scale", label: "Scale", keywords: "weight balance" },
+    { value: "ti-school", label: "School / Education", keywords: "study class learn" },
+    { value: "ti-search", label: "Search", keywords: "research find" },
+    { value: "ti-shopping-cart", label: "Shopping Cart", keywords: "groceries buy" },
+    { value: "ti-sparkles", label: "Sparkles / Memory", keywords: "highlight special" },
+    { value: "ti-stack", label: "Stack", keywords: "layers organize" },
+    { value: "ti-star", label: "Star", keywords: "favorite goal" },
+    { value: "ti-sun", label: "Sun / Day", keywords: "morning afternoon daytime" },
+    { value: "ti-sunrise", label: "Sunrise", keywords: "early morning" },
+    { value: "ti-sunset", label: "Sunset", keywords: "evening dusk" },
+    { value: "ti-table", label: "Table", keywords: "tracker data" },
+    { value: "ti-tag", label: "Tag", keywords: "label category" },
+    { value: "ti-target", label: "Target / Goals", keywords: "aim focus" },
+    { value: "ti-users-group", label: "Team / Group", keywords: "collaboration people" },
+    { value: "ti-tent", label: "Tent / Camping", keywords: "outdoor nature" },
+    { value: "ti-letter-t", label: "Text", keywords: "note write" },
+    { value: "ti-ticket", label: "Ticket", keywords: "event movie" },
+    { value: "ti-tools", label: "Tools / Project", keywords: "build fix diy" },
+    { value: "ti-train", label: "Train", keywords: "commute travel" },
+    { value: "ti-tree", label: "Tree / Park", keywords: "nature walk" },
+    { value: "ti-trending-up", label: "Trending / Growth", keywords: "progress habit" },
+    { value: "ti-trophy", label: "Trophy", keywords: "win achievement goal" },
+    { value: "ti-device-tv", label: "TV / TV Shows", keywords: "watch series movie" },
+    { value: "ti-umbrella", label: "Umbrella / Rainy Day", keywords: "weather" },
+    { value: "ti-user", label: "User / Person", keywords: "self personal" },
+    { value: "ti-video", label: "Video", keywords: "watch record" },
+    { value: "ti-walk", label: "Walking", keywords: "steps outdoor exercise" },
+    { value: "ti-wallet", label: "Wallet", keywords: "finance budget" },
+    { value: "ti-wand", label: "Wand / Magic / AI", keywords: "creative ai" },
+    { value: "ti-wifi", label: "WiFi / Internet", keywords: "online network" },
+    { value: "ti-world", label: "World / Earth", keywords: "language travel" },
+    { value: "ti-writing", label: "Writing / Blog", keywords: "journal essay" },
+    { value: "ti-yoga", label: "Yoga / Meditation", keywords: "stretching mobility calm" }
+  ];
+  var activePopoverCleanup = null;
+  var activePopoverTrigger = null;
+  function hasActivePopover() {
+    return typeof activePopoverCleanup === "function";
+  }
+  __name(hasActivePopover, "hasActivePopover");
+  function closeActivePopover({ restoreFocus = false } = {}) {
+    if (typeof activePopoverCleanup === "function") {
+      const trigger = activePopoverTrigger;
+      const cleanup = activePopoverCleanup;
+      activePopoverCleanup = null;
+      activePopoverTrigger = null;
+      cleanup();
+      if (restoreFocus && trigger && typeof trigger.focus === "function") {
+        trigger.focus();
+      }
+    }
+  }
+  __name(closeActivePopover, "closeActivePopover");
+  var cachedAvailableIcons = null;
+  function getAvailableTablerIcons() {
+    if (cachedAvailableIcons !== null) return cachedAvailableIcons;
+    if (typeof document === "undefined" || !document.styleSheets) return null;
+    const found = /* @__PURE__ */ new Set();
+    const tiRuleRe = /\.ti-([a-z0-9-]+)(?:::?before)/gi;
+    const scanRules = /* @__PURE__ */ __name((rules) => {
+      if (!rules) return;
+      for (let i = 0; i < rules.length; i++) {
+        const rule = rules[i];
+        if (rule.selectorText) {
+          tiRuleRe.lastIndex = 0;
+          let m;
+          while ((m = tiRuleRe.exec(rule.selectorText)) !== null) {
+            found.add(`ti-${m[1].toLowerCase()}`);
+          }
+        } else if (rule.cssRules) {
+          scanRules(rule.cssRules);
+        }
+      }
+    }, "scanRules");
+    for (let i = 0; i < document.styleSheets.length; i++) {
+      try {
+        scanRules(document.styleSheets[i].cssRules);
+      } catch {
+      }
+    }
+    cachedAvailableIcons = found.size >= 20 ? found : null;
+    return cachedAvailableIcons;
+  }
+  __name(getAvailableTablerIcons, "getAvailableTablerIcons");
+  function isTablerIcon(icon) {
+    return typeof icon === "string" && TABLER_ICON_RE.test(icon.trim());
+  }
+  __name(isTablerIcon, "isTablerIcon");
+  function isAvailableTablerIcon(icon) {
+    if (!isTablerIcon(icon)) return false;
+    const avail = getAvailableTablerIcons();
+    return avail ? avail.has(icon.trim().toLowerCase()) : true;
+  }
+  __name(isAvailableTablerIcon, "isAvailableTablerIcon");
+  function getSelectableIcons() {
+    const avail = getAvailableTablerIcons();
+    if (!avail) return CURATED_ICONS;
+    const filtered = CURATED_ICONS.filter((item) => avail.has(item.value.toLowerCase()));
+    return filtered.length > 0 ? filtered : CURATED_ICONS;
+  }
+  __name(getSelectableIcons, "getSelectableIcons");
+  function isCustomIconToken(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return false;
+    if (isTablerIcon(s)) return isAvailableTablerIcon(s);
+    return [...s].length <= 2 && /[^\x00-\x7F]/.test(s);
+  }
+  __name(isCustomIconToken, "isCustomIconToken");
+  function renderIconHtml(icon, fallback = NEUTRAL_DEFAULT_ICON) {
+    const clean = String(icon || "").trim() || fallback;
+    if (isTablerIcon(clean)) {
+      const resolved = isAvailableTablerIcon(clean) ? clean : fallback;
+      return `<i class="ti ${escapeHtml(resolved)}" aria-hidden="true"></i>`;
+    }
+    return escapeHtml(clean);
+  }
+  __name(renderIconHtml, "renderIconHtml");
+  function setIconContent(el, icon, fallback = NEUTRAL_DEFAULT_ICON) {
+    el.innerHTML = renderIconHtml(icon, fallback);
+  }
+  __name(setIconContent, "setIconContent");
+  function isCoarsePointer() {
+    try {
+      return Boolean(window.matchMedia?.("(pointer: coarse)")?.matches || window.innerWidth <= 640);
+    } catch {
+      return false;
+    }
+  }
+  __name(isCoarsePointer, "isCoarsePointer");
+  function positionPopover(popover, triggerEl, minWidth = 0) {
+    const rect = triggerEl.getBoundingClientRect();
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const vpTop = vv ? vv.offsetTop : 0;
+    const vpLeft = vv ? vv.offsetLeft : 0;
+    const vw = vv ? vv.width : typeof window !== "undefined" ? window.innerWidth : 1024;
+    const vh = vv ? vv.height : typeof window !== "undefined" ? window.innerHeight : 768;
+    if (minWidth > 0) {
+      popover.style.minWidth = `${Math.min(Math.max(minWidth, Math.round(rect.width)), vw - 24)}px`;
+    }
+    popover.style.maxWidth = `${Math.max(180, vw - 24)}px`;
+    popover.style.maxHeight = `${Math.max(180, vh - 24)}px`;
+    popover.style.left = `${Math.round(rect.left)}px`;
+    popover.style.top = `${Math.round(rect.bottom + 4)}px`;
+    const popRect = popover.getBoundingClientRect();
+    let left = rect.left;
+    let top = rect.bottom + 4;
+    if (left + popRect.width > vpLeft + vw - 12) {
+      left = Math.max(vpLeft + 12, rect.right - popRect.width);
+    }
+    if (top + popRect.height > vpTop + vh - 12) {
+      if (rect.top - popRect.height - 4 >= vpTop + 12) {
+        top = rect.top - popRect.height - 4;
+      } else {
+        top = Math.max(vpTop + 12, vpTop + vh - popRect.height - 12);
+      }
+    }
+    popover.style.left = `${Math.round(Math.max(vpLeft + 12, left))}px`;
+    popover.style.top = `${Math.round(Math.max(vpTop + 12, top))}px`;
+  }
+  __name(positionPopover, "positionPopover");
+  function mountPopover(popover, triggerEl, {
+    minWidth = 0,
+    onClose = null,
+    onKeyDown: customKeyDown = null,
+    closeOnScroll = false
+  } = {}) {
+    closeActivePopover();
+    document.body.appendChild(popover);
+    positionPopover(popover, triggerEl, minWidth);
+    let lastWidth = typeof window !== "undefined" ? window.innerWidth : 0;
+    const onPointerDown = /* @__PURE__ */ __name((ev) => {
+      if (popover.contains(ev.target) || triggerEl.contains(ev.target)) return;
+      closeActivePopover();
+    }, "onPointerDown");
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (typeof customKeyDown === "function") {
+        const handled = customKeyDown(ev);
+        if (handled) return;
+      }
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        closeActivePopover({ restoreFocus: true });
+      }
+    }, "onKeyDown");
+    const onScroll = /* @__PURE__ */ __name((ev) => {
+      if (popover.contains(ev.target)) return;
+      closeActivePopover();
+    }, "onScroll");
+    const onResize = /* @__PURE__ */ __name(() => {
+      const curWidth = typeof window !== "undefined" ? window.innerWidth : lastWidth;
+      if (Math.abs(curWidth - lastWidth) > 2) {
+        closeActivePopover();
+        return;
+      }
+      if (popover.isConnected && triggerEl.isConnected) {
+        positionPopover(popover, triggerEl, minWidth);
+      }
+    }, "onResize");
+    const onViewportChange = /* @__PURE__ */ __name(() => {
+      if (popover.isConnected && triggerEl.isConnected) {
+        positionPopover(popover, triggerEl, minWidth);
+      }
+    }, "onViewportChange");
+    const timerId = setTimeout(() => {
+      document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
+      document.addEventListener("keydown", onKeyDown, true);
+      if (typeof window !== "undefined") {
+        if (closeOnScroll) window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+        window.addEventListener("resize", onResize, { passive: true });
+        window.visualViewport?.addEventListener("resize", onViewportChange, { passive: true });
+        window.visualViewport?.addEventListener("scroll", onViewportChange, { passive: true });
+      }
+    }, 0);
+    activePopoverTrigger = triggerEl;
+    activePopoverCleanup = /* @__PURE__ */ __name(() => {
+      clearTimeout(timerId);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+      document.removeEventListener("keydown", onKeyDown, true);
+      if (typeof window !== "undefined") {
+        if (closeOnScroll) window.removeEventListener("scroll", onScroll, true);
+        window.removeEventListener("resize", onResize);
+        window.visualViewport?.removeEventListener("resize", onViewportChange);
+        window.visualViewport?.removeEventListener("scroll", onViewportChange);
+      }
+      popover.remove();
+      if (typeof onClose === "function") onClose();
+    }, "activePopoverCleanup");
+  }
+  __name(mountPopover, "mountPopover");
+  function createIconButton({ icon = "", iconHtml = "", label = "", variant = "ghost", title = "", disabled = false, onClick }) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    const variantCls = variant === "primary" ? " tui-btn-primary" : variant === "ghost" ? " tui-btn-ghost" : variant === "danger" ? " tui-btn-danger" : "";
+    btn.className = `tui-btn tui-icon-btn${label ? " tui-icon-btn-labeled" : ""}${variantCls}`;
+    const glyph = iconHtml || renderIconHtml(icon);
+    btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml(label)}</span>` : ""}`;
+    if (title) {
+      btn.title = title;
+      btn.setAttribute("aria-label", title);
+    }
+    if (disabled) btn.disabled = true;
+    if (typeof onClick === "function") btn.addEventListener("click", onClick);
+    return btn;
+  }
+  __name(createIconButton, "createIconButton");
+  function createSelect({ value, options = [], onChange, disabled = false, title = "", header = "", minWidth = 160 }) {
+    let current = value;
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "tui-select-btn";
+    if (disabled) trigger.disabled = true;
+    if (title) trigger.title = title;
+    const contentSpan = document.createElement("span");
+    contentSpan.className = "tui-select-btn-label";
+    const chevron = document.createElement("i");
+    chevron.className = "ti ti-selector tui-select-chevron";
+    chevron.setAttribute("aria-hidden", "true");
+    trigger.append(contentSpan, chevron);
+    const renderTrigger = /* @__PURE__ */ __name(() => {
+      const found = options.find((o) => o.value === current) || options[0];
+      if (!found) {
+        contentSpan.textContent = "";
+        return;
+      }
+      current = found.value;
+      contentSpan.innerHTML = found.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(found.icon)}</span><span>${escapeHtml(found.label)}</span>` : escapeHtml(found.label);
+    }, "renderTrigger");
+    renderTrigger();
+    trigger.addEventListener("click", (ev) => {
+      if (disabled) return;
+      ev.preventDefault();
+      ev.stopPropagation();
+      const pop = document.createElement("div");
+      pop.className = "tui-popover tui-select-popover";
+      pop.setAttribute("role", "listbox");
+      const searchInput = document.createElement("input");
+      searchInput.type = "text";
+      searchInput.className = "tui-select-search";
+      searchInput.placeholder = header || (title ? `Select ${title.toLowerCase()}` : "Select\u2026");
+      pop.appendChild(searchInput);
+      const menu = document.createElement("div");
+      menu.className = "tui-select-menu tui-scroll";
+      pop.appendChild(menu);
+      let filtered = [...options];
+      let hiIndex = Math.max(0, filtered.findIndex((o) => o.value === current));
+      const choose = /* @__PURE__ */ __name((opt) => {
+        if (!opt) return;
+        const changed = opt.value !== current;
+        current = opt.value;
+        renderTrigger();
+        closeActivePopover();
+        if (changed && typeof onChange === "function") onChange(current);
+      }, "choose");
+      const renderMenu = /* @__PURE__ */ __name(() => {
+        menu.innerHTML = "";
+        const q = searchInput.value.trim().toLowerCase();
+        filtered = q ? options.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...options];
+        if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
+        if (filtered.length === 0) {
+          const empty = document.createElement("div");
+          empty.className = "tui-select-empty";
+          empty.textContent = "No matches";
+          menu.appendChild(empty);
+          return;
+        }
+        filtered.forEach((opt, idx) => {
+          const item = document.createElement("button");
+          item.type = "button";
+          const isCur = opt.value === current;
+          const isHi = idx === hiIndex;
+          item.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
+          item.setAttribute("role", "option");
+          item.setAttribute("aria-selected", String(isCur));
+          item.innerHTML = `
+					<span class="tui-popover-item-main">
+						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
+						<span>${escapeHtml(opt.label)}</span>
+					</span>
+				`;
+          item.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            choose(opt);
+          });
+          menu.appendChild(item);
+        });
+      }, "renderMenu");
+      searchInput.addEventListener("input", () => {
+        hiIndex = 0;
+        renderMenu();
+      });
+      searchInput.addEventListener("keydown", (keyEv) => {
+        if (keyEv.key === "ArrowDown") {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          if (filtered.length > 0) {
+            hiIndex = (hiIndex + 1) % filtered.length;
+            renderMenu();
+            menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
+          }
+        } else if (keyEv.key === "ArrowUp") {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          if (filtered.length > 0) {
+            hiIndex = (hiIndex - 1 + filtered.length) % filtered.length;
+            renderMenu();
+            menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
+          }
+        } else if (keyEv.key === "Enter") {
+          keyEv.preventDefault();
+          keyEv.stopPropagation();
+          if (filtered[hiIndex]) choose(filtered[hiIndex]);
+        }
+      });
+      renderMenu();
+      mountPopover(pop, trigger, { minWidth: Math.max(minWidth, 180) });
+      if (!isCoarsePointer()) searchInput.focus();
+    });
+    return {
+      el: trigger,
+      getValue: /* @__PURE__ */ __name(() => current, "getValue"),
+      setValue: /* @__PURE__ */ __name((v) => {
+        current = v;
+        renderTrigger();
+      }, "setValue")
+    };
+  }
+  __name(createSelect, "createSelect");
+  var GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
+  function createSearchableIconList({ getSelected, fallback, onPick }) {
+    const searchInput = document.createElement("input");
+    searchInput.type = "text";
+    searchInput.className = "tui-icon-search";
+    searchInput.placeholder = "Search icons\u2026";
+    const list = document.createElement("div");
+    list.className = "tui-icon-list tui-scroll";
+    let matches = [];
+    let hiIndex = 0;
+    const renderList = /* @__PURE__ */ __name(() => {
+      list.innerHTML = "";
+      const q = searchInput.value.trim().toLowerCase();
+      const selected = getSelected();
+      matches = getSelectableIcons().filter(
+        (item) => !q || item.label.toLowerCase().includes(q) || item.value.toLowerCase().includes(q) || item.keywords.includes(q)
+      );
+      if (hiIndex >= matches.length) hiIndex = Math.max(0, matches.length - 1);
+      matches.forEach((item, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const isCur = selected === item.value;
+        const isHi = idx === hiIndex;
+        btn.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
+        btn.innerHTML = `
+				<span class="tui-popover-item-main">
+					<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
+					<span>${escapeHtml(item.label)}</span>
+				</span>
+			`;
+        btn.addEventListener("click", (clickEv) => {
+          clickEv.preventDefault();
+          clickEv.stopPropagation();
+          onPick(item.value);
+        });
+        list.appendChild(btn);
+      });
+      if (q && matches.length === 0) {
+        const raw = searchInput.value.trim();
+        if (isCustomIconToken(raw)) {
+          const customBtn = document.createElement("button");
+          customBtn.type = "button";
+          customBtn.className = "tui-popover-item is-highlighted";
+          customBtn.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallback)}</span>
+						<span>Use "${escapeHtml(raw)}"</span>
+					</span>
+				`;
+          customBtn.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            onPick(raw);
+          });
+          list.appendChild(customBtn);
+        } else {
+          const empty = document.createElement("div");
+          empty.className = "tui-select-empty";
+          empty.textContent = "No matching icons";
+          list.appendChild(empty);
+        }
+      }
+    }, "renderList");
+    searchInput.addEventListener("input", () => {
+      hiIndex = 0;
+      renderList();
+    });
+    searchInput.addEventListener("keydown", (keyEv) => {
+      if (keyEv.key === "ArrowDown") {
+        keyEv.preventDefault();
+        keyEv.stopPropagation();
+        if (matches.length > 0) {
+          hiIndex = (hiIndex + 1) % matches.length;
+          renderList();
+          list.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
+        }
+      } else if (keyEv.key === "ArrowUp") {
+        keyEv.preventDefault();
+        keyEv.stopPropagation();
+        if (matches.length > 0) {
+          hiIndex = (hiIndex - 1 + matches.length) % matches.length;
+          renderList();
+          list.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
+        }
+      } else if (keyEv.key === "Enter") {
+        keyEv.preventDefault();
+        keyEv.stopPropagation();
+        if (matches[hiIndex]) onPick(matches[hiIndex].value);
+        else if (isCustomIconToken(searchInput.value)) onPick(searchInput.value.trim());
+      }
+    });
+    renderList();
+    return { searchInput, list };
+  }
+  __name(createSearchableIconList, "createSearchableIconList");
+  function createColorIconPicker({
+    color = "blue",
+    icon = "",
+    colors = DEFAULT_ENUM_COLORS,
+    showColor = true,
+    fallbackIcon = NEUTRAL_DEFAULT_ICON,
+    title = "Change color & icon",
+    onChange
+  }) {
+    let currentColor = colors.includes(color) ? color : colors[0];
+    let currentIcon = String(icon || "").trim() || fallbackIcon;
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "tui-ci-btn";
+    trigger.title = title;
+    trigger.setAttribute("aria-label", title);
+    const syncTrigger = /* @__PURE__ */ __name(() => {
+      if (showColor) trigger.dataset.color = currentColor;
+      else delete trigger.dataset.color;
+      trigger.innerHTML = renderIconHtml(currentIcon, fallbackIcon);
+    }, "syncTrigger");
+    syncTrigger();
+    trigger.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const pop = document.createElement("div");
+      pop.className = "tui-popover tui-ci-popover";
+      const pickIcon = /* @__PURE__ */ __name((nextIcon) => {
+        const clean = String(nextIcon || "").trim() || fallbackIcon;
+        const changed = clean !== currentIcon;
+        currentIcon = clean;
+        syncTrigger();
+        closeActivePopover();
+        if (changed && typeof onChange === "function") {
+          onChange({ color: currentColor, icon: currentIcon });
+        }
+      }, "pickIcon");
+      const { searchInput, list } = createSearchableIconList({
+        getSelected: /* @__PURE__ */ __name(() => currentIcon, "getSelected"),
+        fallback: fallbackIcon,
+        onPick: pickIcon
+      });
+      pop.appendChild(searchInput);
+      if (showColor) {
+        const palette = document.createElement("div");
+        palette.className = "tui-ci-palette";
+        for (const c of colors) {
+          const dot = document.createElement("button");
+          dot.type = "button";
+          dot.className = `tui-color-dot${c === currentColor ? " is-selected" : ""}`;
+          dot.dataset.color = c;
+          dot.title = c;
+          dot.setAttribute("aria-label", c);
+          dot.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            if (c === currentColor) return;
+            currentColor = c;
+            syncTrigger();
+            palette.querySelectorAll(".tui-color-dot").forEach((d) => {
+              d.classList.toggle("is-selected", d.dataset.color === currentColor);
+            });
+            if (typeof onChange === "function") {
+              onChange({ color: currentColor, icon: currentIcon });
+            }
+          });
+          palette.appendChild(dot);
+        }
+        pop.appendChild(palette);
+      }
+      pop.appendChild(list);
+      mountPopover(pop, trigger, { minWidth: 268 });
+      if (!isCoarsePointer()) searchInput.focus();
+    });
+    return {
+      el: trigger,
+      getColor: /* @__PURE__ */ __name(() => currentColor, "getColor"),
+      getIcon: /* @__PURE__ */ __name(() => currentIcon, "getIcon"),
+      setValue: /* @__PURE__ */ __name(({ color: nextC, icon: nextI }) => {
+        if (nextC && colors.includes(nextC)) currentColor = nextC;
+        if (nextI !== void 0) currentIcon = String(nextI || "").trim() || fallbackIcon;
+        syncTrigger();
+      }, "setValue")
+    };
+  }
+  __name(createColorIconPicker, "createColorIconPicker");
+  function createDragHandle(title = "Drag to reorder") {
+    const handle = document.createElement("span");
+    handle.className = "tui-drag-handle";
+    handle.title = title;
+    handle.setAttribute("aria-label", title);
+    handle.innerHTML = GRIP_SVG;
+    return handle;
+  }
+  __name(createDragHandle, "createDragHandle");
+  function makeSortableList(containerEl, { items, onReorder }) {
+    if (!containerEl || !Array.isArray(items) || items.length < 2) return;
+    items.forEach((item) => {
+      item.classList.add("tui-sortable-item");
+      const handle = item.querySelector(".tui-drag-handle") || item;
+      handle.addEventListener("pointerdown", (startEv) => {
+        if (startEv.button !== 0 && startEv.pointerType === "mouse") return;
+        startEv.preventDefault();
+        startEv.stopPropagation();
+        const ordered = [...items].sort((a, b) => {
+          const pos = a.compareDocumentPosition(b);
+          return pos & 4 ? -1 : 1;
+        });
+        const initialIndex = ordered.indexOf(item);
+        if (initialIndex === -1) return;
+        let currentIndex = initialIndex;
+        const rect = item.getBoundingClientRect();
+        const offsetX = startEv.clientX - rect.left;
+        const offsetY = startEv.clientY - rect.top;
+        const ghost = item.cloneNode(true);
+        ghost.classList.add("tui-drag-ghost");
+        ghost.style.width = `${Math.round(rect.width)}px`;
+        ghost.style.left = `${Math.round(rect.left)}px`;
+        ghost.style.top = `${Math.round(rect.top)}px`;
+        document.body.appendChild(ghost);
+        item.classList.add("tui-drag-placeholder");
+        document.body.classList.add("tui-is-dragging");
+        const onMove = /* @__PURE__ */ __name((moveEv) => {
+          moveEv.preventDefault();
+          ghost.style.left = `${Math.round(moveEv.clientX - offsetX)}px`;
+          ghost.style.top = `${Math.round(moveEv.clientY - offsetY)}px`;
+          const pointerY = moveEv.clientY;
+          for (let i = 0; i < ordered.length; i++) {
+            if (i === currentIndex) continue;
+            const sibling = ordered[i];
+            const sRect = sibling.getBoundingClientRect();
+            const midY = sRect.top + sRect.height / 2;
+            if (i < currentIndex && pointerY < midY) {
+              containerEl.insertBefore(item, sibling);
+              ordered.splice(currentIndex, 1);
+              ordered.splice(i, 0, item);
+              currentIndex = i;
+              break;
+            } else if (i > currentIndex && pointerY > midY) {
+              containerEl.insertBefore(item, sibling.nextSibling);
+              ordered.splice(currentIndex, 1);
+              ordered.splice(i, 0, item);
+              currentIndex = i;
+              break;
+            }
+          }
+        }, "onMove");
+        const finish = /* @__PURE__ */ __name(() => {
+          document.removeEventListener("pointermove", onMove, true);
+          document.removeEventListener("pointerup", finish, true);
+          document.removeEventListener("pointercancel", finish, true);
+          ghost.remove();
+          item.classList.remove("tui-drag-placeholder");
+          document.body.classList.remove("tui-is-dragging");
+          if (currentIndex !== initialIndex && typeof onReorder === "function") {
+            onReorder(initialIndex, currentIndex);
+          }
+        }, "finish");
+        document.addEventListener("pointermove", onMove, true);
+        document.addEventListener("pointerup", finish, true);
+        document.addEventListener("pointercancel", finish, true);
+      });
+    });
+  }
+  __name(makeSortableList, "makeSortableList");
+  function createDateTimePicker({ value = "", title = "Choose date & time", includeTime = true, onChange } = {}) {
+    const parseDate = /* @__PURE__ */ __name((v) => {
+      const d = v instanceof Date ? new Date(v.getTime()) : v ? new Date(v) : /* @__PURE__ */ new Date();
+      return Number.isNaN(d.getTime()) ? /* @__PURE__ */ new Date() : d;
+    }, "parseDate");
+    const pad2 = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad2");
+    const formatDisplay = /* @__PURE__ */ __name((d) => {
+      const month = d.toLocaleDateString("en-US", { month: "short" });
+      if (!includeTime) return `${month} ${d.getDate()}, ${d.getFullYear()}`;
+      return `${month} ${d.getDate()}, ${d.getFullYear()} \xB7 ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+    }, "formatDisplay");
+    let current = parseDate(value);
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "tui-select-btn";
+    trigger.title = title;
+    trigger.setAttribute("aria-label", title);
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "tui-select-btn-label";
+    const chevron = document.createElement("i");
+    chevron.className = "ti ti-selector tui-select-chevron";
+    chevron.setAttribute("aria-hidden", "true");
+    trigger.append(labelSpan, chevron);
+    const renderTrigger = /* @__PURE__ */ __name(() => {
+      labelSpan.innerHTML = `<span class="tui-select-opt-icon"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(formatDisplay(current))}</span>`;
+    }, "renderTrigger");
+    renderTrigger();
+    const commit = /* @__PURE__ */ __name((nextDate) => {
+      current = new Date(nextDate.getTime());
+      renderTrigger();
+      if (typeof onChange === "function") onChange(current.toISOString());
+    }, "commit");
+    trigger.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      let viewYear = current.getFullYear();
+      let viewMonth = current.getMonth();
+      const pop = document.createElement("div");
+      pop.className = "tui-popover tui-dt-popover";
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-label", title);
+      const head = document.createElement("div");
+      head.className = "tui-dt-head";
+      const prevBtn = createIconButton({
+        icon: "ti-chevron-left",
+        variant: "ghost",
+        title: "Previous month",
+        onClick: /* @__PURE__ */ __name(() => {
+          viewMonth--;
+          if (viewMonth < 0) {
+            viewMonth = 11;
+            viewYear--;
+          }
+          renderCalendar();
+        }, "onClick")
+      });
+      const monthLabel = document.createElement("span");
+      monthLabel.className = "tui-dt-month";
+      const nextBtn = createIconButton({
+        icon: "ti-chevron-right",
+        variant: "ghost",
+        title: "Next month",
+        onClick: /* @__PURE__ */ __name(() => {
+          viewMonth++;
+          if (viewMonth > 11) {
+            viewMonth = 0;
+            viewYear++;
+          }
+          renderCalendar();
+        }, "onClick")
+      });
+      head.append(prevBtn, monthLabel, nextBtn);
+      const weekdays = document.createElement("div");
+      weekdays.className = "tui-dt-weekdays";
+      for (const wd of ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]) {
+        const w = document.createElement("span");
+        w.className = "tui-dt-weekday";
+        w.textContent = wd;
+        weekdays.appendChild(w);
+      }
+      const grid = document.createElement("div");
+      grid.className = "tui-dt-grid";
+      const renderCalendar = /* @__PURE__ */ __name(() => {
+        const firstOfMonth = new Date(viewYear, viewMonth, 1);
+        monthLabel.textContent = firstOfMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+        grid.innerHTML = "";
+        const today = /* @__PURE__ */ new Date();
+        const startDow = firstOfMonth.getDay();
+        const startCell = new Date(viewYear, viewMonth, 1 - startDow);
+        for (let i = 0; i < 42; i++) {
+          const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
+          const isOutside = cellDate.getMonth() !== viewMonth;
+          const isSelected = cellDate.getFullYear() === current.getFullYear() && cellDate.getMonth() === current.getMonth() && cellDate.getDate() === current.getDate();
+          const isToday = cellDate.getFullYear() === today.getFullYear() && cellDate.getMonth() === today.getMonth() && cellDate.getDate() === today.getDate();
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `tui-dt-day${isOutside ? " is-outside" : ""}${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}`;
+          btn.textContent = String(cellDate.getDate());
+          btn.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            const next = new Date(
+              cellDate.getFullYear(),
+              cellDate.getMonth(),
+              cellDate.getDate(),
+              current.getHours(),
+              current.getMinutes(),
+              0,
+              0
+            );
+            viewYear = next.getFullYear();
+            viewMonth = next.getMonth();
+            commit(next);
+            if (!includeTime) {
+              closeActivePopover({ restoreFocus: true });
+            } else {
+              renderCalendar();
+            }
+          });
+          grid.appendChild(btn);
+        }
+      }, "renderCalendar");
+      const timeRow = document.createElement("div");
+      timeRow.className = "tui-dt-time";
+      const timeLbl = document.createElement("span");
+      timeLbl.className = "tui-dt-time-label";
+      timeLbl.textContent = "Time";
+      const timeFields = document.createElement("div");
+      timeFields.className = "tui-dt-time-fields";
+      const hourIn = document.createElement("input");
+      hourIn.type = "number";
+      hourIn.min = "0";
+      hourIn.max = "23";
+      hourIn.className = "tui-input tui-dt-time-input";
+      hourIn.value = pad2(current.getHours());
+      hourIn.setAttribute("aria-label", "Hours");
+      const colon = document.createElement("span");
+      colon.textContent = ":";
+      colon.style.color = "var(--text-muted)";
+      const minIn = document.createElement("input");
+      minIn.type = "number";
+      minIn.min = "0";
+      minIn.max = "59";
+      minIn.className = "tui-input tui-dt-time-input";
+      minIn.value = pad2(current.getMinutes());
+      minIn.setAttribute("aria-label", "Minutes");
+      const syncTimeFromInputs = /* @__PURE__ */ __name(() => {
+        const h = Math.max(0, Math.min(23, Number.parseInt(hourIn.value, 10) || 0));
+        const m = Math.max(0, Math.min(59, Number.parseInt(minIn.value, 10) || 0));
+        const next = new Date(current.getTime());
+        next.setHours(h, m, 0, 0);
+        commit(next);
+      }, "syncTimeFromInputs");
+      hourIn.addEventListener("change", () => {
+        syncTimeFromInputs();
+        hourIn.value = pad2(current.getHours());
+      });
+      minIn.addEventListener("change", () => {
+        syncTimeFromInputs();
+        minIn.value = pad2(current.getMinutes());
+      });
+      timeFields.append(hourIn, colon, minIn);
+      timeRow.append(timeLbl, timeFields);
+      const foot = document.createElement("div");
+      foot.className = "tui-dt-foot";
+      const nowBtn = document.createElement("button");
+      nowBtn.type = "button";
+      nowBtn.className = "tui-btn tui-btn-ghost";
+      nowBtn.textContent = includeTime ? "Now" : "Today";
+      nowBtn.addEventListener("click", (clickEv) => {
+        clickEv.preventDefault();
+        clickEv.stopPropagation();
+        const now = /* @__PURE__ */ new Date();
+        now.setSeconds(0, 0);
+        viewYear = now.getFullYear();
+        viewMonth = now.getMonth();
+        hourIn.value = pad2(now.getHours());
+        minIn.value = pad2(now.getMinutes());
+        commit(now);
+        if (!includeTime) {
+          closeActivePopover({ restoreFocus: true });
+        } else {
+          renderCalendar();
+        }
+      });
+      const doneBtn = document.createElement("button");
+      doneBtn.type = "button";
+      doneBtn.className = "tui-btn tui-btn-primary";
+      doneBtn.textContent = "Done";
+      doneBtn.addEventListener("click", (clickEv) => {
+        clickEv.preventDefault();
+        clickEv.stopPropagation();
+        if (includeTime) syncTimeFromInputs();
+        closeActivePopover({ restoreFocus: true });
+      });
+      foot.append(nowBtn, doneBtn);
+      if (includeTime) {
+        pop.append(head, weekdays, grid, timeRow, foot);
+      } else {
+        pop.append(head, weekdays, grid, foot);
+      }
+      renderCalendar();
+      mountPopover(pop, trigger, { minWidth: 268 });
+    });
+    return {
+      el: trigger,
+      getValue: /* @__PURE__ */ __name(() => current.toISOString(), "getValue"),
+      setValue: /* @__PURE__ */ __name((v) => {
+        current = parseDate(v);
+        renderTrigger();
+      }, "setValue")
+    };
+  }
+  __name(createDateTimePicker, "createDateTimePicker");
+  function createDateNavigator({
+    value = "",
+    label = "Today",
+    title = "Jump to Today",
+    isCurrent = false,
+    prevTitle = "Previous",
+    nextTitle = "Next",
+    calendarTitle = "Select date",
+    onPrev,
+    onNext,
+    onToday,
+    onSelectDate
+  } = {}) {
+    const parseLocalIso = /* @__PURE__ */ __name((raw) => {
+      const m = String(raw || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+      return /* @__PURE__ */ new Date();
+    }, "parseLocalIso");
+    const toLocalIso = /* @__PURE__ */ __name((d) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }, "toLocalIso");
+    const nav = document.createElement("div");
+    nav.className = "tui-date-nav";
+    const prevBtn = createIconButton({
+      icon: "ti-chevron-left",
+      variant: "ghost",
+      title: prevTitle,
+      onClick: /* @__PURE__ */ __name(() => onPrev?.(), "onClick")
+    });
+    prevBtn.setAttribute("aria-label", prevTitle);
+    const centerBtn = document.createElement("button");
+    centerBtn.type = "button";
+    centerBtn.className = "tui-btn tui-btn-ghost tui-date-nav-center";
+    centerBtn.textContent = label;
+    centerBtn.title = title;
+    centerBtn.disabled = Boolean(isCurrent);
+    centerBtn.addEventListener("click", () => onToday?.());
+    const nextBtn = createIconButton({
+      icon: "ti-chevron-right",
+      variant: "ghost",
+      title: nextTitle,
+      onClick: /* @__PURE__ */ __name(() => onNext?.(), "onClick")
+    });
+    nextBtn.setAttribute("aria-label", nextTitle);
+    const picker = createDateTimePicker({
+      value: parseLocalIso(value),
+      title: calendarTitle,
+      includeTime: false,
+      onChange: /* @__PURE__ */ __name((nextIsoStr) => {
+        if (!nextIsoStr || typeof onSelectDate !== "function") return;
+        const parsed = new Date(nextIsoStr);
+        if (!Number.isNaN(parsed.getTime())) {
+          onSelectDate(toLocalIso(parsed));
+        }
+      }, "onChange")
+    });
+    picker.el.className = `${picker.el.className ? `${picker.el.className} ` : ""}tui-date-nav-picker`;
+    nav.append(prevBtn, centerBtn, nextBtn, picker.el);
+    return nav;
+  }
+  __name(createDateNavigator, "createDateNavigator");
+
+  // shared/thymer-ui/modal-shell.js
+  var activeGroupModals = /* @__PURE__ */ new Map();
+  function closeModalGroup(groupName) {
+    const handle = activeGroupModals.get(groupName);
+    if (handle) {
+      activeGroupModals.delete(groupName);
+      handle.close();
+    }
+  }
+  __name(closeModalGroup, "closeModalGroup");
+  function createModalShell(opts) {
+    ensureThymerUIStyles(opts.ui);
+    if (opts.replaceGroup) {
+      closeModalGroup(opts.replaceGroup);
+    }
+    let closed = false;
+    const previouslyFocused = typeof document !== "undefined" ? document.activeElement : null;
+    const backdrop = document.createElement("div");
+    backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : "tui-backdrop";
+    backdrop.appendChild(opts.shellEl);
+    const releaseScrollLock = attachScrollLock(backdrop);
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (hasActivePopover()) {
+          closeActivePopover({ restoreFocus: true });
+          return;
+        }
+        if (typeof opts.onBeforeEscape === "function" && opts.onBeforeEscape() === true) {
+          return;
+        }
+        close();
+      }
+    }, "onKeyDown");
+    const close = /* @__PURE__ */ __name(() => {
+      if (closed) return;
+      closed = true;
+      if (opts.replaceGroup && activeGroupModals.get(opts.replaceGroup) === handle) {
+        activeGroupModals.delete(opts.replaceGroup);
+      }
+      closeActivePopover();
+      releaseScrollLock();
+      document.removeEventListener("keydown", onKeyDown, true);
+      backdrop.remove();
+      try {
+        if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") {
+          previouslyFocused.focus();
+        }
+      } catch {
+      }
+      opts.onClose?.();
+    }, "close");
+    backdrop.addEventListener("mousedown", (ev) => {
+      if (ev.target === backdrop) {
+        if (hasActivePopover()) {
+          closeActivePopover();
+          return;
+        }
+        close();
+      }
+    });
+    backdrop.addEventListener("keydown", (ev) => {
+      const tag = ev.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        ev.stopPropagation();
+      }
+    }, false);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.body.appendChild(backdrop);
+    const handle = {
+      backdrop,
+      close,
+      isClosed: /* @__PURE__ */ __name(() => closed, "isClosed")
+    };
+    if (opts.replaceGroup) {
+      activeGroupModals.set(opts.replaceGroup, handle);
+    }
+    return handle;
+  }
+  __name(createModalShell, "createModalShell");
+
+  // shared/thymer-ui/settings-shell.js
+  function openSettingsModal(opts) {
+    let activeTab = opts.initialTab || (typeof opts.navItems === "function" ? opts.navItems()?.[0]?.id : opts.navItems?.[0]?.id) || "";
+    let searchQuery = "";
+    const shell = document.createElement("div");
+    shell.className = "tui-settings-shell";
+    shell.setAttribute("role", "dialog");
+    shell.setAttribute("aria-modal", "true");
+    shell.setAttribute("aria-label", opts.title);
+    const navCol = document.createElement("div");
+    navCol.className = "tui-settings-nav";
+    const brand = document.createElement("div");
+    brand.className = "tui-settings-brand";
+    const brandIcon = opts.iconHtml ? opts.iconHtml : opts.iconClass ? `<i class="ti ${escapeHtml(opts.iconClass)}" aria-hidden="true"></i>` : "";
+    brand.innerHTML = `${brandIcon}<span>${escapeHtml(opts.title)}</span>`;
+    const searchInput = document.createElement("input");
+    searchInput.className = "tui-settings-search";
+    searchInput.type = "text";
+    searchInput.placeholder = opts.searchPlaceholder || "Search settings...";
+    const navList = document.createElement("div");
+    navList.className = "tui-nav-list";
+    navCol.append(brand, searchInput, navList);
+    const mainCol = document.createElement("div");
+    mainCol.className = "tui-settings-main";
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "tui-close-btn";
+    closeBtn.setAttribute("aria-label", "Close");
+    closeBtn.textContent = "\u2715";
+    const scrollPane = document.createElement("div");
+    scrollPane.className = "tui-settings-scroll";
+    const footer = document.createElement("div");
+    footer.className = "tui-settings-foot";
+    let footerNoteEl = null;
+    if (opts.footerNote) {
+      footerNoteEl = document.createElement("span");
+      footerNoteEl.className = "tui-settings-foot-note";
+      footerNoteEl.textContent = typeof opts.footerNote === "function" ? opts.footerNote() : opts.footerNote;
+      footer.appendChild(footerNoteEl);
+    }
+    let modal = null;
+    const close = /* @__PURE__ */ __name(() => modal?.close(), "close");
+    let lastFilteredNav = [];
+    const renderNav = /* @__PURE__ */ __name(() => {
+      navList.innerHTML = "";
+      const q = searchQuery.trim().toLowerCase();
+      const navItems = typeof opts.navItems === "function" ? opts.navItems() || [] : opts.navItems || [];
+      const filtered = navItems.filter((item) => {
+        if (!q) return true;
+        const hay = `${item.label || ""} ${item.group || ""} ${item.keywords || ""}`.toLowerCase();
+        return hay.includes(q);
+      });
+      lastFilteredNav = filtered;
+      if (filtered.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "tui-nav-empty";
+        empty.textContent = "No matching pages";
+        navList.appendChild(empty);
+        return;
+      }
+      let lastGroup = null;
+      for (const item of filtered) {
+        if (item.group && item.group !== lastGroup) {
+          const g = document.createElement("div");
+          g.className = "tui-nav-group";
+          g.textContent = item.group;
+          navList.appendChild(g);
+          lastGroup = item.group;
+        }
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `tui-nav-btn${activeTab === item.id ? " tui-nav-active" : ""}`;
+        const iconPart = item.icon ? `<i class="ti ${escapeHtml(item.icon)}" aria-hidden="true"></i>` : "";
+        const badgeVal = typeof item.badge === "function" ? item.badge() : item.badge;
+        const badgePart = badgeVal !== void 0 && badgeVal !== null && badgeVal !== "" ? `<span class="tui-nav-badge">${escapeHtml(badgeVal)}</span>` : "";
+        btn.innerHTML = `<span class="tui-nav-btn-main">${iconPart}<span>${escapeHtml(item.label)}</span></span>${badgePart}`;
+        btn.addEventListener("click", () => {
+          activeTab = item.id;
+          rerender();
+        });
+        navList.appendChild(btn);
+      }
+    }, "renderNav");
+    let lastRenderedTab = null;
+    const ctx = {
+      setTab: /* @__PURE__ */ __name((id) => {
+        activeTab = id;
+        scrollPane.scrollTop = 0;
+        rerender();
+      }, "setTab"),
+      rerender: /* @__PURE__ */ __name(() => rerender(), "rerender"),
+      syncFooter: /* @__PURE__ */ __name(() => syncFooter(), "syncFooter"),
+      close
+    };
+    const rerender = /* @__PURE__ */ __name(() => {
+      const keepScroll = lastRenderedTab === activeTab ? scrollPane.scrollTop : 0;
+      lastRenderedTab = activeTab;
+      opts.onBeforeRender?.();
+      renderNav();
+      syncFooter();
+      scrollPane.innerHTML = "";
+      opts.renderPage(activeTab, scrollPane, ctx);
+      scrollPane.scrollTop = keepScroll;
+    }, "rerender");
+    const footerButtons = [];
+    for (const act of opts.footerActions || []) {
+      const btn = createButton({
+        label: typeof act.getLabel === "function" ? act.getLabel() : act.label,
+        icon: act.icon || "",
+        title: act.title,
+        variant: act.variant || "default",
+        onClick: /* @__PURE__ */ __name(() => act.onClick(ctx), "onClick")
+      });
+      if (typeof act.isDisabled === "function") {
+        btn.disabled = Boolean(act.isDisabled());
+      }
+      footerButtons.push({ act, btn });
+      footer.appendChild(btn);
+    }
+    const syncFooter = /* @__PURE__ */ __name(() => {
+      if (footerNoteEl && typeof opts.footerNote === "function") {
+        footerNoteEl.textContent = opts.footerNote();
+      }
+      for (const { act, btn } of footerButtons) {
+        if (typeof act.getLabel === "function") {
+          const lblEl = btn.querySelector(".tui-btn-lbl");
+          if (lblEl) lblEl.textContent = act.getLabel();
+          else btn.textContent = act.getLabel();
+        }
+        if (typeof act.isDisabled === "function") {
+          btn.disabled = Boolean(act.isDisabled());
+        }
+      }
+    }, "syncFooter");
+    closeBtn.addEventListener("click", close);
+    searchInput.addEventListener("input", () => {
+      searchQuery = searchInput.value;
+      renderNav();
+    });
+    searchInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter" && lastFilteredNav.length > 0) {
+        ev.preventDefault();
+        ctx.setTab(lastFilteredNav[0].id);
+      }
+    });
+    mainCol.appendChild(scrollPane);
+    if (opts.footerNote || opts.footerActions && opts.footerActions.length > 0) {
+      mainCol.appendChild(footer);
+    }
+    shell.append(closeBtn, navCol, mainCol);
+    modal = createModalShell({
+      shellEl: shell,
+      backdropClass: opts.backdropClass,
+      replaceGroup: opts.replaceGroup,
+      onBeforeEscape: opts.onBeforeEscape,
+      onClose: opts.onClose,
+      ui: opts.ui
+    });
+    rerender();
+    return {
+      backdrop: modal.backdrop,
+      close,
+      rerender,
+      syncFooter,
+      setTab: ctx.setTab
+    };
+  }
+  __name(openSettingsModal, "openSettingsModal");
+
+  // shared/thymer-ui/config-store.js
+  function createSyncedConfigStore({
+    loadRemote,
+    saveRemote,
+    normalize = /* @__PURE__ */ __name((x) => x, "normalize"),
+    cacheKey = "tui.config.v1",
+    guardMs = 6e3,
+    storage = typeof localStorage !== "undefined" ? localStorage : null,
+    now = /* @__PURE__ */ __name(() => Date.now(), "now"),
+    onUpdate = null
+  }) {
+    let current = normalize(null);
+    let editingDepth = 0;
+    let dirty = false;
+    let saving = false;
+    let pendingFlush = false;
+    const readLocal = /* @__PURE__ */ __name(() => {
+      if (!storage || typeof storage.getItem !== "function") return null;
+      try {
+        const raw = storage.getItem(cacheKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && "data" in parsed) {
+          return {
+            savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : 0,
+            data: normalize(parsed.data)
+          };
+        }
+      } catch {
+      }
+      return null;
+    }, "readLocal");
+    const writeLocal = /* @__PURE__ */ __name((data, stampSave) => {
+      if (!storage || typeof storage.setItem !== "function") return;
+      try {
+        const existing = readLocal();
+        const savedAt = stampSave ? now() : existing?.savedAt || 0;
+        storage.setItem(cacheKey, JSON.stringify({ savedAt, data }));
+      } catch {
+      }
+    }, "writeLocal");
+    const isWithinGuard = /* @__PURE__ */ __name((cached) => {
+      if (!cached || !cached.savedAt) return false;
+      const age = now() - cached.savedAt;
+      return age >= 0 && age < guardMs;
+    }, "isWithinGuard");
+    const load = /* @__PURE__ */ __name(() => {
+      const cached = readLocal();
+      const remoteRaw = typeof loadRemote === "function" ? loadRemote() : null;
+      if (cached && isWithinGuard(cached)) {
+        current = cached.data;
+        return current;
+      }
+      if (remoteRaw !== void 0 && remoteRaw !== null) {
+        current = normalize(remoteRaw);
+        writeLocal(current, false);
+        return current;
+      }
+      current = cached ? cached.data : normalize(null);
+      return current;
+    }, "load");
+    const get = /* @__PURE__ */ __name(() => current, "get");
+    const stage = /* @__PURE__ */ __name((nextRaw) => {
+      current = normalize(nextRaw);
+      dirty = true;
+      writeLocal(current, true);
+      onUpdate?.(current, { source: "stage" });
+      return current;
+    }, "stage");
+    const beginEdit = /* @__PURE__ */ __name(() => {
+      editingDepth++;
+    }, "beginEdit");
+    const flush = /* @__PURE__ */ __name(async () => {
+      if (!dirty) return false;
+      if (saving) {
+        pendingFlush = true;
+        return false;
+      }
+      saving = true;
+      let ok = false;
+      try {
+        do {
+          pendingFlush = false;
+          const snapshot = current;
+          dirty = false;
+          writeLocal(snapshot, true);
+          if (typeof saveRemote === "function") {
+            const result = await saveRemote(snapshot);
+            ok = result !== false;
+            if (!ok) {
+              dirty = true;
+              break;
+            }
+          } else {
+            ok = true;
+          }
+        } while (pendingFlush);
+      } catch (err) {
+        dirty = true;
+        throw err;
+      } finally {
+        saving = false;
+      }
+      return ok;
+    }, "flush");
+    const endEdit = /* @__PURE__ */ __name(async () => {
+      editingDepth = Math.max(0, editingDepth - 1);
+      if (editingDepth === 0 && dirty) {
+        return flush();
+      }
+      return false;
+    }, "endEdit");
+    const commit = /* @__PURE__ */ __name(async (nextRaw) => {
+      stage(nextRaw);
+      if (editingDepth > 0) return false;
+      return flush();
+    }, "commit");
+    const handleReload = /* @__PURE__ */ __name(() => {
+      if (saving || dirty || editingDepth > 0) return current;
+      const cached = readLocal();
+      if (cached && isWithinGuard(cached)) return current;
+      const remoteRaw = typeof loadRemote === "function" ? loadRemote() : null;
+      if (remoteRaw !== void 0 && remoteRaw !== null) {
+        current = normalize(remoteRaw);
+        writeLocal(current, false);
+        onUpdate?.(current, { source: "reload" });
+      }
+      return current;
+    }, "handleReload");
+    return {
+      load,
+      get,
+      beginEdit,
+      stage,
+      endEdit,
+      flush,
+      commit,
+      handleReload,
+      isSaving: /* @__PURE__ */ __name(() => saving, "isSaving"),
+      isDirty: /* @__PURE__ */ __name(() => dirty, "isDirty"),
+      isEditing: /* @__PURE__ */ __name(() => editingDepth > 0, "isEditing")
+    };
+  }
+  __name(createSyncedConfigStore, "createSyncedConfigStore");
+  function createThymerCustomConfigStore({
+    plugin,
+    customKey,
+    cachePrefix,
+    normalize,
+    guardMs = 6e3,
+    onUpdate = null
+  }) {
+    const ws = plugin?.getWorkspaceGuid?.() || "default";
+    return createSyncedConfigStore({
+      cacheKey: `${cachePrefix}_${ws}`,
+      guardMs,
+      normalize,
+      onUpdate,
+      loadRemote: /* @__PURE__ */ __name(() => {
+        const cfg = plugin?.getConfiguration?.();
+        return customKey ? cfg?.custom?.[customKey] : cfg?.custom;
+      }, "loadRemote"),
+      saveRemote: /* @__PURE__ */ __name(async (snapshot) => {
+        const guid = plugin?.getGuid?.();
+        const pluginApi = guid ? plugin?.data?.getPluginByGuid?.(guid) : null;
+        const cfg = pluginApi?.getConfiguration?.() || plugin?.getConfiguration?.();
+        if (!pluginApi || typeof pluginApi.saveConfiguration !== "function" || !cfg) {
+          return false;
+        }
+        const nextCustom = customKey ? { ...cfg.custom || {}, [customKey]: snapshot } : { ...cfg.custom || {}, ...snapshot };
+        await pluginApi.saveConfiguration({ ...cfg, custom: nextCustom });
+        return true;
+      }, "saveRemote")
+    });
+  }
+  __name(createThymerCustomConfigStore, "createThymerCustomConfigStore");
 
   // plugins/habit-tracker/src/analytics.js
   function toIsoDate(d) {
@@ -1119,6 +4301,15 @@ var plugins = (() => {
     return null;
   }
   __name(extractIsoDateFromRecord, "extractIsoDateFromRecord");
+  function isJournalRecord(record) {
+    if (!record || typeof record.getJournalDetails !== "function") return false;
+    try {
+      return Boolean(record.getJournalDetails());
+    } catch {
+      return false;
+    }
+  }
+  __name(isJournalRecord, "isJournalRecord");
   function buildPeriodDates(mode, anchorIso) {
     const anchor = fromIsoDate(anchorIso);
     const dates = [];
@@ -1232,6 +4423,24 @@ var plugins = (() => {
     return { current, best };
   }
   __name(computeHabitStreak, "computeHabitStreak");
+  function computeCurrentHabitStreak(habit, entriesByDate, todayIso, catalog, completionIndex) {
+    if (habit?.type === "quit") return computeHabitStreak(habit, entriesByDate, todayIso, catalog).current;
+    if (!completionIndex?.dates?.size || !completionIndex.earliestIso) return 0;
+    let current = 0;
+    let cursor = todayIso;
+    let safety = 0;
+    while (cursor >= completionIndex.earliestIso && safety < 4e3) {
+      safety++;
+      if (completionIndex.dates.has(cursor)) {
+        current++;
+      } else if (cursor !== todayIso && isHabitScheduledForDate(habit, cursor, catalog, entriesByDate?.[cursor])) {
+        break;
+      }
+      cursor = addDaysIso(cursor, -1);
+    }
+    return current;
+  }
+  __name(computeCurrentHabitStreak, "computeCurrentHabitStreak");
   function computeHabitStats(habit, entriesByDate, dates, todayIso = getLocalIsoDate(), catalog = null) {
     let completedDays = 0;
     let scheduledElapsedDays = 0;
@@ -4183,3025 +7392,6 @@ var plugins = (() => {
   }
   __name(buildStyles, "buildStyles");
 
-  // shared/thymer-ui/styles.js
-  var STYLE_ELEMENT_ID = "thymer-shared-ui-styles-v1";
-  function buildThymerUICSS() {
-    return (
-      /* css */
-      `
-		/* ====== Shared Backdrop ====== */
-		html.tui-modal-open,
-		body.tui-modal-open {
-			overflow: hidden !important;
-		}
-
-		.tui-backdrop {
-			position: fixed;
-			inset: 0;
-			z-index: 10010;
-			background: color-mix(in srgb, #000 54%, transparent);
-			backdrop-filter: blur(2px);
-			display: flex;
-			align-items: center;
-			justify-content: center;
-			padding: 32px;
-			box-sizing: border-box;
-			overscroll-behavior: contain;
-			user-select: none;
-			-webkit-user-select: none;
-			animation: tui-fade-in 95ms ease-out;
-		}
-
-		@keyframes tui-fade-in {
-			from { opacity: 0; }
-			to { opacity: 1; }
-		}
-
-		@keyframes tui-pop-in {
-			from { opacity: 0; transform: scale(0.985) translateY(3px); }
-			to { opacity: 1; transform: scale(1) translateY(0); }
-		}
-
-		/* ====== 2-Column Settings Shell (matches Thymer's native Settings window size & spacing) ====== */
-		.tui-settings-shell {
-			position: relative;
-			width: 1120px;
-			max-width: calc(100vw - 64px);
-			height: 760px;
-			max-height: calc(100vh - 64px);
-			display: flex;
-			border-radius: var(--modal-radius, 10px);
-			background: var(--panel-bg-color, var(--cards-bg));
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			box-shadow: 0 28px 80px color-mix(in srgb, #000 52%, transparent);
-			color: var(--text-default, var(--panel-fg-color));
-			font-family: var(--font-sans, inherit);
-			font-weight: var(--font-weight-normal, 400);
-			overflow: hidden;
-			animation: tui-pop-in 125ms cubic-bezier(0.16, 1, 0.3, 1);
-		}
-
-		.tui-settings-nav {
-			width: 248px;
-			flex-shrink: 0;
-			display: flex;
-			flex-direction: column;
-			background: var(--side-bg-color, var(--cards-bg));
-			color: var(--side-fg-color, var(--text-default));
-			border-right: 1px solid var(--sidebar-divider-color, var(--divider-color));
-			padding: 20px 14px 16px;
-			box-sizing: border-box;
-			overflow-y: auto;
-			overscroll-behavior: contain;
-		}
-
-		.tui-settings-brand {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			font-size: 16px;
-			font-weight: 700;
-			line-height: 1.25;
-			padding: 2px 6px 14px;
-			color: var(--text-default);
-		}
-		.tui-settings-brand .ti,
-		.tui-nav-btn-main .ti {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 16px;
-			height: 16px;
-			font-size: 15px;
-			line-height: 1;
-			flex-shrink: 0;
-		}
-
-		.tui-settings-search {
-			width: 100%;
-			padding: 6px 9px;
-			margin-bottom: 14px;
-			border-radius: var(--radius-normal, 5px);
-			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
-			background: var(--input-bg-color, var(--panel-bg-color));
-			color: var(--input-fg-color, var(--text-default));
-			font-family: inherit;
-			font-size: 12.5px;
-			box-sizing: border-box;
-			outline: none;
-			user-select: text;
-			-webkit-user-select: text;
-		}
-		.tui-settings-search:focus {
-			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
-		}
-		.tui-settings-search::placeholder {
-			color: var(--text-muted);
-		}
-
-		.tui-nav-group {
-			font-size: 11.5px;
-			font-weight: 500;
-			color: var(--text-muted);
-			padding: 12px 8px 5px;
-		}
-		.tui-nav-group:first-child {
-			padding-top: 4px;
-		}
-
-		.tui-nav-btn {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 8px;
-			width: 100%;
-			padding: 6px 8px;
-			margin-bottom: 2px;
-			border: none;
-			border-radius: var(--radius-normal, 5px);
-			background: transparent;
-			color: var(--side-fg-color, var(--text-default));
-			font-family: inherit;
-			font-size: 13px;
-			text-align: left;
-			cursor: pointer;
-			transition: background-color 80ms ease, color 80ms ease;
-		}
-		.tui-nav-btn-main {
-			display: inline-flex;
-			align-items: center;
-			gap: 8px;
-			min-width: 0;
-		}
-		.tui-nav-badge {
-			font-size: 11px;
-			font-variant-numeric: tabular-nums;
-			color: var(--text-muted);
-		}
-		.tui-nav-btn:hover {
-			background: var(--sidebar-bg-hover, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent)));
-			color: var(--sidebar-fg-hover, var(--text-default));
-		}
-		.tui-nav-btn.tui-nav-active {
-			background: var(--sidebar-bg-hover, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent)));
-			color: var(--text-default);
-			font-weight: 500;
-		}
-		.tui-nav-empty {
-			padding: 12px 10px;
-			font-size: 12.5px;
-			color: var(--text-muted);
-			text-align: center;
-		}
-
-		.tui-settings-main {
-			flex: 1;
-			min-width: 0;
-			min-height: 0;
-			display: flex;
-			flex-direction: column;
-			position: relative;
-			background: var(--panel-bg-color, var(--cards-bg));
-			overflow: hidden;
-		}
-
-		.tui-close-btn {
-			position: absolute;
-			top: 12px;
-			right: 12px;
-			z-index: 2;
-			width: 28px;
-			height: 28px;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			border: none;
-			border-radius: var(--radius-normal, 5px);
-			background: transparent;
-			color: var(--text-muted);
-			font-size: 14px;
-			cursor: pointer;
-		}
-		.tui-close-btn:hover {
-			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
-			color: var(--text-default);
-		}
-
-		.tui-settings-scroll {
-			flex: 1;
-			overflow-y: auto;
-			scrollbar-gutter: stable;
-			overscroll-behavior: contain;
-			padding: 28px 34px 24px;
-			box-sizing: border-box;
-		}
-
-		.tui-settings-foot {
-			display: flex;
-			align-items: center;
-			justify-content: flex-end;
-			gap: 10px;
-			padding: 14px 28px 18px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
-		}
-
-		.tui-settings-foot-note {
-			margin-right: auto;
-			font-size: 12px;
-			color: var(--text-muted);
-		}
-
-		/* ====== Compact Dialog Shell (e.g. URL prompts, confirmations) ====== */
-		.tui-dialog {
-			position: relative;
-			width: 520px;
-			max-width: calc(100vw - 32px);
-			padding: 18px 20px 16px;
-			border-radius: var(--modal-radius, 10px);
-			background: var(--panel-bg-color, var(--cards-bg));
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			box-shadow: 0 24px 64px color-mix(in srgb, #000 42%, transparent);
-			color: var(--text-default, var(--panel-fg-color));
-			font-family: var(--font-sans, inherit);
-			font-weight: var(--font-weight-normal, 400);
-			box-sizing: border-box;
-		}
-
-		.tui-dialog-title {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			font-size: 15px;
-			font-weight: 600;
-			margin: 0 28px 12px 0;
-			color: var(--text-default);
-		}
-
-		.tui-dialog-body {
-			display: flex;
-			flex-direction: column;
-			gap: 8px;
-		}
-
-		.tui-dialog-actions {
-			display: flex;
-			align-items: center;
-			justify-content: flex-end;
-			gap: 8px;
-			margin-top: 14px;
-		}
-
-		/* ====== Typography & Section Primitives ====== */
-		.tui-page-title {
-			font-size: 22px;
-			font-weight: 700;
-			margin: 0 0 8px;
-			color: var(--text-default);
-		}
-
-		.tui-page-desc {
-			font-size: 13px;
-			line-height: 1.5;
-			color: var(--text-muted);
-			margin: 0 0 20px;
-		}
-
-		.tui-field-label {
-			font-size: 12.5px;
-			font-weight: 500;
-			color: var(--text-default);
-			margin: 0 0 8px;
-		}
-
-		.tui-field-block {
-			margin-bottom: 20px;
-		}
-
-		.tui-section-card {
-			display: flex;
-			flex-direction: column;
-			gap: 8px;
-			padding: 12px;
-			margin-bottom: 14px;
-			border-radius: var(--radius-normal, 7px);
-			background: var(--cards-bg, rgba(128, 128, 128, 0.05));
-			border: 1px solid var(--thin-divider-color, var(--divider-color));
-		}
-
-		.tui-row {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-		}
-
-		.tui-row-wrap {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			flex-wrap: wrap;
-		}
-
-		.tui-list {
-			display: flex;
-			flex-direction: column;
-			gap: 8px;
-		}
-
-		.tui-list-item {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 8px;
-			padding: 8px 10px;
-			border-radius: var(--radius-normal, 6px);
-			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
-			border: 1px solid var(--thin-divider-color, var(--divider-color));
-			font-size: 13px;
-		}
-
-		.tui-empty-hint {
-			padding: 16px;
-			border-radius: var(--radius-normal, 6px);
-			border: 1px dashed var(--divider-color);
-			color: var(--text-muted);
-			font-size: 12.5px;
-			line-height: 1.5;
-			margin-bottom: 10px;
-		}
-
-		/* ====== Radio / Option Cards ====== */
-		.tui-option-grid {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 8px;
-		}
-
-		.tui-option-card {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-			padding: 10px 12px;
-			border-radius: var(--radius-normal, 6px);
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			background: var(--cards-bg, transparent);
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 13px;
-			text-align: left;
-			cursor: pointer;
-			transition: border-color 90ms ease, background-color 90ms ease;
-		}
-
-		.tui-option-card:hover {
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
-		}
-
-		.tui-option-card.tui-option-active {
-			border-color: var(--color-primary-500);
-			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-500) 40%, transparent);
-		}
-
-		.tui-radio-dot {
-			width: 14px;
-			height: 14px;
-			border-radius: 50%;
-			border: 1.5px solid var(--text-muted);
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			flex-shrink: 0;
-			box-sizing: border-box;
-		}
-
-		.tui-option-card.tui-option-active .tui-radio-dot {
-			border-color: var(--color-primary-500);
-		}
-
-		.tui-option-card.tui-option-active .tui-radio-dot::after {
-			content: '';
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: var(--color-primary-500);
-		}
-
-		/* ====== Inputs & Buttons ====== */
-		.tui-input,
-		.tui-select {
-			flex: 1;
-			min-width: 0;
-			height: 30px;
-			padding: 0 10px;
-			border-radius: var(--radius-normal, 3px);
-			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
-			background: var(--input-bg-color, var(--cards-bg));
-			color: var(--input-fg-color, var(--text-default));
-			accent-color: var(--color-primary-500);
-			font-family: inherit;
-			font-size: 13px;
-			line-height: 1.3;
-			outline: none;
-			box-sizing: border-box;
-			user-select: text;
-			-webkit-user-select: text;
-		}
-
-		.tui-select option {
-			background: var(--cmdpal-bg-color, var(--panel-bg-color));
-			color: var(--text-default, inherit);
-		}
-
-		.tui-select option:checked {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
-		}
-
-		/* ====== Keyboard Focus-Visible Rings ====== */
-		.tui-btn:focus-visible,
-		.tui-nav-btn:focus-visible,
-		.tui-close-btn:focus-visible,
-		.tui-select-btn:focus-visible,
-		.tui-icon-picker-btn:focus-visible,
-		.tui-ci-btn:focus-visible,
-		.tui-color-swatch-btn:focus-visible,
-		.tui-color-dot:focus-visible,
-		.tui-switch:focus-visible,
-		.tui-option-card:focus-visible,
-		.tui-dt-day:focus-visible {
-			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
-			outline-offset: 2px;
-		}
-
-		.tui-input.tui-mono {
-			font-family: var(--font-mono, ui-monospace, monospace);
-			font-size: 12.5px;
-		}
-
-		.tui-input:focus,
-		.tui-select:focus {
-			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
-		}
-
-		/* Borderless-until-hover/focus inline row input (matches Thymer's native Choices editor) */
-		.tui-input.tui-input-inline {
-			border-color: transparent;
-			background: transparent;
-			transition: border-color 100ms ease, background-color 100ms ease, box-shadow 110ms ease;
-		}
-
-		.tui-input.tui-input-inline:hover {
-			border-color: var(--thin-divider-color, var(--divider-color));
-			background: color-mix(in srgb, var(--input-bg-color, var(--cards-bg)) 55%, transparent);
-		}
-
-		.tui-input.tui-input-inline:focus {
-			background: var(--input-bg-color, var(--panel-bg-color));
-			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
-		}
-
-		/* ====== Native Toggle Switch Row ====== */
-		.tui-toggle-row {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 16px;
-			padding: 12px 0;
-			margin-bottom: 10px;
-			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
-		}
-
-		.tui-toggle-text {
-			min-width: 0;
-			flex: 1;
-		}
-
-		.tui-toggle-title {
-			font-size: 13.5px;
-			font-weight: 600;
-			color: var(--text-default);
-			line-height: 1.3;
-		}
-
-		.tui-toggle-desc {
-			font-size: 12.5px;
-			color: var(--text-muted);
-			line-height: 1.45;
-			margin-top: 3px;
-		}
-
-		.tui-switch {
-			position: relative;
-			width: 38px;
-			height: 22px;
-			padding: 0;
-			border: none;
-			border-radius: 999px;
-			background: color-mix(in srgb, var(--text-muted, #888) 32%, transparent);
-			cursor: pointer;
-			flex-shrink: 0;
-			transition: background-color 150ms ease;
-		}
-
-		.tui-switch.is-on {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-		}
-
-		.tui-switch-thumb {
-			position: absolute;
-			top: 3px;
-			left: 3px;
-			width: 16px;
-			height: 16px;
-			border-radius: 50%;
-			background: var(--button-primary-fg-color, #ffffff);
-			box-shadow: 0 1px 3px rgba(0, 0, 0, 0.28);
-			transition: transform 160ms cubic-bezier(0.2, 0.9, 0.3, 1);
-		}
-
-		.tui-switch.is-on .tui-switch-thumb {
-			transform: translateX(16px);
-		}
-
-		.tui-input::placeholder {
-			color: var(--text-muted);
-		}
-
-		.tui-input:disabled,
-		.tui-select:disabled {
-			opacity: 0.55;
-			cursor: not-allowed;
-		}
-
-		.tui-btn {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			gap: 5px;
-			height: 30px;
-			padding: 0 12px;
-			border-radius: var(--button-radius, var(--radius-normal, 5px));
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			background: var(--cards-bg, transparent);
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 12.5px;
-			font-weight: 500;
-			line-height: 1;
-			cursor: pointer;
-			white-space: nowrap;
-			box-sizing: border-box;
-			transition: background-color 80ms ease, border-color 80ms ease, opacity 80ms ease;
-		}
-
-		.tui-btn:hover:not(:disabled) {
-			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
-		}
-
-		.tui-btn:disabled {
-			opacity: 0.42;
-			cursor: not-allowed;
-		}
-
-		.tui-btn-primary {
-			height: 30px;
-			padding: 0 13px;
-			background: var(--button-primary-bg-color, var(--color-primary-500));
-			color: var(--button-primary-fg-color, var(--color-primary-text-100, #ffffff));
-			border-color: var(--button-primary-border-color, transparent);
-		}
-
-		.tui-btn-primary:hover:not(:disabled) {
-			background: var(--button-primary-bg-hover-color, var(--color-primary-400, var(--button-primary-bg-color)));
-			border-color: var(--button-primary-border-hover-color, var(--button-primary-border-color, transparent));
-		}
-
-		.tui-btn-ghost {
-			border-color: transparent;
-			background: transparent;
-			color: var(--text-muted);
-		}
-
-		.tui-btn-ghost:hover:not(:disabled) {
-			color: var(--text-default);
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 6%, transparent));
-		}
-
-		.tui-btn-danger {
-			border-color: color-mix(in srgb, var(--enum-red-fg, #e5484d) 45%, transparent);
-			background: var(--enum-red-bg, color-mix(in srgb, #e5484d 14%, transparent));
-			color: var(--enum-red-fg, #e5484d);
-		}
-
-		.tui-btn-danger:hover:not(:disabled) {
-			border-color: var(--enum-red-fg, #e5484d);
-			background: color-mix(in srgb, var(--enum-red-fg, #e5484d) 22%, transparent);
-		}
-
-		.tui-icon-btn {
-			width: 28px;
-			height: 28px;
-			padding: 0;
-			font-size: 15px;
-			line-height: 1;
-			flex-shrink: 0;
-		}
-
-		.tui-icon-btn .ti {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			line-height: 1;
-		}
-
-		.tui-icon-btn svg {
-			width: 15px;
-			height: 15px;
-			display: block;
-			flex-shrink: 0;
-		}
-
-		.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
-			width: 30px;
-			height: 30px;
-		}
-
-		.tui-icon-btn-labeled {
-			width: auto;
-			height: 28px;
-			padding: 0 9px;
-			font-size: 12px;
-			gap: 5px;
-		}
-
-		.tui-icon-btn-labeled.tui-btn-primary {
-			height: 30px;
-			padding: 0 12px;
-		}
-
-		/* ====== Custom Select, Icon Picker & Color Swatch ====== */
-		.tui-select-btn,
-		.tui-icon-picker-btn {
-			display: inline-flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 6px;
-			height: 30px;
-			padding: 0 9px;
-			border-radius: var(--button-radius, var(--radius-normal, 5px));
-			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
-			background: var(--input-bg-color, var(--cards-bg));
-			color: var(--input-fg-color, var(--text-default));
-			font-family: inherit;
-			font-size: 12.5px;
-			font-weight: 500;
-			line-height: 1;
-			cursor: pointer;
-			white-space: nowrap;
-			flex-shrink: 0;
-			box-sizing: border-box;
-			transition: background-color 80ms ease, border-color 80ms ease;
-		}
-
-		.tui-select-btn:hover:not(:disabled),
-		.tui-icon-picker-btn:hover:not(:disabled) {
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 7%, transparent));
-		}
-
-		.tui-select-btn:disabled,
-		.tui-icon-picker-btn:disabled {
-			opacity: 0.55;
-			cursor: not-allowed;
-		}
-
-		.tui-select-btn-label {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
-			min-width: 0;
-			line-height: 1.25;
-		}
-
-		.tui-select-opt-icon {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 16px;
-			height: 16px;
-			font-size: 15px;
-			line-height: 1;
-			flex-shrink: 0;
-		}
-
-		.tui-select-opt-icon .ti,
-		.tui-icon-picker-preview .ti,
-		.tui-select-chevron {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			line-height: 1;
-		}
-
-		.tui-select-chevron {
-			font-size: 13px;
-			color: var(--text-muted);
-			opacity: 0.8;
-			flex-shrink: 0;
-		}
-
-		.tui-icon-picker-btn {
-			padding: 0 7px 0 8px;
-			gap: 4px;
-		}
-
-		.tui-icon-picker-preview {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 16px;
-			height: 16px;
-			font-size: 15px;
-			line-height: 1;
-		}
-
-		.tui-icon-empty {
-			opacity: 0.55;
-		}
-
-		.tui-color-swatch-btn {
-			width: 22px;
-			height: 22px;
-			padding: 0;
-			border-radius: 5px;
-			border: 1.5px solid var(--tui-swatch-fg, var(--divider-color));
-			background: var(--tui-swatch-bg, var(--cards-bg));
-			cursor: pointer;
-			flex-shrink: 0;
-			box-sizing: border-box;
-			transition: transform 80ms ease, box-shadow 80ms ease;
-		}
-
-		.tui-color-swatch-btn:hover {
-			transform: scale(1.06);
-		}
-
-		.tui-color-swatch-btn[data-color="red"],
-		.tui-color-dot[data-color="red"] { --tui-swatch-bg: var(--enum-red-bg, rgba(229, 72, 77, 0.22)); --tui-swatch-fg: var(--enum-red-fg, #e5484d); }
-		.tui-color-swatch-btn[data-color="orange"],
-		.tui-color-dot[data-color="orange"] { --tui-swatch-bg: var(--enum-orange-bg, rgba(247, 107, 21, 0.22)); --tui-swatch-fg: var(--enum-orange-fg, #f76b15); }
-		.tui-color-swatch-btn[data-color="yellow"],
-		.tui-color-dot[data-color="yellow"] { --tui-swatch-bg: var(--enum-yellow-bg, rgba(235, 190, 40, 0.24)); --tui-swatch-fg: var(--enum-yellow-fg, #c29200); }
-		.tui-color-swatch-btn[data-color="green"],
-		.tui-color-dot[data-color="green"] { --tui-swatch-bg: var(--enum-green-bg, rgba(48, 164, 108, 0.22)); --tui-swatch-fg: var(--enum-green-fg, #30a46c); }
-		.tui-color-swatch-btn[data-color="cyan"],
-		.tui-color-dot[data-color="cyan"] { --tui-swatch-bg: var(--enum-cyan-bg, rgba(0, 162, 199, 0.22)); --tui-swatch-fg: var(--enum-cyan-fg, #00a2c7); }
-		.tui-color-swatch-btn[data-color="blue"],
-		.tui-color-dot[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
-		.tui-color-swatch-btn[data-color="purple"],
-		.tui-color-dot[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
-		.tui-color-swatch-btn[data-color="pink"],
-		.tui-color-dot[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
-		.tui-color-swatch-btn[data-color="fuchsia"],
-		.tui-color-dot[data-color="fuchsia"] { --tui-swatch-bg: var(--enum-fuchsia-bg, rgba(192, 38, 211, 0.22)); --tui-swatch-fg: var(--enum-fuchsia-fg, #c026d3); }
-		.tui-color-swatch-btn[data-color="rose"],
-		.tui-color-dot[data-color="rose"] { --tui-swatch-bg: var(--enum-rose-bg, rgba(225, 29, 72, 0.22)); --tui-swatch-fg: var(--enum-rose-fg, #e11d48); }
-		.tui-color-swatch-btn[data-color="stone"],
-		.tui-color-dot[data-color="stone"] { --tui-swatch-bg: var(--enum-stone-bg, rgba(120, 113, 108, 0.22)); --tui-swatch-fg: var(--enum-stone-fg, #78716c); }
-		.tui-color-swatch-btn[data-color="teal"],
-		.tui-color-dot[data-color="teal"] { --tui-swatch-bg: var(--enum-teal-bg, rgba(13, 148, 136, 0.22)); --tui-swatch-fg: var(--enum-teal-fg, #0d9488); }
-		.tui-color-swatch-btn[data-color="sky"],
-		.tui-color-dot[data-color="sky"] { --tui-swatch-bg: var(--enum-sky-bg, rgba(2, 132, 199, 0.22)); --tui-swatch-fg: var(--enum-sky-fg, #0284c7); }
-		.tui-color-swatch-btn[data-color="indigo"],
-		.tui-color-dot[data-color="indigo"] { --tui-swatch-bg: var(--enum-indigo-bg, rgba(79, 70, 229, 0.22)); --tui-swatch-fg: var(--enum-indigo-fg, #4f46e5); }
-		.tui-color-swatch-btn[data-color="zinc"],
-		.tui-color-dot[data-color="zinc"] { --tui-swatch-bg: var(--enum-zinc-bg, rgba(113, 113, 122, 0.22)); --tui-swatch-fg: var(--enum-zinc-fg, #71717a); }
-
-		/* ====== Floating Popovers (Select / Color / Icon) ====== */
-		.tui-popover {
-			position: fixed;
-			z-index: 10030;
-			border-radius: var(--modal-radius, 8px);
-			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			box-shadow: 0 12px 32px color-mix(in srgb, #000 32%, transparent);
-			color: var(--text-default, var(--panel-fg-color));
-			font-family: var(--font-sans, inherit);
-			box-sizing: border-box;
-			animation: tui-fade-in 75ms ease-out;
-		}
-
-		.tui-select-popover {
-			padding: 0;
-			overflow: hidden;
-			display: flex;
-			flex-direction: column;
-			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
-		}
-
-		.tui-select-search {
-			width: 100%;
-			padding: 9px 12px;
-			border: none;
-			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
-			border-radius: 0;
-			background: transparent;
-			color: var(--input-fg-color, var(--text-default));
-			font-family: inherit;
-			font-size: var(--text-size-small, 13.5px);
-			outline: none;
-			box-sizing: border-box;
-			user-select: text;
-			-webkit-user-select: text;
-		}
-
-		.tui-select-search::placeholder {
-			color: var(--text-muted);
-		}
-
-		.tui-select-empty {
-			padding: 8px 10px;
-			font-size: 12.5px;
-			color: var(--text-muted);
-		}
-
-		.tui-select-menu {
-			padding: 5px;
-			max-height: 260px;
-			overflow-y: auto;
-			display: flex;
-			flex-direction: column;
-			gap: 2px;
-		}
-
-		.tui-popover-item {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 10px;
-			width: 100%;
-			padding: 7px 10px;
-			border: none;
-			border-radius: var(--radius-normal, 5px);
-			background: transparent;
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: var(--text-size-small, 13.5px);
-			line-height: 1.3;
-			text-align: left;
-			cursor: pointer;
-			box-sizing: border-box;
-			transition: background-color 75ms ease, color 75ms ease;
-		}
-
-		.tui-popover-item-main {
-			display: inline-flex;
-			align-items: center;
-			gap: 8px;
-			min-width: 0;
-		}
-
-		/* Matches Thymer's native select: current value = subtle surface, hover = hover surface, keyboard/active = theme accent */
-		.tui-popover-item.is-selected {
-			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 10%, transparent)));
-			color: var(--text-default);
-		}
-
-		.tui-popover-item:hover {
-			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent)));
-			color: var(--cmdpal-hover-fg-color, var(--text-default));
-		}
-
-		.tui-popover-item.is-highlighted,
-		.tui-popover-item.is-highlighted:hover {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
-		}
-
-		/* ====== Combined [\u25A0 icon] Picker & Native Flat Sortable Rows ====== */
-		.tui-ci-btn {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 24px;
-			height: 24px;
-			padding: 0;
-			border-radius: var(--radius-normal, 5px);
-			border: 1.5px solid var(--tui-swatch-fg, var(--divider-color));
-			background: var(--tui-swatch-bg, var(--cards-bg));
-			color: var(--tui-swatch-fg, var(--text-default));
-			font-size: 14px;
-			line-height: 1;
-			cursor: pointer;
-			flex-shrink: 0;
-			box-sizing: border-box;
-			transition: transform 80ms ease, border-color 90ms ease, background-color 90ms ease;
-		}
-
-		.tui-ci-btn .ti {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			line-height: 1;
-		}
-
-		.tui-ci-btn:hover {
-			transform: scale(1.06);
-		}
-
-		.tui-ci-btn[data-color="red"] { --tui-swatch-bg: var(--enum-red-bg, rgba(229, 72, 77, 0.22)); --tui-swatch-fg: var(--enum-red-fg, #e5484d); }
-		.tui-ci-btn[data-color="orange"] { --tui-swatch-bg: var(--enum-orange-bg, rgba(247, 107, 21, 0.22)); --tui-swatch-fg: var(--enum-orange-fg, #f76b15); }
-		.tui-ci-btn[data-color="yellow"] { --tui-swatch-bg: var(--enum-yellow-bg, rgba(235, 190, 40, 0.24)); --tui-swatch-fg: var(--enum-yellow-fg, #c29200); }
-		.tui-ci-btn[data-color="green"] { --tui-swatch-bg: var(--enum-green-bg, rgba(48, 164, 108, 0.22)); --tui-swatch-fg: var(--enum-green-fg, #30a46c); }
-		.tui-ci-btn[data-color="cyan"] { --tui-swatch-bg: var(--enum-cyan-bg, rgba(0, 162, 199, 0.22)); --tui-swatch-fg: var(--enum-cyan-fg, #00a2c7); }
-		.tui-ci-btn[data-color="blue"] { --tui-swatch-bg: var(--enum-blue-bg, rgba(0, 144, 255, 0.22)); --tui-swatch-fg: var(--enum-blue-fg, #0090ff); }
-		.tui-ci-btn[data-color="purple"] { --tui-swatch-bg: var(--enum-purple-bg, rgba(142, 78, 198, 0.22)); --tui-swatch-fg: var(--enum-purple-fg, #8e4ec6); }
-		.tui-ci-btn[data-color="pink"] { --tui-swatch-bg: var(--enum-pink-bg, rgba(214, 64, 159, 0.22)); --tui-swatch-fg: var(--enum-pink-fg, #d6409f); }
-		.tui-ci-btn[data-color="fuchsia"] { --tui-swatch-bg: var(--enum-fuchsia-bg, rgba(192, 38, 211, 0.22)); --tui-swatch-fg: var(--enum-fuchsia-fg, #c026d3); }
-		.tui-ci-btn[data-color="rose"] { --tui-swatch-bg: var(--enum-rose-bg, rgba(225, 29, 72, 0.22)); --tui-swatch-fg: var(--enum-rose-fg, #e11d48); }
-		.tui-ci-btn[data-color="stone"] { --tui-swatch-bg: var(--enum-stone-bg, rgba(120, 113, 108, 0.22)); --tui-swatch-fg: var(--enum-stone-fg, #78716c); }
-		.tui-ci-btn[data-color="teal"] { --tui-swatch-bg: var(--enum-teal-bg, rgba(13, 148, 136, 0.22)); --tui-swatch-fg: var(--enum-teal-fg, #0d9488); }
-		.tui-ci-btn[data-color="sky"] { --tui-swatch-bg: var(--enum-sky-bg, rgba(2, 132, 199, 0.22)); --tui-swatch-fg: var(--enum-sky-fg, #0284c7); }
-		.tui-ci-btn[data-color="indigo"] { --tui-swatch-bg: var(--enum-indigo-bg, rgba(79, 70, 229, 0.22)); --tui-swatch-fg: var(--enum-indigo-fg, #4f46e5); }
-		.tui-ci-btn[data-color="zinc"] { --tui-swatch-bg: var(--enum-zinc-bg, rgba(113, 113, 122, 0.22)); --tui-swatch-fg: var(--enum-zinc-fg, #71717a); }
-
-		.tui-ci-popover {
-			width: 268px;
-			padding: 0;
-			overflow: hidden;
-			display: flex;
-			flex-direction: column;
-			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
-		}
-
-		.tui-ci-palette {
-			display: grid;
-			grid-template-columns: repeat(8, 22px);
-			gap: 8px;
-			padding: 10px 12px;
-			justify-content: space-between;
-			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
-		}
-
-		.tui-ci-palette .tui-color-dot {
-			width: 22px;
-			height: 22px;
-		}
-
-		/* Native flat row (matches Thymer's Choices editor: no heavy box per row, actions reveal on hover) */
-		.tui-native-list {
-			display: flex;
-			flex-direction: column;
-			gap: 3px;
-		}
-
-		.tui-native-row {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			padding: 3px 4px;
-			border-radius: var(--radius-normal, 6px);
-			background: transparent;
-			border: 1px solid transparent;
-			transition: background-color 85ms ease;
-		}
-
-		.tui-native-row-actions {
-			display: inline-flex;
-			align-items: center;
-			gap: 2px;
-			opacity: 0;
-			transition: opacity 100ms ease;
-		}
-
-		.tui-native-row:hover .tui-native-row-actions,
-		.tui-native-row:focus-within .tui-native-row-actions {
-			opacity: 1;
-		}
-
-		@media (hover: none) {
-			.tui-native-row-actions {
-				opacity: 1;
-			}
-		}
-
-		.tui-add-inline-row {
-			display: flex;
-			align-items: center;
-			gap: 8px;
-			padding: 3px 4px;
-			margin-top: 2px;
-		}
-
-		.tui-dashed-swatch {
-			width: 24px;
-			height: 24px;
-			border-radius: var(--radius-normal, 5px);
-			border: 1.5px dashed var(--divider-color, var(--text-muted));
-			opacity: 0.55;
-			flex-shrink: 0;
-			box-sizing: border-box;
-		}
-
-		.tui-enter-hint {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			height: 20px;
-			padding: 0 6px;
-			border-radius: var(--radius-normal, 4px);
-			border: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--cards-bg, transparent);
-			color: var(--text-muted);
-			font-size: 11px;
-			line-height: 1;
-			flex-shrink: 0;
-			user-select: none;
-		}
-
-		/* ====== Pointer-based Live Drag-and-Drop Ghost & Placeholder ====== */
-		body.tui-is-dragging,
-		body.tui-is-dragging * {
-			cursor: grabbing !important;
-			user-select: none !important;
-			-webkit-user-select: none !important;
-		}
-
-		.tui-drag-placeholder {
-			opacity: 0.25 !important;
-			border: 1px dashed var(--divider-color, var(--text-muted)) !important;
-			background: color-mix(in srgb, var(--cards-bg, transparent) 50%, transparent) !important;
-		}
-
-		.tui-drag-ghost {
-			position: fixed !important;
-			z-index: 10050 !important;
-			pointer-events: none !important;
-			margin: 0 !important;
-			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg))) !important;
-			border: 1px solid var(--divider-color, var(--cards-border-color)) !important;
-			border-radius: var(--radius-normal, 6px) !important;
-			box-shadow: 0 12px 30px color-mix(in srgb, #000 42%, transparent) !important;
-			opacity: 0.96 !important;
-			box-sizing: border-box !important;
-		}
-
-		/* ====== Drag-and-Drop Reorder Handle ====== */
-		.tui-drag-handle {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 18px;
-			height: 24px;
-			color: var(--text-muted);
-			opacity: 0.5;
-			cursor: grab;
-			flex-shrink: 0;
-			user-select: none;
-			touch-action: none;
-			transition: opacity 90ms ease, color 90ms ease;
-		}
-
-		.tui-drag-handle svg {
-			width: 11px;
-			height: 15px;
-			display: block;
-		}
-
-		.tui-sortable-item:hover .tui-drag-handle,
-		.tui-drag-handle:hover {
-			opacity: 1;
-			color: var(--text-default);
-		}
-
-		.tui-drag-handle:active {
-			cursor: grabbing;
-		}
-
-		.tui-popover-check {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			font-size: 13px;
-			line-height: 1;
-			opacity: 0.9;
-			flex-shrink: 0;
-		}
-
-		.tui-color-popover {
-			padding: 10px;
-		}
-
-		.tui-color-grid {
-			display: grid;
-			grid-template-columns: repeat(4, 24px);
-			gap: 8px;
-			justify-content: center;
-		}
-
-		.tui-color-dot {
-			width: 24px;
-			height: 24px;
-			padding: 0;
-			border-radius: 50%;
-			border: 1.5px solid color-mix(in srgb, var(--tui-swatch-fg) 40%, transparent);
-			background: var(--tui-swatch-bg);
-			cursor: pointer;
-			box-sizing: border-box;
-			transition: transform 80ms ease, border-color 80ms ease;
-		}
-
-		.tui-color-dot:hover {
-			transform: scale(1.1);
-			border-color: var(--tui-swatch-fg);
-		}
-
-		.tui-color-dot.is-selected {
-			border: 2px solid var(--tui-swatch-fg);
-			box-shadow: 0 0 0 2px color-mix(in srgb, var(--tui-swatch-fg) 22%, transparent);
-		}
-
-		.tui-icon-popover {
-			width: 264px;
-			padding: 0;
-			overflow: hidden;
-			display: flex;
-			flex-direction: column;
-		}
-
-		.tui-icon-search {
-			width: 100%;
-			padding: 9px 11px;
-			border: none;
-			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
-			border-radius: 0;
-			background: transparent;
-			color: var(--input-fg-color, var(--text-default));
-			font-family: inherit;
-			font-size: var(--text-size-small, 13.5px);
-			outline: none;
-			box-sizing: border-box;
-			user-select: text;
-			-webkit-user-select: text;
-		}
-
-		.tui-icon-search::placeholder {
-			color: var(--text-muted);
-		}
-
-		.tui-icon-list {
-			max-height: 260px;
-			padding: 4px;
-			overflow-y: auto;
-			display: flex;
-			flex-direction: column;
-			gap: 2px;
-		}
-
-		.tui-error {
-			margin: 2px 0 0;
-			font-size: 12px;
-			color: var(--enum-red-fg, #e5484d);
-		}
-
-		.tui-hint {
-			margin: 2px 0 0;
-			font-size: 12px;
-			color: var(--text-muted);
-		}
-
-		/* ====== Code Editor with Line Gutter ====== */
-		.tui-code-editor {
-			display: flex;
-			border-radius: var(--radius-normal, 6px);
-			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
-			background: var(--input-bg-color, var(--cards-bg));
-			overflow: hidden;
-			height: 290px;
-		}
-		.tui-code-editor:focus-within {
-			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-		}
-		.tui-code-gutter {
-			width: 42px;
-			height: 100%;
-			padding: 10px 8px 10px 0;
-			text-align: right;
-			font-family: var(--font-mono, ui-monospace, monospace);
-			font-size: 12.5px;
-			line-height: 1.55;
-			white-space: pre;
-			overflow: hidden;
-			color: var(--text-muted);
-			opacity: 0.6;
-			border-right: 1px solid var(--thin-divider-color, var(--divider-color));
-			user-select: none;
-			flex-shrink: 0;
-			box-sizing: border-box;
-		}
-		.tui-code-textarea {
-			flex: 1;
-			width: 100%;
-			height: 100%;
-			padding: 10px 12px;
-			border: none;
-			background: transparent;
-			color: var(--input-fg-color, var(--text-default));
-			font-family: var(--font-mono, ui-monospace, monospace);
-			font-size: 12.5px;
-			line-height: 1.55;
-			white-space: pre;
-			overflow: auto;
-			resize: none;
-			box-sizing: border-box;
-			outline: none;
-			user-select: text;
-			-webkit-user-select: text;
-		}
-
-		/* ====== Thymer-native ASCII Shade (\u2591) Scrollbar ====== */
-		.tui-scroll::-webkit-scrollbar,
-		.tui-settings-nav::-webkit-scrollbar,
-		.tui-settings-scroll::-webkit-scrollbar,
-		.tui-code-textarea::-webkit-scrollbar {
-			width: 14px;
-			height: 14px;
-		}
-
-		.tui-scroll::-webkit-scrollbar-track,
-		.tui-settings-nav::-webkit-scrollbar-track,
-		.tui-settings-scroll::-webkit-scrollbar-track,
-		.tui-code-textarea::-webkit-scrollbar-track {
-			background: transparent;
-		}
-
-		.tui-scroll::-webkit-scrollbar-thumb,
-		.tui-settings-nav::-webkit-scrollbar-thumb,
-		.tui-settings-scroll::-webkit-scrollbar-thumb,
-		.tui-code-textarea::-webkit-scrollbar-thumb {
-			background-color: transparent;
-			background-image: url("data:image/svg+xml;utf8,<svg width='10' height='10' xmlns='http://www.w3.org/2000/svg'><text x='0' y='10' font-size='14' fill='rgba(128,142,160,0.55)'>%E2%96%91</text></svg>");
-			background-repeat: repeat;
-			border-radius: 1px;
-		}
-
-		.tui-scroll::-webkit-scrollbar-thumb:hover,
-		.tui-settings-nav::-webkit-scrollbar-thumb:hover,
-		.tui-settings-scroll::-webkit-scrollbar-thumb:hover,
-		.tui-code-textarea::-webkit-scrollbar-thumb:hover {
-			background-image: url("data:image/svg+xml;utf8,<svg width='10' height='10' xmlns='http://www.w3.org/2000/svg'><text x='0' y='10' font-size='14' fill='rgba(148,163,184,0.92)'>%E2%96%91</text></svg>");
-		}
-
-		.tui-scroll::-webkit-scrollbar-corner,
-		.tui-settings-nav::-webkit-scrollbar-corner,
-		.tui-settings-scroll::-webkit-scrollbar-corner,
-		.tui-code-textarea::-webkit-scrollbar-corner {
-			background: transparent;
-		}
-
-		@supports not selector(::-webkit-scrollbar) {
-			.tui-scroll,
-			.tui-settings-nav,
-			.tui-settings-scroll,
-			.tui-code-textarea {
-				scrollbar-width: thin;
-				scrollbar-color: color-mix(in srgb, var(--text-muted, currentColor) 45%, transparent) transparent;
-			}
-		}
-
-		/* ====== Theme-Native Date & Time Picker Popover ====== */
-		.tui-dt-popover {
-			width: 268px;
-			padding: 10px;
-			display: flex;
-			flex-direction: column;
-			gap: 8px;
-			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
-		}
-
-		.tui-dt-head {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 6px;
-		}
-
-		.tui-dt-month {
-			font-size: 13px;
-			font-weight: 600;
-			color: var(--text-default);
-			text-align: center;
-			flex: 1;
-		}
-
-		.tui-dt-weekdays,
-		.tui-dt-grid {
-			display: grid;
-			grid-template-columns: repeat(7, minmax(0, 1fr));
-			gap: 2px;
-		}
-
-		.tui-dt-weekday {
-			font-size: 11px;
-			font-weight: 500;
-			color: var(--text-muted);
-			text-align: center;
-			padding: 2px 0;
-			user-select: none;
-		}
-
-		.tui-dt-day {
-			height: 28px;
-			padding: 0;
-			border: none;
-			border-radius: var(--radius-normal, 5px);
-			background: transparent;
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 12.5px;
-			font-variant-numeric: tabular-nums;
-			cursor: pointer;
-			transition: background-color 75ms ease, color 75ms ease;
-		}
-
-		.tui-dt-day:hover {
-			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
-		}
-
-		.tui-dt-day.is-outside {
-			color: var(--text-muted);
-			opacity: 0.48;
-		}
-
-		.tui-dt-day.is-today {
-			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
-		}
-
-		.tui-dt-day.is-selected,
-		.tui-dt-day.is-selected:hover {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
-			font-weight: 600;
-		}
-
-		.tui-dt-time {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 8px;
-			padding-top: 8px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
-		}
-
-		.tui-dt-time-label {
-			font-size: 12px;
-			color: var(--text-muted);
-		}
-
-		.tui-dt-time-fields {
-			display: inline-flex;
-			align-items: center;
-			gap: 4px;
-		}
-
-		.tui-dt-time-input {
-			width: 46px;
-			flex: 0 0 46px;
-			text-align: center;
-			padding: 0 4px;
-			font-variant-numeric: tabular-nums;
-		}
-
-		.tui-dt-foot {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 6px;
-			padding-top: 6px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
-		}
-
-		/* ====== Standardized Date / Period Navigator (< Today > \u{1F4C5}) ====== */
-		.tui-date-nav {
-			display: inline-flex;
-			align-items: center;
-			gap: 2px;
-			flex-shrink: 0;
-		}
-
-		.tui-date-nav-center {
-			height: 28px;
-			padding: 0 10px;
-			font-size: 13px;
-			font-weight: 500;
-		}
-
-		.tui-date-nav .tui-icon-btn,
-		.tui-date-nav-picker.tui-select-btn {
-			width: 28px;
-			min-width: 28px;
-			height: 28px;
-			padding: 0;
-			justify-content: center;
-			background: transparent;
-			border-color: transparent;
-			color: var(--text-muted);
-		}
-
-		.tui-date-nav-picker.tui-select-btn:hover {
-			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
-			color: var(--text-default);
-		}
-
-		.tui-date-nav-picker .tui-select-btn-label {
-			justify-content: center;
-		}
-
-		.tui-date-nav-picker .tui-select-btn-label > span:last-child,
-		.tui-date-nav-picker .tui-select-chevron {
-			display: none;
-		}
-
-		/* ====== Mobile Responsive (<= 640px) ====== */
-		@media (max-width: 640px) {
-			.tui-backdrop {
-				padding: 10px;
-			}
-			.tui-settings-shell {
-				flex-direction: column;
-				width: 100%;
-				max-width: 100%;
-				height: 88vh;
-				height: 88dvh;
-				max-height: 88vh;
-				max-height: 88dvh;
-			}
-			.tui-dialog {
-				width: 100%;
-				max-width: 100%;
-				max-height: 88vh;
-				max-height: 88dvh;
-				overflow-y: auto;
-			}
-			.tui-close-btn {
-				top: 8px;
-				right: 8px;
-				width: 34px;
-				height: 34px;
-				font-size: 16px;
-			}
-			.tui-settings-nav {
-				width: 100%;
-				flex-shrink: 0;
-				border-right: none;
-				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
-				padding: 12px 12px 8px;
-				max-height: 36%;
-				-webkit-overflow-scrolling: touch;
-				overscroll-behavior: contain;
-			}
-			.tui-settings-brand {
-				padding: 0 36px 8px 4px;
-			}
-			.tui-settings-search {
-				margin-bottom: 8px;
-				font-size: 16px;
-				padding: 8px 10px;
-			}
-			.tui-nav-list {
-				display: flex;
-				flex-wrap: wrap;
-				gap: 4px;
-			}
-			.tui-nav-group {
-				display: none;
-			}
-			.tui-nav-btn {
-				width: auto;
-				margin-bottom: 0;
-				padding: 6px 10px;
-				font-size: 12.5px;
-			}
-			.tui-settings-scroll {
-				padding: 16px 14px 18px;
-				-webkit-overflow-scrolling: touch;
-				overscroll-behavior: contain;
-				touch-action: pan-y;
-			}
-			.tui-option-grid {
-				grid-template-columns: 1fr;
-			}
-			.tui-row {
-				flex-wrap: wrap;
-			}
-			.tui-input,
-			.tui-select {
-				height: 36px;
-				font-size: 16px;
-			}
-			.tui-btn,
-			.tui-select-btn,
-			.tui-icon-picker-btn {
-				min-height: 36px;
-				font-size: 13.5px;
-			}
-			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl {
-				display: none;
-			}
-			.tui-settings-foot .tui-btn-has-icon,
-			.tht-day-foot .tui-btn-has-icon {
-				min-width: 36px;
-				padding: 0 10px;
-				justify-content: center;
-			}
-			.tui-icon-btn {
-				width: 34px;
-				height: 34px;
-			}
-			.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
-				width: 36px;
-				height: 36px;
-			}
-			.tui-select-search,
-			.tui-icon-search {
-				font-size: 16px;
-				padding: 10px 12px;
-			}
-			.tui-popover-item {
-				min-height: 38px;
-				padding: 8px 10px;
-				font-size: 14.5px;
-			}
-			.tui-dt-day {
-				height: 34px;
-				font-size: 14px;
-			}
-			.tui-date-nav-center {
-				height: 32px;
-				padding: 0 8px;
-				font-size: 12.5px;
-			}
-			.tui-date-nav .tui-icon-btn,
-			.tui-date-nav-picker.tui-select-btn {
-				width: 32px;
-				min-width: 32px;
-				height: 32px;
-			}
-			.tui-settings-foot {
-				flex-wrap: wrap;
-				padding: 10px 14px 12px;
-				gap: 8px;
-			}
-			.tui-settings-foot-note {
-				flex-basis: 100%;
-			}
-		}
-
-		@media (prefers-reduced-motion: reduce) {
-			.tui-backdrop,
-			.tui-settings-shell,
-			.tui-popover,
-			.tui-select-popover,
-			.tui-ci-popover,
-			.tui-dt-popover {
-				animation: none !important;
-			}
-			.tui-nav-btn,
-			.tui-option-card,
-			.tui-input,
-			.tui-switch,
-			.tui-switch-thumb,
-			.tui-btn,
-			.tui-select-btn,
-			.tui-icon-picker-btn,
-			.tui-color-swatch-btn,
-			.tui-popover-item,
-			.tui-ci-btn,
-			.tui-native-row,
-			.tui-native-row-actions,
-			.tui-drag-handle,
-			.tui-color-dot,
-			.tui-dt-day {
-				transition: none !important;
-			}
-		}
-	`
-    );
-  }
-  __name(buildThymerUICSS, "buildThymerUICSS");
-  function ensureThymerUIStyles(ui = null) {
-    if (typeof document !== "undefined") {
-      const css = buildThymerUICSS();
-      let style = document.getElementById(STYLE_ELEMENT_ID);
-      if (!style) {
-        style = document.createElement("style");
-        style.id = STYLE_ELEMENT_ID;
-        document.head?.appendChild?.(style);
-      }
-      if (style.textContent !== css) {
-        style.textContent = css;
-      }
-      return;
-    }
-    if (ui && typeof ui.injectCSS === "function") {
-      ui.injectCSS(buildThymerUICSS());
-    }
-  }
-  __name(ensureThymerUIStyles, "ensureThymerUIStyles");
-
-  // shared/thymer-ui/components.js
-  function escapeHtml(str) {
-    return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-  __name(escapeHtml, "escapeHtml");
-  function createPageHeader(title, description = "") {
-    const frag = document.createDocumentFragment();
-    const h = document.createElement("h2");
-    h.className = "tui-page-title";
-    h.textContent = title;
-    frag.appendChild(h);
-    if (description) {
-      const p = document.createElement("p");
-      p.className = "tui-page-desc";
-      p.textContent = description;
-      frag.appendChild(p);
-    }
-    return frag;
-  }
-  __name(createPageHeader, "createPageHeader");
-  function createToggleRow({ title, description = "", checked = false, onChange }) {
-    const row = document.createElement("div");
-    row.className = "tui-toggle-row";
-    const textWrap = document.createElement("div");
-    textWrap.className = "tui-toggle-text";
-    const titleEl = document.createElement("div");
-    titleEl.className = "tui-toggle-title";
-    titleEl.textContent = title;
-    textWrap.appendChild(titleEl);
-    if (description) {
-      const descEl = document.createElement("div");
-      descEl.className = "tui-toggle-desc";
-      descEl.textContent = description;
-      textWrap.appendChild(descEl);
-    }
-    const sw = document.createElement("button");
-    sw.type = "button";
-    sw.className = `tui-switch${checked ? " is-on" : ""}`;
-    sw.setAttribute("role", "switch");
-    sw.setAttribute("aria-checked", String(Boolean(checked)));
-    sw.setAttribute("aria-label", title);
-    sw.innerHTML = '<span class="tui-switch-thumb"></span>';
-    let isOn = Boolean(checked);
-    sw.addEventListener("click", () => {
-      isOn = !isOn;
-      sw.classList.toggle("is-on", isOn);
-      sw.setAttribute("aria-checked", String(isOn));
-      if (typeof onChange === "function") onChange(isOn);
-    });
-    row.append(textWrap, sw);
-    return row;
-  }
-  __name(createToggleRow, "createToggleRow");
-  function createEmptyHint(text) {
-    const el = document.createElement("div");
-    el.className = "tui-empty-hint";
-    el.textContent = text;
-    return el;
-  }
-  __name(createEmptyHint, "createEmptyHint");
-  function createButton({ label, icon = "", variant = "default", onClick, title, disabled = false }) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    const baseClass = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
-    btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
-    if (icon) {
-      btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
-      btn.setAttribute("aria-label", label);
-      btn.title = title || label;
-    } else {
-      btn.textContent = label;
-      if (title) btn.title = title;
-    }
-    if (disabled) btn.disabled = true;
-    if (typeof onClick === "function") btn.addEventListener("click", onClick);
-    return btn;
-  }
-  __name(createButton, "createButton");
-
-  // shared/thymer-ui/pickers.js
-  var TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
-  var NEUTRAL_DEFAULT_ICON = "ti-circle";
-  var DEFAULT_ENUM_COLORS = [
-    "red",
-    "orange",
-    "yellow",
-    "green",
-    "cyan",
-    "blue",
-    "purple",
-    "pink"
-  ];
-  var CURATED_ICONS = [
-    { value: "ti-activity", label: "Activity", keywords: "pulse health heart" },
-    { value: "ti-adjustments", label: "Adjustments / Settings", keywords: "config options" },
-    { value: "ti-alarm", label: "Alarm", keywords: "wake clock morning time" },
-    { value: "ti-alert-triangle", label: "Alert", keywords: "warning important" },
-    { value: "ti-ambulance", label: "Ambulance", keywords: "emergency medical" },
-    { value: "ti-anchor", label: "Anchor", keywords: "stable habit" },
-    { value: "ti-apple", label: "Apple / Fruit / Health", keywords: "food nutrition diet" },
-    { value: "ti-archive", label: "Archive", keywords: "box store" },
-    { value: "ti-article", label: "Article", keywords: "read news blog" },
-    { value: "ti-atom", label: "Atom", keywords: "science physics" },
-    { value: "ti-backpack", label: "Backpack", keywords: "school travel bag" },
-    { value: "ti-badge", label: "Badge / ID", keywords: "award" },
-    { value: "ti-building-bank", label: "Bank / Finance", keywords: "money" },
-    { value: "ti-chart-bar", label: "Bar chart", keywords: "stats analytics" },
-    { value: "ti-barbell", label: "Barbell / Weight", keywords: "gym workout exercise fitness" },
-    { value: "ti-basket", label: "Basket", keywords: "groceries shop" },
-    { value: "ti-bath", label: "Bath", keywords: "shower relax hygiene" },
-    { value: "ti-battery", label: "Battery", keywords: "energy charge" },
-    { value: "ti-beach", label: "Beach / Vacation", keywords: "holiday rest" },
-    { value: "ti-bed", label: "Bed", keywords: "sleep rest night nap" },
-    { value: "ti-beer", label: "Beer", keywords: "drink alcohol social" },
-    { value: "ti-bell", label: "Bell", keywords: "reminder notification" },
-    { value: "ti-bike", label: "Bicycle", keywords: "cycling exercise ride sport" },
-    { value: "ti-bluetooth", label: "Bluetooth", keywords: "wireless tech" },
-    { value: "ti-book", label: "Book", keywords: "read reading pages" },
-    { value: "ti-bookmark", label: "Bookmark", keywords: "save read" },
-    { value: "ti-books", label: "Books", keywords: "study library reading" },
-    { value: "ti-soup", label: "Bowl / Soup / Food", keywords: "meal eat dinner" },
-    { value: "ti-box", label: "Box", keywords: "package organize" },
-    { value: "ti-brain", label: "Brain / Mental", keywords: "mind focus think meditation" },
-    { value: "ti-brush", label: "Brush", keywords: "art paint clean" },
-    { value: "ti-bug", label: "Bug", keywords: "code debug fix" },
-    { value: "ti-bus", label: "Bus / Transit", keywords: "commute transport" },
-    { value: "ti-building", label: "Business / Building", keywords: "office work" },
-    { value: "ti-cake", label: "Cake / Birthday", keywords: "celebration sweet" },
-    { value: "ti-calculator", label: "Calculator", keywords: "math budget finance" },
-    { value: "ti-calendar", label: "Calendar", keywords: "schedule plan date" },
-    { value: "ti-calendar-event", label: "Calendar event", keywords: "meeting appointment" },
-    { value: "ti-camera", label: "Camera", keywords: "photo memory" },
-    { value: "ti-car", label: "Car", keywords: "drive commute" },
-    { value: "ti-carrot", label: "Carrot / Vegetable", keywords: "healthy food diet" },
-    { value: "ti-cash", label: "Cash", keywords: "money finance" },
-    { value: "ti-cat", label: "Cat", keywords: "pet animal" },
-    { value: "ti-certificate", label: "Certificate", keywords: "course diploma" },
-    { value: "ti-chalkboard", label: "Chalkboard", keywords: "teach study class" },
-    { value: "ti-chart-line", label: "Chart line", keywords: "progress trend" },
-    { value: "ti-chart-pie", label: "Chart pie", keywords: "stats breakdown" },
-    { value: "ti-check", label: "Check", keywords: "done complete" },
-    { value: "ti-checkbox", label: "Checklist / To-do", keywords: "tasks habit list checkbox" },
-    { value: "ti-circle", label: "Circle (Neutral)", keywords: "default dot neutral" },
-    { value: "ti-clipboard", label: "Clipboard", keywords: "notes log" },
-    { value: "ti-clipboard-check", label: "Clipboard check", keywords: "review audit done" },
-    { value: "ti-clock", label: "Clock", keywords: "time period schedule" },
-    { value: "ti-cloud", label: "Cloud", keywords: "weather sync" },
-    { value: "ti-code", label: "Code", keywords: "programming dev" },
-    { value: "ti-coffee", label: "Coffee", keywords: "morning breakfast cafe" },
-    { value: "ti-coin", label: "Coin", keywords: "save money" },
-    { value: "ti-compass", label: "Compass", keywords: "direction goal explore" },
-    { value: "ti-confetti", label: "Confetti / Party", keywords: "celebrate fun" },
-    { value: "ti-credit-card", label: "Credit card", keywords: "spend finance" },
-    { value: "ti-crown", label: "Crown", keywords: "top win goal" },
-    { value: "ti-dashboard", label: "Dashboard", keywords: "overview metrics" },
-    { value: "ti-database", label: "Database", keywords: "data storage" },
-    { value: "ti-devices", label: "Devices", keywords: "screen tech" },
-    { value: "ti-diamond", label: "Diamond", keywords: "value gem" },
-    { value: "ti-dice", label: "Dice", keywords: "game board fun" },
-    { value: "ti-message-circle", label: "Discussion / Comment", keywords: "chat talk" },
-    { value: "ti-dna", label: "DNA", keywords: "biology health" },
-    { value: "ti-stethoscope", label: "Doctor / Medical", keywords: "health checkup" },
-    { value: "ti-file-text", label: "Document", keywords: "write note page" },
-    { value: "ti-dog", label: "Dog", keywords: "pet walk animal" },
-    { value: "ti-currency-dollar", label: "Dollar", keywords: "money finance" },
-    { value: "ti-glass", label: "Drink / Beverage", keywords: "water hydrate" },
-    { value: "ti-droplet", label: "Droplet", keywords: "water hydration drink" },
-    { value: "ti-bolt", label: "Energy / Bolt / Fuel", keywords: "focus power" },
-    { value: "ti-currency-euro", label: "Euro", keywords: "money finance" },
-    { value: "ti-eye", label: "Eye", keywords: "focus watch review" },
-    { value: "ti-feather", label: "Feather", keywords: "write light calm" },
-    { value: "ti-files", label: "Files", keywords: "docs organize" },
-    { value: "ti-first-aid-kit", label: "First Aid", keywords: "health medicine" },
-    { value: "ti-fish", label: "Fish", keywords: "food omega diet" },
-    { value: "ti-flag", label: "Flag / Milestone", keywords: "goal target" },
-    { value: "ti-flame", label: "Flame / Streak", keywords: "fire habit energy" },
-    { value: "ti-flower", label: "Flower", keywords: "nature garden calm" },
-    { value: "ti-folder", label: "Folder", keywords: "group category" },
-    { value: "ti-ball-football", label: "Football", keywords: "soccer sport exercise" },
-    { value: "ti-users", label: "Friends / Social", keywords: "people family" },
-    { value: "ti-device-gamepad-2", label: "Gaming", keywords: "games play fun" },
-    { value: "ti-headphones", label: "Headphones", keywords: "music podcast audio" },
-    { value: "ti-heart", label: "Heart", keywords: "health care love wellness" },
-    { value: "ti-heartbeat", label: "Heartbeat", keywords: "cardio pulse health" },
-    { value: "ti-help", label: "Help", keywords: "question" },
-    { value: "ti-hexagon", label: "Hexagon", keywords: "shape neutral" },
-    { value: "ti-home", label: "Home", keywords: "house chores family" },
-    { value: "ti-hourglass", label: "Hourglass / Time", keywords: "focus timer" },
-    { value: "ti-ice-cream", label: "Ice cream", keywords: "treat dessert" },
-    { value: "ti-infinity", label: "Infinity", keywords: "continuous loop" },
-    { value: "ti-tools-kitchen-2", label: "Knife / Fork / Meals", keywords: "lunch dinner cook eat" },
-    { value: "ti-lamp", label: "Lamp", keywords: "desk study evening" },
-    { value: "ti-device-laptop", label: "Laptop", keywords: "work computer code" },
-    { value: "ti-leaf", label: "Leaf", keywords: "nature outdoor calm" },
-    { value: "ti-bulb", label: "Lightbulb", keywords: "idea creative" },
-    { value: "ti-link", label: "Link / URL", keywords: "web connect" },
-    { value: "ti-list", label: "List", keywords: "items tasks" },
-    { value: "ti-location", label: "Location", keywords: "place travel" },
-    { value: "ti-luggage", label: "Luggage", keywords: "trip travel" },
-    { value: "ti-lungs", label: "Lungs", keywords: "breathing meditation cardio" },
-    { value: "ti-mail", label: "Mail", keywords: "email inbox" },
-    { value: "ti-map", label: "Map", keywords: "explore travel" },
-    { value: "ti-math", label: "Math", keywords: "study numbers" },
-    { value: "ti-award", label: "Medal / Achievement", keywords: "reward win" },
-    { value: "ti-mood-smile", label: "Mood", keywords: "happy feeling" },
-    { value: "ti-moon", label: "Moon / Night", keywords: "evening sleep" },
-    { value: "ti-music", label: "Music", keywords: "song instrument play" },
-    { value: "ti-notebook", label: "Notebook / Journal", keywords: "diary write bujo" },
-    { value: "ti-notes", label: "Notes", keywords: "write memo" },
-    { value: "ti-package", label: "Package", keywords: "delivery box" },
-    { value: "ti-palette", label: "Palette / Art", keywords: "creative draw design" },
-    { value: "ti-paperclip", label: "Paperclip", keywords: "attachment" },
-    { value: "ti-paw", label: "Paw", keywords: "pet animal" },
-    { value: "ti-pencil", label: "Pencil", keywords: "write edit draw" },
-    { value: "ti-phone", label: "Phone call", keywords: "call family friends" },
-    { value: "ti-pill", label: "Pill / Vitamins", keywords: "medicine supplement health" },
-    { value: "ti-pizza", label: "Pizza", keywords: "food meal" },
-    { value: "ti-plane", label: "Plane", keywords: "flight travel" },
-    { value: "ti-plant", label: "Plant / Garden", keywords: "water grow nature" },
-    { value: "ti-player-play", label: "Play / Media", keywords: "video movie watch" },
-    { value: "ti-plug", label: "Plug / Power", keywords: "disconnect recharge" },
-    { value: "ti-presentation", label: "Presentation", keywords: "meeting slides work" },
-    { value: "ti-puzzle", label: "Puzzle", keywords: "problem hobby" },
-    { value: "ti-refresh", label: "Refresh / Repeat", keywords: "repeat loop cycle habit recurring sync" },
-    { value: "ti-robot", label: "Robot", keywords: "ai tech automation" },
-    { value: "ti-rocket", label: "Rocket", keywords: "launch productivity" },
-    { value: "ti-ruler", label: "Ruler", keywords: "measure track" },
-    { value: "ti-run", label: "Running", keywords: "jog cardio exercise" },
-    { value: "ti-salad", label: "Salad / Food", keywords: "healthy diet greens" },
-    { value: "ti-scale", label: "Scale", keywords: "weight balance" },
-    { value: "ti-school", label: "School / Education", keywords: "study class learn" },
-    { value: "ti-search", label: "Search", keywords: "research find" },
-    { value: "ti-shopping-cart", label: "Shopping Cart", keywords: "groceries buy" },
-    { value: "ti-sparkles", label: "Sparkles / Memory", keywords: "highlight special" },
-    { value: "ti-stack", label: "Stack", keywords: "layers organize" },
-    { value: "ti-star", label: "Star", keywords: "favorite goal" },
-    { value: "ti-sun", label: "Sun / Day", keywords: "morning afternoon daytime" },
-    { value: "ti-sunrise", label: "Sunrise", keywords: "early morning" },
-    { value: "ti-sunset", label: "Sunset", keywords: "evening dusk" },
-    { value: "ti-table", label: "Table", keywords: "tracker data" },
-    { value: "ti-tag", label: "Tag", keywords: "label category" },
-    { value: "ti-target", label: "Target / Goals", keywords: "aim focus" },
-    { value: "ti-users-group", label: "Team / Group", keywords: "collaboration people" },
-    { value: "ti-tent", label: "Tent / Camping", keywords: "outdoor nature" },
-    { value: "ti-letter-t", label: "Text", keywords: "note write" },
-    { value: "ti-ticket", label: "Ticket", keywords: "event movie" },
-    { value: "ti-tools", label: "Tools / Project", keywords: "build fix diy" },
-    { value: "ti-train", label: "Train", keywords: "commute travel" },
-    { value: "ti-tree", label: "Tree / Park", keywords: "nature walk" },
-    { value: "ti-trending-up", label: "Trending / Growth", keywords: "progress habit" },
-    { value: "ti-trophy", label: "Trophy", keywords: "win achievement goal" },
-    { value: "ti-device-tv", label: "TV / TV Shows", keywords: "watch series movie" },
-    { value: "ti-umbrella", label: "Umbrella / Rainy Day", keywords: "weather" },
-    { value: "ti-user", label: "User / Person", keywords: "self personal" },
-    { value: "ti-video", label: "Video", keywords: "watch record" },
-    { value: "ti-walk", label: "Walking", keywords: "steps outdoor exercise" },
-    { value: "ti-wallet", label: "Wallet", keywords: "finance budget" },
-    { value: "ti-wand", label: "Wand / Magic / AI", keywords: "creative ai" },
-    { value: "ti-wifi", label: "WiFi / Internet", keywords: "online network" },
-    { value: "ti-world", label: "World / Earth", keywords: "language travel" },
-    { value: "ti-writing", label: "Writing / Blog", keywords: "journal essay" },
-    { value: "ti-yoga", label: "Yoga / Meditation", keywords: "stretching mobility calm" }
-  ];
-  var activePopoverCleanup = null;
-  var activePopoverTrigger = null;
-  function hasActivePopover() {
-    return typeof activePopoverCleanup === "function";
-  }
-  __name(hasActivePopover, "hasActivePopover");
-  function closeActivePopover({ restoreFocus = false } = {}) {
-    if (typeof activePopoverCleanup === "function") {
-      const trigger = activePopoverTrigger;
-      const cleanup = activePopoverCleanup;
-      activePopoverCleanup = null;
-      activePopoverTrigger = null;
-      cleanup();
-      if (restoreFocus && trigger && typeof trigger.focus === "function") {
-        trigger.focus();
-      }
-    }
-  }
-  __name(closeActivePopover, "closeActivePopover");
-  var cachedAvailableIcons = null;
-  function getAvailableTablerIcons() {
-    if (cachedAvailableIcons !== null) return cachedAvailableIcons;
-    if (typeof document === "undefined" || !document.styleSheets) return null;
-    const found = /* @__PURE__ */ new Set();
-    const tiRuleRe = /\.ti-([a-z0-9-]+)(?:::?before)/gi;
-    const scanRules = /* @__PURE__ */ __name((rules) => {
-      if (!rules) return;
-      for (let i = 0; i < rules.length; i++) {
-        const rule = rules[i];
-        if (rule.selectorText) {
-          tiRuleRe.lastIndex = 0;
-          let m;
-          while ((m = tiRuleRe.exec(rule.selectorText)) !== null) {
-            found.add(`ti-${m[1].toLowerCase()}`);
-          }
-        } else if (rule.cssRules) {
-          scanRules(rule.cssRules);
-        }
-      }
-    }, "scanRules");
-    for (let i = 0; i < document.styleSheets.length; i++) {
-      try {
-        scanRules(document.styleSheets[i].cssRules);
-      } catch {
-      }
-    }
-    cachedAvailableIcons = found.size >= 20 ? found : null;
-    return cachedAvailableIcons;
-  }
-  __name(getAvailableTablerIcons, "getAvailableTablerIcons");
-  function isTablerIcon(icon) {
-    return typeof icon === "string" && TABLER_ICON_RE.test(icon.trim());
-  }
-  __name(isTablerIcon, "isTablerIcon");
-  function isAvailableTablerIcon(icon) {
-    if (!isTablerIcon(icon)) return false;
-    const avail = getAvailableTablerIcons();
-    return avail ? avail.has(icon.trim().toLowerCase()) : true;
-  }
-  __name(isAvailableTablerIcon, "isAvailableTablerIcon");
-  function getSelectableIcons() {
-    const avail = getAvailableTablerIcons();
-    if (!avail) return CURATED_ICONS;
-    const filtered = CURATED_ICONS.filter((item) => avail.has(item.value.toLowerCase()));
-    return filtered.length > 0 ? filtered : CURATED_ICONS;
-  }
-  __name(getSelectableIcons, "getSelectableIcons");
-  function isCustomIconToken(raw) {
-    const s = String(raw || "").trim();
-    if (!s) return false;
-    if (isTablerIcon(s)) return isAvailableTablerIcon(s);
-    return [...s].length <= 2 && /[^\x00-\x7F]/.test(s);
-  }
-  __name(isCustomIconToken, "isCustomIconToken");
-  function renderIconHtml(icon, fallback = NEUTRAL_DEFAULT_ICON) {
-    const clean = String(icon || "").trim() || fallback;
-    if (isTablerIcon(clean)) {
-      const resolved = isAvailableTablerIcon(clean) ? clean : fallback;
-      return `<i class="ti ${escapeHtml(resolved)}" aria-hidden="true"></i>`;
-    }
-    return escapeHtml(clean);
-  }
-  __name(renderIconHtml, "renderIconHtml");
-  function setIconContent(el, icon, fallback = NEUTRAL_DEFAULT_ICON) {
-    el.innerHTML = renderIconHtml(icon, fallback);
-  }
-  __name(setIconContent, "setIconContent");
-  function isCoarsePointer() {
-    try {
-      return Boolean(window.matchMedia?.("(pointer: coarse)")?.matches || window.innerWidth <= 640);
-    } catch {
-      return false;
-    }
-  }
-  __name(isCoarsePointer, "isCoarsePointer");
-  function positionPopover(popover, triggerEl, minWidth = 0) {
-    const rect = triggerEl.getBoundingClientRect();
-    const vv = typeof window !== "undefined" ? window.visualViewport : null;
-    const vpTop = vv ? vv.offsetTop : 0;
-    const vpLeft = vv ? vv.offsetLeft : 0;
-    const vw = vv ? vv.width : typeof window !== "undefined" ? window.innerWidth : 1024;
-    const vh = vv ? vv.height : typeof window !== "undefined" ? window.innerHeight : 768;
-    if (minWidth > 0) {
-      popover.style.minWidth = `${Math.min(Math.max(minWidth, Math.round(rect.width)), vw - 24)}px`;
-    }
-    popover.style.maxWidth = `${Math.max(180, vw - 24)}px`;
-    popover.style.maxHeight = `${Math.max(180, vh - 24)}px`;
-    popover.style.left = `${Math.round(rect.left)}px`;
-    popover.style.top = `${Math.round(rect.bottom + 4)}px`;
-    const popRect = popover.getBoundingClientRect();
-    let left = rect.left;
-    let top = rect.bottom + 4;
-    if (left + popRect.width > vpLeft + vw - 12) {
-      left = Math.max(vpLeft + 12, rect.right - popRect.width);
-    }
-    if (top + popRect.height > vpTop + vh - 12) {
-      if (rect.top - popRect.height - 4 >= vpTop + 12) {
-        top = rect.top - popRect.height - 4;
-      } else {
-        top = Math.max(vpTop + 12, vpTop + vh - popRect.height - 12);
-      }
-    }
-    popover.style.left = `${Math.round(Math.max(vpLeft + 12, left))}px`;
-    popover.style.top = `${Math.round(Math.max(vpTop + 12, top))}px`;
-  }
-  __name(positionPopover, "positionPopover");
-  function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
-    closeActivePopover();
-    document.body.appendChild(popover);
-    positionPopover(popover, triggerEl, minWidth);
-    let lastWidth = typeof window !== "undefined" ? window.innerWidth : 0;
-    const onPointerDown = /* @__PURE__ */ __name((ev) => {
-      if (popover.contains(ev.target) || triggerEl.contains(ev.target)) return;
-      closeActivePopover();
-    }, "onPointerDown");
-    const onKeyDown = /* @__PURE__ */ __name((ev) => {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        closeActivePopover({ restoreFocus: true });
-      }
-    }, "onKeyDown");
-    const onResize = /* @__PURE__ */ __name(() => {
-      const curWidth = typeof window !== "undefined" ? window.innerWidth : lastWidth;
-      if (Math.abs(curWidth - lastWidth) > 2) {
-        closeActivePopover();
-        return;
-      }
-      if (popover.isConnected && triggerEl.isConnected) {
-        positionPopover(popover, triggerEl, minWidth);
-      }
-    }, "onResize");
-    const onViewportChange = /* @__PURE__ */ __name(() => {
-      if (popover.isConnected && triggerEl.isConnected) {
-        positionPopover(popover, triggerEl, minWidth);
-      }
-    }, "onViewportChange");
-    const timerId = setTimeout(() => {
-      document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
-      document.addEventListener("keydown", onKeyDown, true);
-      if (typeof window !== "undefined") {
-        window.addEventListener("resize", onResize, { passive: true });
-        window.visualViewport?.addEventListener("resize", onViewportChange, { passive: true });
-        window.visualViewport?.addEventListener("scroll", onViewportChange, { passive: true });
-      }
-    }, 0);
-    activePopoverTrigger = triggerEl;
-    activePopoverCleanup = /* @__PURE__ */ __name(() => {
-      clearTimeout(timerId);
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-      if (typeof window !== "undefined") {
-        window.removeEventListener("resize", onResize);
-        window.visualViewport?.removeEventListener("resize", onViewportChange);
-        window.visualViewport?.removeEventListener("scroll", onViewportChange);
-      }
-      popover.remove();
-    }, "activePopoverCleanup");
-  }
-  __name(mountPopover, "mountPopover");
-  function createIconButton({ icon = "", iconHtml = "", label = "", variant = "ghost", title = "", disabled = false, onClick }) {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    const variantCls = variant === "primary" ? " tui-btn-primary" : variant === "ghost" ? " tui-btn-ghost" : variant === "danger" ? " tui-btn-danger" : "";
-    btn.className = `tui-btn tui-icon-btn${label ? " tui-icon-btn-labeled" : ""}${variantCls}`;
-    const glyph = iconHtml || renderIconHtml(icon);
-    btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml(label)}</span>` : ""}`;
-    if (title) {
-      btn.title = title;
-      btn.setAttribute("aria-label", title);
-    }
-    if (disabled) btn.disabled = true;
-    if (typeof onClick === "function") btn.addEventListener("click", onClick);
-    return btn;
-  }
-  __name(createIconButton, "createIconButton");
-  function createSelect({ value, options = [], onChange, disabled = false, title = "", header = "", minWidth = 160 }) {
-    let current = value;
-    const trigger = document.createElement("button");
-    trigger.type = "button";
-    trigger.className = "tui-select-btn";
-    if (disabled) trigger.disabled = true;
-    if (title) trigger.title = title;
-    const contentSpan = document.createElement("span");
-    contentSpan.className = "tui-select-btn-label";
-    const chevron = document.createElement("i");
-    chevron.className = "ti ti-selector tui-select-chevron";
-    chevron.setAttribute("aria-hidden", "true");
-    trigger.append(contentSpan, chevron);
-    const renderTrigger = /* @__PURE__ */ __name(() => {
-      const found = options.find((o) => o.value === current) || options[0];
-      if (!found) {
-        contentSpan.textContent = "";
-        return;
-      }
-      current = found.value;
-      contentSpan.innerHTML = found.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(found.icon)}</span><span>${escapeHtml(found.label)}</span>` : escapeHtml(found.label);
-    }, "renderTrigger");
-    renderTrigger();
-    trigger.addEventListener("click", (ev) => {
-      if (disabled) return;
-      ev.preventDefault();
-      ev.stopPropagation();
-      const pop = document.createElement("div");
-      pop.className = "tui-popover tui-select-popover";
-      pop.setAttribute("role", "listbox");
-      const searchInput = document.createElement("input");
-      searchInput.type = "text";
-      searchInput.className = "tui-select-search";
-      searchInput.placeholder = header || (title ? `Select ${title.toLowerCase()}` : "Select\u2026");
-      pop.appendChild(searchInput);
-      const menu = document.createElement("div");
-      menu.className = "tui-select-menu tui-scroll";
-      pop.appendChild(menu);
-      let filtered = [...options];
-      let hiIndex = Math.max(0, filtered.findIndex((o) => o.value === current));
-      const choose = /* @__PURE__ */ __name((opt) => {
-        if (!opt) return;
-        const changed = opt.value !== current;
-        current = opt.value;
-        renderTrigger();
-        closeActivePopover();
-        if (changed && typeof onChange === "function") onChange(current);
-      }, "choose");
-      const renderMenu = /* @__PURE__ */ __name(() => {
-        menu.innerHTML = "";
-        const q = searchInput.value.trim().toLowerCase();
-        filtered = q ? options.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...options];
-        if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
-        if (filtered.length === 0) {
-          const empty = document.createElement("div");
-          empty.className = "tui-select-empty";
-          empty.textContent = "No matches";
-          menu.appendChild(empty);
-          return;
-        }
-        filtered.forEach((opt, idx) => {
-          const item = document.createElement("button");
-          item.type = "button";
-          const isCur = opt.value === current;
-          const isHi = idx === hiIndex;
-          item.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
-          item.setAttribute("role", "option");
-          item.setAttribute("aria-selected", String(isCur));
-          item.innerHTML = `
-					<span class="tui-popover-item-main">
-						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
-						<span>${escapeHtml(opt.label)}</span>
-					</span>
-				`;
-          item.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            choose(opt);
-          });
-          menu.appendChild(item);
-        });
-      }, "renderMenu");
-      searchInput.addEventListener("input", () => {
-        hiIndex = 0;
-        renderMenu();
-      });
-      searchInput.addEventListener("keydown", (keyEv) => {
-        if (keyEv.key === "ArrowDown") {
-          keyEv.preventDefault();
-          keyEv.stopPropagation();
-          if (filtered.length > 0) {
-            hiIndex = (hiIndex + 1) % filtered.length;
-            renderMenu();
-            menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
-          }
-        } else if (keyEv.key === "ArrowUp") {
-          keyEv.preventDefault();
-          keyEv.stopPropagation();
-          if (filtered.length > 0) {
-            hiIndex = (hiIndex - 1 + filtered.length) % filtered.length;
-            renderMenu();
-            menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
-          }
-        } else if (keyEv.key === "Enter") {
-          keyEv.preventDefault();
-          keyEv.stopPropagation();
-          if (filtered[hiIndex]) choose(filtered[hiIndex]);
-        }
-      });
-      renderMenu();
-      mountPopover(pop, trigger, { minWidth: Math.max(minWidth, 180) });
-      if (!isCoarsePointer()) searchInput.focus();
-    });
-    return {
-      el: trigger,
-      getValue: /* @__PURE__ */ __name(() => current, "getValue"),
-      setValue: /* @__PURE__ */ __name((v) => {
-        current = v;
-        renderTrigger();
-      }, "setValue")
-    };
-  }
-  __name(createSelect, "createSelect");
-  var GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
-  function createSearchableIconList({ getSelected, fallback, onPick }) {
-    const searchInput = document.createElement("input");
-    searchInput.type = "text";
-    searchInput.className = "tui-icon-search";
-    searchInput.placeholder = "Search icons\u2026";
-    const list = document.createElement("div");
-    list.className = "tui-icon-list tui-scroll";
-    let matches = [];
-    let hiIndex = 0;
-    const renderList = /* @__PURE__ */ __name(() => {
-      list.innerHTML = "";
-      const q = searchInput.value.trim().toLowerCase();
-      const selected = getSelected();
-      matches = getSelectableIcons().filter(
-        (item) => !q || item.label.toLowerCase().includes(q) || item.value.toLowerCase().includes(q) || item.keywords.includes(q)
-      );
-      if (hiIndex >= matches.length) hiIndex = Math.max(0, matches.length - 1);
-      matches.forEach((item, idx) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        const isCur = selected === item.value;
-        const isHi = idx === hiIndex;
-        btn.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
-        btn.innerHTML = `
-				<span class="tui-popover-item-main">
-					<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
-					<span>${escapeHtml(item.label)}</span>
-				</span>
-			`;
-        btn.addEventListener("click", (clickEv) => {
-          clickEv.preventDefault();
-          clickEv.stopPropagation();
-          onPick(item.value);
-        });
-        list.appendChild(btn);
-      });
-      if (q && matches.length === 0) {
-        const raw = searchInput.value.trim();
-        if (isCustomIconToken(raw)) {
-          const customBtn = document.createElement("button");
-          customBtn.type = "button";
-          customBtn.className = "tui-popover-item is-highlighted";
-          customBtn.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallback)}</span>
-						<span>Use "${escapeHtml(raw)}"</span>
-					</span>
-				`;
-          customBtn.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            onPick(raw);
-          });
-          list.appendChild(customBtn);
-        } else {
-          const empty = document.createElement("div");
-          empty.className = "tui-select-empty";
-          empty.textContent = "No matching icons";
-          list.appendChild(empty);
-        }
-      }
-    }, "renderList");
-    searchInput.addEventListener("input", () => {
-      hiIndex = 0;
-      renderList();
-    });
-    searchInput.addEventListener("keydown", (keyEv) => {
-      if (keyEv.key === "ArrowDown") {
-        keyEv.preventDefault();
-        keyEv.stopPropagation();
-        if (matches.length > 0) {
-          hiIndex = (hiIndex + 1) % matches.length;
-          renderList();
-          list.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
-        }
-      } else if (keyEv.key === "ArrowUp") {
-        keyEv.preventDefault();
-        keyEv.stopPropagation();
-        if (matches.length > 0) {
-          hiIndex = (hiIndex - 1 + matches.length) % matches.length;
-          renderList();
-          list.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
-        }
-      } else if (keyEv.key === "Enter") {
-        keyEv.preventDefault();
-        keyEv.stopPropagation();
-        if (matches[hiIndex]) onPick(matches[hiIndex].value);
-        else if (isCustomIconToken(searchInput.value)) onPick(searchInput.value.trim());
-      }
-    });
-    renderList();
-    return { searchInput, list };
-  }
-  __name(createSearchableIconList, "createSearchableIconList");
-  function createColorIconPicker({
-    color = "blue",
-    icon = "",
-    colors = DEFAULT_ENUM_COLORS,
-    showColor = true,
-    fallbackIcon = NEUTRAL_DEFAULT_ICON,
-    title = "Change color & icon",
-    onChange
-  }) {
-    let currentColor = colors.includes(color) ? color : colors[0];
-    let currentIcon = String(icon || "").trim() || fallbackIcon;
-    const trigger = document.createElement("button");
-    trigger.type = "button";
-    trigger.className = "tui-ci-btn";
-    trigger.title = title;
-    trigger.setAttribute("aria-label", title);
-    const syncTrigger = /* @__PURE__ */ __name(() => {
-      if (showColor) trigger.dataset.color = currentColor;
-      else delete trigger.dataset.color;
-      trigger.innerHTML = renderIconHtml(currentIcon, fallbackIcon);
-    }, "syncTrigger");
-    syncTrigger();
-    trigger.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      const pop = document.createElement("div");
-      pop.className = "tui-popover tui-ci-popover";
-      const pickIcon = /* @__PURE__ */ __name((nextIcon) => {
-        const clean = String(nextIcon || "").trim() || fallbackIcon;
-        const changed = clean !== currentIcon;
-        currentIcon = clean;
-        syncTrigger();
-        closeActivePopover();
-        if (changed && typeof onChange === "function") {
-          onChange({ color: currentColor, icon: currentIcon });
-        }
-      }, "pickIcon");
-      const { searchInput, list } = createSearchableIconList({
-        getSelected: /* @__PURE__ */ __name(() => currentIcon, "getSelected"),
-        fallback: fallbackIcon,
-        onPick: pickIcon
-      });
-      pop.appendChild(searchInput);
-      if (showColor) {
-        const palette = document.createElement("div");
-        palette.className = "tui-ci-palette";
-        for (const c of colors) {
-          const dot = document.createElement("button");
-          dot.type = "button";
-          dot.className = `tui-color-dot${c === currentColor ? " is-selected" : ""}`;
-          dot.dataset.color = c;
-          dot.title = c;
-          dot.setAttribute("aria-label", c);
-          dot.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            if (c === currentColor) return;
-            currentColor = c;
-            syncTrigger();
-            palette.querySelectorAll(".tui-color-dot").forEach((d) => {
-              d.classList.toggle("is-selected", d.dataset.color === currentColor);
-            });
-            if (typeof onChange === "function") {
-              onChange({ color: currentColor, icon: currentIcon });
-            }
-          });
-          palette.appendChild(dot);
-        }
-        pop.appendChild(palette);
-      }
-      pop.appendChild(list);
-      mountPopover(pop, trigger, { minWidth: 268 });
-      if (!isCoarsePointer()) searchInput.focus();
-    });
-    return {
-      el: trigger,
-      getColor: /* @__PURE__ */ __name(() => currentColor, "getColor"),
-      getIcon: /* @__PURE__ */ __name(() => currentIcon, "getIcon"),
-      setValue: /* @__PURE__ */ __name(({ color: nextC, icon: nextI }) => {
-        if (nextC && colors.includes(nextC)) currentColor = nextC;
-        if (nextI !== void 0) currentIcon = String(nextI || "").trim() || fallbackIcon;
-        syncTrigger();
-      }, "setValue")
-    };
-  }
-  __name(createColorIconPicker, "createColorIconPicker");
-  function createDragHandle(title = "Drag to reorder") {
-    const handle = document.createElement("span");
-    handle.className = "tui-drag-handle";
-    handle.title = title;
-    handle.setAttribute("aria-label", title);
-    handle.innerHTML = GRIP_SVG;
-    return handle;
-  }
-  __name(createDragHandle, "createDragHandle");
-  function makeSortableList(containerEl, { items, onReorder }) {
-    if (!containerEl || !Array.isArray(items) || items.length < 2) return;
-    items.forEach((item) => {
-      item.classList.add("tui-sortable-item");
-      const handle = item.querySelector(".tui-drag-handle") || item;
-      handle.addEventListener("pointerdown", (startEv) => {
-        if (startEv.button !== 0 && startEv.pointerType === "mouse") return;
-        startEv.preventDefault();
-        startEv.stopPropagation();
-        const ordered = [...items].sort((a, b) => {
-          const pos = a.compareDocumentPosition(b);
-          return pos & 4 ? -1 : 1;
-        });
-        const initialIndex = ordered.indexOf(item);
-        if (initialIndex === -1) return;
-        let currentIndex = initialIndex;
-        const rect = item.getBoundingClientRect();
-        const offsetX = startEv.clientX - rect.left;
-        const offsetY = startEv.clientY - rect.top;
-        const ghost = item.cloneNode(true);
-        ghost.classList.add("tui-drag-ghost");
-        ghost.style.width = `${Math.round(rect.width)}px`;
-        ghost.style.left = `${Math.round(rect.left)}px`;
-        ghost.style.top = `${Math.round(rect.top)}px`;
-        document.body.appendChild(ghost);
-        item.classList.add("tui-drag-placeholder");
-        document.body.classList.add("tui-is-dragging");
-        const onMove = /* @__PURE__ */ __name((moveEv) => {
-          moveEv.preventDefault();
-          ghost.style.left = `${Math.round(moveEv.clientX - offsetX)}px`;
-          ghost.style.top = `${Math.round(moveEv.clientY - offsetY)}px`;
-          const pointerY = moveEv.clientY;
-          for (let i = 0; i < ordered.length; i++) {
-            if (i === currentIndex) continue;
-            const sibling = ordered[i];
-            const sRect = sibling.getBoundingClientRect();
-            const midY = sRect.top + sRect.height / 2;
-            if (i < currentIndex && pointerY < midY) {
-              containerEl.insertBefore(item, sibling);
-              ordered.splice(currentIndex, 1);
-              ordered.splice(i, 0, item);
-              currentIndex = i;
-              break;
-            } else if (i > currentIndex && pointerY > midY) {
-              containerEl.insertBefore(item, sibling.nextSibling);
-              ordered.splice(currentIndex, 1);
-              ordered.splice(i, 0, item);
-              currentIndex = i;
-              break;
-            }
-          }
-        }, "onMove");
-        const finish = /* @__PURE__ */ __name(() => {
-          document.removeEventListener("pointermove", onMove, true);
-          document.removeEventListener("pointerup", finish, true);
-          document.removeEventListener("pointercancel", finish, true);
-          ghost.remove();
-          item.classList.remove("tui-drag-placeholder");
-          document.body.classList.remove("tui-is-dragging");
-          if (currentIndex !== initialIndex && typeof onReorder === "function") {
-            onReorder(initialIndex, currentIndex);
-          }
-        }, "finish");
-        document.addEventListener("pointermove", onMove, true);
-        document.addEventListener("pointerup", finish, true);
-        document.addEventListener("pointercancel", finish, true);
-      });
-    });
-  }
-  __name(makeSortableList, "makeSortableList");
-  function createDateTimePicker({ value = "", title = "Choose date & time", includeTime = true, onChange } = {}) {
-    const parseDate = /* @__PURE__ */ __name((v) => {
-      const d = v instanceof Date ? new Date(v.getTime()) : v ? new Date(v) : /* @__PURE__ */ new Date();
-      return Number.isNaN(d.getTime()) ? /* @__PURE__ */ new Date() : d;
-    }, "parseDate");
-    const pad2 = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad2");
-    const formatDisplay = /* @__PURE__ */ __name((d) => {
-      const month = d.toLocaleDateString("en-US", { month: "short" });
-      if (!includeTime) return `${month} ${d.getDate()}, ${d.getFullYear()}`;
-      return `${month} ${d.getDate()}, ${d.getFullYear()} \xB7 ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
-    }, "formatDisplay");
-    let current = parseDate(value);
-    const trigger = document.createElement("button");
-    trigger.type = "button";
-    trigger.className = "tui-select-btn";
-    trigger.title = title;
-    trigger.setAttribute("aria-label", title);
-    const labelSpan = document.createElement("span");
-    labelSpan.className = "tui-select-btn-label";
-    const chevron = document.createElement("i");
-    chevron.className = "ti ti-selector tui-select-chevron";
-    chevron.setAttribute("aria-hidden", "true");
-    trigger.append(labelSpan, chevron);
-    const renderTrigger = /* @__PURE__ */ __name(() => {
-      labelSpan.innerHTML = `<span class="tui-select-opt-icon"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(formatDisplay(current))}</span>`;
-    }, "renderTrigger");
-    renderTrigger();
-    const commit = /* @__PURE__ */ __name((nextDate) => {
-      current = new Date(nextDate.getTime());
-      renderTrigger();
-      if (typeof onChange === "function") onChange(current.toISOString());
-    }, "commit");
-    trigger.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      let viewYear = current.getFullYear();
-      let viewMonth = current.getMonth();
-      const pop = document.createElement("div");
-      pop.className = "tui-popover tui-dt-popover";
-      pop.setAttribute("role", "dialog");
-      pop.setAttribute("aria-label", title);
-      const head = document.createElement("div");
-      head.className = "tui-dt-head";
-      const prevBtn = createIconButton({
-        icon: "ti-chevron-left",
-        variant: "ghost",
-        title: "Previous month",
-        onClick: /* @__PURE__ */ __name(() => {
-          viewMonth--;
-          if (viewMonth < 0) {
-            viewMonth = 11;
-            viewYear--;
-          }
-          renderCalendar();
-        }, "onClick")
-      });
-      const monthLabel = document.createElement("span");
-      monthLabel.className = "tui-dt-month";
-      const nextBtn = createIconButton({
-        icon: "ti-chevron-right",
-        variant: "ghost",
-        title: "Next month",
-        onClick: /* @__PURE__ */ __name(() => {
-          viewMonth++;
-          if (viewMonth > 11) {
-            viewMonth = 0;
-            viewYear++;
-          }
-          renderCalendar();
-        }, "onClick")
-      });
-      head.append(prevBtn, monthLabel, nextBtn);
-      const weekdays = document.createElement("div");
-      weekdays.className = "tui-dt-weekdays";
-      for (const wd of ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]) {
-        const w = document.createElement("span");
-        w.className = "tui-dt-weekday";
-        w.textContent = wd;
-        weekdays.appendChild(w);
-      }
-      const grid = document.createElement("div");
-      grid.className = "tui-dt-grid";
-      const renderCalendar = /* @__PURE__ */ __name(() => {
-        const firstOfMonth = new Date(viewYear, viewMonth, 1);
-        monthLabel.textContent = firstOfMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-        grid.innerHTML = "";
-        const today = /* @__PURE__ */ new Date();
-        const startDow = firstOfMonth.getDay();
-        const startCell = new Date(viewYear, viewMonth, 1 - startDow);
-        for (let i = 0; i < 42; i++) {
-          const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
-          const isOutside = cellDate.getMonth() !== viewMonth;
-          const isSelected = cellDate.getFullYear() === current.getFullYear() && cellDate.getMonth() === current.getMonth() && cellDate.getDate() === current.getDate();
-          const isToday = cellDate.getFullYear() === today.getFullYear() && cellDate.getMonth() === today.getMonth() && cellDate.getDate() === today.getDate();
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = `tui-dt-day${isOutside ? " is-outside" : ""}${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}`;
-          btn.textContent = String(cellDate.getDate());
-          btn.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            const next = new Date(
-              cellDate.getFullYear(),
-              cellDate.getMonth(),
-              cellDate.getDate(),
-              current.getHours(),
-              current.getMinutes(),
-              0,
-              0
-            );
-            viewYear = next.getFullYear();
-            viewMonth = next.getMonth();
-            commit(next);
-            if (!includeTime) {
-              closeActivePopover({ restoreFocus: true });
-            } else {
-              renderCalendar();
-            }
-          });
-          grid.appendChild(btn);
-        }
-      }, "renderCalendar");
-      const timeRow = document.createElement("div");
-      timeRow.className = "tui-dt-time";
-      const timeLbl = document.createElement("span");
-      timeLbl.className = "tui-dt-time-label";
-      timeLbl.textContent = "Time";
-      const timeFields = document.createElement("div");
-      timeFields.className = "tui-dt-time-fields";
-      const hourIn = document.createElement("input");
-      hourIn.type = "number";
-      hourIn.min = "0";
-      hourIn.max = "23";
-      hourIn.className = "tui-input tui-dt-time-input";
-      hourIn.value = pad2(current.getHours());
-      hourIn.setAttribute("aria-label", "Hours");
-      const colon = document.createElement("span");
-      colon.textContent = ":";
-      colon.style.color = "var(--text-muted)";
-      const minIn = document.createElement("input");
-      minIn.type = "number";
-      minIn.min = "0";
-      minIn.max = "59";
-      minIn.className = "tui-input tui-dt-time-input";
-      minIn.value = pad2(current.getMinutes());
-      minIn.setAttribute("aria-label", "Minutes");
-      const syncTimeFromInputs = /* @__PURE__ */ __name(() => {
-        const h = Math.max(0, Math.min(23, Number.parseInt(hourIn.value, 10) || 0));
-        const m = Math.max(0, Math.min(59, Number.parseInt(minIn.value, 10) || 0));
-        const next = new Date(current.getTime());
-        next.setHours(h, m, 0, 0);
-        commit(next);
-      }, "syncTimeFromInputs");
-      hourIn.addEventListener("change", () => {
-        syncTimeFromInputs();
-        hourIn.value = pad2(current.getHours());
-      });
-      minIn.addEventListener("change", () => {
-        syncTimeFromInputs();
-        minIn.value = pad2(current.getMinutes());
-      });
-      timeFields.append(hourIn, colon, minIn);
-      timeRow.append(timeLbl, timeFields);
-      const foot = document.createElement("div");
-      foot.className = "tui-dt-foot";
-      const nowBtn = document.createElement("button");
-      nowBtn.type = "button";
-      nowBtn.className = "tui-btn tui-btn-ghost";
-      nowBtn.textContent = includeTime ? "Now" : "Today";
-      nowBtn.addEventListener("click", (clickEv) => {
-        clickEv.preventDefault();
-        clickEv.stopPropagation();
-        const now = /* @__PURE__ */ new Date();
-        now.setSeconds(0, 0);
-        viewYear = now.getFullYear();
-        viewMonth = now.getMonth();
-        hourIn.value = pad2(now.getHours());
-        minIn.value = pad2(now.getMinutes());
-        commit(now);
-        if (!includeTime) {
-          closeActivePopover({ restoreFocus: true });
-        } else {
-          renderCalendar();
-        }
-      });
-      const doneBtn = document.createElement("button");
-      doneBtn.type = "button";
-      doneBtn.className = "tui-btn tui-btn-primary";
-      doneBtn.textContent = "Done";
-      doneBtn.addEventListener("click", (clickEv) => {
-        clickEv.preventDefault();
-        clickEv.stopPropagation();
-        if (includeTime) syncTimeFromInputs();
-        closeActivePopover({ restoreFocus: true });
-      });
-      foot.append(nowBtn, doneBtn);
-      if (includeTime) {
-        pop.append(head, weekdays, grid, timeRow, foot);
-      } else {
-        pop.append(head, weekdays, grid, foot);
-      }
-      renderCalendar();
-      mountPopover(pop, trigger, { minWidth: 268 });
-    });
-    return {
-      el: trigger,
-      getValue: /* @__PURE__ */ __name(() => current.toISOString(), "getValue"),
-      setValue: /* @__PURE__ */ __name((v) => {
-        current = parseDate(v);
-        renderTrigger();
-      }, "setValue")
-    };
-  }
-  __name(createDateTimePicker, "createDateTimePicker");
-  function createDateNavigator({
-    value = "",
-    label = "Today",
-    title = "Jump to Today",
-    isCurrent = false,
-    prevTitle = "Previous",
-    nextTitle = "Next",
-    calendarTitle = "Select date",
-    onPrev,
-    onNext,
-    onToday,
-    onSelectDate
-  } = {}) {
-    const parseLocalIso = /* @__PURE__ */ __name((raw) => {
-      const m = String(raw || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
-      return /* @__PURE__ */ new Date();
-    }, "parseLocalIso");
-    const toLocalIso = /* @__PURE__ */ __name((d) => {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    }, "toLocalIso");
-    const nav = document.createElement("div");
-    nav.className = "tui-date-nav";
-    const prevBtn = createIconButton({
-      icon: "ti-chevron-left",
-      variant: "ghost",
-      title: prevTitle,
-      onClick: /* @__PURE__ */ __name(() => onPrev?.(), "onClick")
-    });
-    prevBtn.setAttribute("aria-label", prevTitle);
-    const centerBtn = document.createElement("button");
-    centerBtn.type = "button";
-    centerBtn.className = "tui-btn tui-btn-ghost tui-date-nav-center";
-    centerBtn.textContent = label;
-    centerBtn.title = title;
-    centerBtn.disabled = Boolean(isCurrent);
-    centerBtn.addEventListener("click", () => onToday?.());
-    const nextBtn = createIconButton({
-      icon: "ti-chevron-right",
-      variant: "ghost",
-      title: nextTitle,
-      onClick: /* @__PURE__ */ __name(() => onNext?.(), "onClick")
-    });
-    nextBtn.setAttribute("aria-label", nextTitle);
-    const picker = createDateTimePicker({
-      value: parseLocalIso(value),
-      title: calendarTitle,
-      includeTime: false,
-      onChange: /* @__PURE__ */ __name((nextIsoStr) => {
-        if (!nextIsoStr || typeof onSelectDate !== "function") return;
-        const parsed = new Date(nextIsoStr);
-        if (!Number.isNaN(parsed.getTime())) {
-          onSelectDate(toLocalIso(parsed));
-        }
-      }, "onChange")
-    });
-    picker.el.className = `${picker.el.className ? `${picker.el.className} ` : ""}tui-date-nav-picker`;
-    nav.append(prevBtn, centerBtn, nextBtn, picker.el);
-    return nav;
-  }
-  __name(createDateNavigator, "createDateNavigator");
-
-  // shared/thymer-ui/settings-shell.js
-  var openModalCount = 0;
-  function attachScrollLock(backdropEl) {
-    openModalCount++;
-    try {
-      document.documentElement?.classList?.add("tui-modal-open");
-      document.body?.classList?.add("tui-modal-open");
-    } catch {
-    }
-    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
-    const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
-      let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(SCROLLABLE_SELECTOR) : null;
-      while (cur && backdropEl.contains(cur)) {
-        const hasOverflow = axis === "x" ? cur.scrollWidth > cur.clientWidth + 1 : cur.scrollHeight > cur.clientHeight + 1;
-        if (hasOverflow) return cur;
-        cur = cur.parentElement?.closest?.(SCROLLABLE_SELECTOR) || null;
-      }
-      return null;
-    }, "findScrollableAncestor");
-    const onWheel = /* @__PURE__ */ __name((ev) => {
-      const target = ev.target;
-      const isHorizontal = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
-      const scrollable = findScrollableAncestor(target, isHorizontal ? "x" : "y");
-      if (!scrollable) {
-        ev.preventDefault();
-        return;
-      }
-      if (isHorizontal) {
-        const atLeft = scrollable.scrollLeft <= 0 && ev.deltaX < 0;
-        const atRight = scrollable.scrollLeft + scrollable.clientWidth >= scrollable.scrollWidth - 1 && ev.deltaX > 0;
-        if (atLeft || atRight) ev.preventDefault();
-      } else {
-        const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
-        const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
-        if (atTop || atBottom) ev.preventDefault();
-      }
-    }, "onWheel");
-    const onTouchMove = /* @__PURE__ */ __name((ev) => {
-      const target = ev.target;
-      if (!target?.closest?.(SCROLLABLE_SELECTOR)) {
-        ev.preventDefault();
-      }
-    }, "onTouchMove");
-    backdropEl.addEventListener("wheel", onWheel, { passive: false });
-    backdropEl.addEventListener("touchmove", onTouchMove, { passive: false });
-    return () => {
-      backdropEl.removeEventListener?.("wheel", onWheel);
-      backdropEl.removeEventListener?.("touchmove", onTouchMove);
-      openModalCount = Math.max(0, openModalCount - 1);
-      if (openModalCount === 0) {
-        try {
-          document.documentElement?.classList?.remove("tui-modal-open");
-          document.body?.classList?.remove("tui-modal-open");
-        } catch {
-        }
-      }
-    };
-  }
-  __name(attachScrollLock, "attachScrollLock");
-  function openSettingsModal(opts) {
-    ensureThymerUIStyles(opts.ui);
-    let activeTab = opts.initialTab || (typeof opts.navItems === "function" ? opts.navItems()?.[0]?.id : opts.navItems?.[0]?.id) || "";
-    let searchQuery = "";
-    let closed = false;
-    const previouslyFocused = typeof document !== "undefined" ? document.activeElement : null;
-    const backdrop = document.createElement("div");
-    backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : "tui-backdrop";
-    const shell = document.createElement("div");
-    shell.className = "tui-settings-shell";
-    shell.setAttribute("role", "dialog");
-    shell.setAttribute("aria-modal", "true");
-    shell.setAttribute("aria-label", opts.title);
-    backdrop.appendChild(shell);
-    const navCol = document.createElement("div");
-    navCol.className = "tui-settings-nav";
-    const brand = document.createElement("div");
-    brand.className = "tui-settings-brand";
-    const brandIcon = opts.iconHtml ? opts.iconHtml : opts.iconClass ? `<i class="ti ${escapeHtml(opts.iconClass)}" aria-hidden="true"></i>` : "";
-    brand.innerHTML = `${brandIcon}<span>${escapeHtml(opts.title)}</span>`;
-    const searchInput = document.createElement("input");
-    searchInput.className = "tui-settings-search";
-    searchInput.type = "text";
-    searchInput.placeholder = opts.searchPlaceholder || "Search settings...";
-    const navList = document.createElement("div");
-    navList.className = "tui-nav-list";
-    navCol.append(brand, searchInput, navList);
-    const mainCol = document.createElement("div");
-    mainCol.className = "tui-settings-main";
-    const closeBtn = document.createElement("button");
-    closeBtn.type = "button";
-    closeBtn.className = "tui-close-btn";
-    closeBtn.setAttribute("aria-label", "Close");
-    closeBtn.textContent = "\u2715";
-    const scrollPane = document.createElement("div");
-    scrollPane.className = "tui-settings-scroll";
-    const footer = document.createElement("div");
-    footer.className = "tui-settings-foot";
-    let footerNoteEl = null;
-    if (opts.footerNote) {
-      footerNoteEl = document.createElement("span");
-      footerNoteEl.className = "tui-settings-foot-note";
-      footerNoteEl.textContent = typeof opts.footerNote === "function" ? opts.footerNote() : opts.footerNote;
-      footer.appendChild(footerNoteEl);
-    }
-    const releaseScrollLock = attachScrollLock(backdrop);
-    const close = /* @__PURE__ */ __name(() => {
-      if (closed) return;
-      closed = true;
-      closeActivePopover();
-      releaseScrollLock();
-      document.removeEventListener("keydown", onKeyDown, true);
-      backdrop.remove();
-      try {
-        if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") {
-          previouslyFocused.focus();
-        }
-      } catch {
-      }
-      opts.onClose?.();
-    }, "close");
-    let lastFilteredNav = [];
-    const renderNav = /* @__PURE__ */ __name(() => {
-      navList.innerHTML = "";
-      const q = searchQuery.trim().toLowerCase();
-      const navItems = typeof opts.navItems === "function" ? opts.navItems() || [] : opts.navItems || [];
-      const filtered = navItems.filter((item) => {
-        if (!q) return true;
-        const hay = `${item.label || ""} ${item.group || ""} ${item.keywords || ""}`.toLowerCase();
-        return hay.includes(q);
-      });
-      lastFilteredNav = filtered;
-      if (filtered.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "tui-nav-empty";
-        empty.textContent = "No matching pages";
-        navList.appendChild(empty);
-        return;
-      }
-      let lastGroup = null;
-      for (const item of filtered) {
-        if (item.group && item.group !== lastGroup) {
-          const g = document.createElement("div");
-          g.className = "tui-nav-group";
-          g.textContent = item.group;
-          navList.appendChild(g);
-          lastGroup = item.group;
-        }
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = `tui-nav-btn${activeTab === item.id ? " tui-nav-active" : ""}`;
-        const iconPart = item.icon ? `<i class="ti ${escapeHtml(item.icon)}" aria-hidden="true"></i>` : "";
-        const badgeVal = typeof item.badge === "function" ? item.badge() : item.badge;
-        const badgePart = badgeVal !== void 0 && badgeVal !== null && badgeVal !== "" ? `<span class="tui-nav-badge">${escapeHtml(badgeVal)}</span>` : "";
-        btn.innerHTML = `<span class="tui-nav-btn-main">${iconPart}<span>${escapeHtml(item.label)}</span></span>${badgePart}`;
-        btn.addEventListener("click", () => {
-          activeTab = item.id;
-          rerender();
-        });
-        navList.appendChild(btn);
-      }
-    }, "renderNav");
-    let lastRenderedTab = null;
-    const ctx = {
-      setTab: /* @__PURE__ */ __name((id) => {
-        activeTab = id;
-        scrollPane.scrollTop = 0;
-        rerender();
-      }, "setTab"),
-      rerender: /* @__PURE__ */ __name(() => rerender(), "rerender"),
-      syncFooter: /* @__PURE__ */ __name(() => syncFooter(), "syncFooter"),
-      close
-    };
-    const rerender = /* @__PURE__ */ __name(() => {
-      const keepScroll = lastRenderedTab === activeTab ? scrollPane.scrollTop : 0;
-      lastRenderedTab = activeTab;
-      opts.onBeforeRender?.();
-      renderNav();
-      syncFooter();
-      scrollPane.innerHTML = "";
-      opts.renderPage(activeTab, scrollPane, ctx);
-      scrollPane.scrollTop = keepScroll;
-    }, "rerender");
-    const footerButtons = [];
-    for (const act of opts.footerActions || []) {
-      const btn = createButton({
-        label: typeof act.getLabel === "function" ? act.getLabel() : act.label,
-        icon: act.icon || "",
-        title: act.title,
-        variant: act.variant || "default",
-        onClick: /* @__PURE__ */ __name(() => act.onClick(ctx), "onClick")
-      });
-      if (typeof act.isDisabled === "function") {
-        btn.disabled = Boolean(act.isDisabled());
-      }
-      footerButtons.push({ act, btn });
-      footer.appendChild(btn);
-    }
-    const syncFooter = /* @__PURE__ */ __name(() => {
-      if (footerNoteEl && typeof opts.footerNote === "function") {
-        footerNoteEl.textContent = opts.footerNote();
-      }
-      for (const { act, btn } of footerButtons) {
-        if (typeof act.getLabel === "function") {
-          const lblEl = btn.querySelector(".tui-btn-lbl");
-          if (lblEl) lblEl.textContent = act.getLabel();
-          else btn.textContent = act.getLabel();
-        }
-        if (typeof act.isDisabled === "function") {
-          btn.disabled = Boolean(act.isDisabled());
-        }
-      }
-    }, "syncFooter");
-    closeBtn.addEventListener("click", close);
-    searchInput.addEventListener("input", () => {
-      searchQuery = searchInput.value;
-      renderNav();
-    });
-    searchInput.addEventListener("keydown", (ev) => {
-      if (ev.key === "Enter" && lastFilteredNav.length > 0) {
-        ev.preventDefault();
-        ctx.setTab(lastFilteredNav[0].id);
-      }
-    });
-    backdrop.addEventListener("mousedown", (ev) => {
-      if (ev.target === backdrop) {
-        if (hasActivePopover()) {
-          closeActivePopover();
-          return;
-        }
-        close();
-      }
-    });
-    backdrop.addEventListener("keydown", (ev) => {
-      const tag = ev.target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") {
-        ev.stopPropagation();
-      }
-    }, false);
-    const onKeyDown = /* @__PURE__ */ __name((ev) => {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (hasActivePopover()) {
-          closeActivePopover({ restoreFocus: true });
-          return;
-        }
-        if (typeof opts.onBeforeEscape === "function" && opts.onBeforeEscape() === true) {
-          return;
-        }
-        close();
-      }
-    }, "onKeyDown");
-    document.addEventListener("keydown", onKeyDown, true);
-    mainCol.appendChild(scrollPane);
-    if (opts.footerNote || opts.footerActions && opts.footerActions.length > 0) {
-      mainCol.appendChild(footer);
-    }
-    shell.append(closeBtn, navCol, mainCol);
-    document.body.appendChild(backdrop);
-    rerender();
-    return {
-      backdrop,
-      close,
-      rerender,
-      syncFooter,
-      setTab: ctx.setTab
-    };
-  }
-  __name(openSettingsModal, "openSettingsModal");
-
   // plugins/habit-tracker/src/tracker-section.js
   var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -7247,14 +7437,7 @@ var plugins = (() => {
 	</svg>`;
   }
   __name(buildProgressRingSvg, "buildProgressRingSvg");
-  var activeDropdownCleanup = null;
-  function closeActiveTrackerDropdown() {
-    if (typeof activeDropdownCleanup === "function") {
-      activeDropdownCleanup();
-      activeDropdownCleanup = null;
-    }
-  }
-  __name(closeActiveTrackerDropdown, "closeActiveTrackerDropdown");
+  var closeActiveTrackerDropdown = closeActivePopover;
   function resolveOption(habit, optId) {
     const found = (habit.options || []).find((o) => o.id === optId);
     if (found) return found;
@@ -7455,87 +7638,39 @@ var plugins = (() => {
     });
     addRow.append(addInput, addBtn);
     menu.append(list, addRow);
-    document.body.appendChild(menu);
     renderOptions();
-    const positionMenu = /* @__PURE__ */ __name(() => {
-      if (!menu.isConnected || !triggerEl.isConnected) return;
-      const rect = triggerEl.getBoundingClientRect();
-      const menuRect = menu.getBoundingClientRect();
-      const vv = typeof window !== "undefined" ? window.visualViewport : null;
-      const vpTop = vv ? vv.offsetTop : 0;
-      const vpLeft = vv ? vv.offsetLeft : 0;
-      const vw = vv ? vv.width : window.innerWidth;
-      const vh = vv ? vv.height : window.innerHeight;
-      const spaceBelow = vpTop + vh - rect.bottom;
-      const top = spaceBelow >= menuRect.height + 10 ? rect.bottom + 4 : Math.max(vpTop + 8, rect.top - menuRect.height - 4);
-      const left = Math.min(Math.max(vpLeft + 8, rect.left), vpLeft + vw - menuRect.width - 8);
-      menu.style.top = `${Math.round(top)}px`;
-      menu.style.left = `${Math.round(Math.max(vpLeft + 8, left))}px`;
-    }, "positionMenu");
-    positionMenu();
-    let lastWidth = typeof window !== "undefined" ? window.innerWidth : 0;
-    const onPointerDownOutside = /* @__PURE__ */ __name((ev) => {
-      if (menu.contains(ev.target) || triggerEl.contains(ev.target)) return;
-      closeActiveTrackerDropdown();
-    }, "onPointerDownOutside");
-    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+    const onMenuKeyDown = /* @__PURE__ */ __name((ev) => {
       const options = habit.options || [];
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        closeActiveTrackerDropdown();
-        try {
-          triggerEl.focus?.();
-        } catch {
-        }
-      } else if (ev.key === "ArrowDown" && options.length > 0) {
+      if (ev.key === "ArrowDown" && options.length > 0) {
         ev.preventDefault();
         ev.stopPropagation();
         hiIndex = (hiIndex + 1) % options.length;
         syncHighlight();
-      } else if (ev.key === "ArrowUp" && options.length > 0) {
+        return true;
+      }
+      if (ev.key === "ArrowUp" && options.length > 0) {
         ev.preventDefault();
         ev.stopPropagation();
         hiIndex = hiIndex <= 0 ? options.length - 1 : hiIndex - 1;
         syncHighlight();
-      } else if (ev.key === "Enter" && ev.target !== addInput && hiIndex >= 0 && options[hiIndex]) {
+        return true;
+      }
+      if (ev.key === "Enter" && ev.target !== addInput && hiIndex >= 0 && options[hiIndex]) {
         ev.preventDefault();
         ev.stopPropagation();
         toggleOption(options[hiIndex]);
+        return true;
       }
-    }, "onKeyDown");
-    const onScroll = /* @__PURE__ */ __name((ev) => {
-      if (menu.contains(ev.target)) return;
-      closeActiveTrackerDropdown();
-    }, "onScroll");
-    const onResize = /* @__PURE__ */ __name(() => {
-      const curWidth = typeof window !== "undefined" ? window.innerWidth : lastWidth;
-      if (Math.abs(curWidth - lastWidth) > 2) {
-        closeActiveTrackerDropdown();
-        return;
-      }
-      positionMenu();
-    }, "onResize");
-    document.addEventListener("pointerdown", onPointerDownOutside, { capture: true, passive: true });
-    document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    window.addEventListener("resize", onResize, { passive: true });
-    window.visualViewport?.addEventListener("resize", positionMenu, { passive: true });
-    window.visualViewport?.addEventListener("scroll", positionMenu, { passive: true });
-    activeDropdownCleanup = /* @__PURE__ */ __name(() => {
-      document.removeEventListener("pointerdown", onPointerDownOutside, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("scroll", onScroll, true);
-      window.removeEventListener("resize", onResize);
-      window.visualViewport?.removeEventListener("resize", positionMenu);
-      window.visualViewport?.removeEventListener("scroll", positionMenu);
-      menu.remove();
-      if (typeof onClose === "function") onClose();
-    }, "activeDropdownCleanup");
+      return false;
+    }, "onMenuKeyDown");
+    mountPopover(menu, triggerEl, {
+      onClose,
+      closeOnScroll: true,
+      onKeyDown: onMenuKeyDown
+    });
   }
   __name(openSelectDropdown, "openSelectDropdown");
   function openExtraHabitDropdown(triggerEl, habits, onSelectHabit) {
-    closeActiveTrackerDropdown();
     const menu = document.createElement("div");
     menu.className = "tht-dropdown";
     menu.setAttribute("role", "listbox");
@@ -7551,50 +7686,13 @@ var plugins = (() => {
       item.addEventListener("click", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
-        closeActiveTrackerDropdown();
+        closeActivePopover();
         onSelectHabit(habit.id);
       });
       list.appendChild(item);
     }
     menu.appendChild(list);
-    document.body.appendChild(menu);
-    const rect = triggerEl.getBoundingClientRect();
-    const menuRect = menu.getBoundingClientRect();
-    const vv = typeof window !== "undefined" ? window.visualViewport : null;
-    const vpTop = vv ? vv.offsetTop : 0;
-    const vpLeft = vv ? vv.offsetLeft : 0;
-    const vw = vv ? vv.width : window.innerWidth;
-    const vh = vv ? vv.height : window.innerHeight;
-    const spaceBelow = vpTop + vh - rect.bottom;
-    const top = spaceBelow >= menuRect.height + 10 ? rect.bottom + 4 : Math.max(vpTop + 8, rect.top - menuRect.height - 4);
-    const left = Math.min(Math.max(vpLeft + 8, rect.left), vpLeft + vw - menuRect.width - 8);
-    menu.style.top = `${Math.round(top)}px`;
-    menu.style.left = `${Math.round(Math.max(vpLeft + 8, left))}px`;
-    const onPointerDownOutside = /* @__PURE__ */ __name((ev) => {
-      if (menu.contains(ev.target) || triggerEl.contains(ev.target)) return;
-      closeActiveTrackerDropdown();
-    }, "onPointerDownOutside");
-    const onKeyDown = /* @__PURE__ */ __name((ev) => {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        closeActiveTrackerDropdown();
-        try {
-          triggerEl.focus?.();
-        } catch {
-        }
-      }
-    }, "onKeyDown");
-    const onResize = /* @__PURE__ */ __name(() => closeActiveTrackerDropdown(), "onResize");
-    document.addEventListener("pointerdown", onPointerDownOutside, { capture: true, passive: true });
-    document.addEventListener("keydown", onKeyDown, true);
-    window.addEventListener("resize", onResize, { passive: true });
-    activeDropdownCleanup = /* @__PURE__ */ __name(() => {
-      document.removeEventListener("pointerdown", onPointerDownOutside, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-      window.removeEventListener("resize", onResize);
-      if (menu.isConnected) menu.remove();
-    }, "activeDropdownCleanup");
+    mountPopover(menu, triggerEl, { closeOnScroll: true });
   }
   __name(openExtraHabitDropdown, "openExtraHabitDropdown");
   function createTrackerSection(opts) {
@@ -8094,6 +8192,134 @@ var plugins = (() => {
   }
   __name(buildHabitRow, "buildHabitRow");
 
+  // plugins/habit-tracker/src/tracker-session.js
+  function createTrackerSession({
+    initialRecord,
+    initialDayIso,
+    getCatalog,
+    historyByDate = {},
+    streaksByHabitId = {},
+    readEntry,
+    writeEntry,
+    resolveRecordByIso,
+    todayIso = /* @__PURE__ */ __name(() => getLocalIsoDate(), "todayIso"),
+    onProgressChange = null,
+    onStreakChange = null,
+    onRerender = null
+  }) {
+    let activeRecord = initialRecord;
+    let activeDayIso = initialDayIso || todayIso();
+    const completionIndexes = /* @__PURE__ */ new Map();
+    const getCompletionIndex = /* @__PURE__ */ __name((habit) => {
+      let index = completionIndexes.get(habit.id);
+      if (index) return index;
+      const dates = /* @__PURE__ */ new Set();
+      for (const [iso, entry] of Object.entries(historyByDate)) {
+        if (isHabitCompleted(habit, entry?.values?.[habit.id])) dates.add(iso);
+      }
+      index = {
+        dates,
+        earliestIso: dates.size ? [...dates].sort()[0] : null
+      };
+      completionIndexes.set(habit.id, index);
+      return index;
+    }, "getCompletionIndex");
+    const syncCompletionIndex = /* @__PURE__ */ __name((habit, entry) => {
+      const index = getCompletionIndex(habit);
+      const completed = isHabitCompleted(habit, entry?.values?.[habit.id]);
+      if (completed) index.dates.add(activeDayIso);
+      else index.dates.delete(activeDayIso);
+      if (completed && (!index.earliestIso || activeDayIso < index.earliestIso)) {
+        index.earliestIso = activeDayIso;
+      } else if (!completed && index.earliestIso === activeDayIso) {
+        index.earliestIso = index.dates.size ? [...index.dates].sort()[0] : null;
+      }
+      return index;
+    }, "syncCompletionIndex");
+    const syncHistory = /* @__PURE__ */ __name((entry) => {
+      if (activeDayIso) {
+        historyByDate[activeDayIso] = entry;
+      }
+    }, "syncHistory");
+    const notifyProgress = /* @__PURE__ */ __name((entry) => {
+      const progress = computeDayProgress(getCatalog(), entry.values, activeDayIso, entry.extraHabits);
+      onProgressChange?.(activeRecord, activeDayIso, progress);
+      return progress;
+    }, "notifyProgress");
+    const getEntry = /* @__PURE__ */ __name(() => readEntry(activeRecord), "getEntry");
+    const setHabitValue = /* @__PURE__ */ __name((habitId, nextVal) => {
+      const entry = readEntry(activeRecord);
+      entry.values[habitId] = nextVal;
+      writeEntry(activeRecord, entry);
+      syncHistory(entry);
+      const catalog = getCatalog();
+      const habit = catalog.habits.find((h) => h.id === habitId);
+      let streak = streaksByHabitId[habitId] || 0;
+      if (habit && habit.active && habit.type !== "quit") {
+        const completionIndex = syncCompletionIndex(habit, entry);
+        streak = computeCurrentHabitStreak(habit, historyByDate, todayIso(), catalog, completionIndex);
+        streaksByHabitId[habitId] = streak;
+        onStreakChange?.(habitId, streak);
+      }
+      const progress = notifyProgress(entry);
+      return { entry, progress, streak };
+    }, "setHabitValue");
+    const addExtraHabit = /* @__PURE__ */ __name((habitId) => {
+      const entry = readEntry(activeRecord);
+      if (entry.extraHabits.includes(habitId)) return { entry, changed: false };
+      entry.extraHabits = [...entry.extraHabits, habitId];
+      writeEntry(activeRecord, entry);
+      syncHistory(entry);
+      const progress = notifyProgress(entry);
+      onRerender?.();
+      return { entry, progress, changed: true };
+    }, "addExtraHabit");
+    const removeExtraHabit = /* @__PURE__ */ __name((habitId) => {
+      const entry = readEntry(activeRecord);
+      if (!entry.extraHabits.includes(habitId)) return { entry, changed: false };
+      entry.extraHabits = entry.extraHabits.filter((id) => id !== habitId);
+      writeEntry(activeRecord, entry);
+      syncHistory(entry);
+      const progress = notifyProgress(entry);
+      onRerender?.();
+      return { entry, progress, changed: true };
+    }, "removeExtraHabit");
+    const setPeriodTags = /* @__PURE__ */ __name((periodId, tagIds) => {
+      const entry = readEntry(activeRecord);
+      entry.activities[periodId] = tagIds;
+      writeEntry(activeRecord, entry);
+      syncHistory(entry);
+      return entry;
+    }, "setPeriodTags");
+    const setMemory = /* @__PURE__ */ __name((nextMemory) => {
+      const entry = readEntry(activeRecord);
+      entry.memory = nextMemory;
+      writeEntry(activeRecord, entry);
+      syncHistory(entry);
+      return entry;
+    }, "setMemory");
+    const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
+      if (!nextIso || typeof resolveRecordByIso !== "function") return null;
+      const nextRec = await resolveRecordByIso(nextIso);
+      if (!nextRec) return null;
+      activeRecord = nextRec;
+      activeDayIso = nextIso;
+      return { recordGuid: nextRec.guid, dayIso: nextIso };
+    }, "selectDate");
+    const getState = /* @__PURE__ */ __name(() => ({ record: activeRecord, dayIso: activeDayIso }), "getState");
+    return {
+      getState,
+      getEntry,
+      setHabitValue,
+      addExtraHabit,
+      removeExtraHabit,
+      setPeriodTags,
+      setMemory,
+      selectDate
+    };
+  }
+  __name(createTrackerSession, "createTrackerSession");
+
   // plugins/habit-tracker/src/activities-section.js
   function createActivitiesSection(opts) {
     const {
@@ -8313,32 +8539,16 @@ var plugins = (() => {
   __name(createActivitiesSection, "createActivitiesSection");
 
   // plugins/habit-tracker/src/day-modal.js
-  var activeDayModalHandle = null;
-  function closeActiveDayModal() {
-    if (activeDayModalHandle) {
-      const h = activeDayModalHandle;
-      activeDayModalHandle = null;
-      h.close();
-    }
-  }
-  __name(closeActiveDayModal, "closeActiveDayModal");
   function openDayTrackerModal(opts) {
-    closeActiveDayModal();
-    ensureThymerUIStyles(opts.ui);
-    let closed = false;
     let currentRecordGuid = opts.recordGuid;
     let currentDayIso = opts.dayIso || getLocalIsoDate();
     let switchingDate = false;
     const todayIso = getLocalIsoDate();
-    const previouslyFocused = typeof document !== "undefined" ? document.activeElement : null;
-    const backdrop = document.createElement("div");
-    backdrop.className = "tui-backdrop tht-day-modal";
     const shell = document.createElement("div");
     shell.className = "tht-day-shell";
     shell.setAttribute("role", "dialog");
     shell.setAttribute("aria-modal", "true");
     shell.setAttribute("aria-label", opts.dayLabel ? `Habit Tracker \u2014 ${opts.dayLabel}` : "Habit Tracker");
-    backdrop.appendChild(shell);
     const header = document.createElement("div");
     header.className = "tht-day-head";
     const titleWrap = document.createElement("div");
@@ -8364,13 +8574,15 @@ var plugins = (() => {
     closeBtn.textContent = "\u2715";
     header.append(titleWrap, dayNav);
     shell.appendChild(closeBtn);
+    let modal = null;
+    const close = /* @__PURE__ */ __name(() => modal?.close(), "close");
     const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
-      if (!nextIso || nextIso === currentDayIso || switchingDate || closed) return;
-      if (typeof opts.onSelectDate !== "function") return;
+      if (!nextIso || nextIso === currentDayIso || switchingDate || modal?.isClosed()) return;
+      if (typeof opts.actions?.selectDate !== "function") return;
       switchingDate = true;
       try {
-        const nextState = await opts.onSelectDate(nextIso);
-        if (closed || !nextState) return;
+        const nextState = await opts.actions.selectDate(nextIso);
+        if (modal?.isClosed() || !nextState) return;
         currentRecordGuid = nextState.recordGuid;
         currentDayIso = nextState.dayIso || nextIso;
         handle.recordGuid = currentRecordGuid;
@@ -8409,7 +8621,7 @@ var plugins = (() => {
       variant: "default",
       onClick: /* @__PURE__ */ __name(() => {
         close();
-        opts.onOpenReports?.("overview");
+        opts.actions.openReports?.("overview");
       }, "onClick")
     });
     const settingsBtn = createButton({
@@ -8419,7 +8631,7 @@ var plugins = (() => {
       variant: "default",
       onClick: /* @__PURE__ */ __name(() => {
         close();
-        opts.onOpenManage?.("active");
+        opts.actions.openManage?.("active");
       }, "onClick")
     });
     const doneBtn = createButton({
@@ -8430,7 +8642,7 @@ var plugins = (() => {
     footer.append(reportsBtn, settingsBtn, doneBtn);
     shell.append(header, body, footer);
     const renderContent = /* @__PURE__ */ __name(() => {
-      closeActiveTrackerDropdown();
+      closeActivePopover();
       stopQuitTimers();
       body.innerHTML = "";
       const entry = opts.getEntry();
@@ -8446,20 +8658,20 @@ var plugins = (() => {
         collapsedGroups: opts.collapsedGroups,
         onToggleSection: /* @__PURE__ */ __name(() => {
         }, "onToggleSection"),
-        onToggleGroup: opts.onToggleGroup,
-        onValueChange: opts.onValueChange,
-        onAddOption: opts.onAddOption,
-        onAddExtraHabit: opts.onAddExtraHabit,
-        onRemoveExtraHabit: opts.onRemoveExtraHabit,
-        onDropdownClose: opts.onDropdownClose,
-        onResetQuit: opts.onResetQuit,
+        onToggleGroup: opts.actions.toggleGroup,
+        onValueChange: opts.actions.setHabitValue,
+        onAddOption: opts.actions.addOption,
+        onAddExtraHabit: opts.actions.addExtraHabit,
+        onRemoveExtraHabit: opts.actions.removeExtraHabit,
+        onDropdownClose: opts.actions.flushCatalog,
+        onResetQuit: opts.actions.resetQuit,
         onOpenManage: /* @__PURE__ */ __name(() => {
           close();
-          opts.onOpenManage?.("active");
+          opts.actions.openManage?.("active");
         }, "onOpenManage"),
         onOpenReports: /* @__PURE__ */ __name(() => {
           close();
-          opts.onOpenReports?.("overview");
+          opts.actions.openReports?.("overview");
         }, "onOpenReports")
       });
       const activitiesEl = createActivitiesSection({
@@ -8470,82 +8682,46 @@ var plugins = (() => {
         collapsed: false,
         onToggleSection: /* @__PURE__ */ __name(() => {
         }, "onToggleSection"),
-        onPeriodChange: opts.onPeriodChange,
-        onMemoryChange: opts.onMemoryChange,
-        onAddActivityTag: opts.onAddActivityTag,
-        onDropdownClose: opts.onDropdownClose,
+        onPeriodChange: opts.actions.setPeriodTags,
+        onMemoryChange: opts.actions.setMemory,
+        onAddActivityTag: opts.actions.addActivityTag,
+        onDropdownClose: opts.actions.flushCatalog,
         onOpenManage: /* @__PURE__ */ __name(() => {
           close();
-          opts.onOpenManage?.("activities");
+          opts.actions.openManage?.("activities");
         }, "onOpenManage"),
         onOpenReports: /* @__PURE__ */ __name(() => {
           close();
-          opts.onOpenReports?.("activities");
+          opts.actions.openReports?.("activities");
         }, "onOpenReports")
       });
       body.append(trackerEl, activitiesEl);
     }, "renderContent");
-    const close = /* @__PURE__ */ __name(() => {
-      if (closed) return;
-      closed = true;
-      if (activeDayModalHandle === handle) activeDayModalHandle = null;
-      closeActiveTrackerDropdown();
-      closeActivePopover();
-      stopQuitTimers();
-      detachScrollLock?.();
-      document.removeEventListener("keydown", onKeyDown, true);
-      backdrop.remove();
-      opts.onClose?.();
-      if (previouslyFocused && typeof previouslyFocused.focus === "function") {
-        try {
-          previouslyFocused.focus();
-        } catch {
-        }
-      }
-    }, "close");
-    const onKeyDown = /* @__PURE__ */ __name((ev) => {
-      if (ev.key === "Escape") {
-        if (document.querySelector(".tht-dropdown") || hasActivePopover()) {
-          ev.preventDefault();
-          ev.stopPropagation();
-          closeActiveTrackerDropdown();
-          closeActivePopover({ restoreFocus: true });
-          return;
-        }
-        ev.preventDefault();
-        ev.stopPropagation();
-        close();
-      }
-    }, "onKeyDown");
     closeBtn.addEventListener("click", close);
-    backdrop.addEventListener("mousedown", (ev) => {
-      if (ev.target === backdrop) {
-        if (document.querySelector(".tht-dropdown") || hasActivePopover()) {
-          closeActiveTrackerDropdown();
-          closeActivePopover();
-          return;
-        }
-        close();
-      }
+    modal = createModalShell({
+      shellEl: shell,
+      backdropClass: "tht-day-modal",
+      replaceGroup: "habit-tracker",
+      onClose: /* @__PURE__ */ __name(() => {
+        stopQuitTimers();
+        opts.actions.onClose?.();
+      }, "onClose"),
+      ui: opts.ui
     });
-    document.body.appendChild(backdrop);
-    const detachScrollLock = attachScrollLock(backdrop);
-    document.addEventListener("keydown", onKeyDown, true);
     renderDayNav();
     renderContent();
     const handle = {
-      backdrop,
+      backdrop: modal.backdrop,
       recordGuid: currentRecordGuid,
       close,
       rerender: /* @__PURE__ */ __name((nextCatalog) => {
         if (nextCatalog) opts.catalog = nextCatalog;
-        if (!closed) {
+        if (!modal.isClosed()) {
           renderDayNav();
           renderContent();
         }
       }, "rerender")
     };
-    activeDayModalHandle = handle;
     return handle;
   }
   __name(openDayTrackerModal, "openDayTrackerModal");
@@ -8585,15 +8761,6 @@ var plugins = (() => {
     text: { label: "Text", icon: "ti-align-left" },
     quit: { label: "Quit / Limit", icon: "ti-circle-minus" }
   };
-  var activeModalHandle = null;
-  function closeActiveManageModal() {
-    if (activeModalHandle) {
-      const h = activeModalHandle;
-      activeModalHandle = null;
-      h.close();
-    }
-  }
-  __name(closeActiveManageModal, "closeActiveManageModal");
   function openManageHabitsModal({
     catalog: initialCatalog,
     initialTab = "active",
@@ -8604,7 +8771,6 @@ var plugins = (() => {
     onOpenReports,
     onClose
   }) {
-    closeActiveManageModal();
     const notifyChange = onChangeCatalog || onSaveCatalog;
     let catalog = initialCatalog;
     let editingHabitId = null;
@@ -9660,6 +9826,7 @@ var plugins = (() => {
     handle = openSettingsModal({
       title: "Habit Tracker",
       iconClass: "ti-checkbox",
+      replaceGroup: "habit-tracker",
       navItems,
       initialTab,
       searchPlaceholder: "Search...",
@@ -9680,7 +9847,6 @@ var plugins = (() => {
         return false;
       }, "onBeforeEscape"),
       onClose: /* @__PURE__ */ __name(() => {
-        if (activeModalHandle === handle) activeModalHandle = null;
         if (typeof onClose === "function") onClose(catalog);
       }, "onClose"),
       renderPage: /* @__PURE__ */ __name((tabId, pane) => {
@@ -9691,20 +9857,10 @@ var plugins = (() => {
         else renderArchivedTab(pane);
       }, "renderPage")
     });
-    activeModalHandle = handle;
   }
   __name(openManageHabitsModal, "openManageHabitsModal");
 
   // plugins/habit-tracker/src/reports-modal.js
-  var activeReportsHandle = null;
-  function closeActiveReportsModal() {
-    if (activeReportsHandle) {
-      const h = activeReportsHandle;
-      activeReportsHandle = null;
-      h.close();
-    }
-  }
-  __name(closeActiveReportsModal, "closeActiveReportsModal");
   function openReportsModal({
     catalog,
     entriesByDate = {},
@@ -9715,7 +9871,6 @@ var plugins = (() => {
     onOpenTracker = null,
     onOpenSettings = null
   }) {
-    closeActiveReportsModal();
     const todayIso = getLocalIsoDate();
     let mode = "month";
     let anchorIso = todayIso;
@@ -10486,15 +10641,13 @@ var plugins = (() => {
       title: "Habit Reports",
       iconClass: "ti-chart-bar",
       backdropClass: "tht-reports-modal",
+      replaceGroup: "habit-tracker",
       navItems,
       initialTab,
       searchPlaceholder: "Search...",
       footerNote: "Click a day to open its Tracker.",
       footerActions,
       ui,
-      onClose: /* @__PURE__ */ __name(() => {
-        if (activeReportsHandle === handle) activeReportsHandle = null;
-      }, "onClose"),
       renderPage: /* @__PURE__ */ __name((tabId, pane) => {
         activeTab = tabId;
         if (tabId === "overview") renderOverviewTab(pane);
@@ -10502,7 +10655,6 @@ var plugins = (() => {
         else renderActivitiesTab(pane);
       }, "renderPage")
     });
-    activeReportsHandle = handle;
   }
   __name(openReportsModal, "openReportsModal");
 
@@ -10517,15 +10669,21 @@ var plugins = (() => {
       this._uiHandles = [];
       this._rafIds = /* @__PURE__ */ new Set();
       this._journalCol = null;
-      this._journalGuid = null;
       this._catalogVersion = 0;
-      this._manageModalOpen = false;
-      this._catalogDirty = false;
-      this._pendingInlineSave = false;
-      this._savingCatalog = false;
       this._streaksByHabitId = {};
       this._historyByDate = {};
-      this._catalog = loadCatalog(this);
+      this._catalogStore = createThymerCustomConfigStore({
+        plugin: this,
+        customKey: "tracker",
+        cachePrefix: "dreisss.habitTracker.catalog.v1",
+        guardMs: 4e3,
+        normalize: normalizeCatalog,
+        onUpdate: /* @__PURE__ */ __name((nextCatalog) => {
+          this._catalog = nextCatalog;
+          this._catalogVersion++;
+        }, "onUpdate")
+      });
+      this._catalog = this._catalogStore.load();
       this._collapsedGroups = loadCollapsedGroups();
       this._activeDayModal = null;
       this.ui.injectCSS(buildStyles());
@@ -10542,9 +10700,7 @@ var plugins = (() => {
     onUnload() {
       this._unloaded = true;
       closeActiveTrackerDropdown();
-      closeActiveDayModal();
-      closeActiveManageModal();
-      closeActiveReportsModal();
+      closeModalGroup("habit-tracker");
       stopQuitTimers();
       for (const id of this._rafIds || []) {
         if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
@@ -10570,7 +10726,6 @@ var plugins = (() => {
     }
     async _initJournal() {
       this._journalCol = await findJournalCollection(this.data);
-      this._journalGuid = this._journalCol?.getGuid?.() || null;
       if (this._journalCol) {
         await ensureTrackerField(this._journalCol);
       }
@@ -10600,10 +10755,11 @@ var plugins = (() => {
         this.events.on("panel.navigated", scheduleSync),
         this.events.on("panel.focused", scheduleSync),
         this.events.on("reload", () => {
-          if (this._manageModalOpen || this._savingCatalog) return;
-          this._catalog = loadCatalog(this);
-          this._catalogVersion++;
-          scheduleSync();
+          const prevVer = this._catalogVersion;
+          this._catalog = this._catalogStore.handleReload();
+          if (this._catalogVersion !== prevVer) {
+            scheduleSync();
+          }
         }),
         this.events.on("record.updated", (ev) => {
           if (ev?.source?.isLocal) return;
@@ -10628,16 +10784,7 @@ var plugins = (() => {
       this._rafIds.add(id);
     }
     _isJournalRecord(record) {
-      if (!record) return false;
-      if (typeof record.getJournalDetails === "function") {
-        return Boolean(record.getJournalDetails());
-      }
-      const col = record.collection;
-      if (col && typeof col.isJournalPlugin === "function") {
-        return Boolean(col.isJournalPlugin());
-      }
-      if (this._journalGuid && col?.getGuid?.() === this._journalGuid) return true;
-      return false;
+      return isJournalRecord(record);
     }
     async _collectJournalHistory() {
       if (!this._journalCol) {
@@ -10674,22 +10821,6 @@ var plugins = (() => {
         streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, this._catalog).current;
       }
       this._streaksByHabitId = streaks;
-    }
-    _updateHabitStreakLive(habitId, dayIso, dayEntry) {
-      if (!dayIso) return;
-      this._historyByDate[dayIso] = dayEntry;
-      const habit = this._catalog.habits.find((h) => h.id === habitId);
-      if (!habit || !habit.active || habit.type === "quit") return;
-      const count = computeHabitStreak(habit, this._historyByDate, getLocalIsoDate(), this._catalog).current;
-      this._streaksByHabitId[habitId] = count;
-      if (typeof document !== "undefined") {
-        document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
-          el.style.display = count > 0 ? "" : "none";
-          el.title = `${count}-day streak`;
-          const num = el.querySelector("span");
-          if (num) num.textContent = String(count);
-        });
-      }
     }
     _findPropsBarTarget(panelEl) {
       if (!panelEl) return null;
@@ -10801,112 +10932,82 @@ var plugins = (() => {
       }
     }
     _closeAllModals() {
-      closeActiveTrackerDropdown();
-      closeActiveDayModal();
-      closeActiveManageModal();
-      closeActiveReportsModal();
+      closeActivePopover();
+      closeModalGroup("habit-tracker");
       this._activeDayModal = null;
     }
     _openDayModal(record) {
       if (!record) return;
       this._closeAllModals();
-      let activeRecord = record;
-      let activeDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
-      const dayLabel = (typeof record.getName === "function" ? record.getName() : record.name) || activeDayIso || "Today";
+      const initialDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
+      const dayLabel = (typeof record.getName === "function" ? record.getName() : record.name) || initialDayIso || "Today";
+      const session = createTrackerSession({
+        initialRecord: record,
+        initialDayIso,
+        getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
+        historyByDate: this._historyByDate,
+        streaksByHabitId: this._streaksByHabitId,
+        readEntry: /* @__PURE__ */ __name((rec) => readDayEntry(rec), "readEntry"),
+        writeEntry: /* @__PURE__ */ __name((rec, entry) => writeDayEntry(rec, entry, this._journalCol), "writeEntry"),
+        resolveRecordByIso: /* @__PURE__ */ __name((iso) => this._getJournalRecordByIso(iso), "resolveRecordByIso"),
+        onProgressChange: /* @__PURE__ */ __name((rec, dayIso) => this._updateTriggerProgress(rec, dayIso), "onProgressChange"),
+        onStreakChange: /* @__PURE__ */ __name((habitId, count) => {
+          if (typeof document !== "undefined") {
+            document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
+              el.style.display = count > 0 ? "" : "none";
+              el.title = `${count}-day streak`;
+              const num = el.querySelector("span");
+              if (num) num.textContent = String(count);
+            });
+          }
+        }, "onStreakChange"),
+        onRerender: /* @__PURE__ */ __name(() => this._activeDayModal?.rerender(this._catalog), "onRerender")
+      });
       this._activeDayModal = openDayTrackerModal({
-        recordGuid: activeRecord.guid,
-        dayIso: activeDayIso,
+        recordGuid: record.guid,
+        dayIso: initialDayIso,
         dayLabel,
         catalog: this._catalog,
-        getEntry: /* @__PURE__ */ __name(() => readDayEntry(activeRecord), "getEntry"),
+        getEntry: /* @__PURE__ */ __name(() => session.getEntry(), "getEntry"),
         streaks: this._streaksByHabitId,
         collapsedGroups: this._collapsedGroups,
         ui: this.ui,
-        onSelectDate: /* @__PURE__ */ __name(async (nextIso) => {
-          const nextRec = await this._getJournalRecordByIso(nextIso);
-          if (!nextRec) return null;
-          activeRecord = nextRec;
-          activeDayIso = nextIso;
-          return { recordGuid: nextRec.guid, dayIso: nextIso };
-        }, "onSelectDate"),
-        onToggleGroup: /* @__PURE__ */ __name((groupId) => this._toggleGroup(groupId), "onToggleGroup"),
-        onValueChange: /* @__PURE__ */ __name((habitId, nextVal) => {
-          const current = readDayEntry(activeRecord);
-          current.values[habitId] = nextVal;
-          writeDayEntry(activeRecord, current, this._journalCol);
-          this._updateHabitStreakLive(habitId, activeDayIso, current);
-          this._updateTriggerProgress(activeRecord, activeDayIso);
-        }, "onValueChange"),
-        onAddOption: /* @__PURE__ */ __name(async (habitId, label) => {
-          const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
-          if (!option) return null;
-          this._catalog = cacheCatalogLocally(nextCatalog);
-          this._catalogVersion++;
-          this._pendingInlineSave = true;
-          return option;
-        }, "onAddOption"),
-        onAddExtraHabit: /* @__PURE__ */ __name((habitId) => {
-          const current = readDayEntry(activeRecord);
-          if (!current.extraHabits.includes(habitId)) {
-            current.extraHabits = [...current.extraHabits, habitId];
-            writeDayEntry(activeRecord, current, this._journalCol);
-            this._historyByDate[activeDayIso] = current;
-            this._updateTriggerProgress(activeRecord, activeDayIso);
-            this._activeDayModal?.rerender(this._catalog);
-          }
-        }, "onAddExtraHabit"),
-        onRemoveExtraHabit: /* @__PURE__ */ __name((habitId) => {
-          const current = readDayEntry(activeRecord);
-          if (current.extraHabits.includes(habitId)) {
-            current.extraHabits = current.extraHabits.filter((id) => id !== habitId);
-            writeDayEntry(activeRecord, current, this._journalCol);
-            this._historyByDate[activeDayIso] = current;
-            this._updateTriggerProgress(activeRecord, activeDayIso);
-            this._activeDayModal?.rerender(this._catalog);
-          }
-        }, "onRemoveExtraHabit"),
-        onPeriodChange: /* @__PURE__ */ __name((periodId, tagIds) => {
-          const current = readDayEntry(activeRecord);
-          current.activities[periodId] = tagIds;
-          writeDayEntry(activeRecord, current, this._journalCol);
-        }, "onPeriodChange"),
-        onMemoryChange: /* @__PURE__ */ __name((nextMemory) => {
-          const current = readDayEntry(activeRecord);
-          current.memory = nextMemory;
-          writeDayEntry(activeRecord, current, this._journalCol);
-        }, "onMemoryChange"),
-        onAddActivityTag: /* @__PURE__ */ __name(async (label) => {
-          const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
-          if (!tag) return null;
-          this._catalog = cacheCatalogLocally(nextCatalog);
-          this._catalogVersion++;
-          this._pendingInlineSave = true;
-          return tag;
-        }, "onAddActivityTag"),
-        onDropdownClose: /* @__PURE__ */ __name(() => this._flushInlineCatalogSave(), "onDropdownClose"),
-        onResetQuit: /* @__PURE__ */ __name(async (habitId, atIso) => {
-          this._catalog = resetQuitHabit(this._catalog, habitId, atIso);
-          this._catalogVersion++;
-          await saveCatalog(this, this._catalog);
-        }, "onResetQuit"),
-        onOpenManage: /* @__PURE__ */ __name((tab = "active") => this._openManageModal(tab), "onOpenManage"),
-        onOpenReports: /* @__PURE__ */ __name((tab = "overview") => this._openReportsModal(tab), "onOpenReports"),
-        onClose: /* @__PURE__ */ __name(() => {
-          this._activeDayModal = null;
-          this._flushInlineCatalogSave();
-          this._updateTriggerProgress(activeRecord, activeDayIso);
-        }, "onClose")
+        actions: {
+          selectDate: /* @__PURE__ */ __name((nextIso) => session.selectDate(nextIso), "selectDate"),
+          toggleGroup: /* @__PURE__ */ __name((groupId) => this._toggleGroup(groupId), "toggleGroup"),
+          setHabitValue: /* @__PURE__ */ __name((habitId, nextVal) => session.setHabitValue(habitId, nextVal), "setHabitValue"),
+          addOption: /* @__PURE__ */ __name(async (habitId, label) => {
+            const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
+            if (!option) return null;
+            this._catalogStore.stage(nextCatalog);
+            return option;
+          }, "addOption"),
+          addExtraHabit: /* @__PURE__ */ __name((habitId) => session.addExtraHabit(habitId), "addExtraHabit"),
+          removeExtraHabit: /* @__PURE__ */ __name((habitId) => session.removeExtraHabit(habitId), "removeExtraHabit"),
+          setPeriodTags: /* @__PURE__ */ __name((periodId, tagIds) => session.setPeriodTags(periodId, tagIds), "setPeriodTags"),
+          setMemory: /* @__PURE__ */ __name((nextMemory) => session.setMemory(nextMemory), "setMemory"),
+          addActivityTag: /* @__PURE__ */ __name(async (label) => {
+            const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
+            if (!tag) return null;
+            this._catalogStore.stage(nextCatalog);
+            return tag;
+          }, "addActivityTag"),
+          flushCatalog: /* @__PURE__ */ __name(() => {
+            if (!this._unloaded) this._catalogStore.flush();
+          }, "flushCatalog"),
+          resetQuit: /* @__PURE__ */ __name(async (habitId, atIso) => {
+            await this._catalogStore.commit(resetQuitHabit(this._catalog, habitId, atIso));
+          }, "resetQuit"),
+          openManage: /* @__PURE__ */ __name((tab = "active") => this._openManageModal(tab), "openManage"),
+          openReports: /* @__PURE__ */ __name((tab = "overview") => this._openReportsModal(tab), "openReports"),
+          onClose: /* @__PURE__ */ __name(() => {
+            this._activeDayModal = null;
+            if (!this._unloaded) this._catalogStore.flush();
+            const { record: activeRec, dayIso } = session.getState();
+            this._updateTriggerProgress(activeRec, dayIso);
+          }, "onClose")
+        }
       });
-    }
-    async _flushInlineCatalogSave() {
-      if (!this._pendingInlineSave || this._unloaded) return;
-      this._pendingInlineSave = false;
-      this._savingCatalog = true;
-      try {
-        await saveCatalog(this, this._catalog);
-      } finally {
-        this._savingCatalog = false;
-      }
     }
     _toggleGroup(groupId) {
       if (this._collapsedGroups.has(groupId)) {
@@ -10918,26 +11019,19 @@ var plugins = (() => {
     }
     _openManageModal(initialTab = "active") {
       this._closeAllModals();
-      this._manageModalOpen = true;
-      this._catalogDirty = false;
+      this._catalogStore.beginEdit();
       openManageHabitsModal({
         catalog: this._catalog,
         initialTab,
         ui: this.ui,
         onChangeCatalog: /* @__PURE__ */ __name((nextCatalog) => {
-          this._catalog = cacheCatalogLocally(nextCatalog);
-          this._catalogVersion++;
-          this._catalogDirty = true;
+          this._catalogStore.stage(nextCatalog);
           this._syncAllPanels(true);
         }, "onChangeCatalog"),
         onOpenTracker: /* @__PURE__ */ __name(() => this._openTrackerForIso(), "onOpenTracker"),
         onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports"),
         onClose: /* @__PURE__ */ __name(() => {
-          this._manageModalOpen = false;
-          if (this._catalogDirty && !this._unloaded) {
-            this._catalogDirty = false;
-            saveCatalog(this, this._catalog);
-          }
+          if (!this._unloaded) this._catalogStore.endEdit();
         }, "onClose")
       });
     }

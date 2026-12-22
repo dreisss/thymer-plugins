@@ -3,10 +3,8 @@
  * sharing the exact same visual language as the 2-column Settings shell.
  */
 
-import { ensureThymerUIStyles } from './styles.js';
 import { escapeHtml, createButton } from './components.js';
-import { attachScrollLock } from './settings-shell.js';
-import { hasActivePopover, closeActivePopover } from './pickers.js';
+import { createModalShell } from './modal-shell.js';
 
 /**
  * Open a compact Thymer-native modal dialog.
@@ -15,6 +13,7 @@ import { hasActivePopover, closeActivePopover } from './pickers.js';
  *   title: string,
  *   iconClass?: string,
  *   width?: number,
+ *   replaceGroup?: string,
  *   renderBody: (bodyEl: HTMLElement, ctx: {close: () => void}) => void,
  *   actions?: Array<{label: string, variant?: 'default'|'primary'|'ghost', onClick: (ctx: {close: () => void}) => void}>,
  *   onClose?: () => void,
@@ -23,14 +22,6 @@ import { hasActivePopover, closeActivePopover } from './pickers.js';
  * @returns {{backdrop: HTMLElement, close: () => void}}
  */
 export function openDialog(opts) {
-	ensureThymerUIStyles(opts.ui);
-
-	let closed = false;
-	const previouslyFocused = typeof document !== 'undefined' ? document.activeElement : null;
-
-	const backdrop = document.createElement('div');
-	backdrop.className = 'tui-backdrop';
-
 	const dialog = document.createElement('div');
 	dialog.className = 'tui-dialog';
 	if (typeof opts.width === 'number') {
@@ -40,22 +31,8 @@ export function openDialog(opts) {
 	dialog.setAttribute('aria-modal', 'true');
 	dialog.setAttribute('aria-label', opts.title);
 
-	const releaseScrollLock = attachScrollLock(backdrop);
-
-	const close = () => {
-		if (closed) return;
-		closed = true;
-		closeActivePopover();
-		releaseScrollLock();
-		document.removeEventListener('keydown', onKeyDown, true);
-		backdrop.remove();
-		try {
-			if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === 'function') {
-				previouslyFocused.focus();
-			}
-		} catch {}
-		opts.onClose?.();
-	};
+	let modal = null;
+	const close = () => modal?.close();
 
 	const closeBtn = document.createElement('button');
 	closeBtn.type = 'button';
@@ -91,37 +68,13 @@ export function openDialog(opts) {
 	if (opts.actions && opts.actions.length > 0) {
 		dialog.appendChild(actionsEl);
 	}
-	backdrop.appendChild(dialog);
-	document.body.appendChild(backdrop);
 
-	const onKeyDown = (ev) => {
-		if (ev.key === 'Escape') {
-			ev.preventDefault();
-			ev.stopPropagation();
-			if (hasActivePopover()) {
-				closeActivePopover({ restoreFocus: true });
-				return;
-			}
-			close();
-		}
-	};
-	backdrop.addEventListener('mousedown', (ev) => {
-		if (ev.target === backdrop) {
-			if (hasActivePopover()) {
-				closeActivePopover();
-				return;
-			}
-			close();
-		}
+	modal = createModalShell({
+		shellEl: dialog,
+		replaceGroup: opts.replaceGroup,
+		onClose: opts.onClose,
+		ui: opts.ui
 	});
-	// Prevent Thymer's global editor bubble listener from intercepting Space in modal inputs
-	backdrop.addEventListener('keydown', (ev) => {
-		const tag = ev.target?.tagName;
-		if (tag === 'INPUT' || tag === 'TEXTAREA') {
-			ev.stopPropagation();
-		}
-	}, false);
-	document.addEventListener('keydown', onKeyDown, true);
 
-	return { backdrop, close };
+	return { backdrop: modal.backdrop, close };
 }

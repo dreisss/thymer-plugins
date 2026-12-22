@@ -47,7 +47,8 @@ import {
 	createDragHandle,
 	makeSortableList,
 	renderIconHtml,
-	escapeHtml
+	escapeHtml,
+	closeModalGroup
 } from '../../../shared/thymer-ui/index.js';
 
 const RESTORE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5"/></svg>';
@@ -91,14 +92,8 @@ const TYPE_META = {
 	quit: { label: 'Quit / Limit', icon: 'ti-circle-minus' }
 };
 
-let activeModalHandle = null;
-
 export function closeActiveManageModal() {
-	if (activeModalHandle) {
-		const h = activeModalHandle;
-		activeModalHandle = null;
-		h.close();
-	}
+	closeModalGroup('habit-tracker');
 }
 
 /**
@@ -122,8 +117,6 @@ export function openManageHabitsModal({
 	onOpenReports,
 	onClose
 }) {
-	closeActiveManageModal();
-
 	const notifyChange = onChangeCatalog || onSaveCatalog;
 	let catalog = initialCatalog;
 	let editingHabitId = null;
@@ -1335,6 +1328,7 @@ export function openManageHabitsModal({
 	handle = openSettingsModal({
 		title: 'Habit Tracker',
 		iconClass: 'ti-checkbox',
+		replaceGroup: 'habit-tracker',
 		navItems,
 		initialTab,
 		searchPlaceholder: 'Search...',
@@ -1355,7 +1349,6 @@ export function openManageHabitsModal({
 			return false;
 		},
 		onClose: () => {
-			if (activeModalHandle === handle) activeModalHandle = null;
 			if (typeof onClose === 'function') onClose(catalog);
 		},
 		renderPage: (tabId, pane) => {
@@ -1367,5 +1360,4 @@ export function openManageHabitsModal({
 		}
 	});
 
-	activeModalHandle = handle;
 }

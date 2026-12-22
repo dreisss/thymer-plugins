@@ -7,10 +7,24 @@ import {
 	buildAutocompleteList,
 	highlightLatex
 } from '../src/latex-catalog.js';
+import { createEquationPopoverController } from '../src/popover.js';
 
 // =============================================================================
 // Lightweight DOM / Browser mock for testing Plugin methods & performance guards
 // =============================================================================
+
+it('EquationPopoverController owns transient editor state independently of its host', () => {
+	const host = { unloaded: false };
+	const controller = createEquationPopoverController(host);
+	const lastClosed = { widgetEl: {}, side: 'after' };
+	const focusTarget = {};
+	controller.setLastClosedEquation(lastClosed);
+	controller.setLastThymerFocus(focusTarget);
+	assert.equal(controller.getLastClosedEquation(), lastClosed);
+	assert.equal(controller.getLastThymerFocus(), focusTarget);
+	assert.equal(Object.hasOwn(host, 'lastClosedEq'), false);
+	assert.equal(Object.hasOwn(host, 'lastThymerFocusEl'), false);
+});
 
 function createMockClassList(initial = []) {
 	const set = new Set(initial);

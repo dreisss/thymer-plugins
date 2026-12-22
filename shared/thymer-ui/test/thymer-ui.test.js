@@ -17,7 +17,8 @@ import {
 	createColorIconPicker,
 	createDateTimePicker,
 	createDateNavigator,
-	hasActivePopover
+	hasActivePopover,
+	createSyncedConfigStore
 } from '../index.js';
 
 function installMinimalDom() {
@@ -388,4 +389,83 @@ test('createDateNavigator renders < [label] > calendar controls and fires callba
 	assert.ok(nav.children[3].className.includes('tui-date-nav-picker'));
 
 	delete globalThis.document;
+});
+
+test('createSyncedConfigStore guards against stale reloads and defers flush during edit sessions', async () => {
+	const mem = new Map();
+	const storage = {
+		getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+		setItem: (k, v) => mem.set(k, v)
+	};
+	let nowMs = 1000;
+	let remote = { count: 1 };
+	let remoteSaves = 0;
+
+	const store = createSyncedConfigStore({
+		cacheKey: 'test_ws',
+		guardMs: 5000,
+		storage,
+		now: () => nowMs,
+		normalize: (raw) => ({ count: typeof raw?.count === 'number' ? raw.count : 0 }),
+		loadRemote: () => remote,
+		saveRemote: async (next) => {
+			remoteSaves++;
+			remote = next;
+			// Thymer saveConfiguration may resolve without a return value.
+		}
+	});
+
+	assert.deepEqual(store.load(), { count: 1 });
+
+	// Inside edit session: stage updates memory + cache without flushing remotely
+	store.beginEdit();
+	store.stage({ count: 42 });
+	assert.deepEqual(store.get(), { count: 42 });
+	assert.equal(remoteSaves, 0);
+	assert.equal(store.isDirty(), true);
+
+	// Reload during edit session is ignored
+	remote = { count: 1 };
+	assert.deepEqual(store.handleReload(), { count: 42 });
+
+	// Ending edit flushes once
+	await store.endEdit();
+	assert.equal(remoteSaves, 1);
+	assert.deepEqual(remote, { count: 42 });
+	assert.equal(store.isDirty(), false);
+
+	// Simulate stale remote right after reload within guardMs (5000ms)
+	remote = { count: 1 };
+	nowMs = 3000;
+	const storeAfterReload = createSyncedConfigStore({
+		cacheKey: 'test_ws',
+		guardMs: 5000,
+		storage,
+		now: () => nowMs,
+		normalize: (raw) => ({ count: typeof raw?.count === 'number' ? raw.count : 0 }),
+		loadRemote: () => remote
+	});
+	assert.deepEqual(storeAfterReload.load(), { count: 42 });
+
+	// After guardMs expires, remote wins
+	nowMs = 10000;
+	assert.deepEqual(storeAfterReload.load(), { count: 1 });
+});
+
+test('createSyncedConfigStore keeps failed remote saves dirty for a later retry', async () => {
+	let saveResult = false;
+	const store = createSyncedConfigStore({
+		storage: null,
+		loadRemote: () => ({ value: 0 }),
+		saveRemote: async () => saveResult,
+		normalize: (raw) => ({ value: raw?.value ?? 0 })
+	});
+	store.load();
+	store.stage({ value: 1 });
+	assert.equal(await store.flush(), false);
+	assert.equal(store.isDirty(), true);
+
+	saveResult = true;
+	assert.equal(await store.flush(), true);
+	assert.equal(store.isDirty(), false);
 });

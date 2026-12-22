@@ -5,31 +5,23 @@
  */
 
 import {
-	ensureThymerUIStyles,
-	attachScrollLock,
+	createModalShell,
 	createDateNavigator,
 	createButton,
-	hasActivePopover,
 	closeActivePopover,
+	closeModalGroup,
 	escapeHtml
 } from '../../../shared/thymer-ui/index.js';
 import { getLocalIsoDate } from './schema.js';
 import { addDaysIso, fromIsoDate } from './analytics.js';
 import {
 	createTrackerSection,
-	closeActiveTrackerDropdown,
 	stopQuitTimers
 } from './tracker-section.js';
 import { createActivitiesSection } from './activities-section.js';
 
-let activeDayModalHandle = null;
-
 export function closeActiveDayModal() {
-	if (activeDayModalHandle) {
-		const h = activeDayModalHandle;
-		activeDayModalHandle = null;
-		h.close();
-	}
+	closeModalGroup('habit-tracker');
 }
 
 /**
@@ -42,40 +34,30 @@ export function closeActiveDayModal() {
  *   getEntry: () => {values: Record<string, any>, activities: Record<string, string[]>, memory: string},
  *   streaks: Record<string, number>,
  *   collapsedGroups: Set<string>,
- *   onToggleGroup: (groupId: string) => void,
- *   onValueChange: (habitId: string, nextVal: any) => void,
- *   onAddOption: (habitId: string, label: string) => Promise<any>,
- *   onPeriodChange: (periodId: string, tagIds: string[]) => void,
- *   onMemoryChange: (nextMemory: string) => void,
- *   onAddActivityTag: (label: string) => Promise<any>,
- *   onDropdownClose: () => void,
- *   onResetQuit: (habitId: string, atIso: string) => Promise<void>,
- *   onOpenManage: (tab?: string) => void,
- *   onOpenReports: (tab?: string) => void,
+ *   actions: {
+ *     selectDate: (iso: string) => Promise<any>, toggleGroup: (id: string) => void,
+ *     setHabitValue: (id: string, value: any) => void, addOption: (id: string, label: string) => Promise<any>,
+ *     addExtraHabit: (id: string) => void, removeExtraHabit: (id: string) => void,
+ *     setPeriodTags: (id: string, tagIds: string[]) => void, setMemory: (value: string) => void,
+ *     addActivityTag: (label: string) => Promise<any>, flushCatalog: () => void,
+ *     resetQuit: (id: string, atIso: string) => Promise<void>, openManage: (tab?: string) => void,
+ *     openReports: (tab?: string) => void, onClose: () => void
+ *   },
  *   onClose?: () => void,
  *   ui?: any
  * }} opts
  */
 export function openDayTrackerModal(opts) {
-	closeActiveDayModal();
-	ensureThymerUIStyles(opts.ui);
-
-	let closed = false;
 	let currentRecordGuid = opts.recordGuid;
 	let currentDayIso = opts.dayIso || getLocalIsoDate();
 	let switchingDate = false;
 	const todayIso = getLocalIsoDate();
-	const previouslyFocused = typeof document !== 'undefined' ? document.activeElement : null;
-
-	const backdrop = document.createElement('div');
-	backdrop.className = 'tui-backdrop tht-day-modal';
 
 	const shell = document.createElement('div');
 	shell.className = 'tht-day-shell';
 	shell.setAttribute('role', 'dialog');
 	shell.setAttribute('aria-modal', 'true');
 	shell.setAttribute('aria-label', opts.dayLabel ? `Habit Tracker — ${opts.dayLabel}` : 'Habit Tracker');
-	backdrop.appendChild(shell);
 
 	const header = document.createElement('div');
 	header.className = 'tht-day-head';
@@ -107,13 +89,16 @@ export function openDayTrackerModal(opts) {
 	header.append(titleWrap, dayNav);
 	shell.appendChild(closeBtn);
 
+	let modal = null;
+	const close = () => modal?.close();
+
 	const selectDate = async (nextIso) => {
-		if (!nextIso || nextIso === currentDayIso || switchingDate || closed) return;
-		if (typeof opts.onSelectDate !== 'function') return;
+		if (!nextIso || nextIso === currentDayIso || switchingDate || modal?.isClosed()) return;
+		if (typeof opts.actions?.selectDate !== 'function') return;
 		switchingDate = true;
 		try {
-			const nextState = await opts.onSelectDate(nextIso);
-			if (closed || !nextState) return;
+			const nextState = await opts.actions.selectDate(nextIso);
+			if (modal?.isClosed() || !nextState) return;
 			currentRecordGuid = nextState.recordGuid;
 			currentDayIso = nextState.dayIso || nextIso;
 			handle.recordGuid = currentRecordGuid;
@@ -156,7 +141,7 @@ export function openDayTrackerModal(opts) {
 		variant: 'default',
 		onClick: () => {
 			close();
-			opts.onOpenReports?.('overview');
+			opts.actions.openReports?.('overview');
 		}
 	});
 
@@ -167,7 +152,7 @@ export function openDayTrackerModal(opts) {
 		variant: 'default',
 		onClick: () => {
 			close();
-			opts.onOpenManage?.('active');
+			opts.actions.openManage?.('active');
 		}
 	});
 
@@ -181,7 +166,7 @@ export function openDayTrackerModal(opts) {
 	shell.append(header, body, footer);
 
 	const renderContent = () => {
-		closeActiveTrackerDropdown();
+		closeActivePopover();
 		stopQuitTimers();
 		body.innerHTML = '';
 		const entry = opts.getEntry();
@@ -197,20 +182,20 @@ export function openDayTrackerModal(opts) {
 			collapsed: false,
 			collapsedGroups: opts.collapsedGroups,
 			onToggleSection: () => {},
-			onToggleGroup: opts.onToggleGroup,
-			onValueChange: opts.onValueChange,
-			onAddOption: opts.onAddOption,
-			onAddExtraHabit: opts.onAddExtraHabit,
-			onRemoveExtraHabit: opts.onRemoveExtraHabit,
-			onDropdownClose: opts.onDropdownClose,
-			onResetQuit: opts.onResetQuit,
+			onToggleGroup: opts.actions.toggleGroup,
+			onValueChange: opts.actions.setHabitValue,
+			onAddOption: opts.actions.addOption,
+			onAddExtraHabit: opts.actions.addExtraHabit,
+			onRemoveExtraHabit: opts.actions.removeExtraHabit,
+			onDropdownClose: opts.actions.flushCatalog,
+			onResetQuit: opts.actions.resetQuit,
 			onOpenManage: () => {
 				close();
-				opts.onOpenManage?.('active');
+				opts.actions.openManage?.('active');
 			},
 			onOpenReports: () => {
 				close();
-				opts.onOpenReports?.('overview');
+				opts.actions.openReports?.('overview');
 			}
 		});
 
@@ -221,85 +206,50 @@ export function openDayTrackerModal(opts) {
 			memory: entry.memory,
 			collapsed: false,
 			onToggleSection: () => {},
-			onPeriodChange: opts.onPeriodChange,
-			onMemoryChange: opts.onMemoryChange,
-			onAddActivityTag: opts.onAddActivityTag,
-			onDropdownClose: opts.onDropdownClose,
+			onPeriodChange: opts.actions.setPeriodTags,
+			onMemoryChange: opts.actions.setMemory,
+			onAddActivityTag: opts.actions.addActivityTag,
+			onDropdownClose: opts.actions.flushCatalog,
 			onOpenManage: () => {
 				close();
-				opts.onOpenManage?.('activities');
+				opts.actions.openManage?.('activities');
 			},
 			onOpenReports: () => {
 				close();
-				opts.onOpenReports?.('activities');
+				opts.actions.openReports?.('activities');
 			}
 		});
 
 		body.append(trackerEl, activitiesEl);
 	};
 
-	const close = () => {
-		if (closed) return;
-		closed = true;
-		if (activeDayModalHandle === handle) activeDayModalHandle = null;
-		closeActiveTrackerDropdown();
-		closeActivePopover();
-		stopQuitTimers();
-		detachScrollLock?.();
-		document.removeEventListener('keydown', onKeyDown, true);
-		backdrop.remove();
-		opts.onClose?.();
-		if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
-			try { previouslyFocused.focus(); } catch {}
-		}
-	};
-
-	const onKeyDown = (ev) => {
-		if (ev.key === 'Escape') {
-			if (document.querySelector('.tht-dropdown') || hasActivePopover()) {
-				ev.preventDefault();
-				ev.stopPropagation();
-				closeActiveTrackerDropdown();
-				closeActivePopover({ restoreFocus: true });
-				return;
-			}
-			ev.preventDefault();
-			ev.stopPropagation();
-			close();
-		}
-	};
-
 	closeBtn.addEventListener('click', close);
-	backdrop.addEventListener('mousedown', (ev) => {
-		if (ev.target === backdrop) {
-			if (document.querySelector('.tht-dropdown') || hasActivePopover()) {
-				closeActiveTrackerDropdown();
-				closeActivePopover();
-				return;
-			}
-			close();
-		}
-	});
 
-	document.body.appendChild(backdrop);
-	const detachScrollLock = attachScrollLock(backdrop);
-	document.addEventListener('keydown', onKeyDown, true);
+	modal = createModalShell({
+		shellEl: shell,
+		backdropClass: 'tht-day-modal',
+		replaceGroup: 'habit-tracker',
+		onClose: () => {
+			stopQuitTimers();
+			opts.actions.onClose?.();
+		},
+		ui: opts.ui
+	});
 
 	renderDayNav();
 	renderContent();
 
 	const handle = {
-		backdrop,
+		backdrop: modal.backdrop,
 		recordGuid: currentRecordGuid,
 		close,
 		rerender: (nextCatalog) => {
 			if (nextCatalog) opts.catalog = nextCatalog;
-			if (!closed) {
+			if (!modal.isClosed()) {
 				renderDayNav();
 				renderContent();
 			}
 		}
 	};
-	activeDayModalHandle = handle;
 	return handle;
 }

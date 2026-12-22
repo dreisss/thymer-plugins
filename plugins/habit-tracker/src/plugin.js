@@ -1,36 +1,27 @@
-import { addOptionToHabit, addActivityTag, resetQuitHabit, computeDayProgress, getLocalIsoDate } from './schema.js';
+import { addOptionToHabit, addActivityTag, resetQuitHabit, computeDayProgress, getLocalIsoDate, normalizeCatalog } from './schema.js';
 import {
 	findJournalCollection,
 	ensureTrackerField,
 	readDayEntry,
 	writeDayEntry,
-	loadCatalog,
-	cacheCatalogLocally,
-	saveCatalog,
 	loadCollapsedGroups,
 	saveCollapsedGroups
 } from './storage.js';
+import { createThymerCustomConfigStore, closeActivePopover, closeModalGroup } from '../../../shared/thymer-ui/index.js';
 import {
 	extractIsoDateFromRecord,
-	computeHabitStreak
+	computeHabitStreak,
+	isJournalRecord
 } from './analytics.js';
 import { buildStyles } from './styles.js';
 import {
 	closeActiveTrackerDropdown,
 	stopQuitTimers
 } from './tracker-section.js';
-import {
-	openDayTrackerModal,
-	closeActiveDayModal
-} from './day-modal.js';
-import {
-	openManageHabitsModal,
-	closeActiveManageModal
-} from './manage-modal.js';
-import {
-	openReportsModal,
-	closeActiveReportsModal
-} from './reports-modal.js';
+import { createTrackerSession } from './tracker-session.js';
+import { openDayTrackerModal } from './day-modal.js';
+import { openManageHabitsModal } from './manage-modal.js';
+import { openReportsModal } from './reports-modal.js';
 
 export class Plugin extends AppPlugin {
 	onLoad() {
@@ -39,16 +30,22 @@ export class Plugin extends AppPlugin {
 		this._uiHandles = [];
 		this._rafIds = new Set();
 		this._journalCol = null;
-		this._journalGuid = null;
 		this._catalogVersion = 0;
-		this._manageModalOpen = false;
-		this._catalogDirty = false;
-		this._pendingInlineSave = false;
-		this._savingCatalog = false;
 		this._streaksByHabitId = {};
 		this._historyByDate = {};
 
-		this._catalog = loadCatalog(this);
+		this._catalogStore = createThymerCustomConfigStore({
+			plugin: this,
+			customKey: 'tracker',
+			cachePrefix: 'dreisss.habitTracker.catalog.v1',
+			guardMs: 4000,
+			normalize: normalizeCatalog,
+			onUpdate: (nextCatalog) => {
+				this._catalog = nextCatalog;
+				this._catalogVersion++;
+			}
+		});
+		this._catalog = this._catalogStore.load();
 		this._collapsedGroups = loadCollapsedGroups();
 		this._activeDayModal = null;
 
@@ -68,9 +65,7 @@ export class Plugin extends AppPlugin {
 	onUnload() {
 		this._unloaded = true;
 		closeActiveTrackerDropdown();
-		closeActiveDayModal();
-		closeActiveManageModal();
-		closeActiveReportsModal();
+		closeModalGroup('habit-tracker');
 		stopQuitTimers();
 
 		for (const id of this._rafIds || []) {
@@ -95,7 +90,6 @@ export class Plugin extends AppPlugin {
 
 	async _initJournal() {
 		this._journalCol = await findJournalCollection(this.data);
-		this._journalGuid = this._journalCol?.getGuid?.() || null;
 		if (this._journalCol) {
 			await ensureTrackerField(this._journalCol);
 		}
@@ -128,10 +122,11 @@ export class Plugin extends AppPlugin {
 			this.events.on('panel.navigated', scheduleSync),
 			this.events.on('panel.focused', scheduleSync),
 			this.events.on('reload', () => {
-				if (this._manageModalOpen || this._savingCatalog) return;
-				this._catalog = loadCatalog(this);
-				this._catalogVersion++;
-				scheduleSync();
+				const prevVer = this._catalogVersion;
+				this._catalog = this._catalogStore.handleReload();
+				if (this._catalogVersion !== prevVer) {
+					scheduleSync();
+				}
 			}),
 			this.events.on('record.updated', (ev) => {
 				// Re-render only when updated from another device/tab (avoid interrupting local typing)
@@ -159,16 +154,7 @@ export class Plugin extends AppPlugin {
 	}
 
 	_isJournalRecord(record) {
-		if (!record) return false;
-		if (typeof record.getJournalDetails === 'function') {
-			return Boolean(record.getJournalDetails());
-		}
-		const col = record.collection;
-		if (col && typeof col.isJournalPlugin === 'function') {
-			return Boolean(col.isJournalPlugin());
-		}
-		if (this._journalGuid && col?.getGuid?.() === this._journalGuid) return true;
-		return false;
+		return isJournalRecord(record);
 	}
 
 	async _collectJournalHistory() {
@@ -211,23 +197,6 @@ export class Plugin extends AppPlugin {
 			streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, this._catalog).current;
 		}
 		this._streaksByHabitId = streaks;
-	}
-
-	_updateHabitStreakLive(habitId, dayIso, dayEntry) {
-		if (!dayIso) return;
-		this._historyByDate[dayIso] = dayEntry;
-		const habit = this._catalog.habits.find((h) => h.id === habitId);
-		if (!habit || !habit.active || habit.type === 'quit') return;
-		const count = computeHabitStreak(habit, this._historyByDate, getLocalIsoDate(), this._catalog).current;
-		this._streaksByHabitId[habitId] = count;
-		if (typeof document !== 'undefined') {
-			document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
-				el.style.display = count > 0 ? '' : 'none';
-				el.title = `${count}-day streak`;
-				const num = el.querySelector('span');
-				if (num) num.textContent = String(count);
-			});
-		}
 	}
 
 	_findPropsBarTarget(panelEl) {
@@ -365,115 +334,85 @@ export class Plugin extends AppPlugin {
 	}
 
 	_closeAllModals() {
-		closeActiveTrackerDropdown();
-		closeActiveDayModal();
-		closeActiveManageModal();
-		closeActiveReportsModal();
+		closeActivePopover();
+		closeModalGroup('habit-tracker');
 		this._activeDayModal = null;
 	}
 
 	_openDayModal(record) {
 		if (!record) return;
 		this._closeAllModals();
-		let activeRecord = record;
-		let activeDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
-		const dayLabel = (typeof record.getName === 'function' ? record.getName() : record.name) || activeDayIso || 'Today';
+		const initialDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
+		const dayLabel = (typeof record.getName === 'function' ? record.getName() : record.name) || initialDayIso || 'Today';
+
+		const session = createTrackerSession({
+			initialRecord: record,
+			initialDayIso,
+			getCatalog: () => this._catalog,
+			historyByDate: this._historyByDate,
+			streaksByHabitId: this._streaksByHabitId,
+			readEntry: (rec) => readDayEntry(rec),
+			writeEntry: (rec, entry) => writeDayEntry(rec, entry, this._journalCol),
+			resolveRecordByIso: (iso) => this._getJournalRecordByIso(iso),
+			onProgressChange: (rec, dayIso) => this._updateTriggerProgress(rec, dayIso),
+			onStreakChange: (habitId, count) => {
+				if (typeof document !== 'undefined') {
+					document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
+						el.style.display = count > 0 ? '' : 'none';
+						el.title = `${count}-day streak`;
+						const num = el.querySelector('span');
+						if (num) num.textContent = String(count);
+					});
+				}
+			},
+			onRerender: () => this._activeDayModal?.rerender(this._catalog)
+		});
 
 		this._activeDayModal = openDayTrackerModal({
-			recordGuid: activeRecord.guid,
-			dayIso: activeDayIso,
+			recordGuid: record.guid,
+			dayIso: initialDayIso,
 			dayLabel,
 			catalog: this._catalog,
-			getEntry: () => readDayEntry(activeRecord),
+			getEntry: () => session.getEntry(),
 			streaks: this._streaksByHabitId,
 			collapsedGroups: this._collapsedGroups,
 			ui: this.ui,
-			onSelectDate: async (nextIso) => {
-				const nextRec = await this._getJournalRecordByIso(nextIso);
-				if (!nextRec) return null;
-				activeRecord = nextRec;
-				activeDayIso = nextIso;
-				return { recordGuid: nextRec.guid, dayIso: nextIso };
-			},
-			onToggleGroup: (groupId) => this._toggleGroup(groupId),
-			onValueChange: (habitId, nextVal) => {
-				const current = readDayEntry(activeRecord);
-				current.values[habitId] = nextVal;
-				writeDayEntry(activeRecord, current, this._journalCol);
-				this._updateHabitStreakLive(habitId, activeDayIso, current);
-				this._updateTriggerProgress(activeRecord, activeDayIso);
-			},
-			onAddOption: async (habitId, label) => {
-				const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
-				if (!option) return null;
-				this._catalog = cacheCatalogLocally(nextCatalog);
-				this._catalogVersion++;
-				this._pendingInlineSave = true;
-				return option;
-			},
-			onAddExtraHabit: (habitId) => {
-				const current = readDayEntry(activeRecord);
-				if (!current.extraHabits.includes(habitId)) {
-					current.extraHabits = [...current.extraHabits, habitId];
-					writeDayEntry(activeRecord, current, this._journalCol);
-					this._historyByDate[activeDayIso] = current;
-					this._updateTriggerProgress(activeRecord, activeDayIso);
-					this._activeDayModal?.rerender(this._catalog);
+			actions: {
+				selectDate: (nextIso) => session.selectDate(nextIso),
+				toggleGroup: (groupId) => this._toggleGroup(groupId),
+				setHabitValue: (habitId, nextVal) => session.setHabitValue(habitId, nextVal),
+				addOption: async (habitId, label) => {
+					const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
+					if (!option) return null;
+					this._catalogStore.stage(nextCatalog);
+					return option;
+				},
+				addExtraHabit: (habitId) => session.addExtraHabit(habitId),
+				removeExtraHabit: (habitId) => session.removeExtraHabit(habitId),
+				setPeriodTags: (periodId, tagIds) => session.setPeriodTags(periodId, tagIds),
+				setMemory: (nextMemory) => session.setMemory(nextMemory),
+				addActivityTag: async (label) => {
+					const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
+					if (!tag) return null;
+					this._catalogStore.stage(nextCatalog);
+					return tag;
+				},
+				flushCatalog: () => {
+					if (!this._unloaded) this._catalogStore.flush();
+				},
+				resetQuit: async (habitId, atIso) => {
+					await this._catalogStore.commit(resetQuitHabit(this._catalog, habitId, atIso));
+				},
+				openManage: (tab = 'active') => this._openManageModal(tab),
+				openReports: (tab = 'overview') => this._openReportsModal(tab),
+				onClose: () => {
+					this._activeDayModal = null;
+					if (!this._unloaded) this._catalogStore.flush();
+					const { record: activeRec, dayIso } = session.getState();
+					this._updateTriggerProgress(activeRec, dayIso);
 				}
-			},
-			onRemoveExtraHabit: (habitId) => {
-				const current = readDayEntry(activeRecord);
-				if (current.extraHabits.includes(habitId)) {
-					current.extraHabits = current.extraHabits.filter((id) => id !== habitId);
-					writeDayEntry(activeRecord, current, this._journalCol);
-					this._historyByDate[activeDayIso] = current;
-					this._updateTriggerProgress(activeRecord, activeDayIso);
-					this._activeDayModal?.rerender(this._catalog);
-				}
-			},
-			onPeriodChange: (periodId, tagIds) => {
-				const current = readDayEntry(activeRecord);
-				current.activities[periodId] = tagIds;
-				writeDayEntry(activeRecord, current, this._journalCol);
-			},
-			onMemoryChange: (nextMemory) => {
-				const current = readDayEntry(activeRecord);
-				current.memory = nextMemory;
-				writeDayEntry(activeRecord, current, this._journalCol);
-			},
-			onAddActivityTag: async (label) => {
-				const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
-				if (!tag) return null;
-				this._catalog = cacheCatalogLocally(nextCatalog);
-				this._catalogVersion++;
-				this._pendingInlineSave = true;
-				return tag;
-			},
-			onDropdownClose: () => this._flushInlineCatalogSave(),
-			onResetQuit: async (habitId, atIso) => {
-				this._catalog = resetQuitHabit(this._catalog, habitId, atIso);
-				this._catalogVersion++;
-				await saveCatalog(this, this._catalog);
-			},
-			onOpenManage: (tab = 'active') => this._openManageModal(tab),
-			onOpenReports: (tab = 'overview') => this._openReportsModal(tab),
-			onClose: () => {
-				this._activeDayModal = null;
-				this._flushInlineCatalogSave();
-				this._updateTriggerProgress(activeRecord, activeDayIso);
 			}
 		});
-	}
-
-	async _flushInlineCatalogSave() {
-		if (!this._pendingInlineSave || this._unloaded) return;
-		this._pendingInlineSave = false;
-		this._savingCatalog = true;
-		try {
-			await saveCatalog(this, this._catalog);
-		} finally {
-			this._savingCatalog = false;
-		}
 	}
 
 	_toggleGroup(groupId) {
@@ -487,26 +426,19 @@ export class Plugin extends AppPlugin {
 
 	_openManageModal(initialTab = 'active') {
 		this._closeAllModals();
-		this._manageModalOpen = true;
-		this._catalogDirty = false;
+		this._catalogStore.beginEdit();
 		openManageHabitsModal({
 			catalog: this._catalog,
 			initialTab,
 			ui: this.ui,
 			onChangeCatalog: (nextCatalog) => {
-				this._catalog = cacheCatalogLocally(nextCatalog);
-				this._catalogVersion++;
-				this._catalogDirty = true;
+				this._catalogStore.stage(nextCatalog);
 				this._syncAllPanels(true);
 			},
 			onOpenTracker: () => this._openTrackerForIso(),
 			onOpenReports: () => this._openReportsModal('overview'),
 			onClose: () => {
-				this._manageModalOpen = false;
-				if (this._catalogDirty && !this._unloaded) {
-					this._catalogDirty = false;
-					saveCatalog(this, this._catalog);
-				}
+				if (!this._unloaded) this._catalogStore.endEdit();
 			}
 		});
 	}

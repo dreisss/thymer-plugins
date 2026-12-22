@@ -22,17 +22,12 @@ import {
 	createEmptyHint,
 	createDateNavigator,
 	renderIconHtml,
-	escapeHtml
+	escapeHtml,
+	closeModalGroup
 } from '../../../shared/thymer-ui/index.js';
 
-let activeReportsHandle = null;
-
 export function closeActiveReportsModal() {
-	if (activeReportsHandle) {
-		const h = activeReportsHandle;
-		activeReportsHandle = null;
-		h.close();
-	}
+	closeModalGroup('habit-tracker');
 }
 
 /**
@@ -58,8 +53,6 @@ export function openReportsModal({
 	onOpenTracker = null,
 	onOpenSettings = null
 }) {
-	closeActiveReportsModal();
-
 	const todayIso = getLocalIsoDate();
 	let mode = 'month'; // 'week' | 'month' | 'year'
 	let anchorIso = todayIso;
@@ -925,15 +918,13 @@ export function openReportsModal({
 		title: 'Habit Reports',
 		iconClass: 'ti-chart-bar',
 		backdropClass: 'tht-reports-modal',
+		replaceGroup: 'habit-tracker',
 		navItems,
 		initialTab,
 		searchPlaceholder: 'Search...',
 		footerNote: 'Click a day to open its Tracker.',
 		footerActions,
 		ui,
-		onClose: () => {
-			if (activeReportsHandle === handle) activeReportsHandle = null;
-		},
 		renderPage: (tabId, pane) => {
 			activeTab = tabId;
 			if (tabId === 'overview') renderOverviewTab(pane);
@@ -941,6 +932,4 @@ export function openReportsModal({
 			else renderActivitiesTab(pane);
 		}
 	});
-
-	activeReportsHandle = handle;
 }

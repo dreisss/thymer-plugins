@@ -100,6 +100,16 @@ export function extractIsoDateFromRecord(record) {
 	return null;
 }
 
+/** Journal pages are identified through Thymer's supported PluginRecord API. */
+export function isJournalRecord(record) {
+	if (!record || typeof record.getJournalDetails !== 'function') return false;
+	try {
+		return Boolean(record.getJournalDetails());
+	} catch {
+		return false;
+	}
+}
+
 /**
  * Build an ordered array of YYYY-MM-DD strings for a given period mode and anchor date.
  * @param {'week'|'month'|'year'} mode
@@ -245,6 +255,26 @@ export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoD
 	}
 
 	return { current, best };
+}
+
+/** Compute only the current streak from a maintained completion-date index. */
+export function computeCurrentHabitStreak(habit, entriesByDate, todayIso, catalog, completionIndex) {
+	if (habit?.type === 'quit') return computeHabitStreak(habit, entriesByDate, todayIso, catalog).current;
+	if (!completionIndex?.dates?.size || !completionIndex.earliestIso) return 0;
+
+	let current = 0;
+	let cursor = todayIso;
+	let safety = 0;
+	while (cursor >= completionIndex.earliestIso && safety < 4000) {
+		safety++;
+		if (completionIndex.dates.has(cursor)) {
+			current++;
+		} else if (cursor !== todayIso && isHabitScheduledForDate(habit, cursor, catalog, entriesByDate?.[cursor])) {
+			break;
+		}
+		cursor = addDaysIso(cursor, -1);
+	}
+	return current;
 }
 
 /**

@@ -412,6 +412,7 @@ var plugins = (() => {
 		.tui-settings-scroll {
 			flex: 1;
 			overflow-y: auto;
+			scrollbar-gutter: stable;
 			overscroll-behavior: contain;
 			padding: 28px 34px 24px;
 			box-sizing: border-box;
@@ -1602,6 +1603,47 @@ var plugins = (() => {
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
+		/* ====== Standardized Date / Period Navigator (< Today > \u{1F4C5}) ====== */
+		.tui-date-nav {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			flex-shrink: 0;
+		}
+
+		.tui-date-nav-center {
+			height: 28px;
+			padding: 0 10px;
+			font-size: 13px;
+			font-weight: 500;
+		}
+
+		.tui-date-nav .tui-icon-btn,
+		.tui-date-nav-picker.tui-select-btn {
+			width: 28px;
+			min-width: 28px;
+			height: 28px;
+			padding: 0;
+			justify-content: center;
+			background: transparent;
+			border-color: transparent;
+			color: var(--text-muted);
+		}
+
+		.tui-date-nav-picker.tui-select-btn:hover {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tui-date-nav-picker .tui-select-btn-label {
+			justify-content: center;
+		}
+
+		.tui-date-nav-picker .tui-select-btn-label > span:last-child,
+		.tui-date-nav-picker .tui-select-chevron {
+			display: none;
+		}
+
 		/* ====== Mobile Responsive (<= 640px) ====== */
 		@media (max-width: 640px) {
 			.tui-backdrop {
@@ -1615,6 +1657,13 @@ var plugins = (() => {
 				height: 88dvh;
 				max-height: 88vh;
 				max-height: 88dvh;
+			}
+			.tui-dialog {
+				width: 100%;
+				max-width: 100%;
+				max-height: 88vh;
+				max-height: 88dvh;
+				overflow-y: auto;
 			}
 			.tui-close-btn {
 				top: 8px;
@@ -1678,6 +1727,16 @@ var plugins = (() => {
 				min-height: 36px;
 				font-size: 13.5px;
 			}
+			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl {
+				display: none;
+			}
+			.tui-settings-foot .tui-btn-has-icon,
+			.tht-day-foot .tui-btn-has-icon {
+				min-width: 36px;
+				padding: 0 10px;
+				justify-content: center;
+			}
 			.tui-icon-btn {
 				width: 34px;
 				height: 34px;
@@ -1699,6 +1758,17 @@ var plugins = (() => {
 			.tui-dt-day {
 				height: 34px;
 				font-size: 14px;
+			}
+			.tui-date-nav-center {
+				height: 32px;
+				padding: 0 8px;
+				font-size: 12.5px;
+			}
+			.tui-date-nav .tui-icon-btn,
+			.tui-date-nav-picker.tui-select-btn {
+				width: 32px;
+				min-width: 32px;
+				height: 32px;
 			}
 			.tui-settings-foot {
 				flex-wrap: wrap;
@@ -1767,17 +1837,81 @@ var plugins = (() => {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
   __name(escapeHtml, "escapeHtml");
-  function createButton({ label, variant = "default", onClick, title, disabled = false }) {
+  function createButton({ label, icon = "", variant = "default", onClick, title, disabled = false }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
-    btn.textContent = label;
-    if (title) btn.title = title;
+    const baseClass = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
+    btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
+    if (icon) {
+      btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
+      btn.setAttribute("aria-label", label);
+      btn.title = title || label;
+    } else {
+      btn.textContent = label;
+      if (title) btn.title = title;
+    }
     if (disabled) btn.disabled = true;
     if (typeof onClick === "function") btn.addEventListener("click", onClick);
     return btn;
   }
   __name(createButton, "createButton");
+
+  // shared/thymer-ui/scroll-lock.js
+  var openModalCount = 0;
+  function attachScrollLock(backdropEl) {
+    openModalCount++;
+    try {
+      document.documentElement?.classList?.add("tui-modal-open");
+      document.body?.classList?.add("tui-modal-open");
+    } catch {
+    }
+    const scrollableSelector = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
+    const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
+      let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(scrollableSelector) : null;
+      while (cur && backdropEl.contains(cur)) {
+        const hasOverflow = axis === "x" ? cur.scrollWidth > cur.clientWidth + 1 : cur.scrollHeight > cur.clientHeight + 1;
+        if (hasOverflow) return cur;
+        cur = cur.parentElement?.closest?.(scrollableSelector) || null;
+      }
+      return null;
+    }, "findScrollableAncestor");
+    const onWheel = /* @__PURE__ */ __name((ev) => {
+      const target = ev.target;
+      const isHorizontal = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
+      const scrollable = findScrollableAncestor(target, isHorizontal ? "x" : "y");
+      if (!scrollable) {
+        ev.preventDefault();
+        return;
+      }
+      if (isHorizontal) {
+        const atLeft = scrollable.scrollLeft <= 0 && ev.deltaX < 0;
+        const atRight = scrollable.scrollLeft + scrollable.clientWidth >= scrollable.scrollWidth - 1 && ev.deltaX > 0;
+        if (atLeft || atRight) ev.preventDefault();
+      } else {
+        const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
+        const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
+        if (atTop || atBottom) ev.preventDefault();
+      }
+    }, "onWheel");
+    const onTouchMove = /* @__PURE__ */ __name((ev) => {
+      if (!ev.target?.closest?.(scrollableSelector)) ev.preventDefault();
+    }, "onTouchMove");
+    backdropEl.addEventListener("wheel", onWheel, { passive: false });
+    backdropEl.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      backdropEl.removeEventListener?.("wheel", onWheel);
+      backdropEl.removeEventListener?.("touchmove", onTouchMove);
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        try {
+          document.documentElement?.classList?.remove("tui-modal-open");
+          document.body?.classList?.remove("tui-modal-open");
+        } catch {
+        }
+      }
+    };
+  }
+  __name(attachScrollLock, "attachScrollLock");
 
   // shared/thymer-ui/pickers.js
   var activePopoverCleanup = null;
@@ -1800,71 +1934,47 @@ var plugins = (() => {
   }
   __name(closeActivePopover, "closeActivePopover");
 
-  // shared/thymer-ui/settings-shell.js
-  var openModalCount = 0;
-  function attachScrollLock(backdropEl) {
-    openModalCount++;
-    try {
-      document.documentElement?.classList?.add("tui-modal-open");
-      document.body?.classList?.add("tui-modal-open");
-    } catch {
+  // shared/thymer-ui/modal-shell.js
+  var activeGroupModals = /* @__PURE__ */ new Map();
+  function closeModalGroup(groupName) {
+    const handle = activeGroupModals.get(groupName);
+    if (handle) {
+      activeGroupModals.delete(groupName);
+      handle.close();
     }
-    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
-    const onWheel = /* @__PURE__ */ __name((ev) => {
-      const target = ev.target;
-      const scrollable = target?.closest?.(SCROLLABLE_SELECTOR);
-      if (!scrollable) {
-        ev.preventDefault();
-        return;
-      }
-      const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
-      const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
-      if (atTop || atBottom) {
-        ev.preventDefault();
-      }
-    }, "onWheel");
-    const onTouchMove = /* @__PURE__ */ __name((ev) => {
-      const target = ev.target;
-      if (!target?.closest?.(SCROLLABLE_SELECTOR)) {
-        ev.preventDefault();
-      }
-    }, "onTouchMove");
-    backdropEl.addEventListener("wheel", onWheel, { passive: false });
-    backdropEl.addEventListener("touchmove", onTouchMove, { passive: false });
-    return () => {
-      backdropEl.removeEventListener?.("wheel", onWheel);
-      backdropEl.removeEventListener?.("touchmove", onTouchMove);
-      openModalCount = Math.max(0, openModalCount - 1);
-      if (openModalCount === 0) {
-        try {
-          document.documentElement?.classList?.remove("tui-modal-open");
-          document.body?.classList?.remove("tui-modal-open");
-        } catch {
-        }
-      }
-    };
   }
-  __name(attachScrollLock, "attachScrollLock");
-
-  // shared/thymer-ui/dialog.js
-  function openDialog(opts) {
+  __name(closeModalGroup, "closeModalGroup");
+  function createModalShell(opts) {
     ensureThymerUIStyles(opts.ui);
+    if (opts.replaceGroup) {
+      closeModalGroup(opts.replaceGroup);
+    }
     let closed = false;
     const previouslyFocused = typeof document !== "undefined" ? document.activeElement : null;
     const backdrop = document.createElement("div");
-    backdrop.className = "tui-backdrop";
-    const dialog = document.createElement("div");
-    dialog.className = "tui-dialog";
-    if (typeof opts.width === "number") {
-      dialog.style.width = `${opts.width}px`;
-    }
-    dialog.setAttribute("role", "dialog");
-    dialog.setAttribute("aria-modal", "true");
-    dialog.setAttribute("aria-label", opts.title);
+    backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : "tui-backdrop";
+    backdrop.appendChild(opts.shellEl);
     const releaseScrollLock = attachScrollLock(backdrop);
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (hasActivePopover()) {
+          closeActivePopover({ restoreFocus: true });
+          return;
+        }
+        if (typeof opts.onBeforeEscape === "function" && opts.onBeforeEscape() === true) {
+          return;
+        }
+        close();
+      }
+    }, "onKeyDown");
     const close = /* @__PURE__ */ __name(() => {
       if (closed) return;
       closed = true;
+      if (opts.replaceGroup && activeGroupModals.get(opts.replaceGroup) === handle) {
+        activeGroupModals.delete(opts.replaceGroup);
+      }
       closeActivePopover();
       releaseScrollLock();
       document.removeEventListener("keydown", onKeyDown, true);
@@ -1877,6 +1987,47 @@ var plugins = (() => {
       }
       opts.onClose?.();
     }, "close");
+    backdrop.addEventListener("mousedown", (ev) => {
+      if (ev.target === backdrop) {
+        if (hasActivePopover()) {
+          closeActivePopover();
+          return;
+        }
+        close();
+      }
+    });
+    backdrop.addEventListener("keydown", (ev) => {
+      const tag = ev.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        ev.stopPropagation();
+      }
+    }, false);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.body.appendChild(backdrop);
+    const handle = {
+      backdrop,
+      close,
+      isClosed: /* @__PURE__ */ __name(() => closed, "isClosed")
+    };
+    if (opts.replaceGroup) {
+      activeGroupModals.set(opts.replaceGroup, handle);
+    }
+    return handle;
+  }
+  __name(createModalShell, "createModalShell");
+
+  // shared/thymer-ui/dialog.js
+  function openDialog(opts) {
+    const dialog = document.createElement("div");
+    dialog.className = "tui-dialog";
+    if (typeof opts.width === "number") {
+      dialog.style.width = `${opts.width}px`;
+    }
+    dialog.setAttribute("role", "dialog");
+    dialog.setAttribute("aria-modal", "true");
+    dialog.setAttribute("aria-label", opts.title);
+    let modal = null;
+    const close = /* @__PURE__ */ __name(() => modal?.close(), "close");
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "tui-close-btn";
@@ -1906,36 +2057,13 @@ var plugins = (() => {
     if (opts.actions && opts.actions.length > 0) {
       dialog.appendChild(actionsEl);
     }
-    backdrop.appendChild(dialog);
-    document.body.appendChild(backdrop);
-    const onKeyDown = /* @__PURE__ */ __name((ev) => {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (hasActivePopover()) {
-          closeActivePopover({ restoreFocus: true });
-          return;
-        }
-        close();
-      }
-    }, "onKeyDown");
-    backdrop.addEventListener("mousedown", (ev) => {
-      if (ev.target === backdrop) {
-        if (hasActivePopover()) {
-          closeActivePopover();
-          return;
-        }
-        close();
-      }
+    modal = createModalShell({
+      shellEl: dialog,
+      replaceGroup: opts.replaceGroup,
+      onClose: opts.onClose,
+      ui: opts.ui
     });
-    backdrop.addEventListener("keydown", (ev) => {
-      const tag = ev.target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") {
-        ev.stopPropagation();
-      }
-    }, false);
-    document.addEventListener("keydown", onKeyDown, true);
-    return { backdrop, close };
+    return { backdrop: modal.backdrop, close };
   }
   __name(openDialog, "openDialog");
 

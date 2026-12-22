@@ -368,7 +368,12 @@ function positionPopover(popover, triggerEl, minWidth = 0) {
 /**
  * Mount a floating popover with automatic outside-click & Escape dismissal.
  */
-function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
+export function mountPopover(popover, triggerEl, {
+	minWidth = 0,
+	onClose = null,
+	onKeyDown: customKeyDown = null,
+	closeOnScroll = false
+} = {}) {
 	closeActivePopover();
 	document.body.appendChild(popover);
 	positionPopover(popover, triggerEl, minWidth);
@@ -380,11 +385,19 @@ function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
 		closeActivePopover();
 	};
 	const onKeyDown = (ev) => {
+		if (typeof customKeyDown === 'function') {
+			const handled = customKeyDown(ev);
+			if (handled) return;
+		}
 		if (ev.key === 'Escape') {
 			ev.preventDefault();
 			ev.stopPropagation();
 			closeActivePopover({ restoreFocus: true });
 		}
+	};
+	const onScroll = (ev) => {
+		if (popover.contains(ev.target)) return;
+		closeActivePopover();
 	};
 
 	// On mobile, opening the virtual keyboard fires window.resize (height-only change).
@@ -410,6 +423,7 @@ function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
 		document.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
 		document.addEventListener('keydown', onKeyDown, true);
 		if (typeof window !== 'undefined') {
+			if (closeOnScroll) window.addEventListener('scroll', onScroll, { capture: true, passive: true });
 			window.addEventListener('resize', onResize, { passive: true });
 			window.visualViewport?.addEventListener('resize', onViewportChange, { passive: true });
 			window.visualViewport?.addEventListener('scroll', onViewportChange, { passive: true });
@@ -422,11 +436,13 @@ function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
 		document.removeEventListener('pointerdown', onPointerDown, true);
 		document.removeEventListener('keydown', onKeyDown, true);
 		if (typeof window !== 'undefined') {
+			if (closeOnScroll) window.removeEventListener('scroll', onScroll, true);
 			window.removeEventListener('resize', onResize);
 			window.visualViewport?.removeEventListener('resize', onViewportChange);
 			window.visualViewport?.removeEventListener('scroll', onViewportChange);
 		}
 		popover.remove();
+		if (typeof onClose === 'function') onClose();
 	};
 }
 

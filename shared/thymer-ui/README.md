@@ -5,9 +5,11 @@ Shared UI helpers used across plugins in this repository so settings screens and
 ## Exports
 
 ### Shells & Styles
-- `openSettingsModal(opts)` — 2-column settings modal (searchable grouped sidebar, scrollable content, fixed footer, mobile layout, scroll lock, layered `Escape` dismissal).
+- `createModalShell(opts)` / `closeModalGroup(groupName)` — shared modal backdrop, scroll lock, focus capture/restore, layered `Escape` dismissal, input `Space`-key isolation, and single-instance replacement groups.
+- `openSettingsModal(opts)` — 2-column settings modal (searchable grouped sidebar, scrollable content, fixed footer, mobile layout, built on `createModalShell`).
 - `attachScrollLock(backdropEl)` — locks background workspace scrolling while custom modals/popups are open.
-- `openDialog(opts)` — compact modal dialog for prompts and confirmations.
+- `openDialog(opts)` — compact modal dialog for prompts and confirmations (built on `createModalShell`).
+- `createSyncedConfigStore(opts)` / `createThymerCustomConfigStore(opts)` — reload-safe Global Plugin configuration store with workspace-scoped `localStorage` timestamp guard, editing-session deferred flush, and `reload` race protection.
 - `ensureThymerUIStyles(ui)` — injects and updates the shared stylesheet once per document (including the `.tui-scroll` ASCII shade scrollbar, `:focus-visible` rings, and `prefers-reduced-motion` rules).
 - `buildThymerUICSS()` — returns the shared CSS string.
 
@@ -31,6 +33,6 @@ Shared UI helpers used across plugins in this repository so settings screens and
 - `createDragHandle()` / `makeSortableList(opts)` — pointer-based drag-and-drop list ordering with floating ghost and live slot swapping.
 
 ### Popover & Icon Utilities
-- `hasActivePopover()` / `closeActivePopover()` — inspect or dismiss the active floating popover.
+- `mountPopover(popoverEl, triggerEl, opts)` / `hasActivePopover()` / `closeActivePopover()` — unified `visualViewport`-aware floating popover manager and active-popover dismissal.
 - `NEUTRAL_DEFAULT_ICON`, `DEFAULT_ENUM_COLORS`, `CURATED_ICONS` — shared icon and color constants.
 - `getAvailableTablerIcons()`, `getSelectableIcons()`, `isTablerIcon()`, `isAvailableTablerIcon()`, `isCustomIconToken()`, `renderIconHtml()`, `setIconContent()` — runtime Tabler icon verification and rendering helpers.

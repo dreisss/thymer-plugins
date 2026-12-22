@@ -9,70 +9,60 @@ import {
 	createCodeEditor
 } from '../../../shared/thymer-ui/index.js';
 
-export const settingsModalMethods = {
-	// =========================================================================
-	// 7. MODAL DE CONFIGURAÇÕES (USANDO @shared/thymer-ui)
-	// =========================================================================
+export function openEquationSettingsModal({ settings, ui, onSave }) {
+	const cloneDraftFromSettings = () => ({
+		showAutocompleteDocs: settings.showAutocompleteDocs !== false,
+		showInputHints: settings.showInputHints !== false,
+		macros: Object.entries(settings.macros || {}).map(([k, v]) => ({ key: k, val: v })),
+		environments: (settings.environments || []).map((e) => ({ ...e })),
+		counters: (settings.counters || []).map((c) => ({ ...c })),
+		customPreamble: settings.customPreamble || ''
+	});
 
-	openSettingsModal() {
-		this.closeSettingsModal();
-		this.closePopover(true, 'none');
+	let draft = cloneDraftFromSettings();
+	const initialSnapshot = JSON.stringify(draft);
+	const isDirty = () => JSON.stringify(draft) !== initialSnapshot;
 
-		const cloneDraftFromSettings = () => ({
-			showAutocompleteDocs: this.settings.showAutocompleteDocs !== false,
-			showInputHints: this.settings.showInputHints !== false,
-			macros: Object.entries(this.settings.macros || {}).map(([k, v]) => ({ key: k, val: v })),
-			environments: (this.settings.environments || []).map((e) => ({ ...e })),
-			counters: (this.settings.counters || []).map((c) => ({ ...c })),
-			customPreamble: this.settings.customPreamble || ''
+	let handle = null;
+	const saveAll = async () => {
+		const macrosObj = {};
+		for (const m of draft.macros) {
+			const k = (m.key || '').trim();
+			if (k && k !== '\\' && m.val) macrosObj[k.startsWith('\\') ? k : `\\${k}`] = m.val;
+		}
+		await onSave?.({
+			showAutocompleteDocs: draft.showAutocompleteDocs,
+			showInputHints: draft.showInputHints,
+			macros: macrosObj,
+			environments: draft.environments.filter((e) => e.name && e.name.trim()),
+			counters: draft.counters.filter((c) => c.name && c.name.trim()),
+			customPreamble: draft.customPreamble
 		});
+		handle?.close();
+		ui?.addToaster?.({
+			title: 'Settings saved',
+			dismissible: true,
+			autoDestroyTime: 2000
+		});
+	};
 
-		let draft = cloneDraftFromSettings();
-		const initialSnapshot = JSON.stringify(draft);
-		const isDirty = () => JSON.stringify(draft) !== initialSnapshot;
-
-		const saveAll = async () => {
-			const macrosObj = {};
-			for (const m of draft.macros) {
-				const k = (m.key || '').trim();
-				if (k && k !== '\\' && m.val) macrosObj[k.startsWith('\\') ? k : `\\${k}`] = m.val;
-			}
-			await this.saveSettings({
-				showAutocompleteDocs: draft.showAutocompleteDocs,
-				showInputHints: draft.showInputHints,
-				macros: macrosObj,
-				environments: draft.environments.filter((e) => e.name && e.name.trim()),
-				counters: draft.counters.filter((c) => c.name && c.name.trim()),
-				customPreamble: draft.customPreamble
-			});
-			this.closeSettingsModal();
-			this.ui.addToaster({
-				title: 'Settings saved',
-				dismissible: true,
-				autoDestroyTime: 2000
-			});
-		};
-
-		const handle = openSettingsModal({
-			title: 'Equation',
-			iconHtml: SQRT_X_SVG,
-			navItems: SETTINGS_NAV,
-			initialTab: 'general',
-			searchPlaceholder: 'Search...',
-			backdropClass: 'teq-modal-backdrop',
-			ui: this.ui,
-			onClose: () => {
-				this.settingsModalHandle = null;
-				this.settingsModalEl = null;
-			},
-			footerActions: [
-				{
-					label: 'Revert',
-					variant: 'ghost',
-					isDisabled: () => !isDirty(),
-					onClick: ({ rerender }) => {
-						draft = cloneDraftFromSettings();
-						rerender();
+	handle = openSettingsModal({
+		title: 'Equation',
+		iconHtml: SQRT_X_SVG,
+		navItems: SETTINGS_NAV,
+		initialTab: 'general',
+		searchPlaceholder: 'Search...',
+		backdropClass: 'teq-modal-backdrop',
+		replaceGroup: 'equation-settings',
+		ui,
+		footerActions: [
+			{
+				label: 'Revert',
+				variant: 'ghost',
+				isDisabled: () => !isDirty(),
+				onClick: ({ rerender }) => {
+					draft = cloneDraftFromSettings();
+					rerender();
 					}
 				},
 				{
@@ -310,19 +300,5 @@ export const settingsModalMethods = {
 			}
 		}, true);
 
-		this.settingsModalHandle = handle;
-		this.settingsModalEl = handle.backdrop;
-	},
-
-	closeSettingsModal() {
-		if (this.settingsModalHandle) {
-			const h = this.settingsModalHandle;
-			this.settingsModalHandle = null;
-			this.settingsModalEl = null;
-			h.close();
-		} else if (this.settingsModalEl) {
-			this.settingsModalEl.remove();
-			this.settingsModalEl = null;
-		}
-	}
-};
+	return handle;
+}

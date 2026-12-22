@@ -15,6 +15,7 @@ import {
 	buildAutocompleteList,
 	highlightLatex
 } from './latex-catalog.js';
+import { createThymerCustomConfigStore, closeModalGroup } from '../../../shared/thymer-ui/index.js';
 
 import {
 	EQ_URL_PREFIX,
@@ -45,8 +46,8 @@ import {
 	insertEquationAtOffset
 } from './segments.js';
 import { buildCSS } from './styles.js';
-import { popoverMethods } from './popover.js';
-import { settingsModalMethods } from './settings-modal.js';
+import { createEquationPopoverController } from './popover.js';
+import { openEquationSettingsModal } from './settings-modal.js';
 
 // =============================================================================
 // CLASSE PRINCIPAL DO PLUGIN
@@ -70,8 +71,25 @@ export class Plugin extends AppPlugin {
 		this.unloaded = false;
 		this.isHydrating = false;
 		this.isSyntheticPlacement = false;
+		this.popoverController = createEquationPopoverController(this);
 
-		this.settings = this.loadSettings();
+		this.configStore = createThymerCustomConfigStore({
+			plugin: this,
+			customKey: null,
+			cachePrefix: SETTINGS_STORAGE_KEY,
+			guardMs: 6000,
+			normalize: (raw) => {
+				const src = raw && typeof raw === 'object' ? raw : {};
+				return {
+					...DEFAULT_SETTINGS,
+					...src,
+					macros: { ...(src.macros || {}) },
+					environments: Array.isArray(src.environments) ? src.environments : [],
+					counters: Array.isArray(src.counters) ? src.counters : []
+				};
+			}
+		});
+		this.settings = this.configStore.load();
 		this.compiled = compileLatexConfig(this.settings);
 		this.autocompleteList = buildAutocompleteList(this.compiled);
 
@@ -99,9 +117,7 @@ export class Plugin extends AppPlugin {
 		this.hasEquationsInView = false;
 		this.moveListenersAttached = false;
 
-		this.activeSession = null;
 		this.settingsModalEl = null;
-		this.lastClosedEq = null;
 
 		// Estado de clique em equação (capturado em window antes do Thymer para 0% de seleção extra)
 		this.eqClickPending = null;
@@ -123,7 +139,6 @@ export class Plugin extends AppPlugin {
 		this.onPaste = null;
 		this.onWindowBlur = null;
 		this.onReposition = null;
-		this.lastThymerFocusEl = null;
 
 		try {
 			this.ui.injectCSS(buildCSS());
@@ -244,28 +259,11 @@ export class Plugin extends AppPlugin {
 	// =========================================================================
 
 	loadSettings() {
-		const fromConf = this.getConfiguration()?.custom || {};
-		let fromLocal = {};
-		try {
-			const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
-			if (raw) fromLocal = JSON.parse(raw) || {};
-		} catch {}
-		return {
-			...DEFAULT_SETTINGS,
-			...fromConf,
-			...fromLocal,
-			macros: { ...(fromConf.macros || {}), ...(fromLocal.macros || {}) },
-			environments: Array.isArray(fromLocal.environments)
-				? fromLocal.environments
-				: (Array.isArray(fromConf.environments) ? fromConf.environments : []),
-			counters: Array.isArray(fromLocal.counters)
-				? fromLocal.counters
-				: (Array.isArray(fromConf.counters) ? fromConf.counters : [])
-		};
+		return this.configStore.load();
 	}
 
 	async saveSettings(next) {
-		this.settings = { ...DEFAULT_SETTINGS, ...next };
+		this.settings = this.configStore.stage(next);
 		this.compiled = compileLatexConfig(this.settings);
 		this.autocompleteList = buildAutocompleteList(this.compiled);
 		this.katexCache.clear();
@@ -273,15 +271,7 @@ export class Plugin extends AppPlugin {
 		if (this.dimStyleEl) this.dimStyleEl.textContent = '';
 
 		try {
-			localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(this.settings));
-		} catch {}
-
-		try {
-			const api = this.data.getPluginByGuid(this.getGuid());
-			if (api && typeof api.saveConfiguration === 'function') {
-				const curConf = api.getConfiguration() || {};
-				await api.saveConfiguration({ ...curConf, custom: this.settings });
-			}
+			await this.configStore.flush();
 		} catch {}
 
 		document.querySelectorAll('.teq-inline').forEach((el) => {
@@ -2598,7 +2588,54 @@ export class Plugin extends AppPlugin {
 			console.error('[Equation] Failed to persist equation:', err);
 		}
 	}
+
+	openEquationByElement(widgetEl, entryMode = 'click') {
+		return this.popoverController?.openEquationByElement(widgetEl, entryMode);
+	}
+
+	openPopover(opts) {
+		return this.popoverController?.openPopover(opts);
+	}
+
+	positionPopover() {
+		return this.popoverController?.positionPopover();
+	}
+
+	closePopover(commit = true, exitSide = 'after', clickPoint = null) {
+		return this.popoverController?.closePopover(commit, exitSide, clickPoint);
+	}
+
+	openSettingsModal() {
+		this.closeSettingsModal();
+		this.closePopover(true, 'none');
+		openEquationSettingsModal({
+			settings: this.settings,
+			ui: this.ui,
+			onSave: (next) => this.saveSettings(next)
+		});
+	}
+
+	closeSettingsModal() {
+		closeModalGroup('equation-settings');
+	}
+
+	get activeSession() {
+		return this.popoverController?.getActiveSession() || null;
+	}
+
+	get lastClosedEq() {
+		return this.popoverController?.getLastClosedEquation() || null;
+	}
+
+	set lastClosedEq(value) {
+		this.popoverController?.setLastClosedEquation(value);
+	}
+
+	get lastThymerFocusEl() {
+		return this.popoverController?.getLastThymerFocus() || null;
+	}
+
+	set lastThymerFocusEl(value) {
+		this.popoverController?.setLastThymerFocus(value);
+	}
 }
-
-
-Object.assign(Plugin.prototype, popoverMethods, settingsModalMethods);

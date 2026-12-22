@@ -3,79 +3,9 @@
  * (left searchable grouped sidebar + right scrollable content + fixed footer).
  */
 
-import { ensureThymerUIStyles } from './styles.js';
 import { escapeHtml, createButton } from './components.js';
-import { hasActivePopover, closeActivePopover } from './pickers.js';
-
-let openModalCount = 0;
-
-/**
- * Prevent scrolling the underlying Thymer workspace page while a modal is open,
- * while still allowing scroll inside the modal's own scrollable panes/popovers.
- */
-export function attachScrollLock(backdropEl) {
-	openModalCount++;
-	try {
-		document.documentElement?.classList?.add('tui-modal-open');
-		document.body?.classList?.add('tui-modal-open');
-	} catch {}
-
-	const SCROLLABLE_SELECTOR = '.tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap';
-
-	const findScrollableAncestor = (startEl, axis) => {
-		let cur = startEl && typeof startEl.closest === 'function' ? startEl.closest(SCROLLABLE_SELECTOR) : null;
-		while (cur && backdropEl.contains(cur)) {
-			const hasOverflow = axis === 'x'
-				? cur.scrollWidth > cur.clientWidth + 1
-				: cur.scrollHeight > cur.clientHeight + 1;
-			if (hasOverflow) return cur;
-			cur = cur.parentElement?.closest?.(SCROLLABLE_SELECTOR) || null;
-		}
-		return null;
-	};
-
-	const onWheel = (ev) => {
-		const target = ev.target;
-		const isHorizontal = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
-		const scrollable = findScrollableAncestor(target, isHorizontal ? 'x' : 'y');
-		if (!scrollable) {
-			ev.preventDefault();
-			return;
-		}
-		if (isHorizontal) {
-			const atLeft = scrollable.scrollLeft <= 0 && ev.deltaX < 0;
-			const atRight = scrollable.scrollLeft + scrollable.clientWidth >= scrollable.scrollWidth - 1 && ev.deltaX > 0;
-			if (atLeft || atRight) ev.preventDefault();
-		} else {
-			// Prevent scroll leaking to the background page when at top/bottom boundary
-			const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
-			const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
-			if (atTop || atBottom) ev.preventDefault();
-		}
-	};
-
-	const onTouchMove = (ev) => {
-		const target = ev.target;
-		if (!target?.closest?.(SCROLLABLE_SELECTOR)) {
-			ev.preventDefault();
-		}
-	};
-
-	backdropEl.addEventListener('wheel', onWheel, { passive: false });
-	backdropEl.addEventListener('touchmove', onTouchMove, { passive: false });
-
-	return () => {
-		backdropEl.removeEventListener?.('wheel', onWheel);
-		backdropEl.removeEventListener?.('touchmove', onTouchMove);
-		openModalCount = Math.max(0, openModalCount - 1);
-		if (openModalCount === 0) {
-			try {
-				document.documentElement?.classList?.remove('tui-modal-open');
-				document.body?.classList?.remove('tui-modal-open');
-			} catch {}
-		}
-	};
-}
+import { createModalShell } from './modal-shell.js';
+export { attachScrollLock } from './scroll-lock.js';
 
 /**
  * Open a 2-column Thymer-native Settings modal.
@@ -97,22 +27,14 @@ export function attachScrollLock(backdropEl) {
  * @returns {{backdrop: HTMLElement, close: () => void, rerender: () => void, setTab: (id: string) => void}}
  */
 export function openSettingsModal(opts) {
-	ensureThymerUIStyles(opts.ui);
-
 	let activeTab = opts.initialTab || (typeof opts.navItems === 'function' ? opts.navItems()?.[0]?.id : opts.navItems?.[0]?.id) || '';
 	let searchQuery = '';
-	let closed = false;
-	const previouslyFocused = typeof document !== 'undefined' ? document.activeElement : null;
-
-	const backdrop = document.createElement('div');
-	backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : 'tui-backdrop';
 
 	const shell = document.createElement('div');
 	shell.className = 'tui-settings-shell';
 	shell.setAttribute('role', 'dialog');
 	shell.setAttribute('aria-modal', 'true');
 	shell.setAttribute('aria-label', opts.title);
-	backdrop.appendChild(shell);
 
 	// Left sidebar
 	const navCol = document.createElement('div');
@@ -158,22 +80,8 @@ export function openSettingsModal(opts) {
 		footer.appendChild(footerNoteEl);
 	}
 
-	const releaseScrollLock = attachScrollLock(backdrop);
-
-	const close = () => {
-		if (closed) return;
-		closed = true;
-		closeActivePopover();
-		releaseScrollLock();
-		document.removeEventListener('keydown', onKeyDown, true);
-		backdrop.remove();
-		try {
-			if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === 'function') {
-				previouslyFocused.focus();
-			}
-		} catch {}
-		opts.onClose?.();
-	};
+	let modal = null;
+	const close = () => modal?.close();
 
 	let lastFilteredNav = [];
 	const renderNav = () => {
@@ -289,50 +197,26 @@ export function openSettingsModal(opts) {
 			ctx.setTab(lastFilteredNav[0].id);
 		}
 	});
-	backdrop.addEventListener('mousedown', (ev) => {
-		if (ev.target === backdrop) {
-			if (hasActivePopover()) {
-				closeActivePopover();
-				return;
-			}
-			close();
-		}
-	});
-	// Prevent Thymer's global editor bubble listener from intercepting Space in modal inputs
-	backdrop.addEventListener('keydown', (ev) => {
-		const tag = ev.target?.tagName;
-		if (tag === 'INPUT' || tag === 'TEXTAREA') {
-			ev.stopPropagation();
-		}
-	}, false);
-
-	const onKeyDown = (ev) => {
-		if (ev.key === 'Escape') {
-			ev.preventDefault();
-			ev.stopPropagation();
-			if (hasActivePopover()) {
-				closeActivePopover({ restoreFocus: true });
-				return;
-			}
-			if (typeof opts.onBeforeEscape === 'function' && opts.onBeforeEscape() === true) {
-				return;
-			}
-			close();
-		}
-	};
-	document.addEventListener('keydown', onKeyDown, true);
 
 	mainCol.appendChild(scrollPane);
 	if (opts.footerNote || (opts.footerActions && opts.footerActions.length > 0)) {
 		mainCol.appendChild(footer);
 	}
 	shell.append(closeBtn, navCol, mainCol);
-	document.body.appendChild(backdrop);
+
+	modal = createModalShell({
+		shellEl: shell,
+		backdropClass: opts.backdropClass,
+		replaceGroup: opts.replaceGroup,
+		onBeforeEscape: opts.onBeforeEscape,
+		onClose: opts.onClose,
+		ui: opts.ui
+	});
 
 	rerender();
 
 	return {
-		backdrop,
+		backdrop: modal.backdrop,
 		close,
 		rerender,
 		syncFooter,

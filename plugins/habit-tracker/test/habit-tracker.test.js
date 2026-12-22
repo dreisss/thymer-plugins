@@ -44,8 +44,10 @@ import {
 } from '../src/schema.js';
 import {
 	extractIsoDateFromRecord,
+	isJournalRecord,
 	buildPeriodDates,
 	computeHabitStreak,
+	computeCurrentHabitStreak,
 	computeHabitStats,
 	computeOptionBreakdown,
 	computeNumericLineChartData,
@@ -53,6 +55,7 @@ import {
 	exportReportAsCsv,
 	exportReportAsJson
 } from '../src/analytics.js';
+import { createTrackerSession } from '../src/tracker-session.js';
 
 test('normalizeCatalog falls back to DEFAULT_CATALOG and preserves valid groups/habits', () => {
 	const def = normalizeCatalog(null);
@@ -68,6 +71,14 @@ test('normalizeCatalog falls back to DEFAULT_CATALOG and preserves valid groups/
 	});
 	assert.equal(custom.groups.length, 1);
 	assert.equal(custom.habits[1].groupId, 'g1');
+});
+
+test('Journal detection uses getJournalDetails and does not inspect record.collection', () => {
+	const journal = { getJournalDetails: () => ({ userGuid: 'u1', date: new Date(2026, 0, 1) }) };
+	const nonJournal = { getJournalDetails: () => null, collection: { isJournalPlugin: () => true } };
+	assert.equal(isJournalRecord(journal), true);
+	assert.equal(isJournalRecord(nonJournal), false);
+	assert.equal(isJournalRecord({ collection: { isJournalPlugin: () => true } }), false);
 });
 
 test('daily entry codec round-trips all 5 types and strips empty values', () => {
@@ -561,4 +572,68 @@ test('offPeriods pause scheduled habits, preserve streaks, and extraHabits overr
 	cat = deleteOffPeriod(cat, cat.offPeriods[0].id);
 	assert.equal(cat.offPeriods.length, 0);
 	assert.equal(isHabitScheduledForDate(stretch, '2026-12-23', cat), true);
+});
+
+test('createTrackerSession keeps historyByDate, live streaks, and extraHabits synchronized', async () => {
+	let cat = normalizeCatalog(null);
+	cat = addHabit(cat, { name: 'Commute', groupId: 'tasks', type: 'checkbox', daysOfWeek: [1, 2, 3, 4, 5] });
+	const store = new Map([
+		['2026-12-19', { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] }],
+		['2026-12-21', { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] }]
+	]);
+	const historyByDate = {};
+	const streaksByHabitId = {};
+	let progressUpdates = 0;
+
+	const session = createTrackerSession({
+		initialRecord: { guid: 'rec-21' },
+		initialDayIso: '2026-12-21',
+		getCatalog: () => cat,
+		historyByDate,
+		streaksByHabitId,
+		todayIso: () => '2026-12-21',
+		readEntry: (rec) => {
+			const iso = rec.guid === 'rec-19' ? '2026-12-19' : '2026-12-21';
+			return structuredClone(store.get(iso));
+		},
+		writeEntry: (rec, entry) => {
+			const iso = rec.guid === 'rec-19' ? '2026-12-19' : '2026-12-21';
+			store.set(iso, structuredClone(entry));
+		},
+		resolveRecordByIso: async (iso) => (iso === '2026-12-19' ? { guid: 'rec-19' } : null),
+		onProgressChange: () => { progressUpdates++; }
+	});
+
+	const res1 = session.setHabitValue('wake_up', true);
+	assert.equal(res1.streak, 1);
+	assert.equal(historyByDate['2026-12-21'].values.wake_up, true);
+	assert.equal(progressUpdates, 1);
+
+	session.setMemory('Great Monday');
+	assert.equal(historyByDate['2026-12-21'].memory, 'Great Monday');
+
+	const switched = await session.selectDate('2026-12-19');
+	assert.deepEqual(switched, { recordGuid: 'rec-19', dayIso: '2026-12-19' });
+
+	const extra = session.addExtraHabit('commute');
+	assert.equal(extra.changed, true);
+	assert.deepEqual(historyByDate['2026-12-19'].extraHabits, ['commute']);
+});
+
+test('current streak index matches full calculation across missed and extra days', () => {
+	const catalog = normalizeCatalog(null);
+	const habit = catalog.habits.find((h) => h.id === 'wake_up');
+	const entries = {
+		'2026-12-17': { values: { wake_up: true } },
+		'2026-12-18': { values: { wake_up: true } },
+		'2026-12-19': { values: {} },
+		'2026-12-20': { values: { wake_up: true } },
+		'2026-12-21': { values: { wake_up: true } }
+	};
+	const index = { dates: new Set(['2026-12-17', '2026-12-18', '2026-12-20', '2026-12-21']), earliestIso: '2026-12-17' };
+	assert.equal(computeCurrentHabitStreak(habit, entries, '2026-12-21', catalog, index), computeHabitStreak(habit, entries, '2026-12-21', catalog).current);
+
+	entries['2026-12-19'] = { values: { wake_up: true } };
+	index.dates.add('2026-12-19');
+	assert.equal(computeCurrentHabitStreak(habit, entries, '2026-12-21', catalog, index), computeHabitStreak(habit, entries, '2026-12-21', catalog).current);
 });

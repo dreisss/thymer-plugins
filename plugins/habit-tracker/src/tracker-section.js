@@ -11,7 +11,7 @@ import {
 	isHabitCompleted,
 	formatQuitElapsed
 } from './schema.js';
-import { setIconContent, renderIconHtml } from '../../../shared/thymer-ui/index.js';
+import { setIconContent, renderIconHtml, mountPopover, closeActivePopover } from '../../../shared/thymer-ui/index.js';
 
 const CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -59,14 +59,7 @@ function buildProgressRingSvg(pct) {
 	</svg>`;
 }
 
-let activeDropdownCleanup = null;
-
-export function closeActiveTrackerDropdown() {
-	if (typeof activeDropdownCleanup === 'function') {
-		activeDropdownCleanup();
-		activeDropdownCleanup = null;
-	}
-}
+export const closeActiveTrackerDropdown = closeActivePopover;
 
 /**
  * Resolve display metadata for a stored option ID (gracefully handles removed options).
@@ -310,111 +303,41 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 
 	addRow.append(addInput, addBtn);
 	menu.append(list, addRow);
-	document.body.appendChild(menu);
 	renderOptions();
 
-	// Position relative to trigger within visualViewport bounds (mobile keyboard aware)
-	const positionMenu = () => {
-		if (!menu.isConnected || !triggerEl.isConnected) return;
-		const rect = triggerEl.getBoundingClientRect();
-		const menuRect = menu.getBoundingClientRect();
-		const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-		const vpTop = vv ? vv.offsetTop : 0;
-		const vpLeft = vv ? vv.offsetLeft : 0;
-		const vw = vv ? vv.width : window.innerWidth;
-		const vh = vv ? vv.height : window.innerHeight;
-
-		const spaceBelow = (vpTop + vh) - rect.bottom;
-		const top = spaceBelow >= menuRect.height + 10
-			? rect.bottom + 4
-			: Math.max(vpTop + 8, rect.top - menuRect.height - 4);
-		const left = Math.min(Math.max(vpLeft + 8, rect.left), vpLeft + vw - menuRect.width - 8);
-		menu.style.top = `${Math.round(top)}px`;
-		menu.style.left = `${Math.round(Math.max(vpLeft + 8, left))}px`;
-	};
-	positionMenu();
-
-	let lastWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
-
-	const onPointerDownOutside = (ev) => {
-		if (menu.contains(ev.target) || triggerEl.contains(ev.target)) return;
-		closeActiveTrackerDropdown();
-	};
-	const onKeyDown = (ev) => {
+	const onMenuKeyDown = (ev) => {
 		const options = habit.options || [];
-		if (ev.key === 'Escape') {
-			ev.preventDefault();
-			ev.stopPropagation();
-			closeActiveTrackerDropdown();
-			try { triggerEl.focus?.(); } catch {}
-		} else if (ev.key === 'ArrowDown' && options.length > 0) {
+		if (ev.key === 'ArrowDown' && options.length > 0) {
 			ev.preventDefault();
 			ev.stopPropagation();
 			hiIndex = (hiIndex + 1) % options.length;
 			syncHighlight();
-		} else if (ev.key === 'ArrowUp' && options.length > 0) {
+			return true;
+		}
+		if (ev.key === 'ArrowUp' && options.length > 0) {
 			ev.preventDefault();
 			ev.stopPropagation();
 			hiIndex = hiIndex <= 0 ? options.length - 1 : hiIndex - 1;
 			syncHighlight();
-		} else if (ev.key === 'Enter' && ev.target !== addInput && hiIndex >= 0 && options[hiIndex]) {
+			return true;
+		}
+		if (ev.key === 'Enter' && ev.target !== addInput && hiIndex >= 0 && options[hiIndex]) {
 			ev.preventDefault();
 			ev.stopPropagation();
 			toggleOption(options[hiIndex]);
+			return true;
 		}
-	};
-	const onScroll = (ev) => {
-		if (menu.contains(ev.target)) return;
-		closeActiveTrackerDropdown();
-	};
-	const onResize = () => {
-		const curWidth = typeof window !== 'undefined' ? window.innerWidth : lastWidth;
-		if (Math.abs(curWidth - lastWidth) > 2) {
-			closeActiveTrackerDropdown();
-			return;
-		}
-		positionMenu();
+		return false;
 	};
 
-	document.addEventListener('pointerdown', onPointerDownOutside, { capture: true, passive: true });
-	document.addEventListener('keydown', onKeyDown, true);
-	window.addEventListener('scroll', onScroll, { capture: true, passive: true });
-	window.addEventListener('resize', onResize, { passive: true });
-	window.visualViewport?.addEventListener('resize', positionMenu, { passive: true });
-	window.visualViewport?.addEventListener('scroll', positionMenu, { passive: true });
-
-	activeDropdownCleanup = () => {
-		document.removeEventListener('pointerdown', onPointerDownOutside, true);
-		document.removeEventListener('keydown', onKeyDown, true);
-		window.removeEventListener('scroll', onScroll, true);
-		window.removeEventListener('resize', onResize);
-		window.visualViewport?.removeEventListener('resize', positionMenu);
-		window.visualViewport?.removeEventListener('scroll', positionMenu);
-		menu.remove();
-		if (typeof onClose === 'function') onClose();
-	};
+	mountPopover(menu, triggerEl, {
+		onClose,
+		closeOnScroll: true,
+		onKeyDown: onMenuKeyDown
+	});
 }
 
-/**
- * Create the complete collapsible Tracker DOM container for a Journal day record.
- *
- * @param {{
- *   recordGuid: string,
- *   catalog: any,
- *   values: Record<string, any>,
- *   collapsed: boolean,
- *   collapsedGroups: Set<string>,
- *   onToggleSection: () => void,
- *   onToggleGroup: (groupId: string) => void,
- *   onValueChange: (habitId: string, nextValue: any) => void,
- *   onAddOption: (habitId: string, label: string) => Promise<{id: string, label: string, color: string} | null>,
- *   onOpenManage: () => void
- * }} opts
- * @returns {HTMLElement}
- */
 function openExtraHabitDropdown(triggerEl, habits, onSelectHabit) {
-	closeActiveTrackerDropdown();
-
 	const menu = document.createElement('div');
 	menu.className = 'tht-dropdown';
 	menu.setAttribute('role', 'listbox');
@@ -432,54 +355,14 @@ function openExtraHabitDropdown(triggerEl, habits, onSelectHabit) {
 		item.addEventListener('click', (ev) => {
 			ev.preventDefault();
 			ev.stopPropagation();
-			closeActiveTrackerDropdown();
+			closeActivePopover();
 			onSelectHabit(habit.id);
 		});
 		list.appendChild(item);
 	}
 
 	menu.appendChild(list);
-	document.body.appendChild(menu);
-
-	const rect = triggerEl.getBoundingClientRect();
-	const menuRect = menu.getBoundingClientRect();
-	const vv = typeof window !== 'undefined' ? window.visualViewport : null;
-	const vpTop = vv ? vv.offsetTop : 0;
-	const vpLeft = vv ? vv.offsetLeft : 0;
-	const vw = vv ? vv.width : window.innerWidth;
-	const vh = vv ? vv.height : window.innerHeight;
-	const spaceBelow = (vpTop + vh) - rect.bottom;
-	const top = spaceBelow >= menuRect.height + 10
-		? rect.bottom + 4
-		: Math.max(vpTop + 8, rect.top - menuRect.height - 4);
-	const left = Math.min(Math.max(vpLeft + 8, rect.left), vpLeft + vw - menuRect.width - 8);
-	menu.style.top = `${Math.round(top)}px`;
-	menu.style.left = `${Math.round(Math.max(vpLeft + 8, left))}px`;
-
-	const onPointerDownOutside = (ev) => {
-		if (menu.contains(ev.target) || triggerEl.contains(ev.target)) return;
-		closeActiveTrackerDropdown();
-	};
-	const onKeyDown = (ev) => {
-		if (ev.key === 'Escape') {
-			ev.preventDefault();
-			ev.stopPropagation();
-			closeActiveTrackerDropdown();
-			try { triggerEl.focus?.(); } catch {}
-		}
-	};
-	const onResize = () => closeActiveTrackerDropdown();
-
-	document.addEventListener('pointerdown', onPointerDownOutside, { capture: true, passive: true });
-	document.addEventListener('keydown', onKeyDown, true);
-	window.addEventListener('resize', onResize, { passive: true });
-
-	activeDropdownCleanup = () => {
-		document.removeEventListener('pointerdown', onPointerDownOutside, true);
-		document.removeEventListener('keydown', onKeyDown, true);
-		window.removeEventListener('resize', onResize);
-		if (menu.isConnected) menu.remove();
-	};
+	mountPopover(menu, triggerEl, { closeOnScroll: true });
 }
 
 export function createTrackerSection(opts) {

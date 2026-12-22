@@ -7,7 +7,7 @@ import {
 	decodeEquationUrl
 } from './segments.js';
 
-export const popoverMethods = {
+const popoverImpl = {
 	// =========================================================================
 	// 6. POPOVER NATIVO + SYNTAX HIGHLIGHTING + AUTOCOMPLETE COM DOCUMENTAÇÃO
 	// =========================================================================
@@ -1105,5 +1105,38 @@ export const popoverMethods = {
 			this.lastClosedEq = null;
 		}
 	}
-
 };
+
+export function createEquationPopoverController(host) {
+	const state = {
+		activeSession: null,
+		lastClosedEq: null,
+		lastThymerFocusEl: null
+	};
+	const receiver = new Proxy(host, {
+		get(target, property, proxy) {
+			if (Object.prototype.hasOwnProperty.call(state, property)) return state[property];
+			return Reflect.get(target, property, proxy);
+		},
+		set(target, property, value, proxy) {
+			if (Object.prototype.hasOwnProperty.call(state, property)) {
+				state[property] = value;
+				return true;
+			}
+			return Reflect.set(target, property, value, proxy);
+		}
+	});
+	const invoke = (method, args) => popoverImpl[method].apply(receiver, args);
+
+	return {
+		openEquationByElement: (...args) => invoke('openEquationByElement', args),
+		openPopover: (...args) => invoke('openPopover', args),
+		positionPopover: (...args) => invoke('positionPopover', args),
+		closePopover: (...args) => invoke('closePopover', args),
+		getActiveSession: () => state.activeSession,
+		getLastClosedEquation: () => state.lastClosedEq,
+		setLastClosedEquation: (value) => { state.lastClosedEq = value; },
+		getLastThymerFocus: () => state.lastThymerFocusEl,
+		setLastThymerFocus: (value) => { state.lastThymerFocusEl = value; }
+	};
+}

@@ -11,9 +11,7 @@
 import { normalizeConfig } from './schema.js';
 import { applyDefaultRulesToRecord } from './defaults.js';
 import { openGlobalPropertiesModal } from './modal.js';
-
-const LOCAL_CACHE_PREFIX = 'tgp_config_cache_v1_';
-const LOCAL_SAVE_GUARD_MS = 10000;
+import { createThymerCustomConfigStore } from '../../../shared/thymer-ui/index.js';
 
 export class Plugin extends AppPlugin {
 	onLoad() {
@@ -21,7 +19,18 @@ export class Plugin extends AppPlugin {
 		this._cmdHandle = null;
 		this._recordCreatedHandlerId = null;
 		this._pendingTimers = new Set();
-		this._config = this._loadConfig();
+		this._configStore = createThymerCustomConfigStore({
+			plugin: this,
+			customKey: 'globalProperties',
+			cachePrefix: 'tgp_config_cache_v1',
+			guardMs: 10000,
+			normalize: normalizeConfig,
+			onUpdate: (nextCfg) => {
+				this._config = nextCfg;
+				this._syncDefaultsListener();
+			}
+		});
+		this._config = this._configStore.load();
 
 		this._cmdHandle = this.ui.addCommandPaletteCommand({
 			label: 'Property Manager',
@@ -92,58 +101,8 @@ export class Plugin extends AppPlugin {
 		});
 	}
 
-	_cacheKey() {
-		const ws = this.getWorkspaceGuid?.() || 'default';
-		return `${LOCAL_CACHE_PREFIX}${ws}`;
-	}
-
-	_loadConfig() {
-		const conf = this.getConfiguration?.() || {};
-		const remoteRaw = conf?.custom?.globalProperties;
-
-		// Guard against stale getConfiguration() right after saveConfiguration() triggers reload
-		try {
-			const cachedStr = localStorage.getItem(this._cacheKey());
-			if (cachedStr) {
-				const parsed = JSON.parse(cachedStr);
-				if (
-					parsed &&
-					typeof parsed.savedAt === 'number' &&
-					Date.now() - parsed.savedAt < LOCAL_SAVE_GUARD_MS &&
-					parsed.data
-				) {
-					return normalizeConfig(parsed.data);
-				}
-			}
-		} catch {}
-
-		return normalizeConfig(remoteRaw);
-	}
-
 	_persistConfig(nextConfig) {
-		const normalized = normalizeConfig(nextConfig);
-		this._config = normalized;
-		this._syncDefaultsListener();
-
-		try {
-			localStorage.setItem(
-				this._cacheKey(),
-				JSON.stringify({ savedAt: Date.now(), data: normalized })
-			);
-		} catch {}
-
-		const selfGuid = this.getGuid?.();
-		const selfApi = selfGuid ? this.data?.getPluginByGuid?.(selfGuid) : null;
-		if (!selfApi?.saveConfiguration) return;
-
-		const fullConf = JSON.parse(JSON.stringify(this.getConfiguration?.() || {}));
-		if (!fullConf.custom || typeof fullConf.custom !== 'object') {
-			fullConf.custom = {};
-		}
-		fullConf.custom.globalProperties = normalized;
-
-		// Flush once after modal closes (saveConfiguration triggers plugin reload)
-		selfApi.saveConfiguration(fullConf).catch((err) => {
+		this._configStore.commit(nextConfig).catch((err) => {
 			console.error('[Property Manager] Failed to save plugin configuration:', err);
 		});
 	}

@@ -2128,6 +2128,63 @@ var plugins = (() => {
   }
   __name(createButton, "createButton");
 
+  // shared/thymer-ui/scroll-lock.js
+  var openModalCount = 0;
+  function attachScrollLock(backdropEl) {
+    openModalCount++;
+    try {
+      document.documentElement?.classList?.add("tui-modal-open");
+      document.body?.classList?.add("tui-modal-open");
+    } catch {
+    }
+    const scrollableSelector = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
+    const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
+      let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(scrollableSelector) : null;
+      while (cur && backdropEl.contains(cur)) {
+        const hasOverflow = axis === "x" ? cur.scrollWidth > cur.clientWidth + 1 : cur.scrollHeight > cur.clientHeight + 1;
+        if (hasOverflow) return cur;
+        cur = cur.parentElement?.closest?.(scrollableSelector) || null;
+      }
+      return null;
+    }, "findScrollableAncestor");
+    const onWheel = /* @__PURE__ */ __name((ev) => {
+      const target = ev.target;
+      const isHorizontal = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
+      const scrollable = findScrollableAncestor(target, isHorizontal ? "x" : "y");
+      if (!scrollable) {
+        ev.preventDefault();
+        return;
+      }
+      if (isHorizontal) {
+        const atLeft = scrollable.scrollLeft <= 0 && ev.deltaX < 0;
+        const atRight = scrollable.scrollLeft + scrollable.clientWidth >= scrollable.scrollWidth - 1 && ev.deltaX > 0;
+        if (atLeft || atRight) ev.preventDefault();
+      } else {
+        const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
+        const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
+        if (atTop || atBottom) ev.preventDefault();
+      }
+    }, "onWheel");
+    const onTouchMove = /* @__PURE__ */ __name((ev) => {
+      if (!ev.target?.closest?.(scrollableSelector)) ev.preventDefault();
+    }, "onTouchMove");
+    backdropEl.addEventListener("wheel", onWheel, { passive: false });
+    backdropEl.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => {
+      backdropEl.removeEventListener?.("wheel", onWheel);
+      backdropEl.removeEventListener?.("touchmove", onTouchMove);
+      openModalCount = Math.max(0, openModalCount - 1);
+      if (openModalCount === 0) {
+        try {
+          document.documentElement?.classList?.remove("tui-modal-open");
+          document.body?.classList?.remove("tui-modal-open");
+        } catch {
+        }
+      }
+    };
+  }
+  __name(attachScrollLock, "attachScrollLock");
+
   // shared/thymer-ui/pickers.js
   var TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
   var NEUTRAL_DEFAULT_ICON = "ti-circle";
@@ -2438,7 +2495,12 @@ var plugins = (() => {
     popover.style.top = `${Math.round(Math.max(vpTop + 12, top))}px`;
   }
   __name(positionPopover, "positionPopover");
-  function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
+  function mountPopover(popover, triggerEl, {
+    minWidth = 0,
+    onClose = null,
+    onKeyDown: customKeyDown = null,
+    closeOnScroll = false
+  } = {}) {
     closeActivePopover();
     document.body.appendChild(popover);
     positionPopover(popover, triggerEl, minWidth);
@@ -2448,12 +2510,20 @@ var plugins = (() => {
       closeActivePopover();
     }, "onPointerDown");
     const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (typeof customKeyDown === "function") {
+        const handled = customKeyDown(ev);
+        if (handled) return;
+      }
       if (ev.key === "Escape") {
         ev.preventDefault();
         ev.stopPropagation();
         closeActivePopover({ restoreFocus: true });
       }
     }, "onKeyDown");
+    const onScroll = /* @__PURE__ */ __name((ev) => {
+      if (popover.contains(ev.target)) return;
+      closeActivePopover();
+    }, "onScroll");
     const onResize = /* @__PURE__ */ __name(() => {
       const curWidth = typeof window !== "undefined" ? window.innerWidth : lastWidth;
       if (Math.abs(curWidth - lastWidth) > 2) {
@@ -2473,6 +2543,7 @@ var plugins = (() => {
       document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
       document.addEventListener("keydown", onKeyDown, true);
       if (typeof window !== "undefined") {
+        if (closeOnScroll) window.addEventListener("scroll", onScroll, { capture: true, passive: true });
         window.addEventListener("resize", onResize, { passive: true });
         window.visualViewport?.addEventListener("resize", onViewportChange, { passive: true });
         window.visualViewport?.addEventListener("scroll", onViewportChange, { passive: true });
@@ -2484,11 +2555,13 @@ var plugins = (() => {
       document.removeEventListener("pointerdown", onPointerDown, true);
       document.removeEventListener("keydown", onKeyDown, true);
       if (typeof window !== "undefined") {
+        if (closeOnScroll) window.removeEventListener("scroll", onScroll, true);
         window.removeEventListener("resize", onResize);
         window.visualViewport?.removeEventListener("resize", onViewportChange);
         window.visualViewport?.removeEventListener("scroll", onViewportChange);
       }
       popover.remove();
+      if (typeof onClose === "function") onClose();
     }, "activePopoverCleanup");
   }
   __name(mountPopover, "mountPopover");
@@ -2941,79 +3014,97 @@ var plugins = (() => {
   }
   __name(createIconPicker, "createIconPicker");
 
-  // shared/thymer-ui/settings-shell.js
-  var openModalCount = 0;
-  function attachScrollLock(backdropEl) {
-    openModalCount++;
-    try {
-      document.documentElement?.classList?.add("tui-modal-open");
-      document.body?.classList?.add("tui-modal-open");
-    } catch {
+  // shared/thymer-ui/modal-shell.js
+  var activeGroupModals = /* @__PURE__ */ new Map();
+  function closeModalGroup(groupName) {
+    const handle = activeGroupModals.get(groupName);
+    if (handle) {
+      activeGroupModals.delete(groupName);
+      handle.close();
     }
-    const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
-    const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
-      let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(SCROLLABLE_SELECTOR) : null;
-      while (cur && backdropEl.contains(cur)) {
-        const hasOverflow = axis === "x" ? cur.scrollWidth > cur.clientWidth + 1 : cur.scrollHeight > cur.clientHeight + 1;
-        if (hasOverflow) return cur;
-        cur = cur.parentElement?.closest?.(SCROLLABLE_SELECTOR) || null;
-      }
-      return null;
-    }, "findScrollableAncestor");
-    const onWheel = /* @__PURE__ */ __name((ev) => {
-      const target = ev.target;
-      const isHorizontal = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
-      const scrollable = findScrollableAncestor(target, isHorizontal ? "x" : "y");
-      if (!scrollable) {
-        ev.preventDefault();
-        return;
-      }
-      if (isHorizontal) {
-        const atLeft = scrollable.scrollLeft <= 0 && ev.deltaX < 0;
-        const atRight = scrollable.scrollLeft + scrollable.clientWidth >= scrollable.scrollWidth - 1 && ev.deltaX > 0;
-        if (atLeft || atRight) ev.preventDefault();
-      } else {
-        const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
-        const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
-        if (atTop || atBottom) ev.preventDefault();
-      }
-    }, "onWheel");
-    const onTouchMove = /* @__PURE__ */ __name((ev) => {
-      const target = ev.target;
-      if (!target?.closest?.(SCROLLABLE_SELECTOR)) {
-        ev.preventDefault();
-      }
-    }, "onTouchMove");
-    backdropEl.addEventListener("wheel", onWheel, { passive: false });
-    backdropEl.addEventListener("touchmove", onTouchMove, { passive: false });
-    return () => {
-      backdropEl.removeEventListener?.("wheel", onWheel);
-      backdropEl.removeEventListener?.("touchmove", onTouchMove);
-      openModalCount = Math.max(0, openModalCount - 1);
-      if (openModalCount === 0) {
-        try {
-          document.documentElement?.classList?.remove("tui-modal-open");
-          document.body?.classList?.remove("tui-modal-open");
-        } catch {
-        }
-      }
-    };
   }
-  __name(attachScrollLock, "attachScrollLock");
-  function openSettingsModal(opts) {
+  __name(closeModalGroup, "closeModalGroup");
+  function createModalShell(opts) {
     ensureThymerUIStyles(opts.ui);
-    let activeTab = opts.initialTab || (typeof opts.navItems === "function" ? opts.navItems()?.[0]?.id : opts.navItems?.[0]?.id) || "";
-    let searchQuery = "";
+    if (opts.replaceGroup) {
+      closeModalGroup(opts.replaceGroup);
+    }
     let closed = false;
     const previouslyFocused = typeof document !== "undefined" ? document.activeElement : null;
     const backdrop = document.createElement("div");
     backdrop.className = opts.backdropClass ? `tui-backdrop ${opts.backdropClass}` : "tui-backdrop";
+    backdrop.appendChild(opts.shellEl);
+    const releaseScrollLock = attachScrollLock(backdrop);
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (hasActivePopover()) {
+          closeActivePopover({ restoreFocus: true });
+          return;
+        }
+        if (typeof opts.onBeforeEscape === "function" && opts.onBeforeEscape() === true) {
+          return;
+        }
+        close();
+      }
+    }, "onKeyDown");
+    const close = /* @__PURE__ */ __name(() => {
+      if (closed) return;
+      closed = true;
+      if (opts.replaceGroup && activeGroupModals.get(opts.replaceGroup) === handle) {
+        activeGroupModals.delete(opts.replaceGroup);
+      }
+      closeActivePopover();
+      releaseScrollLock();
+      document.removeEventListener("keydown", onKeyDown, true);
+      backdrop.remove();
+      try {
+        if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") {
+          previouslyFocused.focus();
+        }
+      } catch {
+      }
+      opts.onClose?.();
+    }, "close");
+    backdrop.addEventListener("mousedown", (ev) => {
+      if (ev.target === backdrop) {
+        if (hasActivePopover()) {
+          closeActivePopover();
+          return;
+        }
+        close();
+      }
+    });
+    backdrop.addEventListener("keydown", (ev) => {
+      const tag = ev.target?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA") {
+        ev.stopPropagation();
+      }
+    }, false);
+    document.addEventListener("keydown", onKeyDown, true);
+    document.body.appendChild(backdrop);
+    const handle = {
+      backdrop,
+      close,
+      isClosed: /* @__PURE__ */ __name(() => closed, "isClosed")
+    };
+    if (opts.replaceGroup) {
+      activeGroupModals.set(opts.replaceGroup, handle);
+    }
+    return handle;
+  }
+  __name(createModalShell, "createModalShell");
+
+  // shared/thymer-ui/settings-shell.js
+  function openSettingsModal(opts) {
+    let activeTab = opts.initialTab || (typeof opts.navItems === "function" ? opts.navItems()?.[0]?.id : opts.navItems?.[0]?.id) || "";
+    let searchQuery = "";
     const shell = document.createElement("div");
     shell.className = "tui-settings-shell";
     shell.setAttribute("role", "dialog");
     shell.setAttribute("aria-modal", "true");
     shell.setAttribute("aria-label", opts.title);
-    backdrop.appendChild(shell);
     const navCol = document.createElement("div");
     navCol.className = "tui-settings-nav";
     const brand = document.createElement("div");
@@ -3045,22 +3136,8 @@ var plugins = (() => {
       footerNoteEl.textContent = typeof opts.footerNote === "function" ? opts.footerNote() : opts.footerNote;
       footer.appendChild(footerNoteEl);
     }
-    const releaseScrollLock = attachScrollLock(backdrop);
-    const close = /* @__PURE__ */ __name(() => {
-      if (closed) return;
-      closed = true;
-      closeActivePopover();
-      releaseScrollLock();
-      document.removeEventListener("keydown", onKeyDown, true);
-      backdrop.remove();
-      try {
-        if (previouslyFocused && previouslyFocused.isConnected && typeof previouslyFocused.focus === "function") {
-          previouslyFocused.focus();
-        }
-      } catch {
-      }
-      opts.onClose?.();
-    }, "close");
+    let modal = null;
+    const close = /* @__PURE__ */ __name(() => modal?.close(), "close");
     let lastFilteredNav = [];
     const renderNav = /* @__PURE__ */ __name(() => {
       navList.innerHTML = "";
@@ -3164,45 +3241,22 @@ var plugins = (() => {
         ctx.setTab(lastFilteredNav[0].id);
       }
     });
-    backdrop.addEventListener("mousedown", (ev) => {
-      if (ev.target === backdrop) {
-        if (hasActivePopover()) {
-          closeActivePopover();
-          return;
-        }
-        close();
-      }
-    });
-    backdrop.addEventListener("keydown", (ev) => {
-      const tag = ev.target?.tagName;
-      if (tag === "INPUT" || tag === "TEXTAREA") {
-        ev.stopPropagation();
-      }
-    }, false);
-    const onKeyDown = /* @__PURE__ */ __name((ev) => {
-      if (ev.key === "Escape") {
-        ev.preventDefault();
-        ev.stopPropagation();
-        if (hasActivePopover()) {
-          closeActivePopover({ restoreFocus: true });
-          return;
-        }
-        if (typeof opts.onBeforeEscape === "function" && opts.onBeforeEscape() === true) {
-          return;
-        }
-        close();
-      }
-    }, "onKeyDown");
-    document.addEventListener("keydown", onKeyDown, true);
     mainCol.appendChild(scrollPane);
     if (opts.footerNote || opts.footerActions && opts.footerActions.length > 0) {
       mainCol.appendChild(footer);
     }
     shell.append(closeBtn, navCol, mainCol);
-    document.body.appendChild(backdrop);
+    modal = createModalShell({
+      shellEl: shell,
+      backdropClass: opts.backdropClass,
+      replaceGroup: opts.replaceGroup,
+      onBeforeEscape: opts.onBeforeEscape,
+      onClose: opts.onClose,
+      ui: opts.ui
+    });
     rerender();
     return {
-      backdrop,
+      backdrop: modal.backdrop,
       close,
       rerender,
       syncFooter,
@@ -3210,6 +3264,183 @@ var plugins = (() => {
     };
   }
   __name(openSettingsModal, "openSettingsModal");
+
+  // shared/thymer-ui/config-store.js
+  function createSyncedConfigStore({
+    loadRemote,
+    saveRemote,
+    normalize = /* @__PURE__ */ __name((x) => x, "normalize"),
+    cacheKey = "tui.config.v1",
+    guardMs = 6e3,
+    storage = typeof localStorage !== "undefined" ? localStorage : null,
+    now = /* @__PURE__ */ __name(() => Date.now(), "now"),
+    onUpdate = null
+  }) {
+    let current = normalize(null);
+    let editingDepth = 0;
+    let dirty = false;
+    let saving = false;
+    let pendingFlush = false;
+    const readLocal = /* @__PURE__ */ __name(() => {
+      if (!storage || typeof storage.getItem !== "function") return null;
+      try {
+        const raw = storage.getItem(cacheKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object" && "data" in parsed) {
+          return {
+            savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : 0,
+            data: normalize(parsed.data)
+          };
+        }
+      } catch {
+      }
+      return null;
+    }, "readLocal");
+    const writeLocal = /* @__PURE__ */ __name((data, stampSave) => {
+      if (!storage || typeof storage.setItem !== "function") return;
+      try {
+        const existing = readLocal();
+        const savedAt = stampSave ? now() : existing?.savedAt || 0;
+        storage.setItem(cacheKey, JSON.stringify({ savedAt, data }));
+      } catch {
+      }
+    }, "writeLocal");
+    const isWithinGuard = /* @__PURE__ */ __name((cached) => {
+      if (!cached || !cached.savedAt) return false;
+      const age = now() - cached.savedAt;
+      return age >= 0 && age < guardMs;
+    }, "isWithinGuard");
+    const load = /* @__PURE__ */ __name(() => {
+      const cached = readLocal();
+      const remoteRaw = typeof loadRemote === "function" ? loadRemote() : null;
+      if (cached && isWithinGuard(cached)) {
+        current = cached.data;
+        return current;
+      }
+      if (remoteRaw !== void 0 && remoteRaw !== null) {
+        current = normalize(remoteRaw);
+        writeLocal(current, false);
+        return current;
+      }
+      current = cached ? cached.data : normalize(null);
+      return current;
+    }, "load");
+    const get = /* @__PURE__ */ __name(() => current, "get");
+    const stage = /* @__PURE__ */ __name((nextRaw) => {
+      current = normalize(nextRaw);
+      dirty = true;
+      writeLocal(current, true);
+      onUpdate?.(current, { source: "stage" });
+      return current;
+    }, "stage");
+    const beginEdit = /* @__PURE__ */ __name(() => {
+      editingDepth++;
+    }, "beginEdit");
+    const flush = /* @__PURE__ */ __name(async () => {
+      if (!dirty) return false;
+      if (saving) {
+        pendingFlush = true;
+        return false;
+      }
+      saving = true;
+      let ok = false;
+      try {
+        do {
+          pendingFlush = false;
+          const snapshot = current;
+          dirty = false;
+          writeLocal(snapshot, true);
+          if (typeof saveRemote === "function") {
+            const result = await saveRemote(snapshot);
+            ok = result !== false;
+            if (!ok) {
+              dirty = true;
+              break;
+            }
+          } else {
+            ok = true;
+          }
+        } while (pendingFlush);
+      } catch (err) {
+        dirty = true;
+        throw err;
+      } finally {
+        saving = false;
+      }
+      return ok;
+    }, "flush");
+    const endEdit = /* @__PURE__ */ __name(async () => {
+      editingDepth = Math.max(0, editingDepth - 1);
+      if (editingDepth === 0 && dirty) {
+        return flush();
+      }
+      return false;
+    }, "endEdit");
+    const commit = /* @__PURE__ */ __name(async (nextRaw) => {
+      stage(nextRaw);
+      if (editingDepth > 0) return false;
+      return flush();
+    }, "commit");
+    const handleReload = /* @__PURE__ */ __name(() => {
+      if (saving || dirty || editingDepth > 0) return current;
+      const cached = readLocal();
+      if (cached && isWithinGuard(cached)) return current;
+      const remoteRaw = typeof loadRemote === "function" ? loadRemote() : null;
+      if (remoteRaw !== void 0 && remoteRaw !== null) {
+        current = normalize(remoteRaw);
+        writeLocal(current, false);
+        onUpdate?.(current, { source: "reload" });
+      }
+      return current;
+    }, "handleReload");
+    return {
+      load,
+      get,
+      beginEdit,
+      stage,
+      endEdit,
+      flush,
+      commit,
+      handleReload,
+      isSaving: /* @__PURE__ */ __name(() => saving, "isSaving"),
+      isDirty: /* @__PURE__ */ __name(() => dirty, "isDirty"),
+      isEditing: /* @__PURE__ */ __name(() => editingDepth > 0, "isEditing")
+    };
+  }
+  __name(createSyncedConfigStore, "createSyncedConfigStore");
+  function createThymerCustomConfigStore({
+    plugin,
+    customKey,
+    cachePrefix,
+    normalize,
+    guardMs = 6e3,
+    onUpdate = null
+  }) {
+    const ws = plugin?.getWorkspaceGuid?.() || "default";
+    return createSyncedConfigStore({
+      cacheKey: `${cachePrefix}_${ws}`,
+      guardMs,
+      normalize,
+      onUpdate,
+      loadRemote: /* @__PURE__ */ __name(() => {
+        const cfg = plugin?.getConfiguration?.();
+        return customKey ? cfg?.custom?.[customKey] : cfg?.custom;
+      }, "loadRemote"),
+      saveRemote: /* @__PURE__ */ __name(async (snapshot) => {
+        const guid = plugin?.getGuid?.();
+        const pluginApi = guid ? plugin?.data?.getPluginByGuid?.(guid) : null;
+        const cfg = pluginApi?.getConfiguration?.() || plugin?.getConfiguration?.();
+        if (!pluginApi || typeof pluginApi.saveConfiguration !== "function" || !cfg) {
+          return false;
+        }
+        const nextCustom = customKey ? { ...cfg.custom || {}, [customKey]: snapshot } : { ...cfg.custom || {}, ...snapshot };
+        await pluginApi.saveConfiguration({ ...cfg, custom: nextCustom });
+        return true;
+      }, "saveRemote")
+    });
+  }
+  __name(createThymerCustomConfigStore, "createThymerCustomConfigStore");
 
   // plugins/property-manager/src/sync.js
   function findMatchingFieldIndex(fields, globalProp) {
@@ -6287,8 +6518,6 @@ var plugins = (() => {
   __name(openGlobalPropertiesModal, "openGlobalPropertiesModal");
 
   // plugins/property-manager/src/plugin.js
-  var LOCAL_CACHE_PREFIX = "tgp_config_cache_v1_";
-  var LOCAL_SAVE_GUARD_MS = 1e4;
   var Plugin = class extends AppPlugin {
     static {
       __name(this, "Plugin");
@@ -6298,7 +6527,18 @@ var plugins = (() => {
       this._cmdHandle = null;
       this._recordCreatedHandlerId = null;
       this._pendingTimers = /* @__PURE__ */ new Set();
-      this._config = this._loadConfig();
+      this._configStore = createThymerCustomConfigStore({
+        plugin: this,
+        customKey: "globalProperties",
+        cachePrefix: "tgp_config_cache_v1",
+        guardMs: 1e4,
+        normalize: normalizeConfig,
+        onUpdate: /* @__PURE__ */ __name((nextCfg) => {
+          this._config = nextCfg;
+          this._syncDefaultsListener();
+        }, "onUpdate")
+      });
+      this._config = this._configStore.load();
       this._cmdHandle = this.ui.addCommandPaletteCommand({
         label: "Property Manager",
         icon: "ti-adjustments",
@@ -6359,45 +6599,8 @@ var plugins = (() => {
         this._pendingTimers.add(tid);
       });
     }
-    _cacheKey() {
-      const ws = this.getWorkspaceGuid?.() || "default";
-      return `${LOCAL_CACHE_PREFIX}${ws}`;
-    }
-    _loadConfig() {
-      const conf = this.getConfiguration?.() || {};
-      const remoteRaw = conf?.custom?.globalProperties;
-      try {
-        const cachedStr = localStorage.getItem(this._cacheKey());
-        if (cachedStr) {
-          const parsed = JSON.parse(cachedStr);
-          if (parsed && typeof parsed.savedAt === "number" && Date.now() - parsed.savedAt < LOCAL_SAVE_GUARD_MS && parsed.data) {
-            return normalizeConfig(parsed.data);
-          }
-        }
-      } catch {
-      }
-      return normalizeConfig(remoteRaw);
-    }
     _persistConfig(nextConfig) {
-      const normalized = normalizeConfig(nextConfig);
-      this._config = normalized;
-      this._syncDefaultsListener();
-      try {
-        localStorage.setItem(
-          this._cacheKey(),
-          JSON.stringify({ savedAt: Date.now(), data: normalized })
-        );
-      } catch {
-      }
-      const selfGuid = this.getGuid?.();
-      const selfApi = selfGuid ? this.data?.getPluginByGuid?.(selfGuid) : null;
-      if (!selfApi?.saveConfiguration) return;
-      const fullConf = JSON.parse(JSON.stringify(this.getConfiguration?.() || {}));
-      if (!fullConf.custom || typeof fullConf.custom !== "object") {
-        fullConf.custom = {};
-      }
-      fullConf.custom.globalProperties = normalized;
-      selfApi.saveConfiguration(fullConf).catch((err) => {
+      this._configStore.commit(nextConfig).catch((err) => {
         console.error("[Property Manager] Failed to save plugin configuration:", err);
       });
     }

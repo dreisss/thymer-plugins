@@ -1,6 +1,9 @@
 export { buildThymerUICSS, ensureThymerUIStyles } from './styles.js';
-export { openSettingsModal, attachScrollLock } from './settings-shell.js';
+export { openSettingsModal } from './settings-shell.js';
+export { attachScrollLock } from './scroll-lock.js';
+export { createModalShell, closeModalGroup } from './modal-shell.js';
 export { openDialog } from './dialog.js';
+export { createSyncedConfigStore, createThymerCustomConfigStore } from './config-store.js';
 export {
 	escapeHtml,
 	createPageHeader,
@@ -16,6 +19,7 @@ export {
 	CURATED_ICONS,
 	hasActivePopover,
 	closeActivePopover,
+	mountPopover,
 	getAvailableTablerIcons,
 	getSelectableIcons,
 	isTablerIcon,
