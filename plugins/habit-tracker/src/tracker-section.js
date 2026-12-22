@@ -6,6 +6,8 @@
 import {
 	computeDayProgress,
 	getVisibleGroupsForDay,
+	getUnscheduledActiveHabitsForDay,
+	hasRecordedValue,
 	isHabitCompleted,
 	formatQuitElapsed
 } from './schema.js';
@@ -410,6 +412,76 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
  * }} opts
  * @returns {HTMLElement}
  */
+function openExtraHabitDropdown(triggerEl, habits, onSelectHabit) {
+	closeActiveTrackerDropdown();
+
+	const menu = document.createElement('div');
+	menu.className = 'tht-dropdown';
+	menu.setAttribute('role', 'listbox');
+
+	const list = document.createElement('div');
+	list.className = 'tht-dropdown-list';
+
+	for (const habit of habits) {
+		const item = document.createElement('button');
+		item.type = 'button';
+		item.className = 'tht-dropdown-item';
+		item.dataset.color = habit.color || 'blue';
+		item.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span class="tht-dropdown-item-label"></span>`;
+		item.querySelector('.tht-dropdown-item-label').textContent = habit.name;
+		item.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			ev.stopPropagation();
+			closeActiveTrackerDropdown();
+			onSelectHabit(habit.id);
+		});
+		list.appendChild(item);
+	}
+
+	menu.appendChild(list);
+	document.body.appendChild(menu);
+
+	const rect = triggerEl.getBoundingClientRect();
+	const menuRect = menu.getBoundingClientRect();
+	const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+	const vpTop = vv ? vv.offsetTop : 0;
+	const vpLeft = vv ? vv.offsetLeft : 0;
+	const vw = vv ? vv.width : window.innerWidth;
+	const vh = vv ? vv.height : window.innerHeight;
+	const spaceBelow = (vpTop + vh) - rect.bottom;
+	const top = spaceBelow >= menuRect.height + 10
+		? rect.bottom + 4
+		: Math.max(vpTop + 8, rect.top - menuRect.height - 4);
+	const left = Math.min(Math.max(vpLeft + 8, rect.left), vpLeft + vw - menuRect.width - 8);
+	menu.style.top = `${Math.round(top)}px`;
+	menu.style.left = `${Math.round(Math.max(vpLeft + 8, left))}px`;
+
+	const onPointerDownOutside = (ev) => {
+		if (menu.contains(ev.target) || triggerEl.contains(ev.target)) return;
+		closeActiveTrackerDropdown();
+	};
+	const onKeyDown = (ev) => {
+		if (ev.key === 'Escape') {
+			ev.preventDefault();
+			ev.stopPropagation();
+			closeActiveTrackerDropdown();
+			try { triggerEl.focus?.(); } catch {}
+		}
+	};
+	const onResize = () => closeActiveTrackerDropdown();
+
+	document.addEventListener('pointerdown', onPointerDownOutside, { capture: true, passive: true });
+	document.addEventListener('keydown', onKeyDown, true);
+	window.addEventListener('resize', onResize, { passive: true });
+
+	activeDropdownCleanup = () => {
+		document.removeEventListener('pointerdown', onPointerDownOutside, true);
+		document.removeEventListener('keydown', onKeyDown, true);
+		window.removeEventListener('resize', onResize);
+		if (menu.isConnected) menu.remove();
+	};
+}
+
 export function createTrackerSection(opts) {
 	const {
 		recordGuid,
@@ -424,11 +496,14 @@ export function createTrackerSection(opts) {
 		onAddOption,
 		onDropdownClose,
 		onResetQuit,
+		onAddExtraHabit,
+		onRemoveExtraHabit,
 		onOpenManage,
 		onOpenReports
 	} = opts;
 
 	const values = { ...(opts.values || {}) };
+	const extraHabits = Array.isArray(opts.extraHabits) ? opts.extraHabits : [];
 
 	const container = document.createElement('div');
 	container.className = 'tht-container';
@@ -454,7 +529,7 @@ export function createTrackerSection(opts) {
 	badge.className = 'tht-badge';
 
 	const refreshBadge = () => {
-		const { done, total } = computeDayProgress(catalog, values, dayIso);
+		const { done, total } = computeDayProgress(catalog, values, dayIso, extraHabits);
 		if (total === 0) {
 			badge.style.display = 'none';
 			return;
@@ -517,7 +592,7 @@ export function createTrackerSection(opts) {
 		onValueChange(habitId, nextVal);
 	};
 
-	const visibleGroups = getVisibleGroupsForDay(catalog, values, dayIso);
+	const visibleGroups = getVisibleGroupsForDay(catalog, values, dayIso, extraHabits);
 	if (visibleGroups.length === 0) {
 		const empty = document.createElement('div');
 		empty.className = 'tht-empty-hint';
@@ -583,7 +658,7 @@ export function createTrackerSection(opts) {
 			rowsEl.className = 'tht-group-rows';
 
 			for (const habit of habits) {
-				rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose, streaks[habit.id] || 0, onResetQuit));
+				rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose, streaks[habit.id] || 0, onResetQuit, extraHabits.includes(habit.id), onRemoveExtraHabit));
 			}
 
 			groupEl.append(groupBtn, rowsEl);
@@ -591,11 +666,29 @@ export function createTrackerSection(opts) {
 		}
 	}
 
+	const unscheduled = getUnscheduledActiveHabitsForDay(catalog, values, dayIso, extraHabits);
+	if (unscheduled.length > 0 && typeof onAddExtraHabit === 'function') {
+		const extraRow = document.createElement('div');
+		extraRow.className = 'tht-extra-row';
+		const extraBtn = document.createElement('button');
+		extraBtn.type = 'button';
+		extraBtn.className = 'tht-extra-btn';
+		extraBtn.innerHTML = `${PLUS_SVG}<span>Extraordinary</span>`;
+		extraBtn.title = 'Add an unscheduled or paused habit for this extraordinary day';
+		extraBtn.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			ev.stopPropagation();
+			openExtraHabitDropdown(extraBtn, unscheduled, onAddExtraHabit);
+		});
+		extraRow.appendChild(extraBtn);
+		body.appendChild(extraRow);
+	}
+
 	container.append(header, body);
 	return container;
 }
 
-function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose = null, streakCount = 0, onResetQuit = null) {
+function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose = null, streakCount = 0, onResetQuit = null, isExtra = false, onRemoveExtraHabit = null) {
 	const card = document.createElement('div');
 	card.className = 'tht-card';
 	card.dataset.color = habit.color || 'blue';
@@ -646,6 +739,25 @@ function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose =
 		archived.className = 'tht-archived-tag';
 		archived.textContent = 'archived';
 		left.appendChild(archived);
+	} else if (isExtra) {
+		const extraTag = document.createElement('span');
+		extraTag.className = 'tht-extra-tag';
+		extraTag.textContent = 'extra';
+		extraTag.title = 'Added for extraordinary day';
+		if (!hasRecordedValue(habit, values[habit.id]) && typeof onRemoveExtraHabit === 'function') {
+			const rm = document.createElement('button');
+			rm.type = 'button';
+			rm.className = 'tht-extra-tag-rm';
+			rm.textContent = '×';
+			rm.title = 'Remove extraordinary habit';
+			rm.addEventListener('click', (ev) => {
+				ev.preventDefault();
+				ev.stopPropagation();
+				onRemoveExtraHabit(habit.id);
+			});
+			extraTag.appendChild(rm);
+		}
+		left.appendChild(extraTag);
 	}
 
 	const right = document.createElement('div');

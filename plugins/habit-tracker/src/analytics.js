@@ -190,7 +190,7 @@ export function shiftPeriodAnchor(mode, anchorIso, delta) {
  * @param {string} [todayIso]
  * @returns {{current: number, best: number}}
  */
-export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate()) {
+export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate(), catalog = null) {
 	if (habit?.type === 'quit') {
 		const startMs = Date.parse(habit.quitStartedAt || '');
 		const days = Number.isFinite(startMs) ? Math.max(0, Math.floor((Date.now() - startMs) / 86400000)) : 0;
@@ -216,7 +216,7 @@ export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoD
 	while (cursor >= earliestIso && safety < 4000) {
 		safety++;
 		const done = doneSet.has(cursor);
-		const scheduled = isHabitScheduledForDate(habit, cursor);
+		const scheduled = isHabitScheduledForDate(habit, cursor, catalog, entriesByDate?.[cursor]);
 		if (done) {
 			current++;
 		} else if (cursor === todayIso) {
@@ -238,7 +238,7 @@ export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoD
 		if (doneSet.has(walk)) {
 			run++;
 			if (run > best) best = run;
-		} else if (isHabitScheduledForDate(habit, walk)) {
+		} else if (isHabitScheduledForDate(habit, walk, catalog, entriesByDate?.[walk])) {
 			run = 0;
 		}
 		walk = addDaysIso(walk, 1);
@@ -253,8 +253,9 @@ export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoD
  * @param {Record<string, {values?: Record<string, any>}>} entriesByDate
  * @param {string[]} dates
  * @param {string} [todayIso]
+ * @param {any} [catalog]
  */
-export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLocalIsoDate()) {
+export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLocalIsoDate(), catalog = null) {
 	let completedDays = 0;
 	let scheduledElapsedDays = 0;
 	let totalValue = 0;
@@ -264,7 +265,7 @@ export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLoc
 
 	const series = dates.map((iso) => {
 		const isFuture = iso > todayIso;
-		const scheduled = isHabitScheduledForDate(habit, iso);
+		const scheduled = isHabitScheduledForDate(habit, iso, catalog, entriesByDate?.[iso]);
 		if (!isFuture && scheduled) scheduledElapsedDays++;
 		const val = entriesByDate?.[iso]?.values?.[habit.id];
 		const done = isHabitCompleted(habit, val);
@@ -300,7 +301,7 @@ export function computeHabitStats(habit, entriesByDate, dates, todayIso = getLoc
 	const denom = Math.max(1, scheduledElapsedDays);
 	const rate = Math.min(100, Math.round((completedDays / denom) * 100));
 	const avgValue = completedDays > 0 ? Math.round((totalValue / completedDays) * 10) / 10 : 0;
-	const streaks = computeHabitStreak(habit, entriesByDate, todayIso);
+	const streaks = computeHabitStreak(habit, entriesByDate, todayIso, catalog);
 	const optionBreakdown = (habit.type === 'select' || habit.type === 'multiselect')
 		? computeOptionBreakdown(habit, entriesByDate, dates)
 		: { items: [], totalSelections: 0 };

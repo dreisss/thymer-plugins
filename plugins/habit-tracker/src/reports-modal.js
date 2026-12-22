@@ -191,7 +191,7 @@ export function openReportsModal({
 
 		const allStats = visibleHabits.map((h) => ({
 			habit: h,
-			stats: computeHabitStats(h, entriesByDate, period.dates, todayIso)
+			stats: computeHabitStats(h, entriesByDate, period.dates, todayIso, catalog)
 		}));
 
 		const activeStats = allStats.filter((s) => s.habit.active);
@@ -622,7 +622,7 @@ export function openReportsModal({
 
 		const tbody = document.createElement('tbody');
 		for (const habit of visibleHabits) {
-			const stats = computeHabitStats(habit, entriesByDate, period.dates, todayIso);
+			const stats = computeHabitStats(habit, entriesByDate, period.dates, todayIso, catalog);
 			const tr = document.createElement('tr');
 			tr.dataset.color = habit.color || 'blue';
 

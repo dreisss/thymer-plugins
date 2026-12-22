@@ -13,7 +13,11 @@ import {
 	formatQuitElapsed,
 	resetQuitHabit,
 	getVisibleGroupsForDay,
+	getUnscheduledActiveHabitsForDay,
 	computeDayProgress,
+	addOffPeriod,
+	updateOffPeriod,
+	deleteOffPeriod,
 	addHabit,
 	updateHabit,
 	setHabitActive,
@@ -89,7 +93,7 @@ test('daily entry codec round-trips all 5 types and strips empty values', () => 
 	});
 
 	assert.equal(serializeDailyEntry({ values: { read: false, empty_text: '', arr: [] } }), '');
-	assert.deepEqual(parseDailyEntry('not-json'), { v: 1, values: {}, activities: {}, memory: '' });
+	assert.deepEqual(parseDailyEntry('not-json'), { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] });
 
 	const withActivities = serializeDailyEntry({
 		values: { read: true },
@@ -100,7 +104,8 @@ test('daily entry codec round-trips all 5 types and strips empty values', () => 
 		v: 1,
 		values: { read: true },
 		activities: { morning: ['coding', 'reading'] },
-		memory: 'Finished habit tracker'
+		memory: 'Finished habit tracker',
+		extraHabits: []
 	});
 });
 
@@ -499,4 +504,61 @@ test('preferredOptionIds counts select/multiselect completion and streaks only f
 	const updated = cat.habits.find((h) => h.id === 'go_to_work');
 	assert.equal(updated.preferredOptionIds, undefined);
 	assert.equal(isHabitCompleted(updated, 'moto'), true);
+});
+
+test('offPeriods pause scheduled habits, preserve streaks, and extraHabits override on extraordinary days', () => {
+	let cat = normalizeCatalog(null);
+	cat = addHabit(cat, { name: 'Commute', groupId: 'tasks', type: 'checkbox', daysOfWeek: [1, 2, 3, 4, 5] });
+	const commute = cat.habits.find((h) => h.id === 'commute');
+	const stretch = cat.habits.find((h) => h.id === 'stretching');
+
+	// Add a vacation for 'commute' only (2026-12-22 .. 2026-12-24)
+	cat = addOffPeriod(cat, {
+		name: 'Holiday Break',
+		startDate: '2026-12-24',
+		endDate: '2026-12-22', // intentionally reversed to verify normalization
+		scope: 'selected',
+		habitIds: [commute.id]
+	});
+	assert.equal(cat.offPeriods.length, 1);
+	assert.equal(cat.offPeriods[0].startDate, '2026-12-22');
+	assert.equal(cat.offPeriods[0].endDate, '2026-12-24');
+
+	// On 2026-12-23 (Wednesday, during vacation), commute is paused; stretch is still scheduled
+	assert.equal(isHabitScheduledForDate(commute, '2026-12-23', cat), false);
+	assert.equal(isHabitScheduledForDate(stretch, '2026-12-23', cat), true);
+
+	const visibleNormal = getVisibleGroupsForDay(cat, {}, '2026-12-23');
+	assert.equal(visibleNormal.some((g) => g.habits.some((h) => h.id === commute.id)), false);
+	const unscheduled = getUnscheduledActiveHabitsForDay(cat, {}, '2026-12-23');
+	assert.equal(unscheduled.some((h) => h.id === commute.id), true);
+
+	// Extraordinary day override: enabling commute in extraHabits makes it scheduled & visible
+	assert.equal(isHabitScheduledForDate(commute, '2026-12-23', cat, { extraHabits: [commute.id] }), true);
+	const visibleExtra = getVisibleGroupsForDay(cat, {}, '2026-12-23', [commute.id]);
+	assert.equal(visibleExtra.some((g) => g.habits.some((h) => h.id === commute.id)), true);
+
+	// Daily entry round-trips extraHabits cleanly
+	const raw = serializeDailyEntry({ values: {}, activities: {}, memory: '', extraHabits: [commute.id] });
+	const parsed = parseDailyEntry(raw);
+	assert.deepEqual(parsed.extraHabits, [commute.id]);
+	assert.equal(serializeDailyEntry({ values: {}, activities: {}, memory: '', extraHabits: [] }), '');
+
+	// Streak is preserved across the vacation (2026-12-21 Mon done, 22..24 vacation, 2026-12-25 Fri done)
+	const entries = {
+		'2026-12-21': { values: { commute: true } },
+		'2026-12-25': { values: { commute: true } }
+	};
+	const stats = computeHabitStats(commute, entries, ['2026-12-21', '2026-12-22', '2026-12-23', '2026-12-24', '2026-12-25'], '2026-12-25', cat);
+	assert.equal(stats.completedDays, 2);
+	assert.equal(stats.elapsedDays, 2);
+	assert.equal(stats.rate, 100);
+	assert.equal(stats.currentStreak, 2);
+
+	// Update to 'all' scope & delete
+	cat = updateOffPeriod(cat, cat.offPeriods[0].id, { scope: 'all' });
+	assert.equal(isHabitScheduledForDate(stretch, '2026-12-23', cat), false);
+	cat = deleteOffPeriod(cat, cat.offPeriods[0].id);
+	assert.equal(cat.offPeriods.length, 0);
+	assert.equal(isHabitScheduledForDate(stretch, '2026-12-23', cat), true);
 });

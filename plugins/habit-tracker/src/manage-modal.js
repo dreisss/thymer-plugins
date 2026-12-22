@@ -28,7 +28,11 @@ import {
 	addActivityTag,
 	updateActivityTag,
 	deleteActivityTag,
-	setActivitiesShowMemory
+	setActivitiesShowMemory,
+	getLocalIsoDate,
+	addOffPeriod,
+	updateOffPeriod,
+	deleteOffPeriod
 } from './schema.js';
 import {
 	openSettingsModal,
@@ -123,8 +127,15 @@ export function openManageHabitsModal({
 	const notifyChange = onChangeCatalog || onSaveCatalog;
 	let catalog = initialCatalog;
 	let editingHabitId = null;
+	let editingOffId = null;
 	let focusEditName = false;
 	let pendingDeleteKey = null;
+
+	let draftOffName = '';
+	let draftOffStart = getLocalIsoDate();
+	let draftOffEnd = getLocalIsoDate();
+	let draftOffScope = 'all';
+	let draftOffHabitIds = [];
 
 	const navItems = [
 		{
@@ -142,6 +153,14 @@ export function openManageHabitsModal({
 			icon: 'ti-clock',
 			keywords: 'activities periods day morning afternoon night tags memory',
 			badge: () => (catalog.activities?.periods || []).filter((p) => p.active).length
+		},
+		{
+			id: 'timeoff',
+			group: 'Tracking',
+			label: 'Time Off',
+			icon: 'ti-calendar-event',
+			keywords: 'vacation holiday time off pause break streak',
+			badge: () => (catalog.offPeriods || []).length
 		},
 		{
 			id: 'groups',
@@ -1054,6 +1073,233 @@ export function openManageHabitsModal({
 		pane.appendChild(list);
 	};
 
+	const renderHabitScopePicker = (selectedIds, onChange) => {
+		const wrap = document.createElement('div');
+		wrap.className = 'tht-off-habits-wrap';
+		const activeHabits = catalog.habits.filter((h) => h.active).sort((a, b) => a.order - b.order);
+		if (activeHabits.length === 0) {
+			wrap.appendChild(createEmptyHint('No active habits available.'));
+			return wrap;
+		}
+		for (const h of activeHabits) {
+			const chip = document.createElement('button');
+			chip.type = 'button';
+			chip.className = 'tht-off-habit-chip';
+			chip.dataset.color = h.color || 'blue';
+			const active = selectedIds.includes(h.id);
+			if (active) chip.classList.add('is-selected');
+			chip.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span>${escapeHtml(h.name)}</span>`;
+			chip.addEventListener('click', (ev) => {
+				ev.preventDefault();
+				const next = selectedIds.includes(h.id)
+					? selectedIds.filter((id) => id !== h.id)
+					: [...selectedIds, h.id];
+				onChange(next);
+			});
+			wrap.appendChild(chip);
+		}
+		return wrap;
+	};
+
+	const renderTimeOffTab = (pane) => {
+		pane.appendChild(
+			createPageHeader(
+				'Time Off & Holidays',
+				'Scheduled habits pause during these dates without breaking streaks.'
+			)
+		);
+
+		const form = document.createElement('div');
+		form.className = 'tht-off-form';
+
+		const row1 = document.createElement('div');
+		row1.className = 'tht-off-row';
+
+		const nameInput = document.createElement('input');
+		nameInput.type = 'text';
+		nameInput.className = 'tui-input';
+		nameInput.placeholder = 'Vacation or holiday name…';
+		nameInput.value = draftOffName;
+		nameInput.addEventListener('input', () => { draftOffName = nameInput.value; });
+
+		const scopeSel = createSelect({
+			value: draftOffScope,
+			options: [
+				{ value: 'all', label: 'All habits' },
+				{ value: 'selected', label: 'Selected habits' }
+			],
+			onChange: (val) => {
+				draftOffScope = val;
+				handle?.rerender();
+			}
+		});
+
+		row1.append(nameInput, scopeSel.el);
+
+		const row2 = document.createElement('div');
+		row2.className = 'tht-off-row';
+
+		const startPicker = createDateTimePicker({
+			value: draftOffStart,
+			includeTime: false,
+			title: 'Start date',
+			onChange: (iso) => {
+				if (iso) draftOffStart = iso.slice(0, 10);
+			}
+		});
+		const sep = document.createElement('span');
+		sep.className = 'tht-off-sep';
+		sep.textContent = '→';
+		const endPicker = createDateTimePicker({
+			value: draftOffEnd,
+			includeTime: false,
+			title: 'End date',
+			onChange: (iso) => {
+				if (iso) draftOffEnd = iso.slice(0, 10);
+			}
+		});
+
+		const addBtn = createButton({
+			label: 'Add Period',
+			icon: 'ti-plus',
+			variant: 'primary',
+			onClick: () => {
+				const startDate = draftOffStart || getLocalIsoDate();
+				const endDate = draftOffEnd || startDate;
+				const next = addOffPeriod(catalog, {
+					name: draftOffName.trim() || 'Time Off',
+					startDate,
+					endDate,
+					scope: draftOffScope,
+					habitIds: draftOffScope === 'selected' ? draftOffHabitIds : []
+				});
+				draftOffName = '';
+				draftOffHabitIds = [];
+				draftOffScope = 'all';
+				commitCatalog(next);
+			}
+		});
+
+		row2.append(startPicker.el, sep, endPicker.el, addBtn);
+		form.append(row1, row2);
+
+		if (draftOffScope === 'selected') {
+			form.appendChild(renderHabitScopePicker(draftOffHabitIds, (nextIds) => {
+				draftOffHabitIds = nextIds;
+				handle?.rerender();
+			}));
+		}
+
+		pane.appendChild(form);
+
+		const periods = catalog.offPeriods || [];
+		if (periods.length === 0) {
+			pane.appendChild(createEmptyHint('No vacations or holidays configured.'));
+			return;
+		}
+
+		const list = document.createElement('div');
+		list.className = 'tui-list';
+
+		for (const p of periods) {
+			const wrap = document.createElement('div');
+			wrap.className = 'tht-off-item-wrap';
+
+			const item = document.createElement('div');
+			item.className = 'tui-list-item';
+
+			const main = document.createElement('div');
+			main.className = 'tht-list-item-main';
+
+			const ic = document.createElement('span');
+			ic.className = 'tht-habit-icon';
+			ic.innerHTML = renderIconHtml('ti-calendar-event');
+
+			const nameInp = createInlineRenameInput({
+				getValue: () => p.name,
+				onCommit: (nextName) => commitCatalog(updateOffPeriod(catalog, p.id, { name: nextName }))
+			});
+
+			const dateText = p.startDate === p.endDate ? p.startDate : `${p.startDate} → ${p.endDate}`;
+			const scopeText = p.scope === 'selected'
+				? `${(p.habitIds || []).length} habit${(p.habitIds || []).length === 1 ? '' : 's'}`
+				: 'All habits';
+			const meta = document.createElement('span');
+			meta.className = 'tht-type-chip';
+			meta.textContent = `${dateText} · ${scopeText}`;
+
+			main.append(ic, nameInp, meta);
+
+			const acts = document.createElement('div');
+			acts.className = 'tht-list-actions';
+			const isEditing = editingOffId === p.id;
+			acts.append(
+				createIconButton({
+					icon: isEditing ? 'ti-check' : 'ti-pencil',
+					variant: 'ghost',
+					title: isEditing ? 'Finish editing' : 'Edit period',
+					onClick: () => {
+						editingOffId = isEditing ? null : p.id;
+						handle?.rerender();
+					}
+				}),
+				createDeleteButton(`off:${p.id}`, () => {
+					if (editingOffId === p.id) editingOffId = null;
+					commitCatalog(deleteOffPeriod(catalog, p.id));
+				})
+			);
+
+			item.append(main, acts);
+			wrap.appendChild(item);
+
+			if (isEditing) {
+				const editBox = document.createElement('div');
+				editBox.className = 'tht-off-edit';
+				const eRow = document.createElement('div');
+				eRow.className = 'tht-off-row';
+				const eStart = createDateTimePicker({
+					value: p.startDate,
+					includeTime: false,
+					title: 'Start date',
+					onChange: (iso) => {
+						if (iso) commitCatalog(updateOffPeriod(catalog, p.id, { startDate: iso.slice(0, 10) }));
+					}
+				});
+				const eSep = document.createElement('span');
+				eSep.className = 'tht-off-sep';
+				eSep.textContent = '→';
+				const eEnd = createDateTimePicker({
+					value: p.endDate,
+					includeTime: false,
+					title: 'End date',
+					onChange: (iso) => {
+						if (iso) commitCatalog(updateOffPeriod(catalog, p.id, { endDate: iso.slice(0, 10) }));
+					}
+				});
+				const eScope = createSelect({
+					value: p.scope || 'all',
+					options: [
+						{ value: 'all', label: 'All habits' },
+						{ value: 'selected', label: 'Selected habits' }
+					],
+					onChange: (val) => commitCatalog(updateOffPeriod(catalog, p.id, { scope: val }))
+				});
+				eRow.append(eStart.el, eSep, eEnd.el, eScope.el);
+				editBox.appendChild(eRow);
+
+				if (p.scope === 'selected') {
+					editBox.appendChild(renderHabitScopePicker(p.habitIds || [], (nextIds) => {
+						commitCatalog(updateOffPeriod(catalog, p.id, { habitIds: nextIds }));
+					}));
+				}
+				wrap.appendChild(editBox);
+			}
+
+			list.appendChild(wrap);
+		}
+		pane.appendChild(list);
+	};
+
 	const footerActions = [];
 	if (typeof onOpenTracker === 'function') {
 		footerActions.push({
@@ -1098,6 +1344,11 @@ export function openManageHabitsModal({
 				handle?.rerender();
 				return true;
 			}
+			if (editingOffId) {
+				editingOffId = null;
+				handle?.rerender();
+				return true;
+			}
 			return false;
 		},
 		onClose: () => {
@@ -1107,6 +1358,7 @@ export function openManageHabitsModal({
 		renderPage: (tabId, pane) => {
 			if (tabId === 'active') renderActiveTab(pane);
 			else if (tabId === 'activities') renderActivitiesTab(pane);
+			else if (tabId === 'timeoff') renderTimeOffTab(pane);
 			else if (tabId === 'groups') renderGroupsTab(pane);
 			else renderArchivedTab(pane);
 		}

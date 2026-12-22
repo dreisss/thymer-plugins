@@ -8,7 +8,8 @@ Adds a compact **Tracker** button to the Journal properties bar (right-aligned) 
 
 - **Habit Tracker (`Tracker`):** Organize habits into collapsible groups (such as `goals` and `tasks`) with progress cards, group completion rings, streak badges, and a daily counter (`done/total`).
   - Supports **Checkbox**, **Number** (with optional daily goal, unit, and progress ring), **Select** & **Multi-select** (with optional preferred choices that count toward daily completion and streaks), **Text**, and **Quit / Limit** (live elapsed abstinence timer with optional day goal and confirmable reset).
-  - **Weekday scheduling:** Choose active days per habit so intentional rest days never break your streak.
+  - **Weekday scheduling & Time Off:** Choose active days per habit and define **Time Off** date ranges (vacations or holidays for all habits or selected habits) so unscheduled/paused habits stay hidden and never break your streak.
+  - **Extraordinary days:** Use **+ Extraordinary** inside the Tracker popup to temporarily enable any unscheduled or paused habit for a specific day.
   - Inline option creation and one-click removal (`×`) on selected pills.
 - **Daily Activities (`Activities`):** Log what you did across customizable, color-coded periods of the day (e.g. morning, after lunch, before night, night) using a shared pool of activity tags, plus an optional `Memory` line.
 - **Activity settings:** Manage shared activity tags in alphabetical order and filter them with the settings search field. Existing workspace tags stay in the synced plugin configuration; the built-in defaults remain unchanged.

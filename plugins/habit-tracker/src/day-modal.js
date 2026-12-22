@@ -192,6 +192,7 @@ export function openDayTrackerModal(opts) {
 			sectionTitle: 'Habits',
 			catalog: opts.catalog,
 			values: entry.values,
+			extraHabits: entry.extraHabits || [],
 			streaks: opts.streaks,
 			collapsed: false,
 			collapsedGroups: opts.collapsedGroups,
@@ -199,6 +200,8 @@ export function openDayTrackerModal(opts) {
 			onToggleGroup: opts.onToggleGroup,
 			onValueChange: opts.onValueChange,
 			onAddOption: opts.onAddOption,
+			onAddExtraHabit: opts.onAddExtraHabit,
+			onRemoveExtraHabit: opts.onRemoveExtraHabit,
 			onDropdownClose: opts.onDropdownClose,
 			onResetQuit: opts.onResetQuit,
 			onOpenManage: () => {

@@ -30,14 +30,32 @@ export function normalizeDaysOfWeek(raw) {
  * @param {string|null|undefined} isoDate
  * @returns {boolean}
  */
-export function isHabitScheduledForDate(habit, isoDate) {
+export function isHabitInOffPeriod(habit, isoDate, catalog = null) {
+	if (!isoDate || typeof isoDate !== 'string' || !Array.isArray(catalog?.offPeriods)) return false;
+	for (const period of catalog.offPeriods) {
+		if (!period?.startDate || !period?.endDate) continue;
+		if (isoDate < period.startDate || isoDate > period.endDate) continue;
+		if (period.scope === 'all') return true;
+		if (Array.isArray(period.habitIds) && habit?.id && period.habitIds.includes(habit.id)) return true;
+	}
+	return false;
+}
+
+export function isHabitScheduledForDate(habit, isoDate, catalog = null, entry = null) {
 	if (!isoDate || typeof isoDate !== 'string') return true;
+	if (Array.isArray(entry?.extraHabits) && habit?.id && entry.extraHabits.includes(habit.id)) {
+		return true;
+	}
 	const days = habit?.daysOfWeek;
-	if (!Array.isArray(days) || days.length === 0 || days.length === 7) return true;
-	const [y, m, d] = isoDate.split('-').map(Number);
-	if (!y || !m || !d) return true;
-	const dow = new Date(y, m - 1, d, 12, 0, 0).getDay();
-	return days.includes(dow);
+	if (Array.isArray(days) && days.length > 0 && days.length < 7) {
+		const [y, m, d] = isoDate.split('-').map(Number);
+		if (y && m && d) {
+			const dow = new Date(y, m - 1, d, 12, 0, 0).getDay();
+			if (!days.includes(dow)) return false;
+		}
+	}
+	if (isHabitInOffPeriod(habit, isoDate, catalog)) return false;
+	return true;
 }
 
 /**
@@ -389,11 +407,37 @@ export function normalizeCatalog(raw) {
 		habits.push(normalized);
 	}
 
+function normalizeOffPeriods(raw) {
+	if (!Array.isArray(raw)) return [];
+	const seenIds = new Set();
+	const result = [];
+	const isoRe = /^\d{4}-\d{2}-\d{2}$/;
+	for (const item of raw) {
+		if (!item || typeof item !== 'object') continue;
+		const s = typeof item.startDate === 'string' && isoRe.test(item.startDate) ? item.startDate : '';
+		const e = typeof item.endDate === 'string' && isoRe.test(item.endDate) ? item.endDate : '';
+		if (!s || !e) continue;
+		const startDate = s <= e ? s : e;
+		const endDate = s <= e ? e : s;
+		const id = generateUniqueId(item.id || item.name || 'off', seenIds, 'off');
+		seenIds.add(id);
+		const name = typeof item.name === 'string' && item.name.trim() ? item.name.trim() : 'Time Off';
+		const scope = item.scope === 'selected' ? 'selected' : 'all';
+		const habitIds = scope === 'selected' && Array.isArray(item.habitIds)
+			? [...new Set(item.habitIds.filter((hid) => typeof hid === 'string' && hid.trim()))]
+			: [];
+		result.push({ id, name, startDate, endDate, scope, habitIds });
+	}
+	result.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.endDate.localeCompare(b.endDate));
+	return result;
+}
+
 	return {
 		version: 1,
 		groups,
 		habits,
-		activities: normalizeActivitiesConfig(src.activities)
+		activities: normalizeActivitiesConfig(src.activities),
+		offPeriods: normalizeOffPeriods(src.offPeriods)
 	};
 }
 
@@ -403,7 +447,7 @@ export function normalizeCatalog(raw) {
  * @returns {{v: number, values: Record<string, any>, activities: Record<string, string[]>, memory: string}}
  */
 export function parseDailyEntry(rawText) {
-	const empty = { v: 1, values: {}, activities: {}, memory: '' };
+	const empty = { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] };
 	if (!rawText || typeof rawText !== 'string') return empty;
 	const trimmed = rawText.trim();
 	if (!trimmed) return empty;
@@ -423,7 +467,10 @@ export function parseDailyEntry(rawText) {
 				}
 			}
 			const memory = typeof parsed.memory === 'string' ? parsed.memory : '';
-			return { v: 1, values, activities, memory };
+			const extraHabits = Array.isArray(parsed.extraHabits)
+				? [...new Set(parsed.extraHabits.filter((id) => typeof id === 'string' && id.trim().length > 0))]
+				: [];
+			return { v: 1, values, activities, memory, extraHabits };
 		}
 	} catch {
 		// Ignore corrupted JSON and return clean entry
@@ -433,7 +480,7 @@ export function parseDailyEntry(rawText) {
 
 /**
  * Serialize a daily entry to a compact JSON string, omitting empty values.
- * @param {{v?: number, values?: Record<string, any>, activities?: Record<string, string[]>, memory?: string}} entry
+ * @param {{v?: number, values?: Record<string, any>, activities?: Record<string, string[]>, memory?: string, extraHabits?: string[]}} entry
  * @returns {string}
  */
 export function serializeDailyEntry(entry) {
@@ -454,14 +501,18 @@ export function serializeDailyEntry(entry) {
 	}
 
 	const memory = typeof entry?.memory === 'string' ? entry.memory.trim() : '';
+	const cleanExtraHabits = Array.isArray(entry?.extraHabits)
+		? [...new Set(entry.extraHabits.filter((id) => typeof id === 'string' && id.trim().length > 0))]
+		: [];
 
 	const hasValues = Object.keys(cleanValues).length > 0;
 	const hasActivities = Object.keys(cleanActivities).length > 0;
-	if (!hasValues && !hasActivities && !memory) return '';
+	if (!hasValues && !hasActivities && !memory && cleanExtraHabits.length === 0) return '';
 
 	const payload = { v: 1, values: cleanValues };
 	if (hasActivities) payload.activities = cleanActivities;
 	if (memory) payload.memory = memory;
+	if (cleanExtraHabits.length > 0) payload.extraHabits = cleanExtraHabits;
 	return JSON.stringify(payload);
 }
 
@@ -579,7 +630,8 @@ export function resetQuitHabit(catalog, habitId, atIso = new Date().toISOString(
  * @param {string|null} [dayIso]
  * @returns {Array<{group: any, habits: Array<any>}>}
  */
-export function getVisibleGroupsForDay(catalog, values = {}, dayIso = null) {
+export function getVisibleGroupsForDay(catalog, values = {}, dayIso = null, extraHabits = []) {
+	const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
 	const byGroup = new Map();
 	for (const g of catalog.groups) {
 		byGroup.set(g.id, []);
@@ -587,7 +639,7 @@ export function getVisibleGroupsForDay(catalog, values = {}, dayIso = null) {
 
 	for (const habit of catalog.habits) {
 		const val = values[habit.id];
-		const scheduled = isHabitScheduledForDate(habit, dayIso);
+		const scheduled = isHabitScheduledForDate(habit, dayIso, catalog, entry);
 		const isVisible = (habit.active && scheduled) || hasRecordedValue(habit, val);
 		if (!isVisible) continue;
 		const bucket = byGroup.get(habit.groupId) || byGroup.get(catalog.groups[0]?.id);
@@ -605,17 +657,35 @@ export function getVisibleGroupsForDay(catalog, values = {}, dayIso = null) {
 }
 
 /**
+ * Return active habits that are currently unscheduled/paused on `dayIso` and have no recorded value.
+ * Used to populate the "+ Extraordinary" picker for extraordinary days.
+ */
+export function getUnscheduledActiveHabitsForDay(catalog, values = {}, dayIso = null, extraHabits = []) {
+	const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
+	return (catalog?.habits || [])
+		.filter((habit) => {
+			if (!habit.active) return false;
+			if (isHabitScheduledForDate(habit, dayIso, catalog, entry)) return false;
+			if (hasRecordedValue(habit, values[habit.id])) return false;
+			return true;
+		})
+		.sort((a, b) => a.order - b.order);
+}
+
+/**
  * Compute completion progress across active habits scheduled for `dayIso`.
  * @param {{habits: Array<any>}} catalog
  * @param {Record<string, any>} values
  * @param {string|null} [dayIso]
+ * @param {string[]} [extraHabits]
  * @returns {{done: number, total: number}}
  */
-export function computeDayProgress(catalog, values = {}, dayIso = null) {
+export function computeDayProgress(catalog, values = {}, dayIso = null, extraHabits = []) {
+	const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
 	let done = 0;
 	let total = 0;
 	for (const habit of catalog.habits) {
-		if (!habit.active || !isHabitScheduledForDate(habit, dayIso)) continue;
+		if (!habit.active || !isHabitScheduledForDate(habit, dayIso, catalog, entry)) continue;
 		total++;
 		if (isHabitCompleted(habit, values[habit.id])) done++;
 	}
@@ -1074,4 +1144,32 @@ export function deleteActivityTag(catalog, tagId) {
 	const next = normalizeCatalog(catalog);
 	next.activities.tags = next.activities.tags.filter((t) => t.id !== tagId);
 	return next;
+}
+
+export function addOffPeriod(catalog, { name, startDate, endDate, scope = 'all', habitIds = [] }) {
+	const next = normalizeCatalog(catalog);
+	const cleanName = String(name || '').trim() || 'Time Off';
+	const id = generateUniqueId(cleanName, (next.offPeriods || []).map((p) => p.id), 'off');
+	const updated = normalizeCatalog({
+		...next,
+		offPeriods: [
+			...(next.offPeriods || []),
+			{ id, name: cleanName, startDate, endDate, scope, habitIds }
+		]
+	});
+	return updated;
+}
+
+export function updateOffPeriod(catalog, id, patch) {
+	const next = normalizeCatalog(catalog);
+	const updatedList = (next.offPeriods || []).map((p) => (p.id === id ? { ...p, ...patch, id } : p));
+	return normalizeCatalog({ ...next, offPeriods: updatedList });
+}
+
+export function deleteOffPeriod(catalog, id) {
+	const next = normalizeCatalog(catalog);
+	return normalizeCatalog({
+		...next,
+		offPeriods: (next.offPeriods || []).filter((p) => p.id !== id)
+	});
 }

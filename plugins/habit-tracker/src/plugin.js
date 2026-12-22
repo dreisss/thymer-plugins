@@ -208,7 +208,7 @@ export class Plugin extends AppPlugin {
 		const streaks = {};
 		for (const habit of this._catalog.habits) {
 			if (!habit.active) continue;
-			streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso).current;
+			streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, this._catalog).current;
 		}
 		this._streaksByHabitId = streaks;
 	}
@@ -218,7 +218,7 @@ export class Plugin extends AppPlugin {
 		this._historyByDate[dayIso] = dayEntry;
 		const habit = this._catalog.habits.find((h) => h.id === habitId);
 		if (!habit || !habit.active || habit.type === 'quit') return;
-		const count = computeHabitStreak(habit, this._historyByDate, getLocalIsoDate()).current;
+		const count = computeHabitStreak(habit, this._historyByDate, getLocalIsoDate(), this._catalog).current;
 		this._streaksByHabitId[habitId] = count;
 		if (typeof document !== 'undefined') {
 			document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
@@ -241,7 +241,7 @@ export class Plugin extends AppPlugin {
 	_updateTriggerProgress(record, dayIso) {
 		if (!record || typeof document === 'undefined') return;
 		const entry = readDayEntry(record);
-		const { done, total } = computeDayProgress(this._catalog, entry.values, dayIso);
+		const { done, total } = computeDayProgress(this._catalog, entry.values, dayIso, entry.extraHabits);
 		document.querySelectorAll(`.tht-journal-trigger[data-record-guid="${record.guid}"]`).forEach((btn) => {
 			const badge = btn.querySelector('.tht-journal-trigger-badge');
 			if (badge) {
@@ -295,7 +295,7 @@ export class Plugin extends AppPlugin {
 
 			const dayEntry = readDayEntry(record);
 			const dayIso = extractIsoDateFromRecord(record);
-			const { done, total } = computeDayProgress(this._catalog, dayEntry.values, dayIso);
+			const { done, total } = computeDayProgress(this._catalog, dayEntry.values, dayIso, dayEntry.extraHabits);
 
 			const triggerBtn = document.createElement('button');
 			triggerBtn.type = 'button';
@@ -410,6 +410,26 @@ export class Plugin extends AppPlugin {
 				this._catalogVersion++;
 				this._pendingInlineSave = true;
 				return option;
+			},
+			onAddExtraHabit: (habitId) => {
+				const current = readDayEntry(activeRecord);
+				if (!current.extraHabits.includes(habitId)) {
+					current.extraHabits = [...current.extraHabits, habitId];
+					writeDayEntry(activeRecord, current, this._journalCol);
+					this._historyByDate[activeDayIso] = current;
+					this._updateTriggerProgress(activeRecord, activeDayIso);
+					this._activeDayModal?.rerender(this._catalog);
+				}
+			},
+			onRemoveExtraHabit: (habitId) => {
+				const current = readDayEntry(activeRecord);
+				if (current.extraHabits.includes(habitId)) {
+					current.extraHabits = current.extraHabits.filter((id) => id !== habitId);
+					writeDayEntry(activeRecord, current, this._journalCol);
+					this._historyByDate[activeDayIso] = current;
+					this._updateTriggerProgress(activeRecord, activeDayIso);
+					this._activeDayModal?.rerender(this._catalog);
+				}
 			},
 			onPeriodChange: (periodId, tagIds) => {
 				const current = readDayEntry(activeRecord);
