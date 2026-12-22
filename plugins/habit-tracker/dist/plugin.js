@@ -3395,11 +3395,13 @@ var plugins = (() => {
 			gap: 5px;
 			height: 27px;
 			padding: 0 7px;
+			border: 1px solid transparent;
 			border-radius: 3px;
 			color: var(--text-muted);
 			font-size: 14px;
 			font-weight: 400;
 			cursor: pointer;
+			box-sizing: border-box;
 		}
 
 		.tht-journal-trigger:hover {
@@ -3485,14 +3487,19 @@ var plugins = (() => {
 
 		.tht-day-picker .tui-dt-btn {
 			min-width: 126px;
-			height: 28px;
+			height: 30px;
 			font-size: 12.5px;
 		}
 
 		.tht-day-today-btn {
-			height: 28px;
-			padding: 0 10px;
-			font-size: 12px;
+			height: 30px;
+			padding: 0 11px;
+			font-size: 12.5px;
+		}
+
+		.tht-day-nav .tui-icon-btn {
+			width: 30px;
+			height: 30px;
 		}
 
 		.tht-day-close {
@@ -3536,7 +3543,7 @@ var plugins = (() => {
 			display: none;
 		}
 
-		/* Unified typography scale inside the day popup */
+		/* Unified typography & choice pill sizing inside the day popup */
 		.tht-day-body .tht-group-toggle,
 		.tht-day-body .tht-group-label,
 		.tht-day-body .tht-card-title,
@@ -3551,6 +3558,24 @@ var plugins = (() => {
 		.tht-day-body .tht-memory-input,
 		.tht-dropdown .tht-pill {
 			font-size: 13.5px;
+		}
+
+		.tht-day-body .tht-select-trigger {
+			min-height: 28px;
+			padding: 2px 6px;
+		}
+
+		.tht-day-body .tht-card-select {
+			flex-wrap: wrap;
+			white-space: normal;
+		}
+
+		.tht-day-body .tht-pill,
+		.tht-dropdown .tht-pill {
+			min-height: 24px;
+			padding: 2px 8px;
+			line-height: 1.3;
+			box-sizing: border-box;
 		}
 
 		.tht-day-body .tht-progress,
@@ -3614,14 +3639,26 @@ var plugins = (() => {
 			}
 			.tht-day-picker .tui-dt-btn {
 				min-width: 108px;
-				height: 32px;
+				height: 34px;
 				font-size: 12.5px;
 				padding: 0 8px;
 			}
 			.tht-day-today-btn {
-				height: 32px;
-				padding: 0 8px;
-				font-size: 12px;
+				height: 34px;
+				padding: 0 10px;
+				font-size: 12.5px;
+			}
+			.tht-day-nav .tui-icon-btn {
+				width: 34px;
+				height: 34px;
+			}
+			.tht-day-body .tht-select-trigger {
+				min-height: 34px;
+			}
+			.tht-day-body .tht-pill,
+			.tht-dropdown .tht-pill {
+				min-height: 28px;
+				padding: 3px 9px;
 			}
 			.tht-day-body {
 				padding: 14px 14px 20px;
