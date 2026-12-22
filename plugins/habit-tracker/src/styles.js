@@ -968,23 +968,42 @@ export function buildStyles() {
 		}
 
 		.tht-memory-row {
-			align-items: start;
+			grid-template-columns: 1fr !important;
+			align-items: stretch;
+			gap: 6px;
+			margin-top: 6px;
+			padding-top: 10px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
 		.tht-memory-row .tht-label {
-			padding-top: 4px;
+			padding-top: 0;
+		}
+
+		.tht-memory-row .tht-control {
+			width: 100%;
 		}
 
 		.tht-memory-textarea {
+			width: 100%;
 			height: auto;
-			min-height: 26px;
-			padding: 4px 6px;
+			min-height: 76px;
+			padding: 8px 10px;
 			line-height: 1.45;
+			border-radius: var(--radius-normal, 5px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--input-bg-color, var(--cards-bg, rgba(128, 128, 128, 0.06)));
 			resize: none;
 			overflow: hidden;
 			white-space: pre-wrap;
 			word-wrap: break-word;
 			overflow-wrap: break-word;
+			box-sizing: border-box;
+		}
+
+		.tht-memory-textarea:focus {
+			border-color: var(--input-border-focus, var(--color-primary-500));
+			outline: none;
 		}
 
 		/* ====== Select / Multiselect Floating Popover (matches Thymer's native cmdpal/choice menu) ====== */
@@ -1900,7 +1919,7 @@ export function buildStyles() {
 			}
 			.tht-memory-textarea {
 				height: auto;
-				min-height: 32px;
+				min-height: 84px;
 			}
 			.tht-select-trigger {
 				min-height: 32px;
