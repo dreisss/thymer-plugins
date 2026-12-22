@@ -3534,14 +3534,19 @@ var plugins = (() => {
 		}
 
 		/* Unified typography scale inside the day popup */
+		.tht-day-body .tht-group-toggle,
 		.tht-day-body .tht-group-label,
 		.tht-day-body .tht-card-title,
+		.tht-day-body .tht-habit-name,
 		.tht-day-body .tht-row-label,
+		.tht-day-body .tht-placeholder,
 		.tht-day-body .tht-pill,
 		.tht-day-body .tht-select-trigger,
 		.tht-day-body .tht-num-input,
 		.tht-day-body .tht-text-input,
-		.tht-day-body .tht-memory-input {
+		.tht-day-body .tht-memory-textarea,
+		.tht-day-body .tht-memory-input,
+		.tht-dropdown .tht-pill {
 			font-size: 13.5px;
 		}
 
