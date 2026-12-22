@@ -228,7 +228,7 @@ export function openManageHabitsModal({
 		form.className = 'tui-section-card';
 
 		const row1 = document.createElement('div');
-		row1.className = 'tui-row-wrap';
+		row1.className = 'tui-row-wrap tht-hab-row1';
 
 		const colorIconPicker = createColorIconPicker({
 			color: editing?.color || OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
@@ -240,7 +240,7 @@ export function openManageHabitsModal({
 
 		const nameInput = document.createElement('input');
 		nameInput.type = 'text';
-		nameInput.className = 'tui-input';
+		nameInput.className = 'tui-input tht-hab-name-input';
 		nameInput.placeholder = editing ? 'Habit name' : 'New habit name…';
 		nameInput.value = editing ? editing.name : '';
 
@@ -249,8 +249,9 @@ export function openManageHabitsModal({
 			options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
 			title: 'Group',
 			header: 'Select group',
-			minWidth: 160
+			minWidth: 130
 		});
+		groupSelect.el.classList.add('tht-hab-select');
 
 		const typeSelect = createSelect({
 			value: editing ? editing.type : 'checkbox',
@@ -260,29 +261,28 @@ export function openManageHabitsModal({
 				? 'Type cannot be changed after creation.'
 				: 'Habit type',
 			header: 'Select type',
-			minWidth: 170,
+			minWidth: 140,
 			onChange: () => syncTypeFields()
 		});
+		typeSelect.el.classList.add('tht-hab-select');
 
 		row1.append(colorIconPicker.el, nameInput, groupSelect.el, typeSelect.el);
 
 		// Optional daily target & unit for Number habits
 		const numGoalRow = document.createElement('div');
-		numGoalRow.className = 'tui-row';
+		numGoalRow.className = 'tui-row-wrap tht-hab-meta-row';
 
 		const targetInput = document.createElement('input');
 		targetInput.type = 'number';
 		targetInput.min = '0';
 		targetInput.step = '1';
 		targetInput.className = 'tui-input';
-		targetInput.style.maxWidth = '150px';
 		targetInput.placeholder = 'Daily goal (optional)';
 		targetInput.value = editing?.target ? String(editing.target) : '';
 
 		const unitInput = document.createElement('input');
 		unitInput.type = 'text';
 		unitInput.className = 'tui-input';
-		unitInput.style.maxWidth = '150px';
 		unitInput.placeholder = 'Unit (e.g. pages, min)';
 		unitInput.value = editing?.unit || '';
 
@@ -290,7 +290,7 @@ export function openManageHabitsModal({
 
 		// Quit / Limit habit start date & goal days (100% theme-native date+time popover)
 		const quitRow = document.createElement('div');
-		quitRow.className = 'tui-row-wrap';
+		quitRow.className = 'tui-row-wrap tht-hab-meta-row';
 
 		const quitStartPicker = createDateTimePicker({
 			value: editing?.quitStartedAt || new Date().toISOString(),
@@ -302,7 +302,6 @@ export function openManageHabitsModal({
 		quitGoalInput.min = '0';
 		quitGoalInput.step = '1';
 		quitGoalInput.className = 'tui-input';
-		quitGoalInput.style.maxWidth = '150px';
 		quitGoalInput.placeholder = 'Goal days (optional)';
 		quitGoalInput.value = editing?.type === 'quit' && editing?.target ? String(editing.target) : '';
 
@@ -500,9 +499,6 @@ export function openManageHabitsModal({
 		};
 		syncTypeFields();
 
-		const row2 = document.createElement('div');
-		row2.className = 'tui-row';
-
 		const submitHabit = () => {
 			const cleanName = nameInput.value.trim();
 			if (!cleanName) {
@@ -556,9 +552,14 @@ export function openManageHabitsModal({
 			if (ev.key === 'Enter') { ev.preventDefault(); submitHabit(); }
 		});
 
-		row2.appendChild(saveBtn);
+		const formFoot = document.createElement('div');
+		formFoot.className = 'tht-hab-form-foot';
+
+		const formActions = document.createElement('div');
+		formActions.className = 'tht-hab-form-actions';
+
 		if (editing) {
-			row2.appendChild(
+			formActions.appendChild(
 				createButton({
 					label: 'Cancel',
 					variant: 'ghost',
@@ -569,8 +570,10 @@ export function openManageHabitsModal({
 				})
 			);
 		}
+		formActions.appendChild(saveBtn);
+		formFoot.append(daysRow, formActions);
 
-		form.append(row1, numGoalRow, quitRow, daysRow, optionsEditor, row2);
+		form.append(row1, numGoalRow, quitRow, optionsEditor, formFoot);
 		pane.appendChild(form);
 
 		if (focusEditName && editing) {
@@ -1110,7 +1113,7 @@ export function openManageHabitsModal({
 		);
 
 		const form = document.createElement('div');
-		form.className = 'tht-off-form';
+		form.className = 'tui-section-card';
 
 		const row1 = document.createElement('div');
 		row1.className = 'tht-off-row';

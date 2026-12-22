@@ -2103,6 +2103,57 @@ var plugins = (() => {
 			margin-left: 0;
 		}
 
+		/* ====== Habits Add/Edit Card Responsive Layout ====== */
+		.tht-hab-row1 {
+			align-items: center;
+			gap: 8px;
+		}
+		.tht-hab-name-input {
+			flex: 1 1 170px;
+			min-width: 140px;
+		}
+		.tht-hab-select {
+			flex: 0 1 auto;
+		}
+		.tht-hab-meta-row .tui-input {
+			flex: 1 1 140px;
+			max-width: 210px;
+		}
+		.tht-hab-form-foot {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			padding-top: 2px;
+		}
+		.tht-hab-form-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			margin-left: auto;
+		}
+
+		@media (max-width: 640px) {
+			.tht-hab-name-input {
+				flex: 1 1 calc(100% - 48px);
+			}
+			.tht-hab-select {
+				flex: 1 1 130px;
+			}
+			.tht-hab-meta-row .tui-input {
+				max-width: none;
+			}
+			.tht-hab-form-foot {
+				flex-direction: column;
+				align-items: stretch;
+			}
+			.tht-hab-form-actions {
+				margin-left: 0;
+				justify-content: flex-end;
+			}
+		}
+
 		/* ====== Active Days Selector in Settings ====== */
 		.tht-days-row {
 			display: flex;
@@ -4039,16 +4090,6 @@ var plugins = (() => {
 		.tht-extra-tag-rm:hover {
 			opacity: 1;
 			color: var(--text-default, inherit);
-		}
-		.tht-off-form {
-			display: flex;
-			flex-direction: column;
-			gap: 8px;
-			padding: 10px 12px;
-			margin-bottom: 14px;
-			border-radius: var(--radius-normal, 6px);
-			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
-			border: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 		.tht-off-row {
 			display: flex;
@@ -8627,7 +8668,7 @@ var plugins = (() => {
       const form = document.createElement("div");
       form.className = "tui-section-card";
       const row1 = document.createElement("div");
-      row1.className = "tui-row-wrap";
+      row1.className = "tui-row-wrap tht-hab-row1";
       const colorIconPicker = createColorIconPicker({
         color: editing?.color || OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
         icon: editing ? editing.icon : "ti-circle",
@@ -8637,7 +8678,7 @@ var plugins = (() => {
       });
       const nameInput = document.createElement("input");
       nameInput.type = "text";
-      nameInput.className = "tui-input";
+      nameInput.className = "tui-input tht-hab-name-input";
       nameInput.placeholder = editing ? "Habit name" : "New habit name\u2026";
       nameInput.value = editing ? editing.name : "";
       const groupSelect = createSelect({
@@ -8645,37 +8686,37 @@ var plugins = (() => {
         options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
         title: "Group",
         header: "Select group",
-        minWidth: 160
+        minWidth: 130
       });
+      groupSelect.el.classList.add("tht-hab-select");
       const typeSelect = createSelect({
         value: editing ? editing.type : "checkbox",
         options: HABIT_TYPES.map((t) => ({ value: t, label: TYPE_META[t].label, icon: TYPE_META[t].icon })),
         disabled: Boolean(editing),
         title: editing ? "Type cannot be changed after creation." : "Habit type",
         header: "Select type",
-        minWidth: 170,
+        minWidth: 140,
         onChange: /* @__PURE__ */ __name(() => syncTypeFields(), "onChange")
       });
+      typeSelect.el.classList.add("tht-hab-select");
       row1.append(colorIconPicker.el, nameInput, groupSelect.el, typeSelect.el);
       const numGoalRow = document.createElement("div");
-      numGoalRow.className = "tui-row";
+      numGoalRow.className = "tui-row-wrap tht-hab-meta-row";
       const targetInput = document.createElement("input");
       targetInput.type = "number";
       targetInput.min = "0";
       targetInput.step = "1";
       targetInput.className = "tui-input";
-      targetInput.style.maxWidth = "150px";
       targetInput.placeholder = "Daily goal (optional)";
       targetInput.value = editing?.target ? String(editing.target) : "";
       const unitInput = document.createElement("input");
       unitInput.type = "text";
       unitInput.className = "tui-input";
-      unitInput.style.maxWidth = "150px";
       unitInput.placeholder = "Unit (e.g. pages, min)";
       unitInput.value = editing?.unit || "";
       numGoalRow.append(targetInput, unitInput);
       const quitRow = document.createElement("div");
-      quitRow.className = "tui-row-wrap";
+      quitRow.className = "tui-row-wrap tht-hab-meta-row";
       const quitStartPicker = createDateTimePicker({
         value: editing?.quitStartedAt || (/* @__PURE__ */ new Date()).toISOString(),
         title: "Abstinence start date & time"
@@ -8685,7 +8726,6 @@ var plugins = (() => {
       quitGoalInput.min = "0";
       quitGoalInput.step = "1";
       quitGoalInput.className = "tui-input";
-      quitGoalInput.style.maxWidth = "150px";
       quitGoalInput.placeholder = "Goal days (optional)";
       quitGoalInput.value = editing?.type === "quit" && editing?.target ? String(editing.target) : "";
       quitRow.append(quitStartPicker.el, quitGoalInput);
@@ -8852,8 +8892,6 @@ var plugins = (() => {
         daysRow.style.display = curType === "quit" ? "none" : "";
       }, "syncTypeFields");
       syncTypeFields();
-      const row2 = document.createElement("div");
-      row2.className = "tui-row";
       const submitHabit = /* @__PURE__ */ __name(() => {
         const cleanName = nameInput.value.trim();
         if (!cleanName) {
@@ -8903,9 +8941,12 @@ var plugins = (() => {
           submitHabit();
         }
       });
-      row2.appendChild(saveBtn);
+      const formFoot = document.createElement("div");
+      formFoot.className = "tht-hab-form-foot";
+      const formActions = document.createElement("div");
+      formActions.className = "tht-hab-form-actions";
       if (editing) {
-        row2.appendChild(
+        formActions.appendChild(
           createButton({
             label: "Cancel",
             variant: "ghost",
@@ -8916,7 +8957,9 @@ var plugins = (() => {
           })
         );
       }
-      form.append(row1, numGoalRow, quitRow, daysRow, optionsEditor, row2);
+      formActions.appendChild(saveBtn);
+      formFoot.append(daysRow, formActions);
+      form.append(row1, numGoalRow, quitRow, optionsEditor, formFoot);
       pane.appendChild(form);
       if (focusEditName && editing) {
         focusEditName = false;
@@ -9392,7 +9435,7 @@ var plugins = (() => {
         )
       );
       const form = document.createElement("div");
-      form.className = "tht-off-form";
+      form.className = "tui-section-card";
       const row1 = document.createElement("div");
       row1.className = "tht-off-row";
       const nameInput = document.createElement("input");

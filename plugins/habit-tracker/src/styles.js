@@ -617,6 +617,57 @@ export function buildStyles() {
 			margin-left: 0;
 		}
 
+		/* ====== Habits Add/Edit Card Responsive Layout ====== */
+		.tht-hab-row1 {
+			align-items: center;
+			gap: 8px;
+		}
+		.tht-hab-name-input {
+			flex: 1 1 170px;
+			min-width: 140px;
+		}
+		.tht-hab-select {
+			flex: 0 1 auto;
+		}
+		.tht-hab-meta-row .tui-input {
+			flex: 1 1 140px;
+			max-width: 210px;
+		}
+		.tht-hab-form-foot {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			flex-wrap: wrap;
+			padding-top: 2px;
+		}
+		.tht-hab-form-actions {
+			display: flex;
+			align-items: center;
+			gap: 8px;
+			margin-left: auto;
+		}
+
+		@media (max-width: 640px) {
+			.tht-hab-name-input {
+				flex: 1 1 calc(100% - 48px);
+			}
+			.tht-hab-select {
+				flex: 1 1 130px;
+			}
+			.tht-hab-meta-row .tui-input {
+				max-width: none;
+			}
+			.tht-hab-form-foot {
+				flex-direction: column;
+				align-items: stretch;
+			}
+			.tht-hab-form-actions {
+				margin-left: 0;
+				justify-content: flex-end;
+			}
+		}
+
 		/* ====== Active Days Selector in Settings ====== */
 		.tht-days-row {
 			display: flex;
@@ -2553,16 +2604,6 @@ export function buildStyles() {
 		.tht-extra-tag-rm:hover {
 			opacity: 1;
 			color: var(--text-default, inherit);
-		}
-		.tht-off-form {
-			display: flex;
-			flex-direction: column;
-			gap: 8px;
-			padding: 10px 12px;
-			margin-bottom: 14px;
-			border-radius: var(--radius-normal, 6px);
-			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
-			border: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 		.tht-off-row {
 			display: flex;
