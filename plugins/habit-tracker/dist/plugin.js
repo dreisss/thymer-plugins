@@ -308,6 +308,11 @@ var plugins = (() => {
       }
       if (type === "select" || type === "multiselect") {
         normalized.options = normalizeOptions(h.options);
+        if (Array.isArray(h.preferredOptionIds)) {
+          const validIds = new Set(normalized.options.map((o) => o.id));
+          const pref = [...new Set(h.preferredOptionIds.filter((id2) => typeof id2 === "string" && validIds.has(id2)))];
+          if (pref.length > 0) normalized.preferredOptionIds = pref;
+        }
       }
       habits.push(normalized);
     }
@@ -396,6 +401,13 @@ var plugins = (() => {
     }
     if (habit?.type === "number" && typeof habit.target === "number" && habit.target > 0) {
       return typeof value === "number" && Number.isFinite(value) && value >= habit.target;
+    }
+    if ((habit?.type === "select" || habit?.type === "multiselect") && Array.isArray(habit.preferredOptionIds) && habit.preferredOptionIds.length > 0) {
+      const prefSet = new Set(habit.preferredOptionIds);
+      if (habit.type === "select") {
+        return typeof value === "string" && prefSet.has(value);
+      }
+      return Array.isArray(value) && value.some((id) => prefSet.has(id));
     }
     return hasRecordedValue(habit, value);
   }
@@ -502,6 +514,11 @@ var plugins = (() => {
     }
     if (type === "select" || type === "multiselect") {
       habit.options = normalizeOptions(input.options);
+      if (Array.isArray(input.preferredOptionIds)) {
+        const validIds = new Set(habit.options.map((o) => o.id));
+        const pref = [...new Set(input.preferredOptionIds.filter((id2) => typeof id2 === "string" && validIds.has(id2)))];
+        if (pref.length > 0) habit.preferredOptionIds = pref;
+      }
     }
     next.habits.push(habit);
     return next;
@@ -548,9 +565,19 @@ var plugins = (() => {
         habit.options = normalizeOptions(patch.options ?? habit.options);
       } else {
         delete habit.options;
+        delete habit.preferredOptionIds;
       }
     } else if (patch.options !== void 0 && (habit.type === "select" || habit.type === "multiselect")) {
       habit.options = normalizeOptions(patch.options);
+    }
+    if (habit.type === "select" || habit.type === "multiselect") {
+      const rawPref = patch.preferredOptionIds !== void 0 ? patch.preferredOptionIds : habit.preferredOptionIds;
+      if (Array.isArray(rawPref)) {
+        const validIds = new Set((habit.options || []).map((o) => o.id));
+        const pref = [...new Set(rawPref.filter((id) => typeof id === "string" && validIds.has(id)))];
+        if (pref.length > 0) habit.preferredOptionIds = pref;
+        else delete habit.preferredOptionIds;
+      }
     }
     return next;
   }
@@ -2744,14 +2771,14 @@ var plugins = (() => {
 			border: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
-		.tht-rep-card[data-color="blue"], .tht-matrix-table tr[data-color="blue"], .tht-rep-tag-row[data-color="blue"] { --rep-fg: var(--enum-blue-fg, #60a5fa); --rep-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.22)); }
-		.tht-rep-card[data-color="green"], .tht-matrix-table tr[data-color="green"], .tht-rep-tag-row[data-color="green"] { --rep-fg: var(--enum-green-fg, #4ade80); --rep-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.22)); }
-		.tht-rep-card[data-color="orange"], .tht-matrix-table tr[data-color="orange"], .tht-rep-tag-row[data-color="orange"] { --rep-fg: var(--enum-orange-fg, #fb923c); --rep-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.22)); }
-		.tht-rep-card[data-color="purple"], .tht-matrix-table tr[data-color="purple"], .tht-rep-tag-row[data-color="purple"] { --rep-fg: var(--enum-purple-fg, #c084fc); --rep-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.22)); }
-		.tht-rep-card[data-color="pink"], .tht-matrix-table tr[data-color="pink"], .tht-rep-tag-row[data-color="pink"] { --rep-fg: var(--enum-pink-fg, #f472b6); --rep-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.22)); }
-		.tht-rep-card[data-color="cyan"], .tht-matrix-table tr[data-color="cyan"], .tht-rep-tag-row[data-color="cyan"] { --rep-fg: var(--enum-cyan-fg, #22d3ee); --rep-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.22)); }
-		.tht-rep-card[data-color="yellow"], .tht-matrix-table tr[data-color="yellow"], .tht-rep-tag-row[data-color="yellow"] { --rep-fg: var(--enum-yellow-fg, #facc15); --rep-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.22)); }
-		.tht-rep-card[data-color="red"], .tht-matrix-table tr[data-color="red"], .tht-rep-tag-row[data-color="red"] { --rep-fg: var(--enum-red-fg, #f87171); --rep-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.22)); }
+		.tht-rep-card[data-color="blue"], .tht-matrix-table tr[data-color="blue"], .tht-rep-tag-row[data-color="blue"], .tht-rep-week-cell[data-color="blue"], .tht-rep-heat-cell[data-color="blue"] { --rep-fg: var(--enum-blue-fg, #60a5fa); --rep-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.22)); }
+		.tht-rep-card[data-color="green"], .tht-matrix-table tr[data-color="green"], .tht-rep-tag-row[data-color="green"], .tht-rep-week-cell[data-color="green"], .tht-rep-heat-cell[data-color="green"] { --rep-fg: var(--enum-green-fg, #4ade80); --rep-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.22)); }
+		.tht-rep-card[data-color="orange"], .tht-matrix-table tr[data-color="orange"], .tht-rep-tag-row[data-color="orange"], .tht-rep-week-cell[data-color="orange"], .tht-rep-heat-cell[data-color="orange"] { --rep-fg: var(--enum-orange-fg, #fb923c); --rep-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.22)); }
+		.tht-rep-card[data-color="purple"], .tht-matrix-table tr[data-color="purple"], .tht-rep-tag-row[data-color="purple"], .tht-rep-week-cell[data-color="purple"], .tht-rep-heat-cell[data-color="purple"] { --rep-fg: var(--enum-purple-fg, #c084fc); --rep-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.22)); }
+		.tht-rep-card[data-color="pink"], .tht-matrix-table tr[data-color="pink"], .tht-rep-tag-row[data-color="pink"], .tht-rep-week-cell[data-color="pink"], .tht-rep-heat-cell[data-color="pink"] { --rep-fg: var(--enum-pink-fg, #f472b6); --rep-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.22)); }
+		.tht-rep-card[data-color="cyan"], .tht-matrix-table tr[data-color="cyan"], .tht-rep-tag-row[data-color="cyan"], .tht-rep-week-cell[data-color="cyan"], .tht-rep-heat-cell[data-color="cyan"] { --rep-fg: var(--enum-cyan-fg, #22d3ee); --rep-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.22)); }
+		.tht-rep-card[data-color="yellow"], .tht-matrix-table tr[data-color="yellow"], .tht-rep-tag-row[data-color="yellow"], .tht-rep-week-cell[data-color="yellow"], .tht-rep-heat-cell[data-color="yellow"] { --rep-fg: var(--enum-yellow-fg, #facc15); --rep-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.22)); }
+		.tht-rep-card[data-color="red"], .tht-matrix-table tr[data-color="red"], .tht-rep-tag-row[data-color="red"], .tht-rep-week-cell[data-color="red"], .tht-rep-heat-cell[data-color="red"] { --rep-fg: var(--enum-red-fg, #f87171); --rep-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.22)); }
 
 		.tht-rep-card-head {
 			display: flex;
@@ -3050,12 +3077,107 @@ var plugins = (() => {
 			gap: 8px;
 		}
 
+		.tht-rep-opt-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+
 		.tht-rep-opt-title {
 			font-size: 11px;
 			font-weight: 600;
 			color: var(--text-muted);
 			text-transform: uppercase;
 			letter-spacing: 0.04em;
+		}
+
+		.tht-rep-color-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			height: 24px;
+			padding: 0 8px;
+			border-radius: 5px;
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 500;
+			cursor: pointer;
+			transition: background 0.1s ease, color 0.1s ease, border-color 0.1s ease;
+		}
+
+		.tht-rep-color-btn:hover {
+			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.12));
+			color: var(--text-default);
+		}
+
+		.tht-rep-color-btn.is-active {
+			background: var(--rep-bg);
+			border-color: color-mix(in srgb, var(--rep-fg) 48%, transparent);
+			color: var(--rep-fg);
+		}
+
+		.tht-rep-opt-row {
+			width: 100%;
+			padding: 3px 4px;
+			margin: 0 -4px;
+			border: none;
+			border-radius: 5px;
+			background: transparent;
+			font-family: inherit;
+			text-align: left;
+			cursor: pointer;
+			transition: background 0.1s ease;
+		}
+
+		.tht-rep-opt-row:hover {
+			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.1));
+		}
+
+		.tht-rep-opt-row.is-pinned {
+			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.18));
+			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rep-fg) 45%, transparent);
+		}
+
+		.tht-rep-pref-star {
+			font-size: 11px;
+			color: var(--enum-yellow-fg, #facc15);
+		}
+
+		.tht-rep-week-cell.has-opt-color {
+			background: var(--rep-bg);
+			border-color: color-mix(in srgb, var(--rep-fg) 48%, transparent);
+			color: var(--rep-fg);
+		}
+
+		.tht-rep-heat-cell.has-opt-color {
+			background: var(--rep-fg);
+		}
+
+		.tht-rep-week-cell.is-opt-dim,
+		.tht-rep-heat-cell.is-opt-dim {
+			opacity: 0.18 !important;
+		}
+
+		.tht-rep-week-cell.is-opt-match,
+		.tht-rep-heat-cell.is-opt-match {
+			opacity: 1 !important;
+			outline: 1.5px solid var(--rep-fg);
+			outline-offset: -1px;
+		}
+
+		.tht-opt-pref-btn.is-preferred {
+			opacity: 1 !important;
+			color: var(--enum-yellow-fg, #facc15) !important;
+		}
+
+		.tht-options-hint {
+			font-size: 11.5px;
+			color: var(--text-muted);
+			margin-top: 2px;
 		}
 
 		/* ====== Monthly Dot Matrix (Bullet Journal style) ====== */
@@ -8218,6 +8340,9 @@ var plugins = (() => {
       }
       daysRow.appendChild(dayBtnsWrap);
       const draftOptions = editing && Array.isArray(editing.options) ? editing.options.map((o) => ({ id: o.id, label: o.label, color: o.color, icon: o.icon || "" })) : [];
+      const draftPreferred = new Set(
+        editing && Array.isArray(editing.preferredOptionIds) ? editing.preferredOptionIds : []
+      );
       const optionsEditor = document.createElement("div");
       optionsEditor.className = "tht-options-editor";
       const optionsLabel = document.createElement("div");
@@ -8252,14 +8377,31 @@ var plugins = (() => {
           lblIn.addEventListener("input", () => {
             opt.label = lblIn.value;
           });
+          const isPref = draftPreferred.has(opt.id);
+          const prefBtn = createIconButton({
+            icon: "ti-star",
+            variant: "ghost",
+            title: isPref ? "Preferred choice (counts toward completion & streaks)" : "Mark as preferred choice",
+            onClick: /* @__PURE__ */ __name(() => {
+              if (draftPreferred.has(opt.id)) draftPreferred.delete(opt.id);
+              else draftPreferred.add(opt.id);
+              renderOptionRows();
+            }, "onClick")
+          });
+          prefBtn.classList.add("tht-opt-pref-btn");
+          if (isPref) prefBtn.classList.add("is-preferred");
+          prefBtn.setAttribute("aria-pressed", String(isPref));
+          prefBtn.setAttribute("aria-label", isPref ? "Preferred choice" : "Mark as preferred choice");
           const acts = document.createElement("div");
           acts.className = "tui-native-row-actions";
-          acts.appendChild(
+          acts.append(
+            prefBtn,
             createIconButton({
               icon: "ti-circle-minus",
               variant: "ghost",
               title: "Remove choice",
               onClick: /* @__PURE__ */ __name(() => {
+                draftPreferred.delete(opt.id);
                 draftOptions.splice(idx, 1);
                 renderOptionRows();
               }, "onClick")
@@ -8309,8 +8451,11 @@ var plugins = (() => {
           pushDraftOption();
         }
       });
+      const prefHint = document.createElement("div");
+      prefHint.className = "tht-options-hint";
+      prefHint.textContent = "Starred choices count toward completion & streaks (if none are starred, any choice counts).";
       addOptRow.append(dashedSpacer, dashedBox, newOptInput, enterHint);
-      optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow);
+      optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow, prefHint);
       renderOptionRows();
       const syncTypeFields = /* @__PURE__ */ __name(() => {
         const curType = editing ? editing.type : typeSelect.getValue();
@@ -8339,7 +8484,8 @@ var plugins = (() => {
           groupId: groupSelect.getValue(),
           type: resolvedType,
           daysOfWeek: [...selectedDays],
-          options: cleanOpts
+          options: cleanOpts,
+          preferredOptionIds: [...draftPreferred]
         };
         if (resolvedType === "number") {
           const parsedTarget = Number(targetInput.value);
@@ -8913,6 +9059,8 @@ var plugins = (() => {
     let anchorIso = todayIso;
     let activeTab = initialTab;
     let handle = null;
+    const colorByTypeMap = /* @__PURE__ */ new Map();
+    const pinnedOptionMap = /* @__PURE__ */ new Map();
     const getPeriod = /* @__PURE__ */ __name(() => buildPeriodDates(activeTab === "matrix" ? "month" : mode, anchorIso), "getPeriod");
     const openDayFromReport = /* @__PURE__ */ __name((iso) => {
       if (!iso) return;
@@ -9093,6 +9241,24 @@ var plugins = (() => {
         progBar.className = "tht-rep-progress-bar";
         progBar.innerHTML = `<div class="tht-rep-progress-fill" style="width:${Math.max(0, Math.min(100, stats.rate))}%"></div>`;
         card.appendChild(progBar);
+        const isChoiceHabit = habit.type === "select" || habit.type === "multiselect";
+        const optionColorMap = new Map((habit.options || []).map((o) => [o.id, o.color || habit.color || "blue"]));
+        const optionLabelMap = new Map((habit.options || []).map((o) => [o.id, o.label || o.id]));
+        const getSelectedIds = /* @__PURE__ */ __name((pt) => {
+          if (!isChoiceHabit) return [];
+          if (habit.type === "select") return typeof pt.value === "string" && pt.value ? [pt.value] : [];
+          return Array.isArray(pt.value) ? pt.value.filter(Boolean) : [];
+        }, "getSelectedIds");
+        const formatCellTitle = /* @__PURE__ */ __name((pt) => {
+          if (isChoiceHabit) {
+            const ids = getSelectedIds(pt);
+            const labels = ids.map((id) => optionLabelMap.get(id) || id);
+            if (labels.length > 0) return `${pt.iso} \xB7 ${labels.join(", ")}`;
+            return `${pt.iso}${!pt.scheduled ? " \xB7 Rest day" : ""}`;
+          }
+          return `${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : !pt.scheduled ? " \xB7 Rest day" : ""}`;
+        }, "formatCellTitle");
+        const dayCells = [];
         if (habit.type === "number") {
           const chartWrap = document.createElement("div");
           chartWrap.className = "tht-rep-line-wrap";
@@ -9198,11 +9364,12 @@ var plugins = (() => {
             const cell = document.createElement("button");
             cell.type = "button";
             cell.className = `tht-rep-week-cell${pt.done ? " is-done" : ""}${!pt.scheduled ? " is-rest" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
-            cell.title = `${pt.iso}${pt.done ? " \xB7 Done" : !pt.scheduled ? " \xB7 Rest day" : ""}`;
+            cell.title = formatCellTitle(pt);
             cell.innerHTML = `<span class="tht-rep-week-dow">${escapeHtml(dow)}</span><span class="tht-rep-week-num">${dayNum}</span>`;
             if (canOpenDay(pt.iso)) {
               cell.addEventListener("click", () => openDayFromReport(pt.iso));
             }
+            dayCells.push({ el: cell, ids: getSelectedIds(pt) });
             weekGrid.appendChild(cell);
           }
           card.appendChild(weekGrid);
@@ -9216,41 +9383,127 @@ var plugins = (() => {
             if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
               cell.style.opacity = String(0.35 + pt.intensity * 0.65);
             }
-            cell.title = `${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : !pt.scheduled ? " \xB7 Rest day" : ""}`;
+            cell.title = formatCellTitle(pt);
             if (canOpenDay(pt.iso)) {
               cell.addEventListener("click", () => openDayFromReport(pt.iso));
             }
+            dayCells.push({ el: cell, ids: getSelectedIds(pt) });
             heat.appendChild(cell);
           }
           card.appendChild(heat);
         }
         if (stats.optionBreakdown?.items?.length > 0) {
+          let hoverOptionId = null;
+          const prefSet = new Set(Array.isArray(habit.preferredOptionIds) ? habit.preferredOptionIds : []);
+          const optRowEls = [];
+          const syncChoiceVisuals = /* @__PURE__ */ __name(() => {
+            const pinnedId = pinnedOptionMap.get(habit.id) || null;
+            const activeFilterId = hoverOptionId || pinnedId;
+            const isColorByType = Boolean(colorByTypeMap.get(habit.id));
+            for (const { el, ids } of dayCells) {
+              if (activeFilterId) {
+                const isMatch = ids.includes(activeFilterId);
+                el.classList.toggle("is-opt-match", isMatch);
+                el.classList.toggle("is-opt-dim", !isMatch);
+                if (isMatch) {
+                  el.dataset.color = optionColorMap.get(activeFilterId) || habit.color || "blue";
+                  el.classList.add("has-opt-color");
+                } else if (isColorByType && ids.length > 0) {
+                  el.dataset.color = optionColorMap.get(ids[0]) || habit.color || "blue";
+                  el.classList.add("has-opt-color");
+                } else {
+                  delete el.dataset.color;
+                  el.classList.remove("has-opt-color");
+                }
+              } else {
+                el.classList.remove("is-opt-match", "is-opt-dim");
+                if (isColorByType && ids.length > 0) {
+                  el.dataset.color = optionColorMap.get(ids[0]) || habit.color || "blue";
+                  el.classList.add("has-opt-color");
+                } else {
+                  delete el.dataset.color;
+                  el.classList.remove("has-opt-color");
+                }
+              }
+            }
+            for (const { id, row } of optRowEls) {
+              row.classList.toggle("is-pinned", pinnedId === id);
+            }
+          }, "syncChoiceVisuals");
           const bdWrap = document.createElement("div");
           bdWrap.className = "tht-rep-opt-breakdown";
+          const bdHead = document.createElement("div");
+          bdHead.className = "tht-rep-opt-head";
           const bdTitle = document.createElement("div");
           bdTitle.className = "tht-rep-opt-title";
           bdTitle.textContent = `By type (${stats.optionBreakdown.totalSelections})`;
-          bdWrap.appendChild(bdTitle);
+          const colorToggle = document.createElement("button");
+          colorToggle.type = "button";
+          colorToggle.className = `tht-rep-color-btn${colorByTypeMap.get(habit.id) ? " is-active" : ""}`;
+          colorToggle.innerHTML = `<i class="ti ti-palette" aria-hidden="true"></i><span>Color by type</span>`;
+          colorToggle.title = "Color each day by its selected choice";
+          colorToggle.setAttribute("aria-pressed", String(Boolean(colorByTypeMap.get(habit.id))));
+          colorToggle.addEventListener("click", () => {
+            const next = !colorByTypeMap.get(habit.id);
+            colorByTypeMap.set(habit.id, next);
+            colorToggle.classList.toggle("is-active", next);
+            colorToggle.setAttribute("aria-pressed", String(next));
+            syncChoiceVisuals();
+          });
+          bdHead.append(bdTitle, colorToggle);
+          bdWrap.appendChild(bdHead);
           const optList = document.createElement("div");
           optList.className = "tht-rep-tag-bars";
           const maxOptCount = stats.optionBreakdown.items[0].count || 1;
           for (const item of stats.optionBreakdown.items) {
-            const row = document.createElement("div");
-            row.className = "tht-rep-tag-row";
+            const row = document.createElement("button");
+            row.type = "button";
+            row.className = "tht-rep-tag-row tht-rep-opt-row";
             row.dataset.color = item.color;
+            row.title = "Hover to preview days \xB7 Click to pin filter";
             const barPct = Math.max(6, Math.round(item.count / maxOptCount * 100));
+            const starHtml = prefSet.has(item.id) ? `<i class="ti ti-star tht-rep-pref-star" title="Preferred choice" aria-hidden="true"></i>` : "";
             row.innerHTML = `
 						<span class="tht-pill" data-color="${escapeHtml(item.color)}">
 							${item.icon ? `<span class="tht-pill-icon">${renderIconHtml(item.icon)}</span>` : ""}
 							<span>${escapeHtml(item.label)}</span>
+							${starHtml}
 						</span>
 						<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${barPct}%"></span></span>
 						<span class="tht-rep-tag-count">${item.count} \xB7 ${item.pct}%</span>
 					`;
+            row.addEventListener("mouseenter", () => {
+              hoverOptionId = item.id;
+              syncChoiceVisuals();
+            });
+            row.addEventListener("mouseleave", () => {
+              if (hoverOptionId === item.id) {
+                hoverOptionId = null;
+                syncChoiceVisuals();
+              }
+            });
+            row.addEventListener("focus", () => {
+              hoverOptionId = item.id;
+              syncChoiceVisuals();
+            });
+            row.addEventListener("blur", () => {
+              if (hoverOptionId === item.id) {
+                hoverOptionId = null;
+                syncChoiceVisuals();
+              }
+            });
+            row.addEventListener("click", () => {
+              const cur = pinnedOptionMap.get(habit.id);
+              if (cur === item.id) pinnedOptionMap.delete(habit.id);
+              else pinnedOptionMap.set(habit.id, item.id);
+              syncChoiceVisuals();
+            });
+            optRowEls.push({ id: item.id, row });
             optList.appendChild(row);
           }
           bdWrap.appendChild(optList);
           card.appendChild(bdWrap);
+          syncChoiceVisuals();
         }
         cardsWrap.appendChild(card);
       }

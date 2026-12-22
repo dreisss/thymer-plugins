@@ -334,6 +334,9 @@ export function openManageHabitsModal({
 		const draftOptions = editing && Array.isArray(editing.options)
 			? editing.options.map((o) => ({ id: o.id, label: o.label, color: o.color, icon: o.icon || '' }))
 			: [];
+		const draftPreferred = new Set(
+			editing && Array.isArray(editing.preferredOptionIds) ? editing.preferredOptionIds : []
+		);
 
 		const optionsEditor = document.createElement('div');
 		optionsEditor.className = 'tht-options-editor';
@@ -374,14 +377,34 @@ export function openManageHabitsModal({
 				lblIn.placeholder = 'Choice name';
 				lblIn.addEventListener('input', () => { opt.label = lblIn.value; });
 
+				const isPref = draftPreferred.has(opt.id);
+				const prefBtn = createIconButton({
+					icon: 'ti-star',
+					variant: 'ghost',
+					title: isPref
+						? 'Preferred choice (counts toward completion & streaks)'
+						: 'Mark as preferred choice',
+					onClick: () => {
+						if (draftPreferred.has(opt.id)) draftPreferred.delete(opt.id);
+						else draftPreferred.add(opt.id);
+						renderOptionRows();
+					}
+				});
+				prefBtn.classList.add('tht-opt-pref-btn');
+				if (isPref) prefBtn.classList.add('is-preferred');
+				prefBtn.setAttribute('aria-pressed', String(isPref));
+				prefBtn.setAttribute('aria-label', isPref ? 'Preferred choice' : 'Mark as preferred choice');
+
 				const acts = document.createElement('div');
 				acts.className = 'tui-native-row-actions';
-				acts.appendChild(
+				acts.append(
+					prefBtn,
 					createIconButton({
 						icon: 'ti-circle-minus',
 						variant: 'ghost',
 						title: 'Remove choice',
 						onClick: () => {
+							draftPreferred.delete(opt.id);
 							draftOptions.splice(idx, 1);
 							renderOptionRows();
 						}
@@ -440,8 +463,12 @@ export function openManageHabitsModal({
 			}
 		});
 
+		const prefHint = document.createElement('div');
+		prefHint.className = 'tht-options-hint';
+		prefHint.textContent = 'Starred choices count toward completion & streaks (if none are starred, any choice counts).';
+
 		addOptRow.append(dashedSpacer, dashedBox, newOptInput, enterHint);
-		optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow);
+		optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow, prefHint);
 		renderOptionRows();
 
 		const syncTypeFields = () => {
@@ -477,7 +504,8 @@ export function openManageHabitsModal({
 				groupId: groupSelect.getValue(),
 				type: resolvedType,
 				daysOfWeek: [...selectedDays],
-				options: cleanOpts
+				options: cleanOpts,
+				preferredOptionIds: [...draftPreferred]
 			};
 			if (resolvedType === 'number') {
 				const parsedTarget = Number(targetInput.value);

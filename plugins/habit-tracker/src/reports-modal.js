@@ -65,6 +65,8 @@ export function openReportsModal({
 	let anchorIso = todayIso;
 	let activeTab = initialTab;
 	let handle = null;
+	const colorByTypeMap = new Map();
+	const pinnedOptionMap = new Map();
 	const getPeriod = () => buildPeriodDates(activeTab === 'matrix' ? 'month' : mode, anchorIso);
 
 	const openDayFromReport = (iso) => {
@@ -276,6 +278,25 @@ export function openReportsModal({
 			progBar.innerHTML = `<div class="tht-rep-progress-fill" style="width:${Math.max(0, Math.min(100, stats.rate))}%"></div>`;
 			card.appendChild(progBar);
 
+			const isChoiceHabit = habit.type === 'select' || habit.type === 'multiselect';
+			const optionColorMap = new Map((habit.options || []).map((o) => [o.id, o.color || habit.color || 'blue']));
+			const optionLabelMap = new Map((habit.options || []).map((o) => [o.id, o.label || o.id]));
+			const getSelectedIds = (pt) => {
+				if (!isChoiceHabit) return [];
+				if (habit.type === 'select') return typeof pt.value === 'string' && pt.value ? [pt.value] : [];
+				return Array.isArray(pt.value) ? pt.value.filter(Boolean) : [];
+			};
+			const formatCellTitle = (pt) => {
+				if (isChoiceHabit) {
+					const ids = getSelectedIds(pt);
+					const labels = ids.map((id) => optionLabelMap.get(id) || id);
+					if (labels.length > 0) return `${pt.iso} · ${labels.join(', ')}`;
+					return `${pt.iso}${!pt.scheduled ? ' · Rest day' : ''}`;
+				}
+				return `${pt.iso}${pt.done ? (habit.type === 'number' ? `: ${pt.numVal}` : ' · Done') : (!pt.scheduled ? ' · Rest day' : '')}`;
+			};
+			const dayCells = [];
+
 			// Visualization: Line chart for numeric habits, Week grid or Heatmap grid otherwise
 			if (habit.type === 'number') {
 				const chartWrap = document.createElement('div');
@@ -392,11 +413,12 @@ export function openReportsModal({
 					const cell = document.createElement('button');
 					cell.type = 'button';
 					cell.className = `tht-rep-week-cell${pt.done ? ' is-done' : ''}${!pt.scheduled ? ' is-rest' : ''}${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
-					cell.title = `${pt.iso}${pt.done ? ' · Done' : (!pt.scheduled ? ' · Rest day' : '')}`;
+					cell.title = formatCellTitle(pt);
 					cell.innerHTML = `<span class="tht-rep-week-dow">${escapeHtml(dow)}</span><span class="tht-rep-week-num">${dayNum}</span>`;
 					if (canOpenDay(pt.iso)) {
 						cell.addEventListener('click', () => openDayFromReport(pt.iso));
 					}
+					dayCells.push({ el: cell, ids: getSelectedIds(pt) });
 					weekGrid.appendChild(cell);
 				}
 				card.appendChild(weekGrid);
@@ -410,10 +432,11 @@ export function openReportsModal({
 					if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
 						cell.style.opacity = String(0.35 + pt.intensity * 0.65);
 					}
-					cell.title = `${pt.iso}${pt.done ? (habit.type === 'number' ? `: ${pt.numVal}` : ' · Done') : (!pt.scheduled ? ' · Rest day' : '')}`;
+					cell.title = formatCellTitle(pt);
 					if (canOpenDay(pt.iso)) {
 						cell.addEventListener('click', () => openDayFromReport(pt.iso));
 					}
+					dayCells.push({ el: cell, ids: getSelectedIds(pt) });
 					heat.appendChild(cell);
 				}
 				card.appendChild(heat);
@@ -421,33 +444,128 @@ export function openReportsModal({
 
 			// Option breakdown for select / multiselect habits ("by type")
 			if (stats.optionBreakdown?.items?.length > 0) {
+				let hoverOptionId = null;
+				const prefSet = new Set(Array.isArray(habit.preferredOptionIds) ? habit.preferredOptionIds : []);
+				const optRowEls = [];
+
+				const syncChoiceVisuals = () => {
+					const pinnedId = pinnedOptionMap.get(habit.id) || null;
+					const activeFilterId = hoverOptionId || pinnedId;
+					const isColorByType = Boolean(colorByTypeMap.get(habit.id));
+
+					for (const { el, ids } of dayCells) {
+						if (activeFilterId) {
+							const isMatch = ids.includes(activeFilterId);
+							el.classList.toggle('is-opt-match', isMatch);
+							el.classList.toggle('is-opt-dim', !isMatch);
+							if (isMatch) {
+								el.dataset.color = optionColorMap.get(activeFilterId) || habit.color || 'blue';
+								el.classList.add('has-opt-color');
+							} else if (isColorByType && ids.length > 0) {
+								el.dataset.color = optionColorMap.get(ids[0]) || habit.color || 'blue';
+								el.classList.add('has-opt-color');
+							} else {
+								delete el.dataset.color;
+								el.classList.remove('has-opt-color');
+							}
+						} else {
+							el.classList.remove('is-opt-match', 'is-opt-dim');
+							if (isColorByType && ids.length > 0) {
+								el.dataset.color = optionColorMap.get(ids[0]) || habit.color || 'blue';
+								el.classList.add('has-opt-color');
+							} else {
+								delete el.dataset.color;
+								el.classList.remove('has-opt-color');
+							}
+						}
+					}
+
+					for (const { id, row } of optRowEls) {
+						row.classList.toggle('is-pinned', pinnedId === id);
+					}
+				};
+
 				const bdWrap = document.createElement('div');
 				bdWrap.className = 'tht-rep-opt-breakdown';
+
+				const bdHead = document.createElement('div');
+				bdHead.className = 'tht-rep-opt-head';
+
 				const bdTitle = document.createElement('div');
 				bdTitle.className = 'tht-rep-opt-title';
 				bdTitle.textContent = `By type (${stats.optionBreakdown.totalSelections})`;
-				bdWrap.appendChild(bdTitle);
+
+				const colorToggle = document.createElement('button');
+				colorToggle.type = 'button';
+				colorToggle.className = `tht-rep-color-btn${colorByTypeMap.get(habit.id) ? ' is-active' : ''}`;
+				colorToggle.innerHTML = `<i class="ti ti-palette" aria-hidden="true"></i><span>Color by type</span>`;
+				colorToggle.title = 'Color each day by its selected choice';
+				colorToggle.setAttribute('aria-pressed', String(Boolean(colorByTypeMap.get(habit.id))));
+				colorToggle.addEventListener('click', () => {
+					const next = !colorByTypeMap.get(habit.id);
+					colorByTypeMap.set(habit.id, next);
+					colorToggle.classList.toggle('is-active', next);
+					colorToggle.setAttribute('aria-pressed', String(next));
+					syncChoiceVisuals();
+				});
+
+				bdHead.append(bdTitle, colorToggle);
+				bdWrap.appendChild(bdHead);
 
 				const optList = document.createElement('div');
 				optList.className = 'tht-rep-tag-bars';
 				const maxOptCount = stats.optionBreakdown.items[0].count || 1;
 				for (const item of stats.optionBreakdown.items) {
-					const row = document.createElement('div');
-					row.className = 'tht-rep-tag-row';
+					const row = document.createElement('button');
+					row.type = 'button';
+					row.className = 'tht-rep-tag-row tht-rep-opt-row';
 					row.dataset.color = item.color;
+					row.title = 'Hover to preview days · Click to pin filter';
 					const barPct = Math.max(6, Math.round((item.count / maxOptCount) * 100));
+					const starHtml = prefSet.has(item.id)
+						? `<i class="ti ti-star tht-rep-pref-star" title="Preferred choice" aria-hidden="true"></i>`
+						: '';
 					row.innerHTML = `
 						<span class="tht-pill" data-color="${escapeHtml(item.color)}">
 							${item.icon ? `<span class="tht-pill-icon">${renderIconHtml(item.icon)}</span>` : ''}
 							<span>${escapeHtml(item.label)}</span>
+							${starHtml}
 						</span>
 						<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${barPct}%"></span></span>
 						<span class="tht-rep-tag-count">${item.count} · ${item.pct}%</span>
 					`;
+					row.addEventListener('mouseenter', () => {
+						hoverOptionId = item.id;
+						syncChoiceVisuals();
+					});
+					row.addEventListener('mouseleave', () => {
+						if (hoverOptionId === item.id) {
+							hoverOptionId = null;
+							syncChoiceVisuals();
+						}
+					});
+					row.addEventListener('focus', () => {
+						hoverOptionId = item.id;
+						syncChoiceVisuals();
+					});
+					row.addEventListener('blur', () => {
+						if (hoverOptionId === item.id) {
+							hoverOptionId = null;
+							syncChoiceVisuals();
+						}
+					});
+					row.addEventListener('click', () => {
+						const cur = pinnedOptionMap.get(habit.id);
+						if (cur === item.id) pinnedOptionMap.delete(habit.id);
+						else pinnedOptionMap.set(habit.id, item.id);
+						syncChoiceVisuals();
+					});
+					optRowEls.push({ id: item.id, row });
 					optList.appendChild(row);
 				}
 				bdWrap.appendChild(optList);
 				card.appendChild(bdWrap);
+				syncChoiceVisuals();
 			}
 
 			cardsWrap.appendChild(card);

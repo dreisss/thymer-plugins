@@ -463,3 +463,40 @@ test('computeNumericLineChartData computes scaled coordinates and excludes futur
 	assert.ok(chart.targetY > 10 && chart.targetY < 70);
 	assert.equal(chart.polylinePoints.split(' ').length, 3);
 });
+
+test('preferredOptionIds counts select/multiselect completion and streaks only for preferred options', () => {
+	let cat = normalizeCatalog(null);
+	cat = addHabit(cat, {
+		name: 'Go to Work',
+		groupId: 'tasks',
+		type: 'select',
+		options: [
+			{ id: 'bus', label: 'Bus', color: 'blue', icon: 'ti-bus' },
+			{ id: 'moto', label: 'Moto Taxi', color: 'orange', icon: 'ti-car' }
+		],
+		preferredOptionIds: ['bus']
+	});
+	const work = cat.habits.find((h) => h.id === 'go_to_work');
+	assert.deepEqual(work.preferredOptionIds, ['bus']);
+
+	// Recorded value exists for both, but only 'bus' counts as completed
+	assert.equal(hasRecordedValue(work, 'moto'), true);
+	assert.equal(isHabitCompleted(work, 'moto'), false);
+	assert.equal(isHabitCompleted(work, 'bus'), true);
+
+	const entries = {
+		'2026-12-19': { values: { go_to_work: 'bus' } },
+		'2026-12-20': { values: { go_to_work: 'moto' } },
+		'2026-12-21': { values: { go_to_work: 'bus' } }
+	};
+	const stats = computeHabitStats(work, entries, ['2026-12-19', '2026-12-20', '2026-12-21'], '2026-12-21');
+	assert.equal(stats.completedDays, 2);
+	assert.equal(stats.currentStreak, 1);
+	assert.equal(stats.optionBreakdown.totalSelections, 3);
+
+	// Clearing preferredOptionIds restores default (any selection = completed)
+	cat = updateHabit(cat, work.id, { preferredOptionIds: [] });
+	const updated = cat.habits.find((h) => h.id === 'go_to_work');
+	assert.equal(updated.preferredOptionIds, undefined);
+	assert.equal(isHabitCompleted(updated, 'moto'), true);
+});

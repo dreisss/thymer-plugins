@@ -380,6 +380,11 @@ export function normalizeCatalog(raw) {
 		}
 		if (type === 'select' || type === 'multiselect') {
 			normalized.options = normalizeOptions(h.options);
+			if (Array.isArray(h.preferredOptionIds)) {
+				const validIds = new Set(normalized.options.map((o) => o.id));
+				const pref = [...new Set(h.preferredOptionIds.filter((id) => typeof id === 'string' && validIds.has(id)))];
+				if (pref.length > 0) normalized.preferredOptionIds = pref;
+			}
 		}
 		habits.push(normalized);
 	}
@@ -501,6 +506,13 @@ export function isHabitCompleted(habit, value) {
 	}
 	if (habit?.type === 'number' && typeof habit.target === 'number' && habit.target > 0) {
 		return typeof value === 'number' && Number.isFinite(value) && value >= habit.target;
+	}
+	if ((habit?.type === 'select' || habit?.type === 'multiselect') && Array.isArray(habit.preferredOptionIds) && habit.preferredOptionIds.length > 0) {
+		const prefSet = new Set(habit.preferredOptionIds);
+		if (habit.type === 'select') {
+			return typeof value === 'string' && prefSet.has(value);
+		}
+		return Array.isArray(value) && value.some((id) => prefSet.has(id));
 	}
 	return hasRecordedValue(habit, value);
 }
@@ -655,6 +667,11 @@ export function addHabit(catalog, input) {
 	}
 	if (type === 'select' || type === 'multiselect') {
 		habit.options = normalizeOptions(input.options);
+		if (Array.isArray(input.preferredOptionIds)) {
+			const validIds = new Set(habit.options.map((o) => o.id));
+			const pref = [...new Set(input.preferredOptionIds.filter((id) => typeof id === 'string' && validIds.has(id)))];
+			if (pref.length > 0) habit.preferredOptionIds = pref;
+		}
 	}
 	next.habits.push(habit);
 	return next;
@@ -708,9 +725,19 @@ export function updateHabit(catalog, habitId, patch) {
 			habit.options = normalizeOptions(patch.options ?? habit.options);
 		} else {
 			delete habit.options;
+			delete habit.preferredOptionIds;
 		}
 	} else if (patch.options !== undefined && (habit.type === 'select' || habit.type === 'multiselect')) {
 		habit.options = normalizeOptions(patch.options);
+	}
+	if ((habit.type === 'select' || habit.type === 'multiselect')) {
+		const rawPref = patch.preferredOptionIds !== undefined ? patch.preferredOptionIds : habit.preferredOptionIds;
+		if (Array.isArray(rawPref)) {
+			const validIds = new Set((habit.options || []).map((o) => o.id));
+			const pref = [...new Set(rawPref.filter((id) => typeof id === 'string' && validIds.has(id)))];
+			if (pref.length > 0) habit.preferredOptionIds = pref;
+			else delete habit.preferredOptionIds;
+		}
 	}
 	return next;
 }
