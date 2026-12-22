@@ -7071,6 +7071,8 @@ var plugins = (() => {
 
 		.tht-day-body .tht-container {
 			margin: 0;
+			padding-bottom: 0;
+			border-bottom: none;
 			font-size: 13.5px;
 		}
 
