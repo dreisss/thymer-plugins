@@ -359,10 +359,17 @@ export class Plugin extends AppPlugin {
 		}
 	}
 
-	_openDayModal(record) {
-		if (!record) return;
+	_closeAllModals() {
+		closeActiveTrackerDropdown();
+		closeActiveDayModal();
 		closeActiveManageModal();
 		closeActiveReportsModal();
+		this._activeDayModal = null;
+	}
+
+	_openDayModal(record) {
+		if (!record) return;
+		this._closeAllModals();
 		let activeRecord = record;
 		let activeDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
 		const dayLabel = (typeof record.getName === 'function' ? record.getName() : record.name) || activeDayIso || 'Today';
@@ -454,8 +461,7 @@ export class Plugin extends AppPlugin {
 	}
 
 	_openManageModal(initialTab = 'active') {
-		closeActiveTrackerDropdown();
-		closeActiveReportsModal();
+		this._closeAllModals();
 		this._manageModalOpen = true;
 		this._catalogDirty = false;
 		openManageHabitsModal({
@@ -481,7 +487,7 @@ export class Plugin extends AppPlugin {
 	}
 
 	async _openReportsModal(initialTab = 'overview') {
-		closeActiveTrackerDropdown();
+		this._closeAllModals();
 		const { entriesByDate, recordsByDate } = await this._collectJournalHistory();
 		if (this._unloaded) return;
 		openReportsModal({

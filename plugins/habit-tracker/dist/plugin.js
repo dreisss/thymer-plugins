@@ -9653,10 +9653,16 @@ var plugins = (() => {
         this._openDayModal(rec);
       }
     }
-    _openDayModal(record) {
-      if (!record) return;
+    _closeAllModals() {
+      closeActiveTrackerDropdown();
+      closeActiveDayModal();
       closeActiveManageModal();
       closeActiveReportsModal();
+      this._activeDayModal = null;
+    }
+    _openDayModal(record) {
+      if (!record) return;
+      this._closeAllModals();
       let activeRecord = record;
       let activeDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
       const dayLabel = (typeof record.getName === "function" ? record.getName() : record.name) || activeDayIso || "Today";
@@ -9744,8 +9750,7 @@ var plugins = (() => {
       saveCollapsedGroups(this._collapsedGroups);
     }
     _openManageModal(initialTab = "active") {
-      closeActiveTrackerDropdown();
-      closeActiveReportsModal();
+      this._closeAllModals();
       this._manageModalOpen = true;
       this._catalogDirty = false;
       openManageHabitsModal({
@@ -9770,7 +9775,7 @@ var plugins = (() => {
       });
     }
     async _openReportsModal(initialTab = "overview") {
-      closeActiveTrackerDropdown();
+      this._closeAllModals();
       const { entriesByDate, recordsByDate } = await this._collectJournalHistory();
       if (this._unloaded) return;
       openReportsModal({
