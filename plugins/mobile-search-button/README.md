@@ -6,7 +6,7 @@ Adds a theme-native floating **Search** button directly above Thymer's mobile `+
 
 - **Mobile-Only**: Appears automatically on mobile / touch viewports (`<= 768px` or coarse pointer) and stays hidden on desktop.
 - **Auto-Aligned**: Detects the floating `+` button in the bottom-right corner and aligns directly above it with matching size and theme tokens.
-- **Smart Visibility**: Automatically hides while the on-screen keyboard, Settings modals, or floating popovers are open.
+- **Smart Visibility**: Automatically hides while Search / Command Palette, the on-screen keyboard, Settings modals, or floating popovers are open.
 
 ## Installation
 

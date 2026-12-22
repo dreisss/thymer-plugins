@@ -129,8 +129,11 @@ export function triggerThymerSearch(doc = document, win = window) {
 		'button[aria-label*="Command" i]'
 	];
 	for (const sel of selectors) {
-		const el = doc.querySelector?.(sel);
-		if (el && el.id !== BTN_ID) {
+		const nodes = doc.querySelectorAll?.(sel) || [];
+		for (const el of nodes) {
+			if (!el || el.id === BTN_ID) continue;
+			const st = win?.getComputedStyle?.(el);
+			if (st && (st.display === 'none' || st.visibility === 'hidden')) continue;
 			el.click();
 			return true;
 		}
@@ -139,10 +142,10 @@ export function triggerThymerSearch(doc = document, win = window) {
 	const isMac = /mac|iphone|ipad/i.test(win?.navigator?.platform || '');
 	const target = doc.body || doc.documentElement || win;
 	const evInit = {
-		key: 'k',
-		code: 'KeyK',
-		keyCode: 75,
-		which: 75,
+		key: 'p',
+		code: 'KeyP',
+		keyCode: 80,
+		which: 80,
 		ctrlKey: !isMac,
 		metaKey: isMac,
 		bubbles: true,

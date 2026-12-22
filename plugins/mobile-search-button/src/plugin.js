@@ -49,9 +49,11 @@ function buildCSS() {
 			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
 			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 		}
-		#${BTN_ID}.is-hidden {
+		#${BTN_ID}.is-hidden,
+		body.is-cmdpal-open #${BTN_ID} {
 			opacity: 0 !important;
 			pointer-events: none !important;
+			display: none !important;
 		}
 		@media (max-width: 900px), (pointer: coarse), (hover: none) {
 			#${BTN_ID} {
@@ -134,6 +136,12 @@ export class Plugin extends AppPlugin {
 			attributeFilter: ['class', 'style', 'data-theme']
 		});
 
+		this._bodyAttrObserver = new MutationObserver(() => this._schedulePosition());
+		this._bodyAttrObserver.observe(document.body, {
+			attributes: true,
+			attributeFilter: ['class']
+		});
+
 		this._positionButton();
 		// Re-check once Thymer finishes mounting its mobile "+" FAB
 		this._initTimers.push(setTimeout(() => this._positionButton(), 150));
@@ -159,6 +167,8 @@ export class Plugin extends AppPlugin {
 		this._observer = null;
 		this._themeObserver?.disconnect();
 		this._themeObserver = null;
+		this._bodyAttrObserver?.disconnect();
+		this._bodyAttrObserver = null;
 		this._cachedPlusBtn = null;
 
 		this._btn?.remove();
@@ -198,7 +208,10 @@ export class Plugin extends AppPlugin {
 		btn.addEventListener('click', (ev) => {
 			ev.preventDefault();
 			ev.stopPropagation();
+			if (document.body?.classList?.contains('is-cmdpal-open')) return;
+			btn.blur?.();
 			triggerThymerSearch(document, window);
+			this._schedulePosition();
 		});
 		document.body.appendChild(btn);
 		this._btn = btn;
@@ -218,7 +231,8 @@ export class Plugin extends AppPlugin {
 			isEditing && vv && window.innerHeight > 0 && vv.height < window.innerHeight * 0.82
 		);
 		const overlayOpen = Boolean(
-			document.querySelector('.tui-backdrop, .tui-popover, .teq-popover, .tht-dropdown')
+			document.body?.classList?.contains('is-cmdpal-open') ||
+			document.querySelector('.cmdpal--dialog, .tui-backdrop, .tui-popover, .teq-popover, .tht-dropdown')
 		);
 		this._btn.classList.toggle('is-hidden', kbOpen || overlayOpen);
 		if (kbOpen || overlayOpen) return;

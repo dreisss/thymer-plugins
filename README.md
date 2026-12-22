@@ -14,7 +14,7 @@ Plugins and workspace customizations for [Thymer](https://thymer.com).
 | [Equation](plugins/equation/) | `1.0.14` | [thymer-plugin.json](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, popover editor, command autocomplete with docs, Markdown `$...$`/`$$...$$` conversion, and custom macros/environments/counters. |
 | [Property Manager](plugins/property-manager/) | `1.0.2` | [thymer-plugin.json](plugins/property-manager/thymer-plugin.json) | Centralized property manager: synchronize shared properties and Choice options across collections, apply property templates, reorder collection fields, and set default values on record creation. |
 | [Habit Tracker](plugins/habit-tracker/) | `1.2.19` | [thymer-plugin.json](plugins/habit-tracker/thymer-plugin.json) | Right-aligned Journal properties-bar **Tracker** button opening a clean popup for daily habits and activities, with line charts, per-option breakdowns, streaks, goals, reports, and non-destructive archiving. |
-| [Mobile Search Button](plugins/mobile-search-button/) | `1.0.2` | [thymer-plugin.json](plugins/mobile-search-button/thymer-plugin.json) | Adds a theme-native floating Search button directly above the mobile `+` button for quick thumb-friendly access to Search / Command Palette. |
+| [Mobile Search Button](plugins/mobile-search-button/) | `1.0.3` | [thymer-plugin.json](plugins/mobile-search-button/thymer-plugin.json) | Adds a theme-native floating Search button directly above the mobile `+` button for quick thumb-friendly access to Search / Command Palette. |
 
 ### Installing a Global Plugin
 

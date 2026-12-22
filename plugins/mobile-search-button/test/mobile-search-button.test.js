@@ -30,13 +30,40 @@ test('findMobilePlusButton locates bottom-right floating + button', () => {
 	assert.equal(findMobilePlusButton(fakeDoc, fakeWin), fakePlus);
 });
 
-test('triggerThymerSearch clicks native search button when present', () => {
+test('triggerThymerSearch clicks native search button when present and skips self', () => {
 	let clicked = false;
 	const fakeDoc = {
-		querySelector: (sel) => (sel === 'button[aria-label*="Search" i]' ? { id: 'nat', click: () => { clicked = true; } } : null)
+		querySelectorAll: (sel) => (sel === 'button[aria-label*="Search" i]'
+			? [{ id: 'tmsb-search-fab', click: () => { throw new Error('should skip self'); } }, { id: 'nat', click: () => { clicked = true; } }]
+			: [])
 	};
 	assert.equal(triggerThymerSearch(fakeDoc, {}), true);
 	assert.equal(clicked, true);
+});
+
+test('triggerThymerSearch falls back to Ctrl+P / Cmd+P when no native search button is visible', () => {
+	let dispatched = null;
+	const prevKeyboardEvent = globalThis.KeyboardEvent;
+	globalThis.KeyboardEvent = class FakeKeyboardEvent {
+		constructor(type, init) {
+			this.type = type;
+			Object.assign(this, init);
+		}
+	};
+	try {
+		const fakeDoc = {
+			querySelectorAll: () => [],
+			body: {
+				dispatchEvent: (ev) => { dispatched = ev; }
+			}
+		};
+		assert.equal(triggerThymerSearch(fakeDoc, { navigator: { platform: 'Linux' } }), true);
+		assert.equal(dispatched?.key, 'p');
+		assert.equal(dispatched?.ctrlKey, true);
+		assert.equal(dispatched?.metaKey, false);
+	} finally {
+		globalThis.KeyboardEvent = prevKeyboardEvent;
+	}
 });
 
 test('computeSearchButtonStyle aligns exact geometry and mirrors visual style of + FAB', () => {

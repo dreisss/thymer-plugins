@@ -2,7 +2,7 @@
   "id": "dreisss.mobile-search-button",
   "name": "Mobile Search Button",
   "author": "dreisss",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "type": "global",
   "description": "Adds a theme-native floating Search button right above the '+' button on mobile screens for quick thumb-friendly access to Thymer Search / Command Palette.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/mobile-search-button",
