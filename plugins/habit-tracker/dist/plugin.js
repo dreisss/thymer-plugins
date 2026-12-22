@@ -2345,9 +2345,9 @@ var plugins = (() => {
 			grid-template-columns: 1fr !important;
 			align-items: stretch;
 			gap: 6px;
-			margin-top: 6px;
-			padding-top: 10px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			margin-top: 10px;
+			padding-top: 4px;
+			border-top: none;
 		}
 
 		.tht-memory-row .tht-label {
@@ -3580,7 +3580,8 @@ var plugins = (() => {
 		.tht-day-body .tht-header {
 			cursor: default;
 			pointer-events: none;
-			padding: 0 0 8px;
+			padding: 0 0 10px;
+			border-bottom: none;
 			font-size: 14px;
 		}
 
