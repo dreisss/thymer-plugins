@@ -896,6 +896,8 @@ var plugins = (() => {
 
   // plugins/habit-tracker/src/storage.js
   var COLLAPSED_GROUPS_KEY = "dreisss.habitTracker.collapsedGroups.v1";
+  var CATALOG_CACHE_KEY = "dreisss.habitTracker.catalog.v1";
+  var CATALOG_SAVED_AT_KEY = "dreisss.habitTracker.catalogSavedAt.v1";
   async function findJournalCollection(dataApi) {
     if (!dataApi || typeof dataApi.getAllCollections !== "function") return null;
     try {
@@ -970,6 +972,22 @@ var plugins = (() => {
     return true;
   }
   __name(writeDayEntry, "writeDayEntry");
+  function readLegacyCatalogCache(storage) {
+    if (!storage || typeof storage.getItem !== "function") return null;
+    try {
+      const raw = storage.getItem(CATALOG_CACHE_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== "object" || !Array.isArray(data.habits)) return null;
+      return {
+        data: normalizeCatalog(data),
+        savedAt: Number(storage.getItem(CATALOG_SAVED_AT_KEY) || 0) || 0
+      };
+    } catch {
+      return null;
+    }
+  }
+  __name(readLegacyCatalogCache, "readLegacyCatalogCache");
   function loadCollapsedGroups() {
     try {
       if (typeof localStorage === "undefined") return /* @__PURE__ */ new Set();
@@ -4073,6 +4091,7 @@ var plugins = (() => {
     guardMs = 6e3,
     storage = typeof localStorage !== "undefined" ? localStorage : null,
     now = /* @__PURE__ */ __name(() => Date.now(), "now"),
+    readLegacyLocal = null,
     onUpdate = null
   }) {
     let current = normalize(null);
@@ -4084,12 +4103,24 @@ var plugins = (() => {
       if (!storage || typeof storage.getItem !== "function") return null;
       try {
         const raw = storage.getItem(cacheKey);
-        if (!raw) return null;
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object" && "data" in parsed) {
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object" && "data" in parsed) {
+            return {
+              savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : 0,
+              data: normalize(parsed.data)
+            };
+          }
+        }
+      } catch {
+      }
+      try {
+        const legacy = readLegacyLocal?.(storage);
+        if (legacy && legacy.data && typeof legacy.data === "object") {
           return {
-            savedAt: typeof parsed.savedAt === "number" ? parsed.savedAt : 0,
-            data: normalize(parsed.data)
+            savedAt: typeof legacy.savedAt === "number" ? legacy.savedAt : 0,
+            data: normalize(legacy.data),
+            legacy: true
           };
         }
       } catch {
@@ -4115,6 +4146,7 @@ var plugins = (() => {
       const remoteRaw = typeof loadRemote === "function" ? loadRemote() : null;
       if (cached && isWithinGuard(cached)) {
         current = cached.data;
+        if (cached.legacy) writeLocal(current, false);
         return current;
       }
       if (remoteRaw !== void 0 && remoteRaw !== null) {
@@ -4123,6 +4155,7 @@ var plugins = (() => {
         return current;
       }
       current = cached ? cached.data : normalize(null);
+      if (cached?.legacy) writeLocal(current, false);
       return current;
     }, "load");
     const get = /* @__PURE__ */ __name(() => current, "get");
@@ -4184,7 +4217,10 @@ var plugins = (() => {
     const handleReload = /* @__PURE__ */ __name(() => {
       if (saving || dirty || editingDepth > 0) return current;
       const cached = readLocal();
-      if (cached && isWithinGuard(cached)) return current;
+      if (cached && isWithinGuard(cached)) {
+        if (cached.legacy) writeLocal(cached.data, false);
+        return current;
+      }
       const remoteRaw = typeof loadRemote === "function" ? loadRemote() : null;
       if (remoteRaw !== void 0 && remoteRaw !== null) {
         current = normalize(remoteRaw);
@@ -4214,17 +4250,31 @@ var plugins = (() => {
     cachePrefix,
     normalize,
     guardMs = 6e3,
+    storage = typeof localStorage !== "undefined" ? localStorage : null,
+    readLegacyLocal = null,
+    mergeLegacyWithRemote = null,
     onUpdate = null
   }) {
     const ws = plugin?.getWorkspaceGuid?.() || "default";
+    const cacheKey = `${cachePrefix}_${ws}`;
     return createSyncedConfigStore({
-      cacheKey: `${cachePrefix}_${ws}`,
+      cacheKey,
       guardMs,
+      storage,
       normalize,
+      readLegacyLocal,
       onUpdate,
       loadRemote: /* @__PURE__ */ __name(() => {
         const cfg = plugin?.getConfiguration?.();
-        return customKey ? cfg?.custom?.[customKey] : cfg?.custom;
+        const remote = customKey ? cfg?.custom?.[customKey] : cfg?.custom;
+        if (typeof mergeLegacyWithRemote !== "function") return remote;
+        try {
+          if (storageHasKey(storage, cacheKey)) return remote;
+          const legacy = readLegacyLocal?.(storage);
+          return legacy?.data ? mergeLegacyWithRemote(remote, legacy.data) : remote;
+        } catch {
+          return remote;
+        }
       }, "loadRemote"),
       saveRemote: /* @__PURE__ */ __name(async (snapshot) => {
         const guid = plugin?.getGuid?.();
@@ -4240,6 +4290,15 @@ var plugins = (() => {
     });
   }
   __name(createThymerCustomConfigStore, "createThymerCustomConfigStore");
+  function storageHasKey(storage, key) {
+    if (!storage || typeof storage.getItem !== "function") return false;
+    try {
+      return storage.getItem(key) !== null;
+    } catch {
+      return false;
+    }
+  }
+  __name(storageHasKey, "storageHasKey");
 
   // plugins/habit-tracker/src/analytics.js
   function toIsoDate(d) {
@@ -10680,6 +10739,7 @@ var plugins = (() => {
         cachePrefix: "dreisss.habitTracker.catalog.v1",
         guardMs: 4e3,
         normalize: normalizeCatalog,
+        readLegacyLocal: readLegacyCatalogCache,
         onUpdate: /* @__PURE__ */ __name((nextCatalog) => {
           this._catalog = nextCatalog;
           this._catalogVersion++;

@@ -4,6 +4,7 @@ import {
 	ensureTrackerField,
 	readDayEntry,
 	writeDayEntry,
+	readLegacyCatalogCache,
 	loadCollapsedGroups,
 	saveCollapsedGroups
 } from './storage.js';
@@ -40,6 +41,7 @@ export class Plugin extends AppPlugin {
 			cachePrefix: 'dreisss.habitTracker.catalog.v1',
 			guardMs: 4000,
 			normalize: normalizeCatalog,
+			readLegacyLocal: readLegacyCatalogCache,
 			onUpdate: (nextCatalog) => {
 				this._catalog = nextCatalog;
 				this._catalogVersion++;

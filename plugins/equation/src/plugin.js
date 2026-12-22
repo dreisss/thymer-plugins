@@ -78,6 +78,25 @@ export class Plugin extends AppPlugin {
 			customKey: null,
 			cachePrefix: SETTINGS_STORAGE_KEY,
 			guardMs: 6000,
+			readLegacyLocal: (storage) => {
+				try {
+					const raw = storage?.getItem(SETTINGS_STORAGE_KEY);
+					const data = raw ? JSON.parse(raw) : null;
+					return data && typeof data === 'object' ? { data, savedAt: 0 } : null;
+				} catch {
+					return null;
+				}
+			},
+			mergeLegacyWithRemote: (remote, legacy) => {
+				const current = remote && typeof remote === 'object' ? remote : {};
+				return {
+					...current,
+					...legacy,
+					macros: { ...(current.macros || {}), ...(legacy.macros || {}) },
+					environments: Array.isArray(legacy.environments) ? legacy.environments : (current.environments || []),
+					counters: Array.isArray(legacy.counters) ? legacy.counters : (current.counters || [])
+				};
+			},
 			normalize: (raw) => {
 				const src = raw && typeof raw === 'object' ? raw : {};
 				return {

@@ -19,6 +19,7 @@ export function createSyncedConfigStore({
 	guardMs = 6000,
 	storage = typeof localStorage !== 'undefined' ? localStorage : null,
 	now = () => Date.now(),
+	readLegacyLocal = null,
 	onUpdate = null
 }) {
 	let current = normalize(null);
@@ -31,12 +32,24 @@ export function createSyncedConfigStore({
 		if (!storage || typeof storage.getItem !== 'function') return null;
 		try {
 			const raw = storage.getItem(cacheKey);
-			if (!raw) return null;
-			const parsed = JSON.parse(raw);
-			if (parsed && typeof parsed === 'object' && 'data' in parsed) {
+			if (raw) {
+				const parsed = JSON.parse(raw);
+				if (parsed && typeof parsed === 'object' && 'data' in parsed) {
+					return {
+						savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : 0,
+						data: normalize(parsed.data)
+					};
+				}
+			}
+		} catch {}
+
+		try {
+			const legacy = readLegacyLocal?.(storage);
+			if (legacy && legacy.data && typeof legacy.data === 'object') {
 				return {
-					savedAt: typeof parsed.savedAt === 'number' ? parsed.savedAt : 0,
-					data: normalize(parsed.data)
+					savedAt: typeof legacy.savedAt === 'number' ? legacy.savedAt : 0,
+					data: normalize(legacy.data),
+					legacy: true
 				};
 			}
 		} catch {}
@@ -63,6 +76,7 @@ export function createSyncedConfigStore({
 		const remoteRaw = typeof loadRemote === 'function' ? loadRemote() : null;
 		if (cached && isWithinGuard(cached)) {
 			current = cached.data;
+			if (cached.legacy) writeLocal(current, false);
 			return current;
 		}
 		if (remoteRaw !== undefined && remoteRaw !== null) {
@@ -71,6 +85,7 @@ export function createSyncedConfigStore({
 			return current;
 		}
 		current = cached ? cached.data : normalize(null);
+		if (cached?.legacy) writeLocal(current, false);
 		return current;
 	};
 
@@ -139,7 +154,10 @@ export function createSyncedConfigStore({
 	const handleReload = () => {
 		if (saving || dirty || editingDepth > 0) return current;
 		const cached = readLocal();
-		if (cached && isWithinGuard(cached)) return current;
+		if (cached && isWithinGuard(cached)) {
+			if (cached.legacy) writeLocal(cached.data, false);
+			return current;
+		}
 		const remoteRaw = typeof loadRemote === 'function' ? loadRemote() : null;
 		if (remoteRaw !== undefined && remoteRaw !== null) {
 			current = normalize(remoteRaw);
@@ -173,17 +191,31 @@ export function createThymerCustomConfigStore({
 	cachePrefix,
 	normalize,
 	guardMs = 6000,
+	storage = typeof localStorage !== 'undefined' ? localStorage : null,
+	readLegacyLocal = null,
+	mergeLegacyWithRemote = null,
 	onUpdate = null
 }) {
 	const ws = plugin?.getWorkspaceGuid?.() || 'default';
+	const cacheKey = `${cachePrefix}_${ws}`;
 	return createSyncedConfigStore({
-		cacheKey: `${cachePrefix}_${ws}`,
+		cacheKey,
 		guardMs,
+		storage,
 		normalize,
+		readLegacyLocal,
 		onUpdate,
 		loadRemote: () => {
 			const cfg = plugin?.getConfiguration?.();
-			return customKey ? cfg?.custom?.[customKey] : cfg?.custom;
+			const remote = customKey ? cfg?.custom?.[customKey] : cfg?.custom;
+			if (typeof mergeLegacyWithRemote !== 'function') return remote;
+			try {
+				if (storageHasKey(storage, cacheKey)) return remote;
+				const legacy = readLegacyLocal?.(storage);
+				return legacy?.data ? mergeLegacyWithRemote(remote, legacy.data) : remote;
+			} catch {
+				return remote;
+			}
 		},
 		saveRemote: async (snapshot) => {
 			const guid = plugin?.getGuid?.();
@@ -199,4 +231,13 @@ export function createThymerCustomConfigStore({
 			return true;
 		}
 	});
+}
+
+function storageHasKey(storage, key) {
+	if (!storage || typeof storage.getItem !== 'function') return false;
+	try {
+		return storage.getItem(key) !== null;
+	} catch {
+		return false;
+	}
 }

@@ -11,9 +11,9 @@ Plugins and workspace customizations for [Thymer](https://thymer.com).
 
 | Plugin | Version | Manifest | Description |
 | --- | --- | --- | --- |
-| [Equation](plugins/equation/) | `1.0.15` | [thymer-plugin.json](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, popover editor, command autocomplete with docs, Markdown `$...$`/`$$...$$` conversion, and custom macros/environments/counters. |
-| [Property Manager](plugins/property-manager/) | `1.0.3` | [thymer-plugin.json](plugins/property-manager/thymer-plugin.json) | Centralized property manager: synchronize shared properties and Choice options across collections, apply property templates, reorder collection fields, and set default values on record creation. |
-| [Habit Tracker](plugins/habit-tracker/) | `1.2.21` | [thymer-plugin.json](plugins/habit-tracker/thymer-plugin.json) | Right-aligned Journal properties-bar **Tracker** button opening a clean popup for daily habits and activities, with line charts, per-option breakdowns, streaks, goals, reports, and non-destructive archiving. |
+| [Equation](plugins/equation/) | `1.0.16` | [thymer-plugin.json](plugins/equation/thymer-plugin.json) | Inline and block LaTeX equations with KaTeX, popover editor, command autocomplete with docs, Markdown `$...$`/`$$...$$` conversion, and custom macros/environments/counters. |
+| [Property Manager](plugins/property-manager/) | `1.0.4` | [thymer-plugin.json](plugins/property-manager/thymer-plugin.json) | Centralized property manager: synchronize shared properties and Choice options across collections, apply property templates, reorder collection fields, and set default values on record creation. |
+| [Habit Tracker](plugins/habit-tracker/) | `1.2.22` | [thymer-plugin.json](plugins/habit-tracker/thymer-plugin.json) | Right-aligned Journal properties-bar **Tracker** button opening a clean popup for daily habits and activities, with line charts, per-option breakdowns, streaks, goals, reports, and non-destructive archiving. |
 | [Mobile Search Button](plugins/mobile-search-button/) | `1.0.3` | [thymer-plugin.json](plugins/mobile-search-button/thymer-plugin.json) | Adds a theme-native floating Search button directly above the mobile `+` button for quick thumb-friendly access to Search / Command Palette. |
 
 ### Installing a Global Plugin
@@ -22,6 +22,12 @@ Plugins and workspace customizations for [Thymer](https://thymer.com).
 2. Paste the GitHub folder URL (e.g. `https://github.com/dreisss/thymer-plugins/tree/main/plugins/equation`).
 3. Click **Load Plugin** and **Install**.
 4. To update later, open **Plugins → Check for updates**.
+
+### Updates and saved data
+
+Thymer updates the plugin's JavaScript from its manifest URL. Existing plugin configuration is retained and merged with the new version. Habit Tracker catalogs and Equation settings are stored in that configuration; Habit Tracker daily entries remain on their Journal records. The plugins also migrate their supported legacy local settings caches on first load after an update.
+
+If Thymer says **“Your edits will be replaced”** or **“Updating replaces your current JavaScript”**, it found JavaScript or CSS edits made in Thymer's editor. Those code edits are replaced by the published release and are separate from plugin settings and workspace records. Copy any custom code changes into your own fork before updating; otherwise, install and update from the official manifest URL without editing the generated JavaScript.
 
 ---
 

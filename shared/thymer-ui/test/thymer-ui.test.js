@@ -18,7 +18,8 @@ import {
 	createDateTimePicker,
 	createDateNavigator,
 	hasActivePopover,
-	createSyncedConfigStore
+	createSyncedConfigStore,
+	createThymerCustomConfigStore
 } from '../index.js';
 
 function installMinimalDom() {
@@ -468,4 +469,70 @@ test('createSyncedConfigStore keeps failed remote saves dirty for a later retry'
 	saveResult = true;
 	assert.equal(await store.flush(), true);
 	assert.equal(store.isDirty(), false);
+});
+
+test('createSyncedConfigStore migrates a legacy local mirror without losing its timestamp', () => {
+	const mem = new Map([['legacy', JSON.stringify({ count: 9 })]]);
+	const storage = {
+		getItem: (key) => mem.get(key) ?? null,
+		setItem: (key, value) => mem.set(key, value)
+	};
+	const store = createSyncedConfigStore({
+		cacheKey: 'current',
+		storage,
+		now: () => 2000,
+		loadRemote: () => ({ count: 1 }),
+		normalize: (raw) => ({ count: raw?.count ?? 0 }),
+		readLegacyLocal: (local) => ({ data: JSON.parse(local.getItem('legacy')), savedAt: 1800 })
+	});
+
+	assert.deepEqual(store.load(), { count: 9 });
+	assert.deepEqual(JSON.parse(mem.get('current')), { savedAt: 1800, data: { count: 9 } });
+});
+
+test('createThymerCustomConfigStore migrates legacy config and preserves unrelated custom fields on save', async () => {
+	const mem = new Map([['equation', JSON.stringify({ macros: { old: '\\old' }, customValue: 'kept' })]]);
+	const storage = {
+		getItem: (key) => mem.get(key) ?? null,
+		setItem: (key, value) => mem.set(key, value)
+	};
+	let cfg = { custom: { anotherPlugin: { keep: true }, macros: { remote: '\\remote' } } };
+	const pluginApi = {
+		getConfiguration: () => cfg,
+		saveConfiguration: async (next) => { cfg = next; }
+	};
+	const plugin = {
+		getWorkspaceGuid: () => 'workspace',
+		getGuid: () => 'plugin-guid',
+		getConfiguration: () => cfg,
+		data: { getPluginByGuid: () => pluginApi }
+	};
+	const normalize = (raw) => ({ ...raw, macros: { ...(raw?.macros || {}) } });
+	const store = createThymerCustomConfigStore({
+		plugin,
+		customKey: null,
+		cachePrefix: 'equation',
+		storage,
+		normalize,
+		readLegacyLocal: (local) => {
+			const raw = local.getItem('equation');
+			return raw ? { data: JSON.parse(raw), savedAt: 0 } : null;
+		},
+		mergeLegacyWithRemote: (remote, legacy) => ({
+			...remote,
+			...legacy,
+			macros: { ...remote.macros, ...legacy.macros }
+		})
+	});
+
+	assert.deepEqual(store.load(), {
+		macros: { remote: '\\remote', old: '\\old' },
+		anotherPlugin: { keep: true },
+		customValue: 'kept'
+	});
+	store.stage({ macros: { old: '\\updated' }, customValue: 'kept' });
+	assert.equal(await store.flush(), true);
+	assert.deepEqual(cfg.custom.anotherPlugin, { keep: true });
+	assert.equal(cfg.custom.macros.old, '\\updated');
+	assert.equal(cfg.custom.customValue, 'kept');
 });

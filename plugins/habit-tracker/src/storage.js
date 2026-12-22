@@ -169,6 +169,23 @@ export function loadCatalog(plugin) {
 	return normalizeCatalog(null);
 }
 
+/** Read the pre-config-store local mirror so existing installs can migrate it safely. */
+export function readLegacyCatalogCache(storage) {
+	if (!storage || typeof storage.getItem !== 'function') return null;
+	try {
+		const raw = storage.getItem(CATALOG_CACHE_KEY);
+		if (!raw) return null;
+		const data = JSON.parse(raw);
+		if (!data || typeof data !== 'object' || !Array.isArray(data.habits)) return null;
+		return {
+			data: normalizeCatalog(data),
+			savedAt: Number(storage.getItem(CATALOG_SAVED_AT_KEY) || 0) || 0
+		};
+	} catch {
+		return null;
+	}
+}
+
 export function cacheCatalogLocally(catalog) {
 	const normalized = normalizeCatalog(catalog);
 	mirrorCatalogToLocalStorage(normalized, true);
