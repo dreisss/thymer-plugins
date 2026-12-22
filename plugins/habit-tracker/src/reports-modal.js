@@ -422,9 +422,80 @@ export function openReportsModal({
 					weekGrid.appendChild(cell);
 				}
 				card.appendChild(weekGrid);
+			} else if (mode === 'year') {
+				const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+				const yearWrap = document.createElement('div');
+				yearWrap.className = 'tht-rep-year-wrap';
+
+				const weekdaysEl = document.createElement('div');
+				weekdaysEl.className = 'tht-rep-year-weekdays';
+				weekdaysEl.setAttribute('aria-hidden', 'true');
+				const wdLabels = ['Mon', '', 'Wed', '', 'Fri', '', ''];
+				for (const lbl of wdLabels) {
+					const sp = document.createElement('span');
+					sp.textContent = lbl;
+					weekdaysEl.appendChild(sp);
+				}
+
+				const scrollEl = document.createElement('div');
+				scrollEl.className = 'tht-rep-year-scroll tui-scroll';
+
+				const monthsEl = document.createElement('div');
+				monthsEl.className = 'tht-rep-year-months';
+				monthsEl.setAttribute('aria-hidden', 'true');
+
+				const heat = document.createElement('div');
+				heat.className = 'tht-rep-heatmap is-year';
+
+				let leadOffset = 0;
+				if (stats.series.length > 0) {
+					const [y0, m0, d0] = stats.series[0].iso.split('-').map(Number);
+					const dow0 = new Date(y0, m0 - 1, d0, 12, 0, 0).getDay();
+					leadOffset = (dow0 + 6) % 7; // Monday = 0 .. Sunday = 6
+					for (let s = 0; s < leadOffset; s++) {
+						const spacer = document.createElement('span');
+						spacer.className = 'tht-rep-heat-spacer';
+						spacer.setAttribute('aria-hidden', 'true');
+						heat.appendChild(spacer);
+					}
+				}
+
+				let lastMonth = -1;
+				let lastLabelCol = -3;
+				stats.series.forEach((pt, idx) => {
+					const col = Math.floor((leadOffset + idx) / 7);
+					const [, m] = pt.iso.split('-').map(Number);
+					if (m !== lastMonth) {
+						lastMonth = m;
+						if (col - lastLabelCol >= 2) {
+							const mLbl = document.createElement('span');
+							mLbl.textContent = MONTH_SHORT[m - 1] || '';
+							mLbl.style.gridColumn = String(col + 1);
+							monthsEl.appendChild(mLbl);
+							lastLabelCol = col;
+						}
+					}
+
+					const cell = document.createElement('button');
+					cell.type = 'button';
+					cell.className = `tht-rep-heat-cell${pt.done ? ' is-done' : ''}${!pt.scheduled ? ' is-rest' : ''}${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
+					if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
+						cell.style.opacity = String(0.35 + pt.intensity * 0.65);
+					}
+					cell.title = formatCellTitle(pt);
+					if (canOpenDay(pt.iso)) {
+						cell.addEventListener('click', () => openDayFromReport(pt.iso));
+					}
+					dayCells.push({ el: cell, ids: getSelectedIds(pt) });
+					heat.appendChild(cell);
+				});
+
+				scrollEl.append(monthsEl, heat);
+				yearWrap.append(weekdaysEl, scrollEl);
+				card.appendChild(yearWrap);
 			} else {
 				const heat = document.createElement('div');
-				heat.className = `tht-rep-heatmap${mode === 'year' ? ' is-year' : ' is-month'}`;
+				heat.className = 'tht-rep-heatmap is-month';
 				for (const pt of stats.series) {
 					const cell = document.createElement('button');
 					cell.type = 'button';

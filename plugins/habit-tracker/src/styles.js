@@ -1488,12 +1488,60 @@ export function buildStyles() {
 			grid-template-columns: repeat(auto-fill, minmax(14px, 1fr));
 		}
 
+		.tht-rep-year-wrap {
+			display: flex;
+			align-items: flex-start;
+			gap: 6px;
+		}
+
+		.tht-rep-year-weekdays {
+			display: grid;
+			grid-template-rows: repeat(7, 9px);
+			gap: 3px;
+			padding-top: 17px;
+			flex-shrink: 0;
+			font-size: 9px;
+			line-height: 9px;
+			color: var(--text-muted, #888);
+			opacity: 0.78;
+			user-select: none;
+		}
+
+		.tht-rep-year-scroll {
+			flex: 1;
+			min-width: 0;
+			overflow-x: auto;
+			padding-bottom: 4px;
+		}
+
+		.tht-rep-year-months {
+			display: grid;
+			grid-auto-flow: column;
+			grid-auto-columns: 9px;
+			gap: 3px;
+			height: 14px;
+			margin-bottom: 3px;
+			font-size: 9px;
+			line-height: 14px;
+			color: var(--text-muted, #888);
+			opacity: 0.78;
+			user-select: none;
+		}
+
+		.tht-rep-year-months > span {
+			white-space: nowrap;
+			overflow: visible;
+		}
+
 		.tht-rep-heatmap.is-year {
 			grid-template-rows: repeat(7, 9px);
 			grid-auto-flow: column;
 			grid-auto-columns: 9px;
-			overflow-x: auto;
-			padding-bottom: 4px;
+		}
+
+		.tht-rep-heat-spacer {
+			width: 9px;
+			height: 9px;
 		}
 
 		.tht-rep-heat-cell {
