@@ -2927,17 +2927,31 @@ var plugins = (() => {
     } catch {
     }
     const SCROLLABLE_SELECTOR = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
+    const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
+      let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(SCROLLABLE_SELECTOR) : null;
+      while (cur && backdropEl.contains(cur)) {
+        const hasOverflow = axis === "x" ? cur.scrollWidth > cur.clientWidth + 1 : cur.scrollHeight > cur.clientHeight + 1;
+        if (hasOverflow) return cur;
+        cur = cur.parentElement?.closest?.(SCROLLABLE_SELECTOR) || null;
+      }
+      return null;
+    }, "findScrollableAncestor");
     const onWheel = /* @__PURE__ */ __name((ev) => {
       const target = ev.target;
-      const scrollable = target?.closest?.(SCROLLABLE_SELECTOR);
+      const isHorizontal = Math.abs(ev.deltaX) > Math.abs(ev.deltaY);
+      const scrollable = findScrollableAncestor(target, isHorizontal ? "x" : "y");
       if (!scrollable) {
         ev.preventDefault();
         return;
       }
-      const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
-      const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
-      if (atTop || atBottom) {
-        ev.preventDefault();
+      if (isHorizontal) {
+        const atLeft = scrollable.scrollLeft <= 0 && ev.deltaX < 0;
+        const atRight = scrollable.scrollLeft + scrollable.clientWidth >= scrollable.scrollWidth - 1 && ev.deltaX > 0;
+        if (atLeft || atRight) ev.preventDefault();
+      } else {
+        const atTop = scrollable.scrollTop <= 0 && ev.deltaY < 0;
+        const atBottom = scrollable.scrollTop + scrollable.clientHeight >= scrollable.scrollHeight - 1 && ev.deltaY > 0;
+        if (atTop || atBottom) ev.preventDefault();
       }
     }, "onWheel");
     const onTouchMove = /* @__PURE__ */ __name((ev) => {

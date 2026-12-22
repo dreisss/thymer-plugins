@@ -1562,6 +1562,8 @@ export function buildStyles() {
 			flex: 1;
 			min-width: 0;
 			overflow-x: auto;
+			overflow-y: hidden;
+			touch-action: pan-x pan-y;
 			padding-bottom: 4px;
 		}
 
