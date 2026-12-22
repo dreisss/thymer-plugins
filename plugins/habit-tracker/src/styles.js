@@ -1498,12 +1498,12 @@ export function buildStyles() {
 			display: grid;
 			grid-template-rows: repeat(7, 9px);
 			gap: 3px;
-			padding-top: 17px;
+			padding-top: 19px;
 			flex-shrink: 0;
-			font-size: 9px;
+			font-size: 11px;
 			line-height: 9px;
 			color: var(--text-muted, #888);
-			opacity: 0.78;
+			opacity: 0.85;
 			user-select: none;
 		}
 
@@ -1519,18 +1519,34 @@ export function buildStyles() {
 			grid-auto-flow: column;
 			grid-auto-columns: 9px;
 			gap: 3px;
-			height: 14px;
+			height: 16px;
 			margin-bottom: 3px;
-			font-size: 9px;
-			line-height: 14px;
+			font-size: 11px;
+			line-height: 16px;
 			color: var(--text-muted, #888);
-			opacity: 0.78;
+			opacity: 0.85;
 			user-select: none;
 		}
 
 		.tht-rep-year-months > span {
 			white-space: nowrap;
 			overflow: visible;
+			cursor: default;
+			transition: color 0.12s ease, opacity 0.12s ease;
+		}
+
+		.tht-rep-year-month-lbl:hover,
+		.tht-rep-year-month-lbl.is-active {
+			color: var(--text-default, inherit);
+			font-weight: 600;
+		}
+
+		.tht-rep-heat-cell.is-month-dim {
+			opacity: 0.18 !important;
+		}
+
+		.tht-rep-heat-cell.is-month-match {
+			box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-default, #fff) 28%, transparent);
 		}
 
 		.tht-rep-heatmap.is-year {

@@ -462,6 +462,21 @@ export function openReportsModal({
 
 				let lastMonth = -1;
 				let lastLabelCol = -3;
+				const monthLabelEls = [];
+				const syncMonthHover = (activeMonth) => {
+					for (const { el, month } of dayCells) {
+						if (activeMonth == null) {
+							el.classList.remove('is-month-dim', 'is-month-match');
+						} else {
+							el.classList.toggle('is-month-match', month === activeMonth);
+							el.classList.toggle('is-month-dim', month !== activeMonth);
+						}
+					}
+					for (const { el, month } of monthLabelEls) {
+						el.classList.toggle('is-active', activeMonth === month);
+					}
+				};
+
 				stats.series.forEach((pt, idx) => {
 					const col = Math.floor((leadOffset + idx) / 7);
 					const [, m] = pt.iso.split('-').map(Number);
@@ -469,9 +484,13 @@ export function openReportsModal({
 						lastMonth = m;
 						if (col - lastLabelCol >= 2) {
 							const mLbl = document.createElement('span');
+							mLbl.className = 'tht-rep-year-month-lbl';
 							mLbl.textContent = MONTH_SHORT[m - 1] || '';
 							mLbl.style.gridColumn = String(col + 1);
+							mLbl.addEventListener('mouseenter', () => syncMonthHover(m));
+							mLbl.addEventListener('mouseleave', () => syncMonthHover(null));
 							monthsEl.appendChild(mLbl);
+							monthLabelEls.push({ el: mLbl, month: m });
 							lastLabelCol = col;
 						}
 					}
@@ -486,7 +505,7 @@ export function openReportsModal({
 					if (canOpenDay(pt.iso)) {
 						cell.addEventListener('click', () => openDayFromReport(pt.iso));
 					}
-					dayCells.push({ el: cell, ids: getSelectedIds(pt) });
+					dayCells.push({ el: cell, ids: getSelectedIds(pt), month: m });
 					heat.appendChild(cell);
 				});
 

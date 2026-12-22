@@ -2984,12 +2984,12 @@ var plugins = (() => {
 			display: grid;
 			grid-template-rows: repeat(7, 9px);
 			gap: 3px;
-			padding-top: 17px;
+			padding-top: 19px;
 			flex-shrink: 0;
-			font-size: 9px;
+			font-size: 11px;
 			line-height: 9px;
 			color: var(--text-muted, #888);
-			opacity: 0.78;
+			opacity: 0.85;
 			user-select: none;
 		}
 
@@ -3005,18 +3005,34 @@ var plugins = (() => {
 			grid-auto-flow: column;
 			grid-auto-columns: 9px;
 			gap: 3px;
-			height: 14px;
+			height: 16px;
 			margin-bottom: 3px;
-			font-size: 9px;
-			line-height: 14px;
+			font-size: 11px;
+			line-height: 16px;
 			color: var(--text-muted, #888);
-			opacity: 0.78;
+			opacity: 0.85;
 			user-select: none;
 		}
 
 		.tht-rep-year-months > span {
 			white-space: nowrap;
 			overflow: visible;
+			cursor: default;
+			transition: color 0.12s ease, opacity 0.12s ease;
+		}
+
+		.tht-rep-year-month-lbl:hover,
+		.tht-rep-year-month-lbl.is-active {
+			color: var(--text-default, inherit);
+			font-weight: 600;
+		}
+
+		.tht-rep-heat-cell.is-month-dim {
+			opacity: 0.18 !important;
+		}
+
+		.tht-rep-heat-cell.is-month-match {
+			box-shadow: 0 0 0 1px color-mix(in srgb, var(--text-default, #fff) 28%, transparent);
 		}
 
 		.tht-rep-heatmap.is-year {
@@ -9981,6 +9997,20 @@ var plugins = (() => {
           }
           let lastMonth = -1;
           let lastLabelCol = -3;
+          const monthLabelEls = [];
+          const syncMonthHover = /* @__PURE__ */ __name((activeMonth) => {
+            for (const { el, month } of dayCells) {
+              if (activeMonth == null) {
+                el.classList.remove("is-month-dim", "is-month-match");
+              } else {
+                el.classList.toggle("is-month-match", month === activeMonth);
+                el.classList.toggle("is-month-dim", month !== activeMonth);
+              }
+            }
+            for (const { el, month } of monthLabelEls) {
+              el.classList.toggle("is-active", activeMonth === month);
+            }
+          }, "syncMonthHover");
           stats.series.forEach((pt, idx) => {
             const col = Math.floor((leadOffset + idx) / 7);
             const [, m] = pt.iso.split("-").map(Number);
@@ -9988,9 +10018,13 @@ var plugins = (() => {
               lastMonth = m;
               if (col - lastLabelCol >= 2) {
                 const mLbl = document.createElement("span");
+                mLbl.className = "tht-rep-year-month-lbl";
                 mLbl.textContent = MONTH_SHORT[m - 1] || "";
                 mLbl.style.gridColumn = String(col + 1);
+                mLbl.addEventListener("mouseenter", () => syncMonthHover(m));
+                mLbl.addEventListener("mouseleave", () => syncMonthHover(null));
                 monthsEl.appendChild(mLbl);
+                monthLabelEls.push({ el: mLbl, month: m });
                 lastLabelCol = col;
               }
             }
@@ -10004,7 +10038,7 @@ var plugins = (() => {
             if (canOpenDay(pt.iso)) {
               cell.addEventListener("click", () => openDayFromReport(pt.iso));
             }
-            dayCells.push({ el: cell, ids: getSelectedIds(pt) });
+            dayCells.push({ el: cell, ids: getSelectedIds(pt), month: m });
             heat.appendChild(cell);
           });
           scrollEl.append(monthsEl, heat);
