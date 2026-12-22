@@ -688,6 +688,7 @@ export function openReportsModal({
 	if (typeof onOpenSettings === 'function') {
 		footerActions.push({
 			label: 'Settings',
+			icon: 'ti-settings',
 			variant: 'default',
 			onClick: ({ close }) => {
 				close();

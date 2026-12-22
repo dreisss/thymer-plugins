@@ -7,7 +7,6 @@
 import {
 	ensureThymerUIStyles,
 	attachScrollLock,
-	createIconButton,
 	createButton,
 	hasActivePopover,
 	closeActivePopover,
@@ -82,51 +81,48 @@ export function openDayTrackerModal(opts) {
 		<span class="tht-day-head-date">${escapeHtml(dateText)}</span>
 	`;
 
-	const headActions = document.createElement('div');
-	headActions.className = 'tht-day-head-actions';
-
-	const reportsBtn = createIconButton({
-		icon: 'ti-chart-bar',
-		title: 'Habit Reports',
-		variant: 'ghost',
-		onClick: () => {
-			close();
-			opts.onOpenReports?.('overview');
-		}
-	});
-	reportsBtn.setAttribute('aria-label', 'Habit Reports');
-
-	const settingsBtn = createIconButton({
-		icon: 'ti-settings',
-		title: 'Habit Tracker Settings',
-		variant: 'ghost',
-		onClick: () => {
-			close();
-			opts.onOpenManage?.('active');
-		}
-	});
-	settingsBtn.setAttribute('aria-label', 'Habit Tracker Settings');
-
 	const closeBtn = document.createElement('button');
 	closeBtn.type = 'button';
 	closeBtn.className = 'tui-close-btn tht-day-close';
 	closeBtn.setAttribute('aria-label', 'Close');
 	closeBtn.innerHTML = '&times;';
 
-	headActions.append(reportsBtn, settingsBtn, closeBtn);
-	header.append(titleWrap, headActions);
+	header.append(titleWrap, closeBtn);
 
 	const body = document.createElement('div');
 	body.className = 'tht-day-body tui-scroll';
 
 	const footer = document.createElement('div');
 	footer.className = 'tht-day-foot';
+
+	const reportsBtn = createButton({
+		label: 'Reports',
+		icon: 'ti-chart-bar',
+		title: 'Habit Reports',
+		variant: 'default',
+		onClick: () => {
+			close();
+			opts.onOpenReports?.('overview');
+		}
+	});
+
+	const settingsBtn = createButton({
+		label: 'Settings',
+		icon: 'ti-settings',
+		title: 'Habit Tracker Settings',
+		variant: 'default',
+		onClick: () => {
+			close();
+			opts.onOpenManage?.('active');
+		}
+	});
+
 	const doneBtn = createButton({
 		label: 'Done',
 		variant: 'primary',
 		onClick: () => close()
 	});
-	footer.appendChild(doneBtn);
+	footer.append(reportsBtn, settingsBtn, doneBtn);
 
 	shell.append(header, body, footer);
 

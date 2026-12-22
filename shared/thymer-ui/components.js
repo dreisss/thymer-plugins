@@ -139,22 +139,29 @@ export function createEmptyHint(text) {
 }
 
 /**
- * Create a themed button (`default` | `primary` | `ghost` | `danger`).
- * @param {{label: string, variant?: 'default'|'primary'|'ghost'|'danger', onClick?: (ev: MouseEvent) => void, title?: string, disabled?: boolean}} opts
+ * Create a themed button (`default` | `primary` | `ghost` | `danger`), with optional Tabler icon.
+ * @param {{label: string, icon?: string, variant?: 'default'|'primary'|'ghost'|'danger', onClick?: (ev: MouseEvent) => void, title?: string, disabled?: boolean}} opts
  * @returns {HTMLButtonElement}
  */
-export function createButton({ label, variant = 'default', onClick, title, disabled = false }) {
+export function createButton({ label, icon = '', variant = 'default', onClick, title, disabled = false }) {
 	const btn = document.createElement('button');
 	btn.type = 'button';
-	btn.className = variant === 'primary'
+	const baseClass = variant === 'primary'
 		? 'tui-btn tui-btn-primary'
 		: variant === 'ghost'
 			? 'tui-btn tui-btn-ghost'
 			: variant === 'danger'
 				? 'tui-btn tui-btn-danger'
 				: 'tui-btn';
-	btn.textContent = label;
-	if (title) btn.title = title;
+	btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
+	if (icon) {
+		btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
+		btn.setAttribute('aria-label', label);
+		btn.title = title || label;
+	} else {
+		btn.textContent = label;
+		if (title) btn.title = title;
+	}
 	if (disabled) btn.disabled = true;
 	if (typeof onClick === 'function') btn.addEventListener('click', onClick);
 	return btn;

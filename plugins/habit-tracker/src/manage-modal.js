@@ -1029,6 +1029,7 @@ export function openManageHabitsModal({
 	if (typeof onOpenReports === 'function') {
 		footerActions.push({
 			label: 'Reports',
+			icon: 'ti-chart-bar',
 			variant: 'default',
 			onClick: ({ close }) => {
 				close();

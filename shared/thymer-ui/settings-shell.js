@@ -233,6 +233,8 @@ export function openSettingsModal(opts) {
 	for (const act of opts.footerActions || []) {
 		const btn = createButton({
 			label: typeof act.getLabel === 'function' ? act.getLabel() : act.label,
+			icon: act.icon || '',
+			title: act.title,
 			variant: act.variant || 'default',
 			onClick: () => act.onClick(ctx)
 		});
@@ -249,7 +251,9 @@ export function openSettingsModal(opts) {
 		}
 		for (const { act, btn } of footerButtons) {
 			if (typeof act.getLabel === 'function') {
-				btn.textContent = act.getLabel();
+				const lblEl = btn.querySelector('.tui-btn-lbl');
+				if (lblEl) lblEl.textContent = act.getLabel();
+				else btn.textContent = act.getLabel();
 			}
 			if (typeof act.isDisabled === 'function') {
 				btn.disabled = Boolean(act.isDisabled());

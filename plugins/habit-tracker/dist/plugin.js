@@ -5132,6 +5132,16 @@ var plugins = (() => {
 				min-height: 36px;
 				font-size: 13.5px;
 			}
+			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl {
+				display: none;
+			}
+			.tui-settings-foot .tui-btn-has-icon,
+			.tht-day-foot .tui-btn-has-icon {
+				min-width: 36px;
+				padding: 0 10px;
+				justify-content: center;
+			}
 			.tui-icon-btn {
 				width: 34px;
 				height: 34px;
@@ -5276,12 +5286,19 @@ var plugins = (() => {
     return el;
   }
   __name(createEmptyHint, "createEmptyHint");
-  function createButton({ label, variant = "default", onClick, title, disabled = false }) {
+  function createButton({ label, icon = "", variant = "default", onClick, title, disabled = false }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
-    btn.textContent = label;
-    if (title) btn.title = title;
+    const baseClass = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
+    btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
+    if (icon) {
+      btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
+      btn.setAttribute("aria-label", label);
+      btn.title = title || label;
+    } else {
+      btn.textContent = label;
+      if (title) btn.title = title;
+    }
     if (disabled) btn.disabled = true;
     if (typeof onClick === "function") btn.addEventListener("click", onClick);
     return btn;
@@ -6425,6 +6442,8 @@ var plugins = (() => {
     for (const act of opts.footerActions || []) {
       const btn = createButton({
         label: typeof act.getLabel === "function" ? act.getLabel() : act.label,
+        icon: act.icon || "",
+        title: act.title,
         variant: act.variant || "default",
         onClick: /* @__PURE__ */ __name(() => act.onClick(ctx), "onClick")
       });
@@ -6440,7 +6459,9 @@ var plugins = (() => {
       }
       for (const { act, btn } of footerButtons) {
         if (typeof act.getLabel === "function") {
-          btn.textContent = act.getLabel();
+          const lblEl = btn.querySelector(".tui-btn-lbl");
+          if (lblEl) lblEl.textContent = act.getLabel();
+          else btn.textContent = act.getLabel();
         }
         if (typeof act.isDisabled === "function") {
           btn.disabled = Boolean(act.isDisabled());
@@ -7545,45 +7566,42 @@ var plugins = (() => {
 		<i class="ti ti-checkbox" aria-hidden="true"></i>
 		<span class="tht-day-head-date">${escapeHtml(dateText)}</span>
 	`;
-    const headActions = document.createElement("div");
-    headActions.className = "tht-day-head-actions";
-    const reportsBtn = createIconButton({
-      icon: "ti-chart-bar",
-      title: "Habit Reports",
-      variant: "ghost",
-      onClick: /* @__PURE__ */ __name(() => {
-        close();
-        opts.onOpenReports?.("overview");
-      }, "onClick")
-    });
-    reportsBtn.setAttribute("aria-label", "Habit Reports");
-    const settingsBtn = createIconButton({
-      icon: "ti-settings",
-      title: "Habit Tracker Settings",
-      variant: "ghost",
-      onClick: /* @__PURE__ */ __name(() => {
-        close();
-        opts.onOpenManage?.("active");
-      }, "onClick")
-    });
-    settingsBtn.setAttribute("aria-label", "Habit Tracker Settings");
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "tui-close-btn tht-day-close";
     closeBtn.setAttribute("aria-label", "Close");
     closeBtn.innerHTML = "&times;";
-    headActions.append(reportsBtn, settingsBtn, closeBtn);
-    header.append(titleWrap, headActions);
+    header.append(titleWrap, closeBtn);
     const body = document.createElement("div");
     body.className = "tht-day-body tui-scroll";
     const footer = document.createElement("div");
     footer.className = "tht-day-foot";
+    const reportsBtn = createButton({
+      label: "Reports",
+      icon: "ti-chart-bar",
+      title: "Habit Reports",
+      variant: "default",
+      onClick: /* @__PURE__ */ __name(() => {
+        close();
+        opts.onOpenReports?.("overview");
+      }, "onClick")
+    });
+    const settingsBtn = createButton({
+      label: "Settings",
+      icon: "ti-settings",
+      title: "Habit Tracker Settings",
+      variant: "default",
+      onClick: /* @__PURE__ */ __name(() => {
+        close();
+        opts.onOpenManage?.("active");
+      }, "onClick")
+    });
     const doneBtn = createButton({
       label: "Done",
       variant: "primary",
       onClick: /* @__PURE__ */ __name(() => close(), "onClick")
     });
-    footer.appendChild(doneBtn);
+    footer.append(reportsBtn, settingsBtn, doneBtn);
     shell.append(header, body, footer);
     const renderContent = /* @__PURE__ */ __name(() => {
       closeActiveTrackerDropdown();
@@ -8542,6 +8560,7 @@ var plugins = (() => {
     if (typeof onOpenReports === "function") {
       footerActions.push({
         label: "Reports",
+        icon: "ti-chart-bar",
         variant: "default",
         onClick: /* @__PURE__ */ __name(({ close }) => {
           close();
@@ -9177,6 +9196,7 @@ var plugins = (() => {
     if (typeof onOpenSettings === "function") {
       footerActions.push({
         label: "Settings",
+        icon: "ti-settings",
         variant: "default",
         onClick: /* @__PURE__ */ __name(({ close }) => {
           close();

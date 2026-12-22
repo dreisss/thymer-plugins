@@ -1478,6 +1478,16 @@ export function buildThymerUICSS() {
 				min-height: 36px;
 				font-size: 13.5px;
 			}
+			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl {
+				display: none;
+			}
+			.tui-settings-foot .tui-btn-has-icon,
+			.tht-day-foot .tui-btn-has-icon {
+				min-width: 36px;
+				padding: 0 10px;
+				justify-content: center;
+			}
 			.tui-icon-btn {
 				width: 34px;
 				height: 34px;
