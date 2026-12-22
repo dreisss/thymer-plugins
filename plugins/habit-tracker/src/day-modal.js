@@ -7,11 +7,15 @@
 import {
 	ensureThymerUIStyles,
 	attachScrollLock,
+	createIconButton,
+	createDateTimePicker,
 	createButton,
 	hasActivePopover,
 	closeActivePopover,
 	escapeHtml
 } from '../../../shared/thymer-ui/index.js';
+import { getLocalIsoDate } from './schema.js';
+import { addDaysIso } from './analytics.js';
 import {
 	createTrackerSection,
 	closeActiveTrackerDropdown,
@@ -58,6 +62,10 @@ export function openDayTrackerModal(opts) {
 	ensureThymerUIStyles(opts.ui);
 
 	let closed = false;
+	let currentRecordGuid = opts.recordGuid;
+	let currentDayIso = opts.dayIso || getLocalIsoDate();
+	let switchingDate = false;
+	const todayIso = getLocalIsoDate();
 	const previouslyFocused = typeof document !== 'undefined' ? document.activeElement : null;
 
 	const backdrop = document.createElement('div');
@@ -75,11 +83,13 @@ export function openDayTrackerModal(opts) {
 
 	const titleWrap = document.createElement('div');
 	titleWrap.className = 'tht-day-head-title';
-	const dateText = opts.dayLabel || opts.dayIso || 'Today';
 	titleWrap.innerHTML = `
 		<i class="ti ti-checkbox" aria-hidden="true"></i>
-		<span class="tht-day-head-date">${escapeHtml(dateText)}</span>
+		<span class="tht-day-head-brand">Habit Tracker</span>
 	`;
+
+	const dayNav = document.createElement('div');
+	dayNav.className = 'tht-day-nav';
 
 	const closeBtn = document.createElement('button');
 	closeBtn.type = 'button';
@@ -87,7 +97,62 @@ export function openDayTrackerModal(opts) {
 	closeBtn.setAttribute('aria-label', 'Close');
 	closeBtn.innerHTML = '&times;';
 
-	header.append(titleWrap, closeBtn);
+	header.append(titleWrap, dayNav, closeBtn);
+
+	const selectDate = async (nextIso) => {
+		if (!nextIso || nextIso === currentDayIso || switchingDate || closed) return;
+		if (typeof opts.onSelectDate !== 'function') return;
+		switchingDate = true;
+		try {
+			const nextState = await opts.onSelectDate(nextIso);
+			if (closed || !nextState) return;
+			currentRecordGuid = nextState.recordGuid;
+			currentDayIso = nextState.dayIso || nextIso;
+			handle.recordGuid = currentRecordGuid;
+			renderDayNav();
+			renderContent();
+		} finally {
+			switchingDate = false;
+		}
+	};
+
+	const renderDayNav = () => {
+		dayNav.innerHTML = '';
+		const prevBtn = createIconButton({
+			icon: 'ti-chevron-left',
+			variant: 'default',
+			title: 'Previous day',
+			onClick: () => selectDate(addDaysIso(currentDayIso, -1))
+		});
+		prevBtn.setAttribute('aria-label', 'Previous day');
+
+		const datePicker = createDateTimePicker({
+			value: currentDayIso,
+			includeTime: false,
+			placeholder: currentDayIso,
+			onChange: (nextIso) => {
+				if (nextIso) selectDate(nextIso);
+			}
+		});
+		datePicker.classList.add('tht-day-picker');
+
+		const todayBtn = document.createElement('button');
+		todayBtn.type = 'button';
+		todayBtn.className = 'tui-btn tht-day-today-btn';
+		todayBtn.textContent = 'Today';
+		todayBtn.disabled = currentDayIso === todayIso;
+		todayBtn.addEventListener('click', () => selectDate(todayIso));
+
+		const nextBtn = createIconButton({
+			icon: 'ti-chevron-right',
+			variant: 'default',
+			title: 'Next day',
+			onClick: () => selectDate(addDaysIso(currentDayIso, 1))
+		});
+		nextBtn.setAttribute('aria-label', 'Next day');
+
+		dayNav.append(prevBtn, datePicker, todayBtn, nextBtn);
+	};
 
 	const body = document.createElement('div');
 	body.className = 'tht-day-body tui-scroll';
@@ -133,8 +198,8 @@ export function openDayTrackerModal(opts) {
 		const entry = opts.getEntry();
 
 		const trackerEl = createTrackerSection({
-			recordGuid: opts.recordGuid,
-			dayIso: opts.dayIso,
+			recordGuid: currentRecordGuid,
+			dayIso: currentDayIso,
 			catalog: opts.catalog,
 			values: entry.values,
 			streaks: opts.streaks,
@@ -157,7 +222,7 @@ export function openDayTrackerModal(opts) {
 		});
 
 		const activitiesEl = createActivitiesSection({
-			recordGuid: opts.recordGuid,
+			recordGuid: currentRecordGuid,
 			catalog: opts.catalog,
 			activities: entry.activities,
 			memory: entry.memory,
@@ -227,15 +292,19 @@ export function openDayTrackerModal(opts) {
 	const detachScrollLock = attachScrollLock(backdrop);
 	document.addEventListener('keydown', onKeyDown, true);
 
+	renderDayNav();
 	renderContent();
 
 	const handle = {
 		backdrop,
-		recordGuid: opts.recordGuid,
+		recordGuid: currentRecordGuid,
 		close,
 		rerender: (nextCatalog) => {
 			if (nextCatalog) opts.catalog = nextCatalog;
-			if (!closed) renderContent();
+			if (!closed) {
+				renderDayNav();
+				renderContent();
+			}
 		}
 	};
 	activeDayModalHandle = handle;

@@ -44,6 +44,7 @@ export function closeActiveReportsModal() {
  *   initialTab?: 'overview'|'matrix'|'activities',
  *   ui?: any,
  *   onOpenRecord?: (record: any) => void,
+ *   onOpenTracker?: (iso?: string) => void,
  *   onOpenSettings?: () => void
  * }} opts
  */
@@ -54,6 +55,7 @@ export function openReportsModal({
 	initialTab = 'overview',
 	ui = null,
 	onOpenRecord = null,
+	onOpenTracker = null,
 	onOpenSettings = null
 }) {
 	closeActiveReportsModal();
@@ -64,6 +66,22 @@ export function openReportsModal({
 	let activeTab = initialTab;
 	let handle = null;
 	const getPeriod = () => buildPeriodDates(activeTab === 'matrix' ? 'month' : mode, anchorIso);
+
+	const openDayFromReport = (iso) => {
+		if (!iso) return;
+		if (typeof onOpenTracker === 'function') {
+			handle?.close();
+			onOpenTracker(iso);
+			return;
+		}
+		const rec = recordsByDate[iso];
+		if (rec && typeof onOpenRecord === 'function') {
+			handle?.close();
+			onOpenRecord(rec);
+		}
+	};
+
+	const canOpenDay = (iso) => typeof onOpenTracker === 'function' || (Boolean(recordsByDate[iso]) && typeof onOpenRecord === 'function');
 
 	const navItems = [
 		{
@@ -348,9 +366,8 @@ export function openReportsModal({
 						dotBtn.style.left = `${(pt.x / chartData.width) * 100}%`;
 						dotBtn.style.top = `${(pt.y / chartData.height) * 100}%`;
 						dotBtn.title = `${pt.iso}: ${pt.numVal}${unitStr}`;
-						const rec = recordsByDate[pt.iso];
-						if (rec && typeof onOpenRecord === 'function') {
-							dotBtn.addEventListener('click', () => { handle?.close(); onOpenRecord(rec); });
+						if (canOpenDay(pt.iso)) {
+							dotBtn.addEventListener('click', () => openDayFromReport(pt.iso));
 						}
 						dotsLayer.appendChild(dotBtn);
 					}
@@ -389,9 +406,8 @@ export function openReportsModal({
 					cell.className = `tht-rep-week-cell${pt.done ? ' is-done' : ''}${!pt.scheduled ? ' is-rest' : ''}${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
 					cell.title = `${pt.iso}${pt.done ? ' · Done' : (!pt.scheduled ? ' · Rest day' : '')}`;
 					cell.innerHTML = `<span class="tht-rep-week-dow">${escapeHtml(dow)}</span><span class="tht-rep-week-num">${dayNum}</span>`;
-					const rec = recordsByDate[pt.iso];
-					if (rec && typeof onOpenRecord === 'function') {
-						cell.addEventListener('click', () => { handle?.close(); onOpenRecord(rec); });
+					if (canOpenDay(pt.iso)) {
+						cell.addEventListener('click', () => openDayFromReport(pt.iso));
 					}
 					weekGrid.appendChild(cell);
 				}
@@ -407,9 +423,8 @@ export function openReportsModal({
 						cell.style.opacity = String(0.35 + pt.intensity * 0.65);
 					}
 					cell.title = `${pt.iso}${pt.done ? (habit.type === 'number' ? `: ${pt.numVal}` : ' · Done') : (!pt.scheduled ? ' · Rest day' : '')}`;
-					const rec = recordsByDate[pt.iso];
-					if (rec && typeof onOpenRecord === 'function') {
-						cell.addEventListener('click', () => { handle?.close(); onOpenRecord(rec); });
+					if (canOpenDay(pt.iso)) {
+						cell.addEventListener('click', () => openDayFromReport(pt.iso));
 					}
 					heat.appendChild(cell);
 				}
@@ -490,10 +505,9 @@ export function openReportsModal({
 			th.className = `tht-matrix-day-col${iso === todayIso ? ' is-today' : ''}`;
 			th.textContent = iso.slice(8).replace(/^0/, '');
 			th.title = iso;
-			const rec = recordsByDate[iso];
-			if (rec && typeof onOpenRecord === 'function') {
+			if (canOpenDay(iso)) {
 				th.style.cursor = 'pointer';
-				th.addEventListener('click', () => { handle?.close(); onOpenRecord(rec); });
+				th.addEventListener('click', () => openDayFromReport(iso));
 			}
 			hRow.appendChild(th);
 		}
@@ -519,10 +533,9 @@ export function openReportsModal({
 				dot.className = `tht-matrix-dot${pt.done ? ' is-done' : ''}${!pt.scheduled ? ' is-rest' : ''}${pt.isFuture ? ' is-future' : ''}`;
 				td.title = `${habit.name} · ${pt.iso}${pt.done ? (habit.type === 'number' ? `: ${pt.numVal}` : ' · Done') : (!pt.scheduled ? ' · Rest day' : '')}`;
 				td.appendChild(dot);
-				const rec = recordsByDate[pt.iso];
-				if (rec && typeof onOpenRecord === 'function') {
+				if (canOpenDay(pt.iso)) {
 					td.style.cursor = 'pointer';
-					td.addEventListener('click', () => { handle?.close(); onOpenRecord(rec); });
+					td.addEventListener('click', () => openDayFromReport(pt.iso));
 				}
 				tr.appendChild(td);
 			}
@@ -638,10 +651,9 @@ export function openReportsModal({
 				const item = document.createElement('div');
 				item.className = 'tui-list-item tht-memory-item';
 				item.innerHTML = `<span class="tht-memory-date">${escapeHtml(m.iso)}</span><span class="tht-memory-text">${escapeHtml(m.text)}</span>`;
-				const rec = recordsByDate[m.iso];
-				if (rec && typeof onOpenRecord === 'function') {
+				if (canOpenDay(m.iso)) {
 					item.style.cursor = 'pointer';
-					item.addEventListener('click', () => { handle?.close(); onOpenRecord(rec); });
+					item.addEventListener('click', () => openDayFromReport(m.iso));
 				}
 				mList.appendChild(item);
 			}
@@ -685,6 +697,17 @@ export function openReportsModal({
 			}
 		}
 	];
+	if (typeof onOpenTracker === 'function') {
+		footerActions.push({
+			label: 'Tracker',
+			icon: 'ti-checkbox',
+			variant: 'default',
+			onClick: ({ close }) => {
+				close();
+				onOpenTracker();
+			}
+		});
+	}
 	if (typeof onOpenSettings === 'function') {
 		footerActions.push({
 			label: 'Settings',
@@ -709,7 +732,7 @@ export function openReportsModal({
 		navItems,
 		initialTab,
 		searchPlaceholder: 'Search...',
-		footerNote: 'Click a day to open its note.',
+		footerNote: 'Click a day to open its Tracker.',
 		footerActions,
 		ui,
 		onClose: () => {

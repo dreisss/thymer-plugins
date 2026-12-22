@@ -3476,20 +3476,23 @@ var plugins = (() => {
 			color: var(--text-muted);
 		}
 
-		.tht-day-head-date {
-			font-size: 14px;
-			font-weight: 600;
-			color: var(--text-default);
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
-		}
-
-		.tht-day-head-actions {
-			display: flex;
+		.tht-day-nav {
+			display: inline-flex;
 			align-items: center;
 			gap: 6px;
 			flex-shrink: 0;
+		}
+
+		.tht-day-picker .tui-dt-btn {
+			min-width: 126px;
+			height: 28px;
+			font-size: 12.5px;
+		}
+
+		.tht-day-today-btn {
+			height: 28px;
+			padding: 0 10px;
+			font-size: 12px;
 		}
 
 		.tht-day-close {
@@ -3598,7 +3601,27 @@ var plugins = (() => {
 				border: none;
 			}
 			.tht-day-head {
-				padding: 12px 14px;
+				padding: 10px 12px;
+				gap: 8px;
+			}
+			.tht-day-head-brand {
+				display: none;
+			}
+			.tht-day-nav {
+				gap: 4px;
+				flex: 1;
+				justify-content: center;
+			}
+			.tht-day-picker .tui-dt-btn {
+				min-width: 108px;
+				height: 32px;
+				font-size: 12.5px;
+				padding: 0 8px;
+			}
+			.tht-day-today-btn {
+				height: 32px;
+				padding: 0 8px;
+				font-size: 12px;
 			}
 			.tht-day-body {
 				padding: 14px 14px 20px;
@@ -7548,6 +7571,10 @@ var plugins = (() => {
     closeActiveDayModal();
     ensureThymerUIStyles(opts.ui);
     let closed = false;
+    let currentRecordGuid = opts.recordGuid;
+    let currentDayIso = opts.dayIso || getLocalIsoDate();
+    let switchingDate = false;
+    const todayIso = getLocalIsoDate();
     const previouslyFocused = typeof document !== "undefined" ? document.activeElement : null;
     const backdrop = document.createElement("div");
     backdrop.className = "tui-backdrop tht-day-modal";
@@ -7561,17 +7588,67 @@ var plugins = (() => {
     header.className = "tht-day-head";
     const titleWrap = document.createElement("div");
     titleWrap.className = "tht-day-head-title";
-    const dateText = opts.dayLabel || opts.dayIso || "Today";
     titleWrap.innerHTML = `
 		<i class="ti ti-checkbox" aria-hidden="true"></i>
-		<span class="tht-day-head-date">${escapeHtml(dateText)}</span>
+		<span class="tht-day-head-brand">Habit Tracker</span>
 	`;
+    const dayNav = document.createElement("div");
+    dayNav.className = "tht-day-nav";
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "tui-close-btn tht-day-close";
     closeBtn.setAttribute("aria-label", "Close");
     closeBtn.innerHTML = "&times;";
-    header.append(titleWrap, closeBtn);
+    header.append(titleWrap, dayNav, closeBtn);
+    const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
+      if (!nextIso || nextIso === currentDayIso || switchingDate || closed) return;
+      if (typeof opts.onSelectDate !== "function") return;
+      switchingDate = true;
+      try {
+        const nextState = await opts.onSelectDate(nextIso);
+        if (closed || !nextState) return;
+        currentRecordGuid = nextState.recordGuid;
+        currentDayIso = nextState.dayIso || nextIso;
+        handle.recordGuid = currentRecordGuid;
+        renderDayNav();
+        renderContent();
+      } finally {
+        switchingDate = false;
+      }
+    }, "selectDate");
+    const renderDayNav = /* @__PURE__ */ __name(() => {
+      dayNav.innerHTML = "";
+      const prevBtn = createIconButton({
+        icon: "ti-chevron-left",
+        variant: "default",
+        title: "Previous day",
+        onClick: /* @__PURE__ */ __name(() => selectDate(addDaysIso(currentDayIso, -1)), "onClick")
+      });
+      prevBtn.setAttribute("aria-label", "Previous day");
+      const datePicker = createDateTimePicker({
+        value: currentDayIso,
+        includeTime: false,
+        placeholder: currentDayIso,
+        onChange: /* @__PURE__ */ __name((nextIso) => {
+          if (nextIso) selectDate(nextIso);
+        }, "onChange")
+      });
+      datePicker.classList.add("tht-day-picker");
+      const todayBtn = document.createElement("button");
+      todayBtn.type = "button";
+      todayBtn.className = "tui-btn tht-day-today-btn";
+      todayBtn.textContent = "Today";
+      todayBtn.disabled = currentDayIso === todayIso;
+      todayBtn.addEventListener("click", () => selectDate(todayIso));
+      const nextBtn = createIconButton({
+        icon: "ti-chevron-right",
+        variant: "default",
+        title: "Next day",
+        onClick: /* @__PURE__ */ __name(() => selectDate(addDaysIso(currentDayIso, 1)), "onClick")
+      });
+      nextBtn.setAttribute("aria-label", "Next day");
+      dayNav.append(prevBtn, datePicker, todayBtn, nextBtn);
+    }, "renderDayNav");
     const body = document.createElement("div");
     body.className = "tht-day-body tui-scroll";
     const footer = document.createElement("div");
@@ -7609,8 +7686,8 @@ var plugins = (() => {
       body.innerHTML = "";
       const entry = opts.getEntry();
       const trackerEl = createTrackerSection({
-        recordGuid: opts.recordGuid,
-        dayIso: opts.dayIso,
+        recordGuid: currentRecordGuid,
+        dayIso: currentDayIso,
         catalog: opts.catalog,
         values: entry.values,
         streaks: opts.streaks,
@@ -7633,7 +7710,7 @@ var plugins = (() => {
         }, "onOpenReports")
       });
       const activitiesEl = createActivitiesSection({
-        recordGuid: opts.recordGuid,
+        recordGuid: currentRecordGuid,
         catalog: opts.catalog,
         activities: entry.activities,
         memory: entry.memory,
@@ -7701,14 +7778,18 @@ var plugins = (() => {
     document.body.appendChild(backdrop);
     const detachScrollLock = attachScrollLock(backdrop);
     document.addEventListener("keydown", onKeyDown, true);
+    renderDayNav();
     renderContent();
     const handle = {
       backdrop,
-      recordGuid: opts.recordGuid,
+      recordGuid: currentRecordGuid,
       close,
       rerender: /* @__PURE__ */ __name((nextCatalog) => {
         if (nextCatalog) opts.catalog = nextCatalog;
-        if (!closed) renderContent();
+        if (!closed) {
+          renderDayNav();
+          renderContent();
+        }
       }, "rerender")
     };
     activeDayModalHandle = handle;
@@ -7766,6 +7847,7 @@ var plugins = (() => {
     ui = null,
     onChangeCatalog,
     onSaveCatalog,
+    onOpenTracker,
     onOpenReports,
     onClose
   }) {
@@ -8557,6 +8639,17 @@ var plugins = (() => {
       pane.appendChild(list);
     }, "renderArchivedTab");
     const footerActions = [];
+    if (typeof onOpenTracker === "function") {
+      footerActions.push({
+        label: "Tracker",
+        icon: "ti-checkbox",
+        variant: "default",
+        onClick: /* @__PURE__ */ __name(({ close }) => {
+          close();
+          onOpenTracker();
+        }, "onClick")
+      });
+    }
     if (typeof onOpenReports === "function") {
       footerActions.push({
         label: "Reports",
@@ -8622,6 +8715,7 @@ var plugins = (() => {
     initialTab = "overview",
     ui = null,
     onOpenRecord = null,
+    onOpenTracker = null,
     onOpenSettings = null
   }) {
     closeActiveReportsModal();
@@ -8631,6 +8725,20 @@ var plugins = (() => {
     let activeTab = initialTab;
     let handle = null;
     const getPeriod = /* @__PURE__ */ __name(() => buildPeriodDates(activeTab === "matrix" ? "month" : mode, anchorIso), "getPeriod");
+    const openDayFromReport = /* @__PURE__ */ __name((iso) => {
+      if (!iso) return;
+      if (typeof onOpenTracker === "function") {
+        handle?.close();
+        onOpenTracker(iso);
+        return;
+      }
+      const rec = recordsByDate[iso];
+      if (rec && typeof onOpenRecord === "function") {
+        handle?.close();
+        onOpenRecord(rec);
+      }
+    }, "openDayFromReport");
+    const canOpenDay = /* @__PURE__ */ __name((iso) => typeof onOpenTracker === "function" || Boolean(recordsByDate[iso]) && typeof onOpenRecord === "function", "canOpenDay");
     const navItems = [
       {
         id: "overview",
@@ -8871,12 +8979,8 @@ var plugins = (() => {
               dotBtn.style.left = `${pt.x / chartData.width * 100}%`;
               dotBtn.style.top = `${pt.y / chartData.height * 100}%`;
               dotBtn.title = `${pt.iso}: ${pt.numVal}${unitStr2}`;
-              const rec = recordsByDate[pt.iso];
-              if (rec && typeof onOpenRecord === "function") {
-                dotBtn.addEventListener("click", () => {
-                  handle?.close();
-                  onOpenRecord(rec);
-                });
+              if (canOpenDay(pt.iso)) {
+                dotBtn.addEventListener("click", () => openDayFromReport(pt.iso));
               }
               dotsLayer.appendChild(dotBtn);
             }
@@ -8914,12 +9018,8 @@ var plugins = (() => {
             cell.className = `tht-rep-week-cell${pt.done ? " is-done" : ""}${!pt.scheduled ? " is-rest" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
             cell.title = `${pt.iso}${pt.done ? " \xB7 Done" : !pt.scheduled ? " \xB7 Rest day" : ""}`;
             cell.innerHTML = `<span class="tht-rep-week-dow">${escapeHtml(dow)}</span><span class="tht-rep-week-num">${dayNum}</span>`;
-            const rec = recordsByDate[pt.iso];
-            if (rec && typeof onOpenRecord === "function") {
-              cell.addEventListener("click", () => {
-                handle?.close();
-                onOpenRecord(rec);
-              });
+            if (canOpenDay(pt.iso)) {
+              cell.addEventListener("click", () => openDayFromReport(pt.iso));
             }
             weekGrid.appendChild(cell);
           }
@@ -8935,12 +9035,8 @@ var plugins = (() => {
               cell.style.opacity = String(0.35 + pt.intensity * 0.65);
             }
             cell.title = `${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : !pt.scheduled ? " \xB7 Rest day" : ""}`;
-            const rec = recordsByDate[pt.iso];
-            if (rec && typeof onOpenRecord === "function") {
-              cell.addEventListener("click", () => {
-                handle?.close();
-                onOpenRecord(rec);
-              });
+            if (canOpenDay(pt.iso)) {
+              cell.addEventListener("click", () => openDayFromReport(pt.iso));
             }
             heat.appendChild(cell);
           }
@@ -9009,13 +9105,9 @@ var plugins = (() => {
         th.className = `tht-matrix-day-col${iso === todayIso ? " is-today" : ""}`;
         th.textContent = iso.slice(8).replace(/^0/, "");
         th.title = iso;
-        const rec = recordsByDate[iso];
-        if (rec && typeof onOpenRecord === "function") {
+        if (canOpenDay(iso)) {
           th.style.cursor = "pointer";
-          th.addEventListener("click", () => {
-            handle?.close();
-            onOpenRecord(rec);
-          });
+          th.addEventListener("click", () => openDayFromReport(iso));
         }
         hRow.appendChild(th);
       }
@@ -9038,13 +9130,9 @@ var plugins = (() => {
           dot.className = `tht-matrix-dot${pt.done ? " is-done" : ""}${!pt.scheduled ? " is-rest" : ""}${pt.isFuture ? " is-future" : ""}`;
           td.title = `${habit.name} \xB7 ${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : !pt.scheduled ? " \xB7 Rest day" : ""}`;
           td.appendChild(dot);
-          const rec = recordsByDate[pt.iso];
-          if (rec && typeof onOpenRecord === "function") {
+          if (canOpenDay(pt.iso)) {
             td.style.cursor = "pointer";
-            td.addEventListener("click", () => {
-              handle?.close();
-              onOpenRecord(rec);
-            });
+            td.addEventListener("click", () => openDayFromReport(pt.iso));
           }
           tr.appendChild(td);
         }
@@ -9145,13 +9233,9 @@ var plugins = (() => {
           const item = document.createElement("div");
           item.className = "tui-list-item tht-memory-item";
           item.innerHTML = `<span class="tht-memory-date">${escapeHtml(m.iso)}</span><span class="tht-memory-text">${escapeHtml(m.text)}</span>`;
-          const rec = recordsByDate[m.iso];
-          if (rec && typeof onOpenRecord === "function") {
+          if (canOpenDay(m.iso)) {
             item.style.cursor = "pointer";
-            item.addEventListener("click", () => {
-              handle?.close();
-              onOpenRecord(rec);
-            });
+            item.addEventListener("click", () => openDayFromReport(m.iso));
           }
           mList.appendChild(item);
         }
@@ -9193,6 +9277,17 @@ var plugins = (() => {
         }, "onClick")
       }
     ];
+    if (typeof onOpenTracker === "function") {
+      footerActions.push({
+        label: "Tracker",
+        icon: "ti-checkbox",
+        variant: "default",
+        onClick: /* @__PURE__ */ __name(({ close }) => {
+          close();
+          onOpenTracker();
+        }, "onClick")
+      });
+    }
     if (typeof onOpenSettings === "function") {
       footerActions.push({
         label: "Settings",
@@ -9216,7 +9311,7 @@ var plugins = (() => {
       navItems,
       initialTab,
       searchPlaceholder: "Search...",
-      footerNote: "Click a day to open its note.",
+      footerNote: "Click a day to open its Tracker.",
       footerActions,
       ui,
       onClose: /* @__PURE__ */ __name(() => {
@@ -9484,28 +9579,74 @@ var plugins = (() => {
       }
       return needsRetry;
     }
+    async _getJournalRecordByIso(iso) {
+      if (!iso) return null;
+      if (!this._journalCol) await this._initJournal();
+      if (!this._journalCol) return null;
+      try {
+        if (typeof this._journalCol.getJournalRecord === "function") {
+          const user = this.data?.getActiveUsers?.()?.[0];
+          if (user && typeof DateTime !== "undefined" && typeof DateTime.parseDateTimeString === "function") {
+            const dt = DateTime.parseDateTimeString(iso);
+            if (dt) {
+              const rec = await this._journalCol.getJournalRecord(user, dt);
+              if (rec) return rec;
+            }
+          }
+        }
+        const records = await this._journalCol.getAllRecords?.();
+        return (records || []).find((r) => extractIsoDateFromRecord(r) === iso) || null;
+      } catch (err) {
+        console.error("[Habit Tracker] Failed to resolve Journal record for date:", iso, err);
+        return null;
+      }
+    }
+    async _openTrackerForIso(targetIso = null) {
+      let rec = null;
+      if (targetIso) {
+        rec = await this._getJournalRecordByIso(targetIso);
+      } else {
+        const activeRec = this.ui.getActivePanel?.()?.getActiveRecord?.();
+        if (activeRec && this._isJournalRecord(activeRec)) {
+          rec = activeRec;
+        } else {
+          rec = await this._getJournalRecordByIso(getLocalIsoDate());
+        }
+      }
+      if (rec && !this._unloaded) {
+        this._openDayModal(rec);
+      }
+    }
     _openDayModal(record) {
       if (!record) return;
       closeActiveManageModal();
       closeActiveReportsModal();
-      const dayIso = extractIsoDateFromRecord(record);
-      const dayLabel = (typeof record.getName === "function" ? record.getName() : record.name) || dayIso || "Today";
+      let activeRecord = record;
+      let activeDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
+      const dayLabel = (typeof record.getName === "function" ? record.getName() : record.name) || activeDayIso || "Today";
       this._activeDayModal = openDayTrackerModal({
-        recordGuid: record.guid,
-        dayIso,
+        recordGuid: activeRecord.guid,
+        dayIso: activeDayIso,
         dayLabel,
         catalog: this._catalog,
-        getEntry: /* @__PURE__ */ __name(() => readDayEntry(record), "getEntry"),
+        getEntry: /* @__PURE__ */ __name(() => readDayEntry(activeRecord), "getEntry"),
         streaks: this._streaksByHabitId,
         collapsedGroups: this._collapsedGroups,
         ui: this.ui,
+        onSelectDate: /* @__PURE__ */ __name(async (nextIso) => {
+          const nextRec = await this._getJournalRecordByIso(nextIso);
+          if (!nextRec) return null;
+          activeRecord = nextRec;
+          activeDayIso = nextIso;
+          return { recordGuid: nextRec.guid, dayIso: nextIso };
+        }, "onSelectDate"),
         onToggleGroup: /* @__PURE__ */ __name((groupId) => this._toggleGroup(groupId), "onToggleGroup"),
         onValueChange: /* @__PURE__ */ __name((habitId, nextVal) => {
-          const current = readDayEntry(record);
+          const current = readDayEntry(activeRecord);
           current.values[habitId] = nextVal;
-          writeDayEntry(record, current, this._journalCol);
-          this._updateHabitStreakLive(habitId, dayIso, current);
-          this._updateTriggerProgress(record, dayIso);
+          writeDayEntry(activeRecord, current, this._journalCol);
+          this._updateHabitStreakLive(habitId, activeDayIso, current);
+          this._updateTriggerProgress(activeRecord, activeDayIso);
         }, "onValueChange"),
         onAddOption: /* @__PURE__ */ __name(async (habitId, label) => {
           const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
@@ -9516,14 +9657,14 @@ var plugins = (() => {
           return option;
         }, "onAddOption"),
         onPeriodChange: /* @__PURE__ */ __name((periodId, tagIds) => {
-          const current = readDayEntry(record);
+          const current = readDayEntry(activeRecord);
           current.activities[periodId] = tagIds;
-          writeDayEntry(record, current, this._journalCol);
+          writeDayEntry(activeRecord, current, this._journalCol);
         }, "onPeriodChange"),
         onMemoryChange: /* @__PURE__ */ __name((nextMemory) => {
-          const current = readDayEntry(record);
+          const current = readDayEntry(activeRecord);
           current.memory = nextMemory;
-          writeDayEntry(record, current, this._journalCol);
+          writeDayEntry(activeRecord, current, this._journalCol);
         }, "onMemoryChange"),
         onAddActivityTag: /* @__PURE__ */ __name(async (label) => {
           const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
@@ -9544,7 +9685,7 @@ var plugins = (() => {
         onClose: /* @__PURE__ */ __name(() => {
           this._activeDayModal = null;
           this._flushInlineCatalogSave();
-          this._updateTriggerProgress(record, dayIso);
+          this._updateTriggerProgress(activeRecord, activeDayIso);
         }, "onClose")
       });
     }
@@ -9581,6 +9722,7 @@ var plugins = (() => {
           this._catalogDirty = true;
           this._syncAllPanels(true);
         }, "onChangeCatalog"),
+        onOpenTracker: /* @__PURE__ */ __name(() => this._openTrackerForIso(), "onOpenTracker"),
         onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports"),
         onClose: /* @__PURE__ */ __name(() => {
           this._manageModalOpen = false;
@@ -9601,16 +9743,7 @@ var plugins = (() => {
         recordsByDate,
         initialTab,
         ui: this.ui,
-        onOpenRecord: /* @__PURE__ */ __name((rec) => {
-          const panel = this.ui.getActivePanel?.();
-          if (panel && typeof panel.navigateTo === "function" && rec?.guid) {
-            panel.navigateTo({
-              type: "edit_panel",
-              rootId: rec.guid,
-              workspaceGuid: this.getWorkspaceGuid?.()
-            });
-          }
-        }, "onOpenRecord"),
+        onOpenTracker: /* @__PURE__ */ __name((iso) => this._openTrackerForIso(iso), "onOpenTracker"),
         onOpenSettings: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenSettings")
       });
     }

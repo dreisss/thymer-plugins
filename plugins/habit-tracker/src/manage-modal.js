@@ -114,6 +114,7 @@ export function openManageHabitsModal({
 	ui = null,
 	onChangeCatalog,
 	onSaveCatalog,
+	onOpenTracker,
 	onOpenReports,
 	onClose
 }) {
@@ -1026,6 +1027,17 @@ export function openManageHabitsModal({
 	};
 
 	const footerActions = [];
+	if (typeof onOpenTracker === 'function') {
+		footerActions.push({
+			label: 'Tracker',
+			icon: 'ti-checkbox',
+			variant: 'default',
+			onClick: ({ close }) => {
+				close();
+				onOpenTracker();
+			}
+		});
+	}
 	if (typeof onOpenReports === 'function') {
 		footerActions.push({
 			label: 'Reports',

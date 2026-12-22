@@ -2102,20 +2102,23 @@ export function buildStyles() {
 			color: var(--text-muted);
 		}
 
-		.tht-day-head-date {
-			font-size: 14px;
-			font-weight: 600;
-			color: var(--text-default);
-			white-space: nowrap;
-			overflow: hidden;
-			text-overflow: ellipsis;
-		}
-
-		.tht-day-head-actions {
-			display: flex;
+		.tht-day-nav {
+			display: inline-flex;
 			align-items: center;
 			gap: 6px;
 			flex-shrink: 0;
+		}
+
+		.tht-day-picker .tui-dt-btn {
+			min-width: 126px;
+			height: 28px;
+			font-size: 12.5px;
+		}
+
+		.tht-day-today-btn {
+			height: 28px;
+			padding: 0 10px;
+			font-size: 12px;
 		}
 
 		.tht-day-close {
@@ -2224,7 +2227,27 @@ export function buildStyles() {
 				border: none;
 			}
 			.tht-day-head {
-				padding: 12px 14px;
+				padding: 10px 12px;
+				gap: 8px;
+			}
+			.tht-day-head-brand {
+				display: none;
+			}
+			.tht-day-nav {
+				gap: 4px;
+				flex: 1;
+				justify-content: center;
+			}
+			.tht-day-picker .tui-dt-btn {
+				min-width: 108px;
+				height: 32px;
+				font-size: 12.5px;
+				padding: 0 8px;
+			}
+			.tht-day-today-btn {
+				height: 32px;
+				padding: 0 8px;
+				font-size: 12px;
 			}
 			.tht-day-body {
 				padding: 14px 14px 20px;

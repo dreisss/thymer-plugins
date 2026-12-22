@@ -319,29 +319,77 @@ export class Plugin extends AppPlugin {
 		return needsRetry;
 	}
 
+	async _getJournalRecordByIso(iso) {
+		if (!iso) return null;
+		if (!this._journalCol) await this._initJournal();
+		if (!this._journalCol) return null;
+		try {
+			if (typeof this._journalCol.getJournalRecord === 'function') {
+				const user = this.data?.getActiveUsers?.()?.[0];
+				if (user && typeof DateTime !== 'undefined' && typeof DateTime.parseDateTimeString === 'function') {
+					const dt = DateTime.parseDateTimeString(iso);
+					if (dt) {
+						const rec = await this._journalCol.getJournalRecord(user, dt);
+						if (rec) return rec;
+					}
+				}
+			}
+			const records = await this._journalCol.getAllRecords?.();
+			return (records || []).find((r) => extractIsoDateFromRecord(r) === iso) || null;
+		} catch (err) {
+			console.error('[Habit Tracker] Failed to resolve Journal record for date:', iso, err);
+			return null;
+		}
+	}
+
+	async _openTrackerForIso(targetIso = null) {
+		let rec = null;
+		if (targetIso) {
+			rec = await this._getJournalRecordByIso(targetIso);
+		} else {
+			const activeRec = this.ui.getActivePanel?.()?.getActiveRecord?.();
+			if (activeRec && this._isJournalRecord(activeRec)) {
+				rec = activeRec;
+			} else {
+				rec = await this._getJournalRecordByIso(getLocalIsoDate());
+			}
+		}
+		if (rec && !this._unloaded) {
+			this._openDayModal(rec);
+		}
+	}
+
 	_openDayModal(record) {
 		if (!record) return;
 		closeActiveManageModal();
 		closeActiveReportsModal();
-		const dayIso = extractIsoDateFromRecord(record);
-		const dayLabel = (typeof record.getName === 'function' ? record.getName() : record.name) || dayIso || 'Today';
+		let activeRecord = record;
+		let activeDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
+		const dayLabel = (typeof record.getName === 'function' ? record.getName() : record.name) || activeDayIso || 'Today';
 
 		this._activeDayModal = openDayTrackerModal({
-			recordGuid: record.guid,
-			dayIso,
+			recordGuid: activeRecord.guid,
+			dayIso: activeDayIso,
 			dayLabel,
 			catalog: this._catalog,
-			getEntry: () => readDayEntry(record),
+			getEntry: () => readDayEntry(activeRecord),
 			streaks: this._streaksByHabitId,
 			collapsedGroups: this._collapsedGroups,
 			ui: this.ui,
+			onSelectDate: async (nextIso) => {
+				const nextRec = await this._getJournalRecordByIso(nextIso);
+				if (!nextRec) return null;
+				activeRecord = nextRec;
+				activeDayIso = nextIso;
+				return { recordGuid: nextRec.guid, dayIso: nextIso };
+			},
 			onToggleGroup: (groupId) => this._toggleGroup(groupId),
 			onValueChange: (habitId, nextVal) => {
-				const current = readDayEntry(record);
+				const current = readDayEntry(activeRecord);
 				current.values[habitId] = nextVal;
-				writeDayEntry(record, current, this._journalCol);
-				this._updateHabitStreakLive(habitId, dayIso, current);
-				this._updateTriggerProgress(record, dayIso);
+				writeDayEntry(activeRecord, current, this._journalCol);
+				this._updateHabitStreakLive(habitId, activeDayIso, current);
+				this._updateTriggerProgress(activeRecord, activeDayIso);
 			},
 			onAddOption: async (habitId, label) => {
 				const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
@@ -352,14 +400,14 @@ export class Plugin extends AppPlugin {
 				return option;
 			},
 			onPeriodChange: (periodId, tagIds) => {
-				const current = readDayEntry(record);
+				const current = readDayEntry(activeRecord);
 				current.activities[periodId] = tagIds;
-				writeDayEntry(record, current, this._journalCol);
+				writeDayEntry(activeRecord, current, this._journalCol);
 			},
 			onMemoryChange: (nextMemory) => {
-				const current = readDayEntry(record);
+				const current = readDayEntry(activeRecord);
 				current.memory = nextMemory;
-				writeDayEntry(record, current, this._journalCol);
+				writeDayEntry(activeRecord, current, this._journalCol);
 			},
 			onAddActivityTag: async (label) => {
 				const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
@@ -380,7 +428,7 @@ export class Plugin extends AppPlugin {
 			onClose: () => {
 				this._activeDayModal = null;
 				this._flushInlineCatalogSave();
-				this._updateTriggerProgress(record, dayIso);
+				this._updateTriggerProgress(activeRecord, activeDayIso);
 			}
 		});
 	}
@@ -420,6 +468,7 @@ export class Plugin extends AppPlugin {
 				this._catalogDirty = true;
 				this._syncAllPanels(true);
 			},
+			onOpenTracker: () => this._openTrackerForIso(),
 			onOpenReports: () => this._openReportsModal('overview'),
 			onClose: () => {
 				this._manageModalOpen = false;
@@ -441,16 +490,7 @@ export class Plugin extends AppPlugin {
 			recordsByDate,
 			initialTab,
 			ui: this.ui,
-			onOpenRecord: (rec) => {
-				const panel = this.ui.getActivePanel?.();
-				if (panel && typeof panel.navigateTo === 'function' && rec?.guid) {
-					panel.navigateTo({
-						type: 'edit_panel',
-						rootId: rec.guid,
-						workspaceGuid: this.getWorkspaceGuid?.()
-					});
-				}
-			},
+			onOpenTracker: (iso) => this._openTrackerForIso(iso),
 			onOpenSettings: () => this._openManageModal('active')
 		});
 	}
