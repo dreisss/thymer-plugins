@@ -79,7 +79,6 @@ export function openDayTrackerModal(opts) {
 	const dateText = opts.dayLabel || opts.dayIso || 'Today';
 	titleWrap.innerHTML = `
 		<i class="ti ti-checkbox" aria-hidden="true"></i>
-		<span>Habit Tracker</span>
 		<span class="tht-day-head-date">${escapeHtml(dateText)}</span>
 	`;
 
@@ -88,25 +87,25 @@ export function openDayTrackerModal(opts) {
 
 	const reportsBtn = createIconButton({
 		icon: 'ti-chart-bar',
-		label: 'Reports',
-		title: 'Open Habit Reports',
+		title: 'Habit Reports',
 		variant: 'ghost',
 		onClick: () => {
 			close();
 			opts.onOpenReports?.('overview');
 		}
 	});
+	reportsBtn.setAttribute('aria-label', 'Habit Reports');
 
 	const settingsBtn = createIconButton({
 		icon: 'ti-settings',
-		label: 'Settings',
-		title: 'Open Habit Tracker Settings',
+		title: 'Habit Tracker Settings',
 		variant: 'ghost',
 		onClick: () => {
 			close();
 			opts.onOpenManage?.('active');
 		}
 	});
+	settingsBtn.setAttribute('aria-label', 'Habit Tracker Settings');
 
 	const closeBtn = document.createElement('button');
 	closeBtn.type = 'button';

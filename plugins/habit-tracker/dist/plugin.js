@@ -3477,9 +3477,9 @@ var plugins = (() => {
 		}
 
 		.tht-day-head-date {
-			font-size: 13px;
-			font-weight: 500;
-			color: var(--text-muted);
+			font-size: 14px;
+			font-weight: 600;
+			color: var(--text-default);
 			white-space: nowrap;
 			overflow: hidden;
 			text-overflow: ellipsis;
@@ -3600,9 +3600,6 @@ var plugins = (() => {
 			}
 			.tht-day-foot {
 				padding: 10px 14px;
-			}
-			.tht-day-head-actions .tui-icon-btn-lbl {
-				display: none;
 			}
 		}
 
@@ -7541,31 +7538,30 @@ var plugins = (() => {
     const dateText = opts.dayLabel || opts.dayIso || "Today";
     titleWrap.innerHTML = `
 		<i class="ti ti-checkbox" aria-hidden="true"></i>
-		<span>Habit Tracker</span>
 		<span class="tht-day-head-date">${escapeHtml(dateText)}</span>
 	`;
     const headActions = document.createElement("div");
     headActions.className = "tht-day-head-actions";
     const reportsBtn = createIconButton({
       icon: "ti-chart-bar",
-      label: "Reports",
-      title: "Open Habit Reports",
+      title: "Habit Reports",
       variant: "ghost",
       onClick: /* @__PURE__ */ __name(() => {
         close();
         opts.onOpenReports?.("overview");
       }, "onClick")
     });
+    reportsBtn.setAttribute("aria-label", "Habit Reports");
     const settingsBtn = createIconButton({
       icon: "ti-settings",
-      label: "Settings",
-      title: "Open Habit Tracker Settings",
+      title: "Habit Tracker Settings",
       variant: "ghost",
       onClick: /* @__PURE__ */ __name(() => {
         close();
         opts.onOpenManage?.("active");
       }, "onClick")
     });
+    settingsBtn.setAttribute("aria-label", "Habit Tracker Settings");
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
     closeBtn.className = "tui-close-btn tht-day-close";
