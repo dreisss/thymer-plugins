@@ -4015,6 +4015,12 @@ var plugins = (() => {
 			.tht-day-foot {
 				padding: 10px 14px;
 			}
+			.tht-off-row .tui-input {
+				flex: 1 1 100%;
+			}
+			.tht-off-row .tui-btn {
+				margin-left: auto;
+			}
 		}
 
 		@media (max-width: 560px) {
@@ -5629,6 +5635,13 @@ var plugins = (() => {
 				max-height: 88vh;
 				max-height: 88dvh;
 			}
+			.tui-dialog {
+				width: 100%;
+				max-width: 100%;
+				max-height: 88vh;
+				max-height: 88dvh;
+				overflow-y: auto;
+			}
 			.tui-close-btn {
 				top: 8px;
 				right: 8px;
@@ -6217,7 +6230,7 @@ var plugins = (() => {
       }
     }, "onViewportChange");
     const timerId = setTimeout(() => {
-      document.addEventListener("pointerdown", onPointerDown, true);
+      document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
       document.addEventListener("keydown", onKeyDown, true);
       if (typeof window !== "undefined") {
         window.addEventListener("resize", onResize, { passive: true });

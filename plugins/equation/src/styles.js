@@ -555,6 +555,9 @@ export function buildCSS() {
 				max-width: none;
 				flex: 1 1 120px;
 			}
+			.teq-preamble-editor {
+				height: min(360px, 44dvh);
+			}
 		}
 
 		@media (hover: none), (max-width: 640px) {

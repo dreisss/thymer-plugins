@@ -197,7 +197,7 @@ export function createCodeEditor({ value = '', placeholder = '', onInput }) {
 	});
 	ta.addEventListener('scroll', () => {
 		gutter.scrollTop = ta.scrollTop;
-	});
+	}, { passive: true });
 
 	wrap.append(gutter, ta);
 	return wrap;

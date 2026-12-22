@@ -1230,6 +1230,7 @@ var plugins = (() => {
 		.tui-settings-scroll {
 			flex: 1;
 			overflow-y: auto;
+			scrollbar-gutter: stable;
 			overscroll-behavior: contain;
 			padding: 28px 34px 24px;
 			box-sizing: border-box;
@@ -2420,6 +2421,47 @@ var plugins = (() => {
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
+		/* ====== Standardized Date / Period Navigator (< Today > \u{1F4C5}) ====== */
+		.tui-date-nav {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			flex-shrink: 0;
+		}
+
+		.tui-date-nav-center {
+			height: 28px;
+			padding: 0 10px;
+			font-size: 13px;
+			font-weight: 500;
+		}
+
+		.tui-date-nav .tui-icon-btn,
+		.tui-date-nav-picker.tui-select-btn {
+			width: 28px;
+			min-width: 28px;
+			height: 28px;
+			padding: 0;
+			justify-content: center;
+			background: transparent;
+			border-color: transparent;
+			color: var(--text-muted);
+		}
+
+		.tui-date-nav-picker.tui-select-btn:hover {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tui-date-nav-picker .tui-select-btn-label {
+			justify-content: center;
+		}
+
+		.tui-date-nav-picker .tui-select-btn-label > span:last-child,
+		.tui-date-nav-picker .tui-select-chevron {
+			display: none;
+		}
+
 		/* ====== Mobile Responsive (<= 640px) ====== */
 		@media (max-width: 640px) {
 			.tui-backdrop {
@@ -2433,6 +2475,13 @@ var plugins = (() => {
 				height: 88dvh;
 				max-height: 88vh;
 				max-height: 88dvh;
+			}
+			.tui-dialog {
+				width: 100%;
+				max-width: 100%;
+				max-height: 88vh;
+				max-height: 88dvh;
+				overflow-y: auto;
 			}
 			.tui-close-btn {
 				top: 8px;
@@ -2496,6 +2545,16 @@ var plugins = (() => {
 				min-height: 36px;
 				font-size: 13.5px;
 			}
+			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl {
+				display: none;
+			}
+			.tui-settings-foot .tui-btn-has-icon,
+			.tht-day-foot .tui-btn-has-icon {
+				min-width: 36px;
+				padding: 0 10px;
+				justify-content: center;
+			}
 			.tui-icon-btn {
 				width: 34px;
 				height: 34px;
@@ -2517,6 +2576,17 @@ var plugins = (() => {
 			.tui-dt-day {
 				height: 34px;
 				font-size: 14px;
+			}
+			.tui-date-nav-center {
+				height: 32px;
+				padding: 0 8px;
+				font-size: 12.5px;
+			}
+			.tui-date-nav .tui-icon-btn,
+			.tui-date-nav-picker.tui-select-btn {
+				width: 32px;
+				min-width: 32px;
+				height: 32px;
 			}
 			.tui-settings-foot {
 				flex-wrap: wrap;
@@ -2633,12 +2703,19 @@ var plugins = (() => {
     return row;
   }
   __name(createToggleRow, "createToggleRow");
-  function createButton({ label, variant = "default", onClick, title, disabled = false }) {
+  function createButton({ label, icon = "", variant = "default", onClick, title, disabled = false }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
-    btn.textContent = label;
-    if (title) btn.title = title;
+    const baseClass = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
+    btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
+    if (icon) {
+      btn.innerHTML = `<i class="ti ${escapeHtml2(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml2(label)}</span>`;
+      btn.setAttribute("aria-label", label);
+      btn.title = title || label;
+    } else {
+      btn.textContent = label;
+      if (title) btn.title = title;
+    }
     if (disabled) btn.disabled = true;
     if (typeof onClick === "function") btn.addEventListener("click", onClick);
     return btn;
@@ -2665,7 +2742,7 @@ var plugins = (() => {
     });
     ta.addEventListener("scroll", () => {
       gutter.scrollTop = ta.scrollTop;
-    });
+    }, { passive: true });
     wrap.append(gutter, ta);
     return wrap;
   }
@@ -3012,6 +3089,8 @@ var plugins = (() => {
     for (const act of opts.footerActions || []) {
       const btn = createButton({
         label: typeof act.getLabel === "function" ? act.getLabel() : act.label,
+        icon: act.icon || "",
+        title: act.title,
         variant: act.variant || "default",
         onClick: /* @__PURE__ */ __name(() => act.onClick(ctx), "onClick")
       });
@@ -3027,7 +3106,9 @@ var plugins = (() => {
       }
       for (const { act, btn } of footerButtons) {
         if (typeof act.getLabel === "function") {
-          btn.textContent = act.getLabel();
+          const lblEl = btn.querySelector(".tui-btn-lbl");
+          if (lblEl) lblEl.textContent = act.getLabel();
+          else btn.textContent = act.getLabel();
         }
         if (typeof act.isDisabled === "function") {
           btn.disabled = Boolean(act.isDisabled());
@@ -3641,6 +3722,9 @@ var plugins = (() => {
 			.teq-counter-init {
 				max-width: none;
 				flex: 1 1 120px;
+			}
+			.teq-preamble-editor {
+				height: min(360px, 44dvh);
 			}
 		}
 

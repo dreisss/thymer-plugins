@@ -2529,6 +2529,12 @@ export function buildStyles() {
 			.tht-day-foot {
 				padding: 10px 14px;
 			}
+			.tht-off-row .tui-input {
+				flex: 1 1 100%;
+			}
+			.tht-off-row .tui-btn {
+				margin-left: auto;
+			}
 		}
 
 		@media (max-width: 560px) {

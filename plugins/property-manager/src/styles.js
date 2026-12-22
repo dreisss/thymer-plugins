@@ -498,8 +498,19 @@ export function buildGlobalPropertiesCSS() {
 			.tgp-col-grid {
 				grid-template-columns: 1fr;
 			}
+			.tgp-prop-name {
+				flex: 1 1 100%;
+			}
 			.tgp-diff-desc {
 				text-align: left;
+			}
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.tgp-col-chip,
+			.tgp-tpl-pill-rm,
+			.tgp-sync-box {
+				transition: none !important;
 			}
 		}
 	`;

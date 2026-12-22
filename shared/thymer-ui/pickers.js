@@ -407,7 +407,7 @@ function mountPopover(popover, triggerEl, { minWidth = 0 } = {}) {
 	};
 
 	const timerId = setTimeout(() => {
-		document.addEventListener('pointerdown', onPointerDown, true);
+		document.addEventListener('pointerdown', onPointerDown, { capture: true, passive: true });
 		document.addEventListener('keydown', onKeyDown, true);
 		if (typeof window !== 'undefined') {
 			window.addEventListener('resize', onResize, { passive: true });
