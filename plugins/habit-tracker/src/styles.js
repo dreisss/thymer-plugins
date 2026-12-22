@@ -1296,13 +1296,14 @@ export function buildStyles() {
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
+			margin-left: auto;
 		}
 
 		.tht-rep-period-label {
 			font-size: 13px;
 			font-weight: 600;
 			color: var(--text-default);
-			min-width: 118px;
+			min-width: 150px;
 			text-align: center;
 		}
 
@@ -2083,7 +2084,7 @@ export function buildStyles() {
 			align-items: center;
 			justify-content: space-between;
 			gap: 12px;
-			padding: 14px 22px;
+			padding: 12px 52px 12px 24px;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
 			background: var(--cmdpal-bg-color, var(--panel-bg-color));
 			flex-shrink: 0;
@@ -2112,7 +2113,7 @@ export function buildStyles() {
 		}
 
 		.tht-day-picker .tui-dt-btn {
-			min-width: 126px;
+			width: 148px;
 			height: 30px;
 			font-size: 12.5px;
 		}
@@ -2137,7 +2138,8 @@ export function buildStyles() {
 		.tht-day-body {
 			flex: 1;
 			overflow-y: auto;
-			padding: 22px 26px 26px;
+			scrollbar-gutter: stable;
+			padding: 24px 28px 24px;
 			display: grid;
 			grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
 			gap: 28px;
@@ -2214,12 +2216,6 @@ export function buildStyles() {
 		}
 
 		.tht-day-foot {
-			display: flex;
-			align-items: center;
-			justify-content: flex-end;
-			gap: 8px;
-			padding: 12px 22px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 			background: var(--cmdpal-bg-color, var(--panel-bg-color));
 			flex-shrink: 0;
 		}
@@ -2252,7 +2248,7 @@ export function buildStyles() {
 				border: none;
 			}
 			.tht-day-head {
-				padding: 10px 12px;
+				padding: 10px 46px 10px 12px;
 				gap: 8px;
 			}
 			.tht-day-head-brand {
@@ -2264,7 +2260,8 @@ export function buildStyles() {
 				justify-content: center;
 			}
 			.tht-day-picker .tui-dt-btn {
-				min-width: 108px;
+				width: 120px;
+				min-width: 0;
 				height: 34px;
 				font-size: 12.5px;
 				padding: 0 8px;

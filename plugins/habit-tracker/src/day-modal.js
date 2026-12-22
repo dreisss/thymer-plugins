@@ -93,11 +93,12 @@ export function openDayTrackerModal(opts) {
 
 	const closeBtn = document.createElement('button');
 	closeBtn.type = 'button';
-	closeBtn.className = 'tui-close-btn tht-day-close';
+	closeBtn.className = 'tui-close-btn';
 	closeBtn.setAttribute('aria-label', 'Close');
-	closeBtn.innerHTML = '&times;';
+	closeBtn.textContent = '✕';
 
-	header.append(titleWrap, dayNav, closeBtn);
+	header.append(titleWrap, dayNav);
+	shell.appendChild(closeBtn);
 
 	const selectDate = async (nextIso) => {
 		if (!nextIso || nextIso === currentDayIso || switchingDate || closed) return;
@@ -134,7 +135,7 @@ export function openDayTrackerModal(opts) {
 				if (nextIso) selectDate(nextIso);
 			}
 		});
-		datePicker.classList.add('tht-day-picker');
+		datePicker.el.classList.add('tht-day-picker');
 
 		const todayBtn = document.createElement('button');
 		todayBtn.type = 'button';
@@ -151,14 +152,14 @@ export function openDayTrackerModal(opts) {
 		});
 		nextBtn.setAttribute('aria-label', 'Next day');
 
-		dayNav.append(prevBtn, datePicker, todayBtn, nextBtn);
+		dayNav.append(prevBtn, datePicker.el, todayBtn, nextBtn);
 	};
 
 	const body = document.createElement('div');
 	body.className = 'tht-day-body tui-scroll';
 
 	const footer = document.createElement('div');
-	footer.className = 'tht-day-foot';
+	footer.className = 'tui-settings-foot tht-day-foot';
 
 	const reportsBtn = createButton({
 		label: 'Reports',

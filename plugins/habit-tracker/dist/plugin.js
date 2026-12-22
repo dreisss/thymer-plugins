@@ -2670,13 +2670,14 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			gap: 6px;
+			margin-left: auto;
 		}
 
 		.tht-rep-period-label {
 			font-size: 13px;
 			font-weight: 600;
 			color: var(--text-default);
-			min-width: 118px;
+			min-width: 150px;
 			text-align: center;
 		}
 
@@ -3457,7 +3458,7 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: space-between;
 			gap: 12px;
-			padding: 14px 22px;
+			padding: 12px 52px 12px 24px;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
 			background: var(--cmdpal-bg-color, var(--panel-bg-color));
 			flex-shrink: 0;
@@ -3486,7 +3487,7 @@ var plugins = (() => {
 		}
 
 		.tht-day-picker .tui-dt-btn {
-			min-width: 126px;
+			width: 148px;
 			height: 30px;
 			font-size: 12.5px;
 		}
@@ -3511,7 +3512,8 @@ var plugins = (() => {
 		.tht-day-body {
 			flex: 1;
 			overflow-y: auto;
-			padding: 22px 26px 26px;
+			scrollbar-gutter: stable;
+			padding: 24px 28px 24px;
 			display: grid;
 			grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
 			gap: 28px;
@@ -3588,12 +3590,6 @@ var plugins = (() => {
 		}
 
 		.tht-day-foot {
-			display: flex;
-			align-items: center;
-			justify-content: flex-end;
-			gap: 8px;
-			padding: 12px 22px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 			background: var(--cmdpal-bg-color, var(--panel-bg-color));
 			flex-shrink: 0;
 		}
@@ -3626,7 +3622,7 @@ var plugins = (() => {
 				border: none;
 			}
 			.tht-day-head {
-				padding: 10px 12px;
+				padding: 10px 46px 10px 12px;
 				gap: 8px;
 			}
 			.tht-day-head-brand {
@@ -3638,7 +3634,8 @@ var plugins = (() => {
 				justify-content: center;
 			}
 			.tht-day-picker .tui-dt-btn {
-				min-width: 108px;
+				width: 120px;
+				min-width: 0;
 				height: 34px;
 				font-size: 12.5px;
 				padding: 0 8px;
@@ -3926,6 +3923,7 @@ var plugins = (() => {
 		.tui-settings-scroll {
 			flex: 1;
 			overflow-y: auto;
+			scrollbar-gutter: stable;
 			overscroll-behavior: contain;
 			padding: 28px 34px 24px;
 			box-sizing: border-box;
@@ -7633,10 +7631,11 @@ var plugins = (() => {
     dayNav.className = "tht-day-nav";
     const closeBtn = document.createElement("button");
     closeBtn.type = "button";
-    closeBtn.className = "tui-close-btn tht-day-close";
+    closeBtn.className = "tui-close-btn";
     closeBtn.setAttribute("aria-label", "Close");
-    closeBtn.innerHTML = "&times;";
-    header.append(titleWrap, dayNav, closeBtn);
+    closeBtn.textContent = "\u2715";
+    header.append(titleWrap, dayNav);
+    shell.appendChild(closeBtn);
     const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
       if (!nextIso || nextIso === currentDayIso || switchingDate || closed) return;
       if (typeof opts.onSelectDate !== "function") return;
@@ -7670,7 +7669,7 @@ var plugins = (() => {
           if (nextIso) selectDate(nextIso);
         }, "onChange")
       });
-      datePicker.classList.add("tht-day-picker");
+      datePicker.el.classList.add("tht-day-picker");
       const todayBtn = document.createElement("button");
       todayBtn.type = "button";
       todayBtn.className = "tui-btn tht-day-today-btn";
@@ -7684,12 +7683,12 @@ var plugins = (() => {
         onClick: /* @__PURE__ */ __name(() => selectDate(addDaysIso(currentDayIso, 1)), "onClick")
       });
       nextBtn.setAttribute("aria-label", "Next day");
-      dayNav.append(prevBtn, datePicker, todayBtn, nextBtn);
+      dayNav.append(prevBtn, datePicker.el, todayBtn, nextBtn);
     }, "renderDayNav");
     const body = document.createElement("div");
     body.className = "tht-day-body tui-scroll";
     const footer = document.createElement("div");
-    footer.className = "tht-day-foot";
+    footer.className = "tui-settings-foot tht-day-foot";
     const reportsBtn = createButton({
       label: "Reports",
       icon: "ti-chart-bar",

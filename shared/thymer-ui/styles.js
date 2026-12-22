@@ -212,6 +212,7 @@ export function buildThymerUICSS() {
 		.tui-settings-scroll {
 			flex: 1;
 			overflow-y: auto;
+			scrollbar-gutter: stable;
 			overscroll-behavior: contain;
 			padding: 28px 34px 24px;
 			box-sizing: border-box;
