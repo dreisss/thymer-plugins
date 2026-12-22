@@ -1312,18 +1312,13 @@ export function buildStyles() {
 		}
 
 		.tht-rep-nav {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
 			margin-left: auto;
 		}
 
-		.tht-rep-period-label {
-			font-size: 13px;
+		.tht-rep-nav .tui-date-nav-center {
+			min-width: 140px;
 			font-weight: 600;
 			color: var(--text-default);
-			min-width: 150px;
-			text-align: center;
 		}
 
 		.tht-rep-kpis {
@@ -2136,41 +2131,7 @@ export function buildStyles() {
 		.tht-day-nav {
 			display: inline-flex;
 			align-items: center;
-			gap: 2px;
 			flex-shrink: 0;
-		}
-
-		.tht-day-today-btn {
-			height: 28px;
-			padding: 0 10px;
-			font-size: 13px;
-			font-weight: 500;
-		}
-
-		.tht-day-nav .tui-icon-btn,
-		.tht-day-picker.tui-select-btn {
-			width: 28px;
-			min-width: 28px;
-			height: 28px;
-			padding: 0;
-			justify-content: center;
-			background: transparent;
-			border-color: transparent;
-			color: var(--text-muted);
-		}
-
-		.tht-day-picker.tui-select-btn:hover {
-			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
-			color: var(--text-default);
-		}
-
-		.tht-day-picker .tui-select-btn-label {
-			justify-content: center;
-		}
-
-		.tht-day-picker .tui-select-btn-label > span:last-child,
-		.tht-day-picker .tui-select-chevron {
-			display: none;
 		}
 
 		.tht-day-close {
@@ -2305,20 +2266,8 @@ export function buildStyles() {
 				color: var(--text-default);
 			}
 			.tht-day-nav {
-				gap: 2px;
 				flex: 1;
 				justify-content: flex-end;
-			}
-			.tht-day-today-btn {
-				height: 32px;
-				padding: 0 8px;
-				font-size: 12.5px;
-			}
-			.tht-day-nav .tui-icon-btn,
-			.tht-day-picker.tui-select-btn {
-				width: 32px;
-				min-width: 32px;
-				height: 32px;
 			}
 			.tht-day-body .tht-select-trigger {
 				min-height: 34px;

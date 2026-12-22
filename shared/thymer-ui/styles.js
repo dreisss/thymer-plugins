@@ -1403,6 +1403,47 @@ export function buildThymerUICSS() {
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
+		/* ====== Standardized Date / Period Navigator (< Today > 📅) ====== */
+		.tui-date-nav {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			flex-shrink: 0;
+		}
+
+		.tui-date-nav-center {
+			height: 28px;
+			padding: 0 10px;
+			font-size: 13px;
+			font-weight: 500;
+		}
+
+		.tui-date-nav .tui-icon-btn,
+		.tui-date-nav-picker.tui-select-btn {
+			width: 28px;
+			min-width: 28px;
+			height: 28px;
+			padding: 0;
+			justify-content: center;
+			background: transparent;
+			border-color: transparent;
+			color: var(--text-muted);
+		}
+
+		.tui-date-nav-picker.tui-select-btn:hover {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tui-date-nav-picker .tui-select-btn-label {
+			justify-content: center;
+		}
+
+		.tui-date-nav-picker .tui-select-btn-label > span:last-child,
+		.tui-date-nav-picker .tui-select-chevron {
+			display: none;
+		}
+
 		/* ====== Mobile Responsive (<= 640px) ====== */
 		@media (max-width: 640px) {
 			.tui-backdrop {
@@ -1510,6 +1551,17 @@ export function buildThymerUICSS() {
 			.tui-dt-day {
 				height: 34px;
 				font-size: 14px;
+			}
+			.tui-date-nav-center {
+				height: 32px;
+				padding: 0 8px;
+				font-size: 12.5px;
+			}
+			.tui-date-nav .tui-icon-btn,
+			.tui-date-nav-picker.tui-select-btn {
+				width: 32px;
+				min-width: 32px;
+				height: 32px;
 			}
 			.tui-settings-foot {
 				flex-wrap: wrap;

@@ -26,6 +26,7 @@ Shared UI helpers used across plugins in this repository so settings screens and
 - `createIconPicker(opts)` — themed icon trigger + searchable Tabler/emoji icon popover.
 - `createColorIconPicker(opts)` — combined color and icon picker popover.
 - `createDateTimePicker(opts)` — themed calendar grid and time picker popover (replaces native `date` / `time` / `datetime-local` inputs).
+- `createDateNavigator(opts)` — standardized `<  [label]  >  📅` date/period navigator matching Thymer's Journal day selector.
 - `createIconButton(opts)` — compact icon-only or icon + label action button.
 - `createDragHandle()` / `makeSortableList(opts)` — pointer-based drag-and-drop list ordering with floating ghost and live slot swapping.
 

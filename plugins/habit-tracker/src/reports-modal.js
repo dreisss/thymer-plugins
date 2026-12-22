@@ -20,7 +20,7 @@ import {
 	openSettingsModal,
 	createPageHeader,
 	createEmptyHint,
-	createIconButton,
+	createDateNavigator,
 	renderIconHtml,
 	escapeHtml
 } from '../../../shared/thymer-ui/index.js';
@@ -136,45 +136,33 @@ export function openReportsModal({
 			bar.appendChild(seg);
 		}
 
-		const nav = document.createElement('div');
-		nav.className = 'tht-rep-nav';
-
 		const activeMode = allowModeSwitch ? mode : 'month';
-		const prevBtn = createIconButton({
-			icon: 'ti-chevron-left',
-			variant: 'default',
-			title: `Previous ${activeMode}`,
-			onClick: () => {
+		const nav = createDateNavigator({
+			value: anchorIso,
+			label: period.label,
+			title: 'Jump to Today',
+			isCurrent: period.dates.includes(todayIso),
+			prevTitle: `Previous ${activeMode}`,
+			nextTitle: `Next ${activeMode}`,
+			calendarTitle: 'Select date',
+			onPrev: () => {
 				anchorIso = shiftPeriodAnchor(activeMode, anchorIso, -1);
 				handle?.rerender();
-			}
-		});
-
-		const labelEl = document.createElement('span');
-		labelEl.className = 'tht-rep-period-label';
-		labelEl.textContent = period.label;
-
-		const todayBtn = document.createElement('button');
-		todayBtn.type = 'button';
-		todayBtn.className = 'tui-btn';
-		todayBtn.textContent = 'Today';
-		todayBtn.disabled = period.dates.includes(todayIso);
-		todayBtn.addEventListener('click', () => {
-			anchorIso = todayIso;
-			handle?.rerender();
-		});
-
-		const nextBtn = createIconButton({
-			icon: 'ti-chevron-right',
-			variant: 'default',
-			title: `Next ${activeMode}`,
-			onClick: () => {
+			},
+			onToday: () => {
+				anchorIso = todayIso;
+				handle?.rerender();
+			},
+			onNext: () => {
 				anchorIso = shiftPeriodAnchor(activeMode, anchorIso, 1);
+				handle?.rerender();
+			},
+			onSelectDate: (iso) => {
+				anchorIso = iso;
 				handle?.rerender();
 			}
 		});
-
-		nav.append(prevBtn, labelEl, todayBtn, nextBtn);
+		nav.classList.add('tht-rep-nav');
 		bar.appendChild(nav);
 
 		return { bar, period };

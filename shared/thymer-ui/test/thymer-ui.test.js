@@ -16,6 +16,7 @@ import {
 	createIconPicker,
 	createColorIconPicker,
 	createDateTimePicker,
+	createDateNavigator,
 	hasActivePopover
 } from '../index.js';
 
@@ -357,6 +358,34 @@ test('openSettingsModal exposes syncFooter for live footer button state updates'
 	dirty = true;
 	handle.syncFooter();
 	handle.close();
+
+	delete globalThis.document;
+});
+
+test('createDateNavigator renders < [label] > calendar controls and fires callbacks', () => {
+	installMinimalDom();
+	let prevCalls = 0;
+	let nextCalls = 0;
+	let todayCalls = 0;
+
+	const nav = createDateNavigator({
+		value: '2026-12-21',
+		label: 'Today',
+		isCurrent: false,
+		onPrev: () => { prevCalls++; },
+		onToday: () => { todayCalls++; },
+		onNext: () => { nextCalls++; }
+	});
+
+	assert.equal(nav.className, 'tui-date-nav');
+	assert.equal(nav.children.length, 4);
+	nav.children[0].dispatchEvent({ type: 'click' });
+	nav.children[1].dispatchEvent({ type: 'click' });
+	nav.children[2].dispatchEvent({ type: 'click' });
+	assert.equal(prevCalls, 1);
+	assert.equal(todayCalls, 1);
+	assert.equal(nextCalls, 1);
+	assert.ok(nav.children[3].className.includes('tui-date-nav-picker'));
 
 	delete globalThis.document;
 });

@@ -1357,3 +1357,92 @@ export function createDateTimePicker({ value = '', title = 'Choose date & time',
 		}
 	};
 }
+
+/**
+ * Create a standardized Thymer-native date/period navigator (`<  [label]  >  📅`)
+ * matching Thymer's Journal day selector across all plugins.
+ *
+ * @param {{
+ *   value?: string,
+ *   label?: string,
+ *   title?: string,
+ *   isCurrent?: boolean,
+ *   prevTitle?: string,
+ *   nextTitle?: string,
+ *   calendarTitle?: string,
+ *   onPrev?: () => void,
+ *   onNext?: () => void,
+ *   onToday?: () => void,
+ *   onSelectDate?: (isoDate: string) => void
+ * }} opts
+ * @returns {HTMLDivElement}
+ */
+export function createDateNavigator({
+	value = '',
+	label = 'Today',
+	title = 'Jump to Today',
+	isCurrent = false,
+	prevTitle = 'Previous',
+	nextTitle = 'Next',
+	calendarTitle = 'Select date',
+	onPrev,
+	onNext,
+	onToday,
+	onSelectDate
+} = {}) {
+	const parseLocalIso = (raw) => {
+		const m = String(raw || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+		if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+		return new Date();
+	};
+	const toLocalIso = (d) => {
+		const y = d.getFullYear();
+		const m = String(d.getMonth() + 1).padStart(2, '0');
+		const day = String(d.getDate()).padStart(2, '0');
+		return `${y}-${m}-${day}`;
+	};
+
+	const nav = document.createElement('div');
+	nav.className = 'tui-date-nav';
+
+	const prevBtn = createIconButton({
+		icon: 'ti-chevron-left',
+		variant: 'ghost',
+		title: prevTitle,
+		onClick: () => onPrev?.()
+	});
+	prevBtn.setAttribute('aria-label', prevTitle);
+
+	const centerBtn = document.createElement('button');
+	centerBtn.type = 'button';
+	centerBtn.className = 'tui-btn tui-btn-ghost tui-date-nav-center';
+	centerBtn.textContent = label;
+	centerBtn.title = title;
+	centerBtn.disabled = Boolean(isCurrent);
+	centerBtn.addEventListener('click', () => onToday?.());
+
+	const nextBtn = createIconButton({
+		icon: 'ti-chevron-right',
+		variant: 'ghost',
+		title: nextTitle,
+		onClick: () => onNext?.()
+	});
+	nextBtn.setAttribute('aria-label', nextTitle);
+
+	const picker = createDateTimePicker({
+		value: parseLocalIso(value),
+		title: calendarTitle,
+		includeTime: false,
+		onChange: (nextIsoStr) => {
+			if (!nextIsoStr || typeof onSelectDate !== 'function') return;
+			const parsed = new Date(nextIsoStr);
+			if (!Number.isNaN(parsed.getTime())) {
+				onSelectDate(toLocalIso(parsed));
+			}
+		}
+	});
+	picker.el.className = `${picker.el.className ? `${picker.el.className} ` : ''}tui-date-nav-picker`;
+
+	nav.append(prevBtn, centerBtn, nextBtn, picker.el);
+	return nav;
+}

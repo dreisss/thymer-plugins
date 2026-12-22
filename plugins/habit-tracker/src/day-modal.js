@@ -7,8 +7,7 @@
 import {
 	ensureThymerUIStyles,
 	attachScrollLock,
-	createIconButton,
-	createDateTimePicker,
+	createDateNavigator,
 	createButton,
 	hasActivePopover,
 	closeActivePopover,
@@ -128,45 +127,20 @@ export function openDayTrackerModal(opts) {
 
 	const renderDayNav = () => {
 		dayNav.innerHTML = '';
-		const prevBtn = createIconButton({
-			icon: 'ti-chevron-left',
-			variant: 'ghost',
-			title: 'Previous day',
-			onClick: () => selectDate(addDaysIso(currentDayIso, -1))
+		const nav = createDateNavigator({
+			value: currentDayIso,
+			label: 'Today',
+			title: 'Jump to Today',
+			isCurrent: currentDayIso === todayIso,
+			prevTitle: 'Previous day',
+			nextTitle: 'Next day',
+			calendarTitle: 'Select date',
+			onPrev: () => selectDate(addDaysIso(currentDayIso, -1)),
+			onToday: () => selectDate(todayIso),
+			onNext: () => selectDate(addDaysIso(currentDayIso, 1)),
+			onSelectDate: (iso) => selectDate(iso)
 		});
-		prevBtn.setAttribute('aria-label', 'Previous day');
-
-		const todayBtn = document.createElement('button');
-		todayBtn.type = 'button';
-		todayBtn.className = 'tui-btn tui-btn-ghost tht-day-today-btn';
-		todayBtn.textContent = 'Today';
-		todayBtn.disabled = currentDayIso === todayIso;
-		todayBtn.title = 'Jump to Today';
-		todayBtn.addEventListener('click', () => selectDate(todayIso));
-
-		const nextBtn = createIconButton({
-			icon: 'ti-chevron-right',
-			variant: 'ghost',
-			title: 'Next day',
-			onClick: () => selectDate(addDaysIso(currentDayIso, 1))
-		});
-		nextBtn.setAttribute('aria-label', 'Next day');
-
-		const datePicker = createDateTimePicker({
-			value: fromIsoDate(currentDayIso),
-			title: 'Select date',
-			includeTime: false,
-			onChange: (nextIsoStr) => {
-				if (!nextIsoStr) return;
-				const parsed = new Date(nextIsoStr);
-				if (!Number.isNaN(parsed.getTime())) {
-					selectDate(getLocalIsoDate(parsed));
-				}
-			}
-		});
-		datePicker.el.classList.add('tht-day-picker');
-
-		dayNav.append(prevBtn, todayBtn, nextBtn, datePicker.el);
+		dayNav.appendChild(nav);
 	};
 
 	const body = document.createElement('div');

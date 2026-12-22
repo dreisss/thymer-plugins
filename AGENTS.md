@@ -41,7 +41,7 @@ thymer-plugins/
 All bundled plugins (`plugins/*`) **must** use `shared/thymer-ui` for modals and interactive controls rather than inventing ad-hoc CSS:
 - **Settings windows**: `openSettingsModal` (2-column searchable sidebar + scrollable content + fixed footer, matching Thymer's native Settings window size and ASCII-style scrollbar).
 - **Compact dialogs**: `openDialog` (quick prompts, confirmations, URL inputs).
-- **Controls**: `createSelect`, `createIconPicker`, `createColorIconPicker`, `createColorPicker`, `createDateTimePicker`, `createIconButton`, `createButton` (`default` | `primary` | `ghost` | `danger`), `createToggleRow`, `createDragHandle`, `makeSortableList`, `createCodeEditor`.
+- **Controls**: `createSelect`, `createIconPicker`, `createColorIconPicker`, `createColorPicker`, `createDateTimePicker`, `createDateNavigator`, `createIconButton`, `createButton` (`default` | `primary` | `ghost` | `danger`), `createToggleRow`, `createDragHandle`, `makeSortableList`, `createCodeEditor`.
 - **No raw browser `<select>`, `<input type="date">`, `<input type="time">`, or `<input type="datetime-local">`**: Never render unstyled native browser dropdowns or OS date/time pickers — even in standalone snippets (`customizations/*`). Use `createSelect` / `createDateTimePicker` in bundled plugins, or custom Thymer-native popovers (select menus, calendar date grids, color dots, theme-native buttons) styled exclusively with Thymer CSS variables so every control matches Thymer natively and adapts dynamically to the user's active theme.
 
 ### 2.3 Interaction & Layout Standards

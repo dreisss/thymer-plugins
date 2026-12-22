@@ -29,6 +29,7 @@ export {
 	createIconPicker,
 	createColorIconPicker,
 	createDateTimePicker,
+	createDateNavigator,
 	createDragHandle,
 	makeSortableList
 } from './pickers.js';

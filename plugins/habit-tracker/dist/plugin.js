@@ -2686,18 +2686,13 @@ var plugins = (() => {
 		}
 
 		.tht-rep-nav {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
 			margin-left: auto;
 		}
 
-		.tht-rep-period-label {
-			font-size: 13px;
+		.tht-rep-nav .tui-date-nav-center {
+			min-width: 140px;
 			font-weight: 600;
 			color: var(--text-default);
-			min-width: 150px;
-			text-align: center;
 		}
 
 		.tht-rep-kpis {
@@ -3510,41 +3505,7 @@ var plugins = (() => {
 		.tht-day-nav {
 			display: inline-flex;
 			align-items: center;
-			gap: 2px;
 			flex-shrink: 0;
-		}
-
-		.tht-day-today-btn {
-			height: 28px;
-			padding: 0 10px;
-			font-size: 13px;
-			font-weight: 500;
-		}
-
-		.tht-day-nav .tui-icon-btn,
-		.tht-day-picker.tui-select-btn {
-			width: 28px;
-			min-width: 28px;
-			height: 28px;
-			padding: 0;
-			justify-content: center;
-			background: transparent;
-			border-color: transparent;
-			color: var(--text-muted);
-		}
-
-		.tht-day-picker.tui-select-btn:hover {
-			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
-			color: var(--text-default);
-		}
-
-		.tht-day-picker .tui-select-btn-label {
-			justify-content: center;
-		}
-
-		.tht-day-picker .tui-select-btn-label > span:last-child,
-		.tht-day-picker .tui-select-chevron {
-			display: none;
 		}
 
 		.tht-day-close {
@@ -3679,20 +3640,8 @@ var plugins = (() => {
 				color: var(--text-default);
 			}
 			.tht-day-nav {
-				gap: 2px;
 				flex: 1;
 				justify-content: flex-end;
-			}
-			.tht-day-today-btn {
-				height: 32px;
-				padding: 0 8px;
-				font-size: 12.5px;
-			}
-			.tht-day-nav .tui-icon-btn,
-			.tht-day-picker.tui-select-btn {
-				width: 32px;
-				min-width: 32px;
-				height: 32px;
 			}
 			.tht-day-body .tht-select-trigger {
 				min-height: 34px;
@@ -5159,6 +5108,47 @@ var plugins = (() => {
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
+		/* ====== Standardized Date / Period Navigator (< Today > \u{1F4C5}) ====== */
+		.tui-date-nav {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			flex-shrink: 0;
+		}
+
+		.tui-date-nav-center {
+			height: 28px;
+			padding: 0 10px;
+			font-size: 13px;
+			font-weight: 500;
+		}
+
+		.tui-date-nav .tui-icon-btn,
+		.tui-date-nav-picker.tui-select-btn {
+			width: 28px;
+			min-width: 28px;
+			height: 28px;
+			padding: 0;
+			justify-content: center;
+			background: transparent;
+			border-color: transparent;
+			color: var(--text-muted);
+		}
+
+		.tui-date-nav-picker.tui-select-btn:hover {
+			background: var(--cards-hover-bg, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 8%, transparent)));
+			color: var(--text-default);
+		}
+
+		.tui-date-nav-picker .tui-select-btn-label {
+			justify-content: center;
+		}
+
+		.tui-date-nav-picker .tui-select-btn-label > span:last-child,
+		.tui-date-nav-picker .tui-select-chevron {
+			display: none;
+		}
+
 		/* ====== Mobile Responsive (<= 640px) ====== */
 		@media (max-width: 640px) {
 			.tui-backdrop {
@@ -5266,6 +5256,17 @@ var plugins = (() => {
 			.tui-dt-day {
 				height: 34px;
 				font-size: 14px;
+			}
+			.tui-date-nav-center {
+				height: 32px;
+				padding: 0 8px;
+				font-size: 12.5px;
+			}
+			.tui-date-nav .tui-icon-btn,
+			.tui-date-nav-picker.tui-select-btn {
+				width: 32px;
+				min-width: 32px;
+				height: 32px;
 			}
 			.tui-settings-foot {
 				flex-wrap: wrap;
@@ -6385,6 +6386,70 @@ var plugins = (() => {
     };
   }
   __name(createDateTimePicker, "createDateTimePicker");
+  function createDateNavigator({
+    value = "",
+    label = "Today",
+    title = "Jump to Today",
+    isCurrent = false,
+    prevTitle = "Previous",
+    nextTitle = "Next",
+    calendarTitle = "Select date",
+    onPrev,
+    onNext,
+    onToday,
+    onSelectDate
+  } = {}) {
+    const parseLocalIso = /* @__PURE__ */ __name((raw) => {
+      const m = String(raw || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
+      return /* @__PURE__ */ new Date();
+    }, "parseLocalIso");
+    const toLocalIso = /* @__PURE__ */ __name((d) => {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }, "toLocalIso");
+    const nav = document.createElement("div");
+    nav.className = "tui-date-nav";
+    const prevBtn = createIconButton({
+      icon: "ti-chevron-left",
+      variant: "ghost",
+      title: prevTitle,
+      onClick: /* @__PURE__ */ __name(() => onPrev?.(), "onClick")
+    });
+    prevBtn.setAttribute("aria-label", prevTitle);
+    const centerBtn = document.createElement("button");
+    centerBtn.type = "button";
+    centerBtn.className = "tui-btn tui-btn-ghost tui-date-nav-center";
+    centerBtn.textContent = label;
+    centerBtn.title = title;
+    centerBtn.disabled = Boolean(isCurrent);
+    centerBtn.addEventListener("click", () => onToday?.());
+    const nextBtn = createIconButton({
+      icon: "ti-chevron-right",
+      variant: "ghost",
+      title: nextTitle,
+      onClick: /* @__PURE__ */ __name(() => onNext?.(), "onClick")
+    });
+    nextBtn.setAttribute("aria-label", nextTitle);
+    const picker = createDateTimePicker({
+      value: parseLocalIso(value),
+      title: calendarTitle,
+      includeTime: false,
+      onChange: /* @__PURE__ */ __name((nextIsoStr) => {
+        if (!nextIsoStr || typeof onSelectDate !== "function") return;
+        const parsed = new Date(nextIsoStr);
+        if (!Number.isNaN(parsed.getTime())) {
+          onSelectDate(toLocalIso(parsed));
+        }
+      }, "onChange")
+    });
+    picker.el.className = `${picker.el.className ? `${picker.el.className} ` : ""}tui-date-nav-picker`;
+    nav.append(prevBtn, centerBtn, nextBtn, picker.el);
+    return nav;
+  }
+  __name(createDateNavigator, "createDateNavigator");
 
   // shared/thymer-ui/settings-shell.js
   var openModalCount = 0;
@@ -7721,41 +7786,20 @@ var plugins = (() => {
     }, "selectDate");
     const renderDayNav = /* @__PURE__ */ __name(() => {
       dayNav.innerHTML = "";
-      const prevBtn = createIconButton({
-        icon: "ti-chevron-left",
-        variant: "ghost",
-        title: "Previous day",
-        onClick: /* @__PURE__ */ __name(() => selectDate(addDaysIso(currentDayIso, -1)), "onClick")
+      const nav = createDateNavigator({
+        value: currentDayIso,
+        label: "Today",
+        title: "Jump to Today",
+        isCurrent: currentDayIso === todayIso,
+        prevTitle: "Previous day",
+        nextTitle: "Next day",
+        calendarTitle: "Select date",
+        onPrev: /* @__PURE__ */ __name(() => selectDate(addDaysIso(currentDayIso, -1)), "onPrev"),
+        onToday: /* @__PURE__ */ __name(() => selectDate(todayIso), "onToday"),
+        onNext: /* @__PURE__ */ __name(() => selectDate(addDaysIso(currentDayIso, 1)), "onNext"),
+        onSelectDate: /* @__PURE__ */ __name((iso) => selectDate(iso), "onSelectDate")
       });
-      prevBtn.setAttribute("aria-label", "Previous day");
-      const todayBtn = document.createElement("button");
-      todayBtn.type = "button";
-      todayBtn.className = "tui-btn tui-btn-ghost tht-day-today-btn";
-      todayBtn.textContent = "Today";
-      todayBtn.disabled = currentDayIso === todayIso;
-      todayBtn.title = "Jump to Today";
-      todayBtn.addEventListener("click", () => selectDate(todayIso));
-      const nextBtn = createIconButton({
-        icon: "ti-chevron-right",
-        variant: "ghost",
-        title: "Next day",
-        onClick: /* @__PURE__ */ __name(() => selectDate(addDaysIso(currentDayIso, 1)), "onClick")
-      });
-      nextBtn.setAttribute("aria-label", "Next day");
-      const datePicker = createDateTimePicker({
-        value: fromIsoDate(currentDayIso),
-        title: "Select date",
-        includeTime: false,
-        onChange: /* @__PURE__ */ __name((nextIsoStr) => {
-          if (!nextIsoStr) return;
-          const parsed = new Date(nextIsoStr);
-          if (!Number.isNaN(parsed.getTime())) {
-            selectDate(getLocalIsoDate(parsed));
-          }
-        }, "onChange")
-      });
-      datePicker.el.classList.add("tht-day-picker");
-      dayNav.append(prevBtn, todayBtn, nextBtn, datePicker.el);
+      dayNav.appendChild(nav);
     }, "renderDayNav");
     const body = document.createElement("div");
     body.className = "tht-day-body tui-scroll";
@@ -8896,40 +8940,33 @@ var plugins = (() => {
         }
         bar.appendChild(seg);
       }
-      const nav = document.createElement("div");
-      nav.className = "tht-rep-nav";
       const activeMode = allowModeSwitch ? mode : "month";
-      const prevBtn = createIconButton({
-        icon: "ti-chevron-left",
-        variant: "default",
-        title: `Previous ${activeMode}`,
-        onClick: /* @__PURE__ */ __name(() => {
+      const nav = createDateNavigator({
+        value: anchorIso,
+        label: period.label,
+        title: "Jump to Today",
+        isCurrent: period.dates.includes(todayIso),
+        prevTitle: `Previous ${activeMode}`,
+        nextTitle: `Next ${activeMode}`,
+        calendarTitle: "Select date",
+        onPrev: /* @__PURE__ */ __name(() => {
           anchorIso = shiftPeriodAnchor(activeMode, anchorIso, -1);
           handle?.rerender();
-        }, "onClick")
-      });
-      const labelEl = document.createElement("span");
-      labelEl.className = "tht-rep-period-label";
-      labelEl.textContent = period.label;
-      const todayBtn = document.createElement("button");
-      todayBtn.type = "button";
-      todayBtn.className = "tui-btn";
-      todayBtn.textContent = "Today";
-      todayBtn.disabled = period.dates.includes(todayIso);
-      todayBtn.addEventListener("click", () => {
-        anchorIso = todayIso;
-        handle?.rerender();
-      });
-      const nextBtn = createIconButton({
-        icon: "ti-chevron-right",
-        variant: "default",
-        title: `Next ${activeMode}`,
-        onClick: /* @__PURE__ */ __name(() => {
+        }, "onPrev"),
+        onToday: /* @__PURE__ */ __name(() => {
+          anchorIso = todayIso;
+          handle?.rerender();
+        }, "onToday"),
+        onNext: /* @__PURE__ */ __name(() => {
           anchorIso = shiftPeriodAnchor(activeMode, anchorIso, 1);
           handle?.rerender();
-        }, "onClick")
+        }, "onNext"),
+        onSelectDate: /* @__PURE__ */ __name((iso) => {
+          anchorIso = iso;
+          handle?.rerender();
+        }, "onSelectDate")
       });
-      nav.append(prevBtn, labelEl, todayBtn, nextBtn);
+      nav.classList.add("tht-rep-nav");
       bar.appendChild(nav);
       return { bar, period };
     }, "createPeriodToolbar");
