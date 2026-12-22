@@ -448,7 +448,7 @@ export function createTrackerSection(opts) {
 	caret.setAttribute('aria-hidden', 'true');
 
 	const titleSpan = document.createElement('span');
-	titleSpan.textContent = 'Tracker';
+	titleSpan.textContent = opts.sectionTitle || 'Tracker';
 
 	const badge = document.createElement('span');
 	badge.className = 'tht-badge';

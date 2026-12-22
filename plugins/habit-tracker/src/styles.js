@@ -1009,7 +1009,7 @@ export function buildStyles() {
 		/* ====== Select / Multiselect Floating Popover (matches Thymer's native cmdpal/choice menu) ====== */
 		.tht-dropdown {
 			position: fixed;
-			z-index: 9999;
+			z-index: 10040;
 			min-width: 204px;
 			max-width: 280px;
 			padding: 5px;
@@ -2098,11 +2098,17 @@ export function buildStyles() {
 			align-items: center;
 			justify-content: space-between;
 			gap: 12px;
-			padding: 12px 52px 12px 24px;
-			border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
+			height: 54px;
+			padding: 0 52px 0 24px;
+			box-sizing: border-box;
 			background: var(--side-bg-color, var(--cards-bg));
 			color: var(--side-fg-color, var(--text-default));
 			flex-shrink: 0;
+		}
+
+		.tht-day-modal .tui-close-btn {
+			top: 13px;
+			right: 14px;
 		}
 
 		.tht-day-head-title {
@@ -2185,11 +2191,11 @@ export function buildStyles() {
 		/* Typographic hierarchy & choice pill sizing inside the day popup */
 		.tht-day-body .tht-group-toggle,
 		.tht-day-body .tht-group-label {
-			font-size: 11.5px;
+			font-size: 13.5px;
 			font-weight: 600;
-			text-transform: uppercase;
-			letter-spacing: 0.05em;
-			color: var(--text-muted);
+			text-transform: none;
+			letter-spacing: normal;
+			color: var(--text-default);
 		}
 
 		.tht-day-body .tht-card-title,
@@ -2235,7 +2241,7 @@ export function buildStyles() {
 
 		.tht-day-foot {
 			background: var(--side-bg-color, var(--cards-bg));
-			border-top-color: var(--sidebar-divider-color, var(--divider-color));
+			border-top: none;
 			flex-shrink: 0;
 		}
 
@@ -2247,8 +2253,8 @@ export function buildStyles() {
 			.tht-day-body .tht-container + .tht-container {
 				border-left: none;
 				padding-left: 0;
-				padding-top: 16px;
-				border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+				padding-top: 4px;
+				border-top: none;
 			}
 		}
 
@@ -2267,8 +2273,25 @@ export function buildStyles() {
 				border: none;
 			}
 			.tht-day-head {
-				padding: 10px 46px 10px 12px;
+				height: 52px;
+				padding: 0 50px 0 14px;
 				gap: 8px;
+			}
+			.tht-day-modal .tui-close-btn {
+				top: 9px;
+				right: 10px;
+				width: 34px;
+				height: 34px;
+			}
+			.tht-day-modal .tui-date-nav .tui-icon-btn,
+			.tht-day-modal .tui-date-nav-picker.tui-select-btn {
+				width: 34px;
+				min-width: 34px;
+				height: 34px;
+			}
+			.tht-day-modal .tui-date-nav-center {
+				height: 34px;
+				min-height: 34px;
 			}
 			.tht-day-head-brand {
 				display: none;

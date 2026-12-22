@@ -189,6 +189,7 @@ export function openDayTrackerModal(opts) {
 		const trackerEl = createTrackerSection({
 			recordGuid: currentRecordGuid,
 			dayIso: currentDayIso,
+			sectionTitle: 'Habits',
 			catalog: opts.catalog,
 			values: entry.values,
 			streaks: opts.streaks,
