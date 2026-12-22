@@ -107,4 +107,5 @@ All bundled plugins (`plugins/*`) **must** use `shared/thymer-ui` for modals and
 4. **Documentation**:
    - Keep public plugin READMEs (`equation`, `habit-tracker`, `property-manager`, `mobile-search-button`) concise, neutral, and written for general Thymer users — no personal workspace details or marketing fluff.
    - Keep `plugins/<name>/README.md`, `customizations/<name>/README.md`, `shared/thymer-ui/README.md`, `AGENTS.md`, `PRODUCT.md`, and root `README.md` in sync whenever features, shared UI exports, commands, or customizations are added or changed.
-5. **Commits**: Make focused, well-scoped commits. Never push to `origin` unless the user explicitly asks.
+5. **UI Design & Polish (`Impeccable`)**: The `impeccable` design skill (`v4.13.16`) is installed locally under `.gemini/skills/impeccable/` (with project config in `.impeccable/config.json`). For UI work, load `SKILL.md` / `reference/craft-floor.md` (plus `reference/polish.md` or `reference/critique.md` as appropriate) and run `.gemini/skills/impeccable/scripts/impeccable detect --json --changed` after UI edits.
+6. **Commits**: Make focused, well-scoped commits. Never push to `origin` unless the user explicitly asks.
