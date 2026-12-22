@@ -3473,8 +3473,9 @@ var plugins = (() => {
 			justify-content: space-between;
 			gap: 12px;
 			padding: 12px 52px 12px 24px;
-			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--cmdpal-bg-color, var(--panel-bg-color));
+			border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
+			background: var(--side-bg-color, var(--cards-bg));
+			color: var(--side-fg-color, var(--text-default));
 			flex-shrink: 0;
 		}
 
@@ -3482,8 +3483,9 @@ var plugins = (() => {
 			display: flex;
 			align-items: center;
 			gap: 8px;
-			font-size: 14px;
-			font-weight: 600;
+			font-size: 16px;
+			font-weight: 700;
+			line-height: 1.25;
 			color: var(--text-default);
 			min-width: 0;
 		}
@@ -3494,7 +3496,7 @@ var plugins = (() => {
 		}
 
 		.tht-day-head-date {
-			font-size: 13px;
+			font-size: 13.5px;
 			font-weight: 500;
 			color: var(--text-muted);
 			white-space: nowrap;
@@ -3541,9 +3543,12 @@ var plugins = (() => {
 		.tht-day-body .tht-header {
 			cursor: default;
 			pointer-events: none;
-			padding: 0 0 10px;
+			padding: 0 0 12px;
 			border-bottom: none;
-			font-size: 14px;
+			font-size: 16px;
+			font-weight: 700;
+			letter-spacing: -0.01em;
+			color: var(--text-default);
 		}
 
 		.tht-day-body .tht-header-actions,
@@ -3551,9 +3556,16 @@ var plugins = (() => {
 			display: none;
 		}
 
-		/* Unified typography & choice pill sizing inside the day popup */
+		/* Typographic hierarchy & choice pill sizing inside the day popup */
 		.tht-day-body .tht-group-toggle,
-		.tht-day-body .tht-group-label,
+		.tht-day-body .tht-group-label {
+			font-size: 11.5px;
+			font-weight: 600;
+			text-transform: uppercase;
+			letter-spacing: 0.05em;
+			color: var(--text-muted);
+		}
+
 		.tht-day-body .tht-card-title,
 		.tht-day-body .tht-habit-name,
 		.tht-day-body .tht-row-label,
@@ -3596,7 +3608,8 @@ var plugins = (() => {
 		}
 
 		.tht-day-foot {
-			background: var(--cmdpal-bg-color, var(--panel-bg-color));
+			background: var(--side-bg-color, var(--cards-bg));
+			border-top-color: var(--sidebar-divider-color, var(--divider-color));
 			flex-shrink: 0;
 		}
 
