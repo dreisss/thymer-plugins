@@ -104,6 +104,11 @@ export class Plugin extends AppPlugin {
 	_registerCommands() {
 		this._uiHandles.push(
 			this.ui.addCommandPaletteCommand({
+				label: 'Habit Tracker: Open Tracker',
+				icon: 'checkbox',
+				onSelected: () => this._openTrackerForIso()
+			}),
+			this.ui.addCommandPaletteCommand({
 				label: 'Habit Tracker: Settings',
 				icon: 'settings',
 				onSelected: () => this._openManageModal('active')

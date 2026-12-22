@@ -2334,7 +2334,7 @@ export function buildStyles() {
 			font-size: 11.5px;
 		}
 
-		.tht-day-foot {
+		.tht-day-shell .tht-day-foot {
 			background: var(--side-bg-color, var(--cards-bg));
 			border-top: none;
 			flex-shrink: 0;

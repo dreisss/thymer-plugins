@@ -3735,7 +3735,7 @@ var plugins = (() => {
 			font-size: 11.5px;
 		}
 
-		.tht-day-foot {
+		.tht-day-shell .tht-day-foot {
 			background: var(--side-bg-color, var(--cards-bg));
 			border-top: none;
 			flex-shrink: 0;
@@ -9834,6 +9834,11 @@ var plugins = (() => {
     }
     _registerCommands() {
       this._uiHandles.push(
+        this.ui.addCommandPaletteCommand({
+          label: "Habit Tracker: Open Tracker",
+          icon: "checkbox",
+          onSelected: /* @__PURE__ */ __name(() => this._openTrackerForIso(), "onSelected")
+        }),
         this.ui.addCommandPaletteCommand({
           label: "Habit Tracker: Settings",
           icon: "settings",
