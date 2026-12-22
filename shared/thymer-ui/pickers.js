@@ -1110,7 +1110,7 @@ export function createIconPicker({ value = '', onChange, title = 'Choose icon', 
  * }} opts
  * @returns {{el: HTMLButtonElement, getValue: () => string, setValue: (v: string|Date) => void}}
  */
-export function createDateTimePicker({ value = '', title = 'Choose date & time', onChange } = {}) {
+export function createDateTimePicker({ value = '', title = 'Choose date & time', includeTime = true, onChange } = {}) {
 	const parseDate = (v) => {
 		const d = v instanceof Date ? new Date(v.getTime()) : (v ? new Date(v) : new Date());
 		return Number.isNaN(d.getTime()) ? new Date() : d;
@@ -1118,6 +1118,7 @@ export function createDateTimePicker({ value = '', title = 'Choose date & time',
 	const pad2 = (n) => String(n).padStart(2, '0');
 	const formatDisplay = (d) => {
 		const month = d.toLocaleDateString('en-US', { month: 'short' });
+		if (!includeTime) return `${month} ${d.getDate()}, ${d.getFullYear()}`;
 		return `${month} ${d.getDate()}, ${d.getFullYear()} · ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 	};
 
@@ -1243,7 +1244,11 @@ export function createDateTimePicker({ value = '', title = 'Choose date & time',
 					viewYear = next.getFullYear();
 					viewMonth = next.getMonth();
 					commit(next);
-					renderCalendar();
+					if (!includeTime) {
+						closeActivePopover({ restoreFocus: true });
+					} else {
+						renderCalendar();
+					}
 				});
 				grid.appendChild(btn);
 			}
@@ -1304,7 +1309,7 @@ export function createDateTimePicker({ value = '', title = 'Choose date & time',
 		const nowBtn = document.createElement('button');
 		nowBtn.type = 'button';
 		nowBtn.className = 'tui-btn tui-btn-ghost';
-		nowBtn.textContent = 'Now';
+		nowBtn.textContent = includeTime ? 'Now' : 'Today';
 		nowBtn.addEventListener('click', (clickEv) => {
 			clickEv.preventDefault();
 			clickEv.stopPropagation();
@@ -1315,7 +1320,11 @@ export function createDateTimePicker({ value = '', title = 'Choose date & time',
 			hourIn.value = pad2(now.getHours());
 			minIn.value = pad2(now.getMinutes());
 			commit(now);
-			renderCalendar();
+			if (!includeTime) {
+				closeActivePopover({ restoreFocus: true });
+			} else {
+				renderCalendar();
+			}
 		});
 
 		const doneBtn = document.createElement('button');
@@ -1325,12 +1334,16 @@ export function createDateTimePicker({ value = '', title = 'Choose date & time',
 		doneBtn.addEventListener('click', (clickEv) => {
 			clickEv.preventDefault();
 			clickEv.stopPropagation();
-			syncTimeFromInputs();
+			if (includeTime) syncTimeFromInputs();
 			closeActivePopover({ restoreFocus: true });
 		});
 
 		foot.append(nowBtn, doneBtn);
-		pop.append(head, weekdays, grid, timeRow, foot);
+		if (includeTime) {
+			pop.append(head, weekdays, grid, timeRow, foot);
+		} else {
+			pop.append(head, weekdays, grid, foot);
+		}
 		renderCalendar();
 		mountPopover(pop, trigger, { minWidth: 268 });
 	});

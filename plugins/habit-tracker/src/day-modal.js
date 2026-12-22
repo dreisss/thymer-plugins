@@ -155,6 +155,7 @@ export function openDayTrackerModal(opts) {
 		const datePicker = createDateTimePicker({
 			value: fromIsoDate(currentDayIso),
 			title: 'Select date',
+			includeTime: false,
 			onChange: (nextIsoStr) => {
 				if (!nextIsoStr) return;
 				const parsed = new Date(nextIsoStr);

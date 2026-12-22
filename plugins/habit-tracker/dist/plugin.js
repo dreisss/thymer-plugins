@@ -6170,7 +6170,7 @@ var plugins = (() => {
     });
   }
   __name(makeSortableList, "makeSortableList");
-  function createDateTimePicker({ value = "", title = "Choose date & time", onChange } = {}) {
+  function createDateTimePicker({ value = "", title = "Choose date & time", includeTime = true, onChange } = {}) {
     const parseDate = /* @__PURE__ */ __name((v) => {
       const d = v instanceof Date ? new Date(v.getTime()) : v ? new Date(v) : /* @__PURE__ */ new Date();
       return Number.isNaN(d.getTime()) ? /* @__PURE__ */ new Date() : d;
@@ -6178,6 +6178,7 @@ var plugins = (() => {
     const pad2 = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad2");
     const formatDisplay = /* @__PURE__ */ __name((d) => {
       const month = d.toLocaleDateString("en-US", { month: "short" });
+      if (!includeTime) return `${month} ${d.getDate()}, ${d.getFullYear()}`;
       return `${month} ${d.getDate()}, ${d.getFullYear()} \xB7 ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
     }, "formatDisplay");
     let current = parseDate(value);
@@ -6282,7 +6283,11 @@ var plugins = (() => {
             viewYear = next.getFullYear();
             viewMonth = next.getMonth();
             commit(next);
-            renderCalendar();
+            if (!includeTime) {
+              closeActivePopover({ restoreFocus: true });
+            } else {
+              renderCalendar();
+            }
           });
           grid.appendChild(btn);
         }
@@ -6333,7 +6338,7 @@ var plugins = (() => {
       const nowBtn = document.createElement("button");
       nowBtn.type = "button";
       nowBtn.className = "tui-btn tui-btn-ghost";
-      nowBtn.textContent = "Now";
+      nowBtn.textContent = includeTime ? "Now" : "Today";
       nowBtn.addEventListener("click", (clickEv) => {
         clickEv.preventDefault();
         clickEv.stopPropagation();
@@ -6344,7 +6349,11 @@ var plugins = (() => {
         hourIn.value = pad2(now.getHours());
         minIn.value = pad2(now.getMinutes());
         commit(now);
-        renderCalendar();
+        if (!includeTime) {
+          closeActivePopover({ restoreFocus: true });
+        } else {
+          renderCalendar();
+        }
       });
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
@@ -6353,11 +6362,15 @@ var plugins = (() => {
       doneBtn.addEventListener("click", (clickEv) => {
         clickEv.preventDefault();
         clickEv.stopPropagation();
-        syncTimeFromInputs();
+        if (includeTime) syncTimeFromInputs();
         closeActivePopover({ restoreFocus: true });
       });
       foot.append(nowBtn, doneBtn);
-      pop.append(head, weekdays, grid, timeRow, foot);
+      if (includeTime) {
+        pop.append(head, weekdays, grid, timeRow, foot);
+      } else {
+        pop.append(head, weekdays, grid, foot);
+      }
       renderCalendar();
       mountPopover(pop, trigger, { minWidth: 268 });
     });
@@ -7731,6 +7744,7 @@ var plugins = (() => {
       const datePicker = createDateTimePicker({
         value: fromIsoDate(currentDayIso),
         title: "Select date",
+        includeTime: false,
         onChange: /* @__PURE__ */ __name((nextIsoStr) => {
           if (!nextIsoStr) return;
           const parsed = new Date(nextIsoStr);
