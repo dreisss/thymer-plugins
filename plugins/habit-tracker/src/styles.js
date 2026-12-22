@@ -2560,9 +2560,9 @@ export function buildStyles() {
 			gap: 8px;
 			padding: 10px 12px;
 			margin-bottom: 14px;
-			border-radius: 8px;
-			background: var(--cards-bg, rgba(128,128,128,0.06));
-			border: 1px solid var(--thin-divider-color, rgba(128,128,128,0.2));
+			border-radius: var(--radius-normal, 6px);
+			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 		.tht-off-row {
 			display: flex;
