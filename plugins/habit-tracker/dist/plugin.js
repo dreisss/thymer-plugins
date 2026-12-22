@@ -2452,26 +2452,47 @@ var plugins = (() => {
 		/* ====== Mobile Responsive (<= 640px) ====== */
 		@media (max-width: 640px) {
 			.tui-backdrop {
-				padding: 10px;
+				padding: 0;
+				width: 100vw;
+				height: 100vh;
+				height: 100dvh;
+				align-items: stretch;
+				justify-content: stretch;
 			}
 			.tui-settings-shell {
 				flex-direction: column;
-				width: 100%;
-				max-width: 100%;
-				height: 88vh;
-				height: 88dvh;
-				max-height: 88vh;
-				max-height: 88dvh;
+				width: 100vw;
+				max-width: 100vw;
+				height: 100vh;
+				height: 100dvh;
+				max-height: 100vh;
+				max-height: 100dvh;
+				border: 0;
+				border-radius: 0;
 			}
 			.tui-dialog {
-				width: 100%;
-				max-width: 100%;
-				max-height: 88vh;
-				max-height: 88dvh;
+				box-sizing: border-box;
+				display: flex;
+				flex-direction: column;
+				width: 100vw;
+				max-width: 100vw;
+				height: 100vh;
+				height: 100dvh;
+				max-height: 100vh;
+				max-height: 100dvh;
+				padding: calc(18px + env(safe-area-inset-top, 0px)) 20px calc(16px + env(safe-area-inset-bottom, 0px));
+				border: 0;
+				border-radius: 0;
+				overflow: hidden;
+			}
+			.tui-dialog-body {
+				flex: 1;
+				min-height: 0;
 				overflow-y: auto;
+				-webkit-overflow-scrolling: touch;
 			}
 			.tui-close-btn {
-				top: 8px;
+				top: calc(8px + env(safe-area-inset-top, 0px));
 				right: 8px;
 				width: 34px;
 				height: 34px;
@@ -2482,7 +2503,7 @@ var plugins = (() => {
 				flex-shrink: 0;
 				border-right: none;
 				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
-				padding: 12px 12px 8px;
+				padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 8px;
 				max-height: 36%;
 				-webkit-overflow-scrolling: touch;
 				overscroll-behavior: contain;
@@ -2577,7 +2598,7 @@ var plugins = (() => {
 			}
 			.tui-settings-foot {
 				flex-wrap: wrap;
-				padding: 10px 14px 12px;
+				padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
 				gap: 8px;
 			}
 			.tui-settings-foot-note {
@@ -7241,12 +7262,12 @@ var plugins = (() => {
 				border: none;
 			}
 			.tht-day-head {
-				height: 52px;
-				padding: 0 50px 0 14px;
+				height: calc(52px + env(safe-area-inset-top, 0px));
+				padding: env(safe-area-inset-top, 0px) 50px 0 14px;
 				gap: 8px;
 			}
 			.tht-day-modal .tui-close-btn {
-				top: 9px;
+				top: calc(9px + env(safe-area-inset-top, 0px));
 				right: 10px;
 				width: 34px;
 				height: 34px;
@@ -7282,10 +7303,10 @@ var plugins = (() => {
 				padding: 3px 9px;
 			}
 			.tht-day-body {
-				padding: 14px 14px 20px;
+				padding: 14px 14px calc(20px + env(safe-area-inset-bottom, 0px));
 			}
 			.tht-day-foot {
-				padding: 10px 14px;
+				padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
 			}
 			.tht-off-row .tui-input {
 				flex: 1 1 100%;
@@ -7452,6 +7473,24 @@ var plugins = (() => {
     );
   }
   __name(buildStyles, "buildStyles");
+
+  // plugins/habit-tracker/src/dom-sync.js
+  var JOURNAL_PROPERTIES_SELECTOR = ".page-props-pills, .page-props-inline-button, .page-props-view-trigger, .tht-journal-trigger";
+  function containsJournalProperties(node) {
+    return Boolean(
+      node?.nodeType === 1 && (node.matches?.(JOURNAL_PROPERTIES_SELECTOR) || node.querySelector?.(JOURNAL_PROPERTIES_SELECTOR))
+    );
+  }
+  __name(containsJournalProperties, "containsJournalProperties");
+  function shouldSyncTrackerForMutation(mutation) {
+    const target = mutation?.target?.nodeType === 1 ? mutation.target : mutation?.target?.parentElement;
+    if (target?.closest?.(JOURNAL_PROPERTIES_SELECTOR)) return true;
+    for (const node of [...mutation?.addedNodes || [], ...mutation?.removedNodes || []]) {
+      if (containsJournalProperties(node)) return true;
+    }
+    return false;
+  }
+  __name(shouldSyncTrackerForMutation, "shouldSyncTrackerForMutation");
 
   // plugins/habit-tracker/src/tracker-section.js
   var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -10748,6 +10787,7 @@ var plugins = (() => {
       this._catalog = this._catalogStore.load();
       this._collapsedGroups = loadCollapsedGroups();
       this._activeDayModal = null;
+      this._journalDomObserver = null;
       this.ui.injectCSS(buildStyles());
       this._registerCommands();
       this._registerEvents();
@@ -10761,6 +10801,8 @@ var plugins = (() => {
     }
     onUnload() {
       this._unloaded = true;
+      this._journalDomObserver?.disconnect();
+      this._journalDomObserver = null;
       closeActiveTrackerDropdown();
       closeModalGroup("habit-tracker");
       stopQuitTimers();
@@ -10832,6 +10874,12 @@ var plugins = (() => {
           }
         })
       );
+      if (typeof MutationObserver === "function" && typeof document !== "undefined" && document.body) {
+        this._journalDomObserver = new MutationObserver((mutations) => {
+          if (mutations.some(shouldSyncTrackerForMutation)) this._schedulePanelSync(0);
+        });
+        this._journalDomObserver.observe(document.body, { childList: true, subtree: true });
+      }
     }
     _schedulePanelSync(attempt = 0) {
       if (this._unloaded || typeof requestAnimationFrame !== "function") return;

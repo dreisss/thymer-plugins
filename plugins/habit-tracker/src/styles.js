@@ -2487,12 +2487,12 @@ export function buildStyles() {
 				border: none;
 			}
 			.tht-day-head {
-				height: 52px;
-				padding: 0 50px 0 14px;
+				height: calc(52px + env(safe-area-inset-top, 0px));
+				padding: env(safe-area-inset-top, 0px) 50px 0 14px;
 				gap: 8px;
 			}
 			.tht-day-modal .tui-close-btn {
-				top: 9px;
+				top: calc(9px + env(safe-area-inset-top, 0px));
 				right: 10px;
 				width: 34px;
 				height: 34px;
@@ -2528,10 +2528,10 @@ export function buildStyles() {
 				padding: 3px 9px;
 			}
 			.tht-day-body {
-				padding: 14px 14px 20px;
+				padding: 14px 14px calc(20px + env(safe-area-inset-bottom, 0px));
 			}
 			.tht-day-foot {
-				padding: 10px 14px;
+				padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px));
 			}
 			.tht-off-row .tui-input {
 				flex: 1 1 100%;

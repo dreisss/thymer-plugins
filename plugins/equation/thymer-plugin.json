@@ -3,7 +3,7 @@
   "id": "dreisss.equation",
   "name": "Equation",
   "author": "dreisss",
-  "version": "1.0.17",
+  "version": "1.0.18",
   "type": "global",
   "description": "Write inline and block LaTeX in Thymer with KaTeX rendering, a live editor, command autocomplete, and custom macros.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/equation",

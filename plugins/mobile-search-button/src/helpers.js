@@ -12,6 +12,19 @@ export function isSearchOverlayMutation(mutation, cachedPlusConnected = true) {
 	return false;
 }
 
+/** Detect an expanded Thymer mobile menu/sidebar from its accessible toggle state. */
+export function isMobileSidebarOpen(doc = document) {
+	const bodyClasses = [...(doc?.body?.classList || [])].join(' ').toLowerCase();
+	if (/(?:sidebar|drawer|navigation|mobile[-_ ]?(?:menu|nav)|side[-_ ]?menu)[-_]?(?:open|visible|expanded)|(?:open|visible|expanded)[-_]?(?:sidebar|drawer|navigation|mobile[-_ ]?(?:menu|nav)|side[-_ ]?menu)/.test(bodyClasses)) {
+		return true;
+	}
+	for (const control of doc?.querySelectorAll?.('[aria-expanded="true"]') || []) {
+		const label = `${control.getAttribute?.('aria-label') || ''} ${control.getAttribute?.('title') || ''} ${control.getAttribute?.('aria-controls') || ''}`;
+		if (/(sidebar|side[-_ ]?menu|mobile[-_ ]?menu|navigation|\bmenu\b)/i.test(label)) return true;
+	}
+	return false;
+}
+
 /**
  * Locate Thymer's mobile floating "+" button in the bottom-right quadrant.
  * @returns {HTMLElement | null}

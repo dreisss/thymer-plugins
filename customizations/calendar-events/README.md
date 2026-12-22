@@ -9,6 +9,7 @@ A `CollectionPlugin` customization for a Calendar collection. It adds a native e
 - Fills missing Date, Calendar, and Event Status values on newly created records.
 - Keeps `Title` and `Google Title` aligned after an event has a Google Link.
 - Adds a date or sequence suffix only when event titles collide.
+- Uses a full-screen event form on mobile and comfortable touch-sized controls.
 
 ## Requirements and scope
 

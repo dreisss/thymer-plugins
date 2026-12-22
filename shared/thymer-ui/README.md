@@ -1,6 +1,6 @@
 # `shared/thymer-ui`
 
-Shared UI helpers used across plugins in this repository so settings screens and dialogs match Thymer's interface and active theme.
+Shared UI helpers used across plugins in this repository so settings screens and dialogs match Thymer's interface and active theme. Settings windows and dialogs use the full mobile viewport; pickers stay anchored to their controls.
 
 ## Exports
 

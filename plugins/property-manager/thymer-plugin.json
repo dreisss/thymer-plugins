@@ -3,7 +3,7 @@
   "id": "dreisss.property-manager",
   "name": "Property Manager",
   "author": "dreisss",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "type": "global",
   "description": "Manage shared properties and Choice options across collections, apply reusable templates, reorder fields, and set defaults for new records.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/property-manager",

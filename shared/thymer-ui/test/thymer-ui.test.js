@@ -118,6 +118,9 @@ test('buildThymerUICSS includes 2-column settings shell, ASCII scrollbar, and mo
 	assert.ok(css.includes('.tui-dialog'));
 	assert.ok(css.includes('%E2%96%91'));
 	assert.ok(css.includes('@media (max-width: 640px)'));
+	assert.ok(css.includes('height: 100dvh'));
+	assert.ok(css.includes('max-height: 100dvh'));
+	assert.ok(css.includes('border-radius: 0'));
 });
 
 test('escapeHtml escapes HTML special characters safely', () => {

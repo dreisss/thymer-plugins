@@ -35,6 +35,18 @@ var plugins = (() => {
     return false;
   }
   __name(isSearchOverlayMutation, "isSearchOverlayMutation");
+  function isMobileSidebarOpen(doc = document) {
+    const bodyClasses = [...doc?.body?.classList || []].join(" ").toLowerCase();
+    if (/(?:sidebar|drawer|navigation|mobile[-_ ]?(?:menu|nav)|side[-_ ]?menu)[-_]?(?:open|visible|expanded)|(?:open|visible|expanded)[-_]?(?:sidebar|drawer|navigation|mobile[-_ ]?(?:menu|nav)|side[-_ ]?menu)/.test(bodyClasses)) {
+      return true;
+    }
+    for (const control of doc?.querySelectorAll?.('[aria-expanded="true"]') || []) {
+      const label = `${control.getAttribute?.("aria-label") || ""} ${control.getAttribute?.("title") || ""} ${control.getAttribute?.("aria-controls") || ""}`;
+      if (/(sidebar|side[-_ ]?menu|mobile[-_ ]?menu|navigation|\bmenu\b)/i.test(label)) return true;
+    }
+    return false;
+  }
+  __name(isMobileSidebarOpen, "isMobileSidebarOpen");
   function findMobilePlusButton(doc = document, win = window) {
     if (!doc || !win) return null;
     const vw = win.innerWidth || 0;
@@ -240,6 +252,10 @@ var plugins = (() => {
       window.addEventListener("resize", this._onResize, { passive: true });
       window.visualViewport?.addEventListener("resize", this._schedulePosition, { passive: true });
       window.visualViewport?.addEventListener("scroll", this._schedulePosition, { passive: true });
+      this._onExpandedControlClick = (ev) => {
+        if (ev.target?.closest?.("[aria-expanded]")) this._schedulePosition();
+      };
+      document.addEventListener("click", this._onExpandedControlClick, true);
       if (this.events?.on) {
         this._navHandlerId = this.events.on("panel.navigated", () => {
           this._cachedPlusBtn = null;
@@ -264,6 +280,12 @@ var plugins = (() => {
         attributes: true,
         attributeFilter: ["class"]
       });
+      this._navStateObserver = new MutationObserver(() => this._schedulePosition());
+      this._navStateObserver.observe(document.body, {
+        attributes: true,
+        subtree: true,
+        attributeFilter: ["aria-expanded", "aria-hidden"]
+      });
       this._positionButton();
       this._initTimers.push(setTimeout(() => this._positionButton(), 150));
       this._initTimers.push(setTimeout(() => this._positionButton(), 500));
@@ -286,12 +308,15 @@ var plugins = (() => {
       window.removeEventListener("resize", this._onResize);
       window.visualViewport?.removeEventListener("resize", this._schedulePosition);
       window.visualViewport?.removeEventListener("scroll", this._schedulePosition);
+      document.removeEventListener("click", this._onExpandedControlClick, true);
       this._observer?.disconnect();
       this._observer = null;
       this._themeObserver?.disconnect();
       this._themeObserver = null;
       this._bodyAttrObserver?.disconnect();
       this._bodyAttrObserver = null;
+      this._navStateObserver?.disconnect();
+      this._navStateObserver = null;
       this._cachedPlusBtn = null;
       this._btn?.remove();
       this._btn = null;
@@ -346,7 +371,7 @@ var plugins = (() => {
         isEditing && vv && window.innerHeight > 0 && vv.height < window.innerHeight * 0.82
       );
       const overlayOpen = Boolean(
-        document.body?.classList?.contains("is-cmdpal-open") || document.querySelector(SEARCH_OVERLAY_SELECTOR)
+        document.body?.classList?.contains("is-cmdpal-open") || document.querySelector(SEARCH_OVERLAY_SELECTOR) || isMobileSidebarOpen(document)
       );
       this._btn.classList.toggle("is-hidden", kbOpen || overlayOpen);
       if (kbOpen || overlayOpen) return;

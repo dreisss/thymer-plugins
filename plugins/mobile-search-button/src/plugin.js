@@ -8,6 +8,7 @@
 import {
 	BTN_ID,
 	SEARCH_OVERLAY_SELECTOR,
+	isMobileSidebarOpen,
 	isSearchOverlayMutation,
 	findMobilePlusButton,
 	computeSearchButtonStyle,
@@ -102,6 +103,10 @@ export class Plugin extends AppPlugin {
 		window.addEventListener('resize', this._onResize, { passive: true });
 		window.visualViewport?.addEventListener('resize', this._schedulePosition, { passive: true });
 		window.visualViewport?.addEventListener('scroll', this._schedulePosition, { passive: true });
+		this._onExpandedControlClick = (ev) => {
+			if (ev.target?.closest?.('[aria-expanded]')) this._schedulePosition();
+		};
+		document.addEventListener('click', this._onExpandedControlClick, true);
 
 		if (this.events?.on) {
 			this._navHandlerId = this.events.on('panel.navigated', () => {
@@ -132,6 +137,13 @@ export class Plugin extends AppPlugin {
 			attributeFilter: ['class']
 		});
 
+		this._navStateObserver = new MutationObserver(() => this._schedulePosition());
+		this._navStateObserver.observe(document.body, {
+			attributes: true,
+			subtree: true,
+			attributeFilter: ['aria-expanded', 'aria-hidden']
+		});
+
 		this._positionButton();
 		// Re-check once Thymer finishes mounting its mobile "+" FAB
 		this._initTimers.push(setTimeout(() => this._positionButton(), 150));
@@ -153,12 +165,15 @@ export class Plugin extends AppPlugin {
 		window.removeEventListener('resize', this._onResize);
 		window.visualViewport?.removeEventListener('resize', this._schedulePosition);
 		window.visualViewport?.removeEventListener('scroll', this._schedulePosition);
+		document.removeEventListener('click', this._onExpandedControlClick, true);
 		this._observer?.disconnect();
 		this._observer = null;
 		this._themeObserver?.disconnect();
 		this._themeObserver = null;
 		this._bodyAttrObserver?.disconnect();
 		this._bodyAttrObserver = null;
+		this._navStateObserver?.disconnect();
+		this._navStateObserver = null;
 		this._cachedPlusBtn = null;
 
 		this._btn?.remove();
@@ -222,7 +237,8 @@ export class Plugin extends AppPlugin {
 		);
 		const overlayOpen = Boolean(
 			document.body?.classList?.contains('is-cmdpal-open') ||
-			document.querySelector(SEARCH_OVERLAY_SELECTOR)
+			document.querySelector(SEARCH_OVERLAY_SELECTOR) ||
+			isMobileSidebarOpen(document)
 		);
 		this._btn.classList.toggle('is-hidden', kbOpen || overlayOpen);
 		if (kbOpen || overlayOpen) return;

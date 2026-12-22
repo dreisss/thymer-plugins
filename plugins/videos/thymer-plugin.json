@@ -2,7 +2,7 @@
   "id": "dreisss.videos",
   "name": "Videos",
   "author": "dreisss",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "collection",
   "description": "Personal collection plugin tailored to my Videos workspace: offline-first highest-resolution thumbnail banner, author linked to Humans (with declined-author memory), short youtu.be link, default status, and cursor ref-link insert.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/videos",

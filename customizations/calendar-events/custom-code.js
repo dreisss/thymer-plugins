@@ -556,10 +556,24 @@ class Plugin extends CollectionPlugin {
 			}
 			@media (max-width: 640px) {
 				.tcal-backdrop {
-					padding: 12px;
+					padding: 0;
+					width: 100vw;
+					height: 100vh;
+					height: 100dvh;
+					align-items: stretch;
+					justify-content: stretch;
 				}
 				.tcal-dialog {
-					padding: 16px 16px 14px;
+					width: 100vw;
+					max-width: 100vw;
+					height: 100vh;
+					height: 100dvh;
+					max-height: 100vh;
+					max-height: 100dvh;
+					padding: calc(16px + env(safe-area-inset-top, 0px)) 16px calc(14px + env(safe-area-inset-bottom, 0px));
+					border: 0;
+					border-radius: 0;
+					overflow-y: auto;
 				}
 				.tcal-row {
 					grid-template-columns: 1fr;

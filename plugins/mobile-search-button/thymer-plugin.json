@@ -3,9 +3,9 @@
   "id": "dreisss.mobile-search-button",
   "name": "Mobile Search Button",
   "author": "dreisss",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "type": "global",
-  "description": "Adds a theme-matched floating Search button above Thymer's mobile + button. The button returns after closing Search.",
+  "description": "Adds a theme-matched mobile Search button that hides under the sidebar and returns when Search closes.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/mobile-search-button",
   "files": {
     "config": "plugin.json",

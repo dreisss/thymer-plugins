@@ -6,7 +6,8 @@ import {
 	computeSearchButtonStyle,
 	triggerThymerSearch,
 	SEARCH_OVERLAY_SELECTOR,
-	isSearchOverlayMutation
+	isSearchOverlayMutation,
+	isMobileSidebarOpen
 } from '../src/helpers.js';
 
 test('findMobilePlusButton locates bottom-right floating + button', () => {
@@ -107,4 +108,18 @@ test('removing the native search dialog requests a visibility refresh', () => {
 	const mutation = { addedNodes: [], removedNodes: [dialog] };
 	assert.ok(SEARCH_OVERLAY_SELECTOR.includes('.cmdpal--dialog'));
 	assert.equal(isSearchOverlayMutation(mutation, true), true);
+});
+
+test('mobile sidebar state follows the accessible menu toggle', () => {
+	let expanded = true;
+	const control = {
+		getAttribute: (name) => name === 'aria-label' ? 'Open navigation menu' : (name === 'aria-controls' ? 'mobile-sidebar' : null)
+	};
+	const doc = {
+		body: { classList: [] },
+		querySelectorAll: (selector) => selector === '[aria-expanded="true"]' && expanded ? [control] : []
+	};
+	assert.equal(isMobileSidebarOpen(doc), true);
+	expanded = false;
+	assert.equal(isMobileSidebarOpen(doc), false);
 });

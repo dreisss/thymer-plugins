@@ -15,6 +15,7 @@ import {
 	isJournalRecord
 } from './analytics.js';
 import { buildStyles } from './styles.js';
+import { shouldSyncTrackerForMutation } from './dom-sync.js';
 import {
 	closeActiveTrackerDropdown,
 	stopQuitTimers
@@ -50,6 +51,7 @@ export class Plugin extends AppPlugin {
 		this._catalog = this._catalogStore.load();
 		this._collapsedGroups = loadCollapsedGroups();
 		this._activeDayModal = null;
+		this._journalDomObserver = null;
 
 		this.ui.injectCSS(buildStyles());
 		this._registerCommands();
@@ -66,6 +68,8 @@ export class Plugin extends AppPlugin {
 
 	onUnload() {
 		this._unloaded = true;
+		this._journalDomObserver?.disconnect();
+		this._journalDomObserver = null;
 		closeActiveTrackerDropdown();
 		closeModalGroup('habit-tracker');
 		stopQuitTimers();
@@ -140,6 +144,13 @@ export class Plugin extends AppPlugin {
 				}
 			})
 		);
+
+		if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body) {
+			this._journalDomObserver = new MutationObserver((mutations) => {
+				if (mutations.some(shouldSyncTrackerForMutation)) this._schedulePanelSync(0);
+			});
+			this._journalDomObserver.observe(document.body, { childList: true, subtree: true });
+		}
 	}
 
 	_schedulePanelSync(attempt = 0) {

@@ -2081,26 +2081,47 @@ var plugins = (() => {
 		/* ====== Mobile Responsive (<= 640px) ====== */
 		@media (max-width: 640px) {
 			.tui-backdrop {
-				padding: 10px;
+				padding: 0;
+				width: 100vw;
+				height: 100vh;
+				height: 100dvh;
+				align-items: stretch;
+				justify-content: stretch;
 			}
 			.tui-settings-shell {
 				flex-direction: column;
-				width: 100%;
-				max-width: 100%;
-				height: 88vh;
-				height: 88dvh;
-				max-height: 88vh;
-				max-height: 88dvh;
+				width: 100vw;
+				max-width: 100vw;
+				height: 100vh;
+				height: 100dvh;
+				max-height: 100vh;
+				max-height: 100dvh;
+				border: 0;
+				border-radius: 0;
 			}
 			.tui-dialog {
-				width: 100%;
-				max-width: 100%;
-				max-height: 88vh;
-				max-height: 88dvh;
+				box-sizing: border-box;
+				display: flex;
+				flex-direction: column;
+				width: 100vw;
+				max-width: 100vw;
+				height: 100vh;
+				height: 100dvh;
+				max-height: 100vh;
+				max-height: 100dvh;
+				padding: calc(18px + env(safe-area-inset-top, 0px)) 20px calc(16px + env(safe-area-inset-bottom, 0px));
+				border: 0;
+				border-radius: 0;
+				overflow: hidden;
+			}
+			.tui-dialog-body {
+				flex: 1;
+				min-height: 0;
 				overflow-y: auto;
+				-webkit-overflow-scrolling: touch;
 			}
 			.tui-close-btn {
-				top: 8px;
+				top: calc(8px + env(safe-area-inset-top, 0px));
 				right: 8px;
 				width: 34px;
 				height: 34px;
@@ -2111,7 +2132,7 @@ var plugins = (() => {
 				flex-shrink: 0;
 				border-right: none;
 				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
-				padding: 12px 12px 8px;
+				padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 8px;
 				max-height: 36%;
 				-webkit-overflow-scrolling: touch;
 				overscroll-behavior: contain;
@@ -2206,7 +2227,7 @@ var plugins = (() => {
 			}
 			.tui-settings-foot {
 				flex-wrap: wrap;
-				padding: 10px 14px 12px;
+				padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
 				gap: 8px;
 			}
 			.tui-settings-foot-note {

@@ -6,10 +6,10 @@ Small plugins and collection customizations for [Thymer](https://thymer.com). Th
 
 | Plugin | Version | Category | What it does |
 | --- | --- | --- | --- |
-| [Equation](plugins/equation/) | `1.0.17` | Editor | Write and edit inline or block LaTeX equations, with KaTeX rendering, autocomplete, and custom macros. |
-| [Habit Tracker](plugins/habit-tracker/) | `1.2.23` | Journal · Productivity | Track habits, daily activities, and memories, then review streaks and reports. |
-| [Property Manager](plugins/property-manager/) | `1.0.5` | Collections · Productivity | Keep collection properties and Choice options consistent, apply templates, reorder fields, and set defaults. |
-| [Mobile Search Button](plugins/mobile-search-button/) | `1.0.4` | Search · Interface | Add a floating Search button above Thymer's mobile `+` button. |
+| [Equation](plugins/equation/) | `1.0.18` | Editor | Write and edit inline or block LaTeX equations, with KaTeX rendering, autocomplete, and custom macros. |
+| [Habit Tracker](plugins/habit-tracker/) | `1.2.24` | Journal · Productivity | Track habits, daily activities, and memories, then review streaks and reports. |
+| [Property Manager](plugins/property-manager/) | `1.0.6` | Collections · Productivity | Keep collection properties and Choice options consistent, apply templates, reorder fields, and set defaults. |
+| [Mobile Search Button](plugins/mobile-search-button/) | `1.0.5` | Search · Interface | Add a floating Search button above Thymer's mobile `+` button; hide it while the sidebar is open. |
 
 Each plugin directory contains an installable [`thymer-plugin.json`](plugins/equation/thymer-plugin.json) manifest and ready-to-run JavaScript bundle. Use its README for the correct folder link and setup instructions.
 
