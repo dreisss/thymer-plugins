@@ -3,7 +3,7 @@
   "id": "dreisss.habit-tracker",
   "name": "Habit Tracker",
   "author": "dreisss",
-  "version": "1.2.24",
+  "version": "1.2.25",
   "type": "global",
   "description": "Track habits, daily activities, and memories on Journal pages. Review streaks and reports, and archive items without losing history.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/habit-tracker",

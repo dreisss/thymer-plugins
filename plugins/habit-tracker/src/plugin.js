@@ -15,7 +15,7 @@ import {
 	isJournalRecord
 } from './analytics.js';
 import { buildStyles } from './styles.js';
-import { shouldSyncTrackerForMutation } from './dom-sync.js';
+import { shouldSyncTrackerForMutation, shouldSyncTrackerForRecordUpdate } from './dom-sync.js';
 import {
 	closeActiveTrackerDropdown,
 	stopQuitTimers
@@ -135,13 +135,11 @@ export class Plugin extends AppPlugin {
 				}
 			}),
 			this.events.on('record.updated', (ev) => {
-				// Re-render only when updated from another device/tab (avoid interrupting local typing)
-				if (ev?.source?.isLocal) return;
 				const rec = ev?.getRecord?.();
-				if (!rec) return;
-				if (this._isJournalRecord(rec)) {
-					this._syncAllPanels(true);
-				}
+				if (!shouldSyncTrackerForRecordUpdate(rec, this._isJournalRecord.bind(this))) return;
+				// A normal sync only restores a missing trigger, so local edits stay undisturbed.
+				if (ev?.source?.isLocal) scheduleSync();
+				else this._syncAllPanels(true);
 			})
 		);
 

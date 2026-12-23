@@ -56,7 +56,7 @@ import {
 	exportReportAsJson
 } from '../src/analytics.js';
 import { createTrackerSession } from '../src/tracker-session.js';
-import { shouldSyncTrackerForMutation } from '../src/dom-sync.js';
+import { shouldSyncTrackerForMutation, shouldSyncTrackerForRecordUpdate } from '../src/dom-sync.js';
 
 test('normalizeCatalog falls back to DEFAULT_CATALOG and preserves valid groups/habits', () => {
 	const def = normalizeCatalog(null);
@@ -90,6 +90,12 @@ test('Journal property bar replacement schedules Tracker trigger synchronization
 	};
 	assert.equal(shouldSyncTrackerForMutation({ target: {}, removedNodes: [removedBar], addedNodes: [] }), true);
 	assert.equal(shouldSyncTrackerForMutation({ target: {}, removedNodes: [], addedNodes: [] }), false);
+});
+
+test('local Journal value updates schedule Tracker trigger synchronization', () => {
+	const journal = { getJournalDetails: () => ({ userGuid: 'u1', date: new Date(2026, 0, 1) }) };
+	assert.equal(shouldSyncTrackerForRecordUpdate(journal, isJournalRecord), true);
+	assert.equal(shouldSyncTrackerForRecordUpdate({ getJournalDetails: () => null }, isJournalRecord), false);
 });
 
 test('daily entry codec round-trips all 5 types and strips empty values', () => {

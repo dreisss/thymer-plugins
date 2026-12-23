@@ -18,3 +18,8 @@ export function shouldSyncTrackerForMutation(mutation) {
 	}
 	return false;
 }
+
+/** Local Journal edits can rebuild the property bar without a useful child-list mutation. */
+export function shouldSyncTrackerForRecordUpdate(record, isJournalRecord) {
+	return typeof isJournalRecord === 'function' && isJournalRecord(record);
+}

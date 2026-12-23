@@ -7491,6 +7491,10 @@ var plugins = (() => {
     return false;
   }
   __name(shouldSyncTrackerForMutation, "shouldSyncTrackerForMutation");
+  function shouldSyncTrackerForRecordUpdate(record, isJournalRecord2) {
+    return typeof isJournalRecord2 === "function" && isJournalRecord2(record);
+  }
+  __name(shouldSyncTrackerForRecordUpdate, "shouldSyncTrackerForRecordUpdate");
 
   // plugins/habit-tracker/src/tracker-section.js
   var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
@@ -10866,12 +10870,10 @@ var plugins = (() => {
           }
         }),
         this.events.on("record.updated", (ev) => {
-          if (ev?.source?.isLocal) return;
           const rec = ev?.getRecord?.();
-          if (!rec) return;
-          if (this._isJournalRecord(rec)) {
-            this._syncAllPanels(true);
-          }
+          if (!shouldSyncTrackerForRecordUpdate(rec, this._isJournalRecord.bind(this))) return;
+          if (ev?.source?.isLocal) scheduleSync();
+          else this._syncAllPanels(true);
         })
       );
       if (typeof MutationObserver === "function" && typeof document !== "undefined" && document.body) {
