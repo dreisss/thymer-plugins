@@ -165,11 +165,17 @@ export class Plugin extends AppPlugin {
 					const { updateHabit } = await import('./schema.js');
 					await this._catalogStore.commit(updateHabit(this._catalog, habitId, { startTime, endTime }));
 				},
-				onOpenRecord: (rec) => {
-					if (!rec) return;
+				onOpenRecord: async (rec) => {
+					const guid = typeof rec === 'string' ? rec : rec?.guid;
+					if (!guid) return;
 					const panelTarget = this.ui?.getActivePanel?.();
-					if (panelTarget && typeof panelTarget.navigateToRecord === 'function') {
-						panelTarget.navigateToRecord(rec);
+					if (panelTarget && typeof panelTarget.navigateTo === 'function') {
+						await panelTarget.navigateTo({
+							type: 'edit_panel',
+							rootId: guid,
+							subId: null,
+							workspaceGuid: rec?.workspaceGuid || null
+						});
 					}
 				},
 				readEntry: (rec) => readDayEntry(rec),

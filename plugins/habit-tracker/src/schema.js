@@ -627,6 +627,7 @@ function normalizeCalendarSource(src) {
 		collectionGuid: typeof src.collectionGuid === 'string' ? src.collectionGuid.trim() : '',
 		dateFieldId: typeof src.dateFieldId === 'string' ? src.dateFieldId.trim() : '',
 		colorFieldId: typeof src.colorFieldId === 'string' ? src.colorFieldId.trim() : '',
+		defaultColor: OPTION_COLORS.includes(src.defaultColor) ? src.defaultColor : 'blue',
 		enabled: src.enabled !== false
 	};
 }

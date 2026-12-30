@@ -2087,6 +2087,22 @@ export function openManageHabitsModal({
 			colorRow.append(colorLbl, colorSel.el);
 			card.appendChild(colorRow);
 
+			const defColorRow = document.createElement('div');
+			defColorRow.className = 'tui-row-wrap';
+			defColorRow.style.justifyContent = 'space-between';
+			const defColorLbl = document.createElement('span');
+			defColorLbl.className = 'tht-setting-row-label';
+			defColorLbl.textContent = 'Default collection color:';
+			const defColorPicker = createColorPicker({
+				value: src.defaultColor || 'blue',
+				onChange: (val) => {
+					sources[idx] = { ...src, defaultColor: val };
+					saveSources(sources, false);
+				}
+			});
+			defColorRow.append(defColorLbl, defColorPicker.el);
+			card.appendChild(defColorRow);
+
 			pane.appendChild(card);
 		});
 

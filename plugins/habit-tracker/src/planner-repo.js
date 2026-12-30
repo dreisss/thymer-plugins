@@ -131,7 +131,7 @@ export function createPlannerRepository(dataApi, getCatalog) {
 					}
 					if (dtList.length === 0) continue;
 
-					let color = 'blue';
+					let color = COLOR_PALETTE.includes(src.defaultColor) ? src.defaultColor : 'blue';
 					if (colorField) {
 						const cProp = rec.prop?.(colorField.id) || rec.prop?.(colorField.label);
 						const cid = (typeof cProp?.choice === 'function' ? cProp.choice() : null)
