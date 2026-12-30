@@ -33,45 +33,35 @@ import { setIconContent, escapeHtml } from '../../../shared/thymer-ui/index.js';
  */
 export function createActivitiesSection(opts) {
 	const {
-		recordGuid,
-		dayIso = null,
-		catalog,
-		getCatalog = null,
-		collapsed,
-		onToggleSection,
-		onPeriodChange,
-		onMemoryChange,
-		onAddActivityTag,
-		onDropdownClose,
+		session,
+		workspace,
 		onOpenManage,
 		onOpenReports
 	} = opts;
 
+	const { record, dayIso } = session.getState();
+	const recordGuid = record?.guid || '';
+	const entry = session.getEntry();
+	const readCatalog = () => workspace.getCatalog();
+
 	let showAllDays = false;
-	let currentMemory = typeof opts.memory === 'string' ? opts.memory : '';
-	const readCatalog = () => (typeof getCatalog === 'function' ? getCatalog() : catalog);
+	let currentMemory = typeof entry.memory === 'string' ? entry.memory : '';
 
 	const activitiesMap = {};
-	for (const [k, v] of Object.entries(opts.activities || {})) {
+	for (const [k, v] of Object.entries(entry.activities || {})) {
 		if (Array.isArray(v)) activitiesMap[k] = [...v];
 	}
 
 	const container = document.createElement('div');
 	container.className = 'tht-container tht-activities-container';
-	if (collapsed) container.classList.add('is-collapsed');
 	container.dataset.recordGuid = recordGuid;
 
 	// Header matching Tracker & Upcoming
 	const header = document.createElement('div');
 	header.className = 'tht-header';
 
-	const toggleBtn = document.createElement('button');
-	toggleBtn.type = 'button';
+	const toggleBtn = document.createElement('div');
 	toggleBtn.className = 'tht-toggle';
-
-	const caret = document.createElement('span');
-	caret.className = 'tht-caret';
-	caret.setAttribute('aria-hidden', 'true');
 
 	const titleSpan = document.createElement('span');
 	titleSpan.textContent = 'Activities';
@@ -80,7 +70,7 @@ export function createActivitiesSection(opts) {
 	badge.className = 'tht-badge';
 
 	const refreshBadge = () => {
-		const { filled, total } = computeActivitiesProgress(catalog, activitiesMap, dayIso);
+		const { filled, total } = computeActivitiesProgress(readCatalog(), activitiesMap, dayIso);
 		if (total === 0) {
 			badge.style.display = 'none';
 			return;
@@ -91,13 +81,7 @@ export function createActivitiesSection(opts) {
 	};
 	refreshBadge();
 
-	toggleBtn.append(caret, titleSpan, badge);
-	toggleBtn.addEventListener('click', (ev) => {
-		ev.preventDefault();
-		ev.stopPropagation();
-		container.classList.toggle('is-collapsed');
-		onToggleSection();
-	});
+	toggleBtn.append(titleSpan, badge);
 
 	const actions = document.createElement('div');
 	actions.className = 'tht-header-actions';
@@ -207,7 +191,7 @@ export function createActivitiesSection(opts) {
 				activitiesMap[period.id] = nextIds;
 				refreshBadge();
 				renderSelectTriggerContent(trigger, { type: 'multiselect', options: getAllTags() }, nextIds, removeTag);
-				onPeriodChange(period.id, nextIds);
+				session.setPeriodTags(period.id, nextIds);
 			};
 
 			renderSelectTriggerContent(trigger, { type: 'multiselect', options: getAllTags() }, activitiesMap[period.id] || [], removeTag);
@@ -224,10 +208,9 @@ export function createActivitiesSection(opts) {
 						activitiesMap[period.id] = nextIds;
 						refreshBadge();
 						renderSelectTriggerContent(trigger, { type: 'multiselect', options: getAllTags() }, nextIds, removeTag);
-						onPeriodChange(period.id, nextIds);
+						session.setPeriodTags(period.id, nextIds);
 					},
-					onAddOption: async (_id, labelText) => onAddActivityTag(labelText),
-					onClose: onDropdownClose
+					onAddOption: async (_id, labelText) => workspace.addActivityTag(labelText)
 				});
 			});
 
@@ -237,7 +220,7 @@ export function createActivitiesSection(opts) {
 		}
 
 		// Optional daily Memory row (auto-growing multiline textarea)
-		if (catalog?.activities?.showMemory !== false) {
+		if (readCatalog()?.activities?.showMemory !== false) {
 			const memRow = document.createElement('div');
 			memRow.className = 'tht-row tht-memory-row';
 
@@ -262,23 +245,17 @@ export function createActivitiesSection(opts) {
 				}
 			};
 
-			let memTimer = null;
 			const flushMemory = () => {
-				if (memTimer) { clearTimeout(memTimer); memTimer = null; }
+				session.flushPending('memory');
 				currentMemory = textarea.value;
-				onMemoryChange(currentMemory);
+				session.setMemory(currentMemory);
 			};
 			textarea.addEventListener('input', () => {
 				currentMemory = textarea.value;
 				autoResize();
-				if (memTimer) clearTimeout(memTimer);
-				memTimer = setTimeout(() => {
-					memTimer = null;
-					onMemoryChange(currentMemory);
-				}, 250);
+				session.schedulePending('memory', () => session.setMemory(textarea.value), 250);
 			});
 			textarea.addEventListener('blur', flushMemory);
-			textarea.addEventListener('tht:flush', flushMemory);
 			textarea.addEventListener('keydown', (ev) => {
 				ev.stopPropagation();
 				if (ev.key === 'Escape') textarea.blur();

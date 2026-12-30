@@ -51,52 +51,41 @@ function openExtraHabitDropdown(triggerEl, habits, onSelectHabit) {
 
 export function createTrackerSection(opts) {
 	const {
-		recordGuid,
-		dayIso = null,
-		catalog,
-		streaks = {},
-		collapsed,
+		session,
+		workspace,
 		collapsedGroups,
-		onToggleSection,
 		onToggleGroup,
-		onValueChange,
-		onAddOption,
-		onDropdownClose,
-		onResetQuit,
-		onAddExtraHabit,
-		onRemoveExtraHabit,
 		onOpenManage,
 		onOpenReports
 	} = opts;
 
-	const values = { ...(opts.values || {}) };
-	const extraHabits = Array.isArray(opts.extraHabits) ? opts.extraHabits : [];
+	const { record, dayIso } = session.getState();
+	const recordGuid = record?.guid || '';
+	const entry = session.getEntry();
+	const catalog = workspace.getCatalog();
+	const streaks = workspace.getStreaks();
+	const values = { ...(entry.values || {}) };
+	const extraHabits = Array.isArray(entry.extraHabits) ? entry.extraHabits : [];
 
 	const container = document.createElement('div');
 	container.className = 'tht-container';
-	if (collapsed) container.classList.add('is-collapsed');
 	container.dataset.recordGuid = recordGuid;
 
 	// Header (matches Upcoming collapsible heading style)
 	const header = document.createElement('div');
 	header.className = 'tht-header';
 
-	const toggleBtn = document.createElement('button');
-	toggleBtn.type = 'button';
+	const toggleBtn = document.createElement('div');
 	toggleBtn.className = 'tht-toggle';
 
-	const caret = document.createElement('span');
-	caret.className = 'tht-caret';
-	caret.setAttribute('aria-hidden', 'true');
-
 	const titleSpan = document.createElement('span');
-	titleSpan.textContent = opts.sectionTitle || 'Tracker';
+	titleSpan.textContent = opts.sectionTitle || 'Habits';
 
 	const badge = document.createElement('span');
 	badge.className = 'tht-badge';
 
 	const refreshBadge = () => {
-		const { done, total } = computeDayProgress(catalog, values, dayIso, extraHabits);
+		const { done, total } = computeDayProgress(workspace.getCatalog(), values, dayIso, extraHabits);
 		if (total === 0) {
 			badge.style.display = 'none';
 			return;
@@ -107,13 +96,7 @@ export function createTrackerSection(opts) {
 	};
 	refreshBadge();
 
-	toggleBtn.append(caret, titleSpan, badge);
-	toggleBtn.addEventListener('click', (ev) => {
-		ev.preventDefault();
-		ev.stopPropagation();
-		container.classList.toggle('is-collapsed');
-		onToggleSection();
-	});
+	toggleBtn.append(titleSpan, badge);
 
 	const actions = document.createElement('div');
 	actions.className = 'tht-header-actions';
@@ -165,13 +148,14 @@ export function createTrackerSection(opts) {
 		values[habitId] = nextVal;
 		refreshBadge();
 		for (const fn of groupRefreshers) fn();
-		onValueChange(habitId, nextVal);
+		session.setHabitValue(habitId, nextVal);
 	};
 
 	const renderBody = () => {
 		body.innerHTML = '';
 		groupRefreshers.length = 0;
-		const rawGroups = getVisibleGroupsForDay(catalog, values, dayIso, extraHabits);
+		const activeCatalog = workspace.getCatalog();
+		const rawGroups = getVisibleGroupsForDay(activeCatalog, values, dayIso, extraHabits);
 		const visibleGroups = rawGroups
 			.map(({ group, habits }) => {
 				const filtered = habits.filter((h) => {
@@ -250,7 +234,20 @@ export function createTrackerSection(opts) {
 				rowsEl.className = 'tht-group-rows';
 
 				for (const habit of habits) {
-					rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose, streaks[habit.id] || 0, onResetQuit, extraHabits.includes(habit.id), onRemoveExtraHabit, dayIso));
+					rowsEl.appendChild(buildHabitRow({
+						habit,
+						values,
+						dayIso,
+						getOptions: () => workspace.getCatalog()?.habits?.find((h) => h.id === habit.id)?.options || habit.options || [],
+						streakCount: streaks[habit.id] || 0,
+						isExtra: extraHabits.includes(habit.id),
+						emitChange,
+						schedulePending: session.schedulePending,
+						flushPendingKey: session.flushPending,
+						onAddOption: (id, label) => workspace.addOption(id, label),
+						onResetQuit: (id, atIso) => workspace.resetQuit(id, atIso),
+						onRemoveExtraHabit: (id) => session.removeExtraHabit(id)
+					}));
 				}
 
 				groupEl.append(groupBtn, rowsEl);
@@ -258,8 +255,8 @@ export function createTrackerSection(opts) {
 			}
 		}
 
-		const unscheduled = getUnscheduledActiveHabitsForDay(catalog, values, dayIso, extraHabits);
-		if (unscheduled.length > 0 && typeof onAddExtraHabit === 'function') {
+		const unscheduled = getUnscheduledActiveHabitsForDay(activeCatalog, values, dayIso, extraHabits);
+		if (unscheduled.length > 0) {
 			const extraRow = document.createElement('div');
 			extraRow.className = 'tht-extra-row';
 			const extraBtn = document.createElement('button');
@@ -270,7 +267,7 @@ export function createTrackerSection(opts) {
 			extraBtn.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
-				openExtraHabitDropdown(extraBtn, unscheduled, onAddExtraHabit);
+				openExtraHabitDropdown(extraBtn, unscheduled, (id) => session.addExtraHabit(id));
 			});
 			extraRow.appendChild(extraBtn);
 			body.appendChild(extraRow);
@@ -292,7 +289,20 @@ export function createTrackerSection(opts) {
 	return container;
 }
 
-export function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose = null, streakCount = 0, onResetQuit = null, isExtra = false, onRemoveExtraHabit = null, dayIso = null) {
+export function buildHabitRow({
+	habit,
+	values,
+	dayIso = null,
+	getOptions = null,
+	streakCount = 0,
+	isExtra = false,
+	emitChange,
+	schedulePending = null,
+	flushPendingKey = null,
+	onAddOption = null,
+	onResetQuit = null,
+	onRemoveExtraHabit = null
+}) {
 	const card = document.createElement('div');
 	card.className = 'tht-card';
 	card.dataset.color = habit.color || 'blue';
@@ -457,7 +467,7 @@ export function buildHabitRow(habit, values, emitChange, onAddOption, onDropdown
 		};
 		syncNumberUI(initialNum);
 
-		let numTimer = null;
+		const pendingKey = `habit:${habit.id}`;
 		const commitNumber = (val) => {
 			const parsed = Number(val);
 			const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
@@ -467,21 +477,18 @@ export function buildHabitRow(habit, values, emitChange, onAddOption, onDropdown
 
 		input.addEventListener('input', () => {
 			syncNumberUI(Number(input.value) || 0);
-			if (numTimer) clearTimeout(numTimer);
-			numTimer = setTimeout(() => {
-				numTimer = null;
-				commitNumber(input.value);
-			}, 180);
+			if (typeof schedulePending === 'function') {
+				schedulePending(pendingKey, () => commitNumber(input.value), 180);
+			}
 		});
 		const flushNumber = () => {
-			if (numTimer) { clearTimeout(numTimer); numTimer = null; }
+			if (typeof flushPendingKey === 'function') flushPendingKey(pendingKey);
 			const parsed = Number(input.value);
 			const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 			input.value = String(clean);
 			commitNumber(clean);
 		};
 		input.addEventListener('blur', flushNumber);
-		input.addEventListener('tht:flush', flushNumber);
 		input.addEventListener('keydown', (ev) => {
 			ev.stopPropagation();
 			if (ev.key === 'Enter') input.blur();
@@ -619,14 +626,15 @@ export function buildHabitRow(habit, values, emitChange, onAddOption, onDropdown
 			openSelectDropdown({
 				triggerEl: trigger,
 				habit,
+				getOptions,
 				getValue: () => values[habit.id],
 				onChangeValue: (nextVal) => {
 					emitChange(habit.id, nextVal);
-					renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
+					const liveHabit = typeof getOptions === 'function' ? { ...habit, options: getOptions() } : habit;
+					renderSelectTriggerContent(trigger, liveHabit, nextVal, removeOption);
 					syncSelectState(nextVal);
 				},
-				onAddOption,
-				onClose: onDropdownClose
+				onAddOption
 			});
 		});
 		right.appendChild(trigger);
@@ -646,22 +654,19 @@ export function buildHabitRow(habit, values, emitChange, onAddOption, onDropdown
 		};
 		syncTextState(initialTxt);
 
-		let txtTimer = null;
+		const pendingKey = `habit:${habit.id}`;
 		const flushText = () => {
-			if (txtTimer) { clearTimeout(txtTimer); txtTimer = null; }
+			if (typeof flushPendingKey === 'function') flushPendingKey(pendingKey);
 			syncTextState(input.value);
 			emitChange(habit.id, input.value);
 		};
 		input.addEventListener('input', () => {
 			syncTextState(input.value);
-			if (txtTimer) clearTimeout(txtTimer);
-			txtTimer = setTimeout(() => {
-				txtTimer = null;
-				emitChange(habit.id, input.value);
-			}, 250);
+			if (typeof schedulePending === 'function') {
+				schedulePending(pendingKey, () => emitChange(habit.id, input.value), 250);
+			}
 		});
 		input.addEventListener('blur', flushText);
-		input.addEventListener('tht:flush', flushText);
 		input.addEventListener('keydown', (ev) => {
 			ev.stopPropagation();
 			if (ev.key === 'Enter') input.blur();

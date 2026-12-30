@@ -20,29 +20,21 @@ import { createActivitiesSection } from './activities-section.js';
 /**
  * Open the clean Habit Tracker & Activities modal for a Journal day record.
  * @param {{
- *   recordGuid: string,
- *   dayIso: string|null,
+ *   session: any,
+ *   workspace: any,
  *   dayLabel?: string,
- *   catalog: any,
- *   getEntry: () => {values: Record<string, any>, activities: Record<string, string[]>, memory: string},
- *   streaks: Record<string, number>,
  *   collapsedGroups: Set<string>,
- *   actions: {
- *     selectDate: (iso: string) => Promise<any>, toggleGroup: (id: string) => void,
- *     setHabitValue: (id: string, value: any) => void, addOption: (id: string, label: string) => Promise<any>,
- *     addExtraHabit: (id: string) => void, removeExtraHabit: (id: string) => void,
- *     setPeriodTags: (id: string, tagIds: string[]) => void, setMemory: (value: string) => void,
- *     addActivityTag: (label: string) => Promise<any>, flushCatalog: () => void,
- *     resetQuit: (id: string, atIso: string) => Promise<void>, openManage: (tab?: string) => void,
- *     openReports: (tab?: string) => void, onClose: () => void
- *   },
+ *   onToggleGroup: (id: string) => void,
+ *   onNavigate: (target: 'planner' | 'reports' | 'manage', tab?: string) => void,
  *   onClose?: () => void,
  *   ui?: any
  * }} opts
  */
 export function openDayTrackerModal(opts) {
-	let currentRecordGuid = opts.recordGuid;
-	let currentDayIso = opts.dayIso || getLocalIsoDate();
+	const { session, workspace, collapsedGroups, onToggleGroup, onNavigate } = opts;
+	const initialState = session.getState();
+	let currentRecordGuid = initialState.record?.guid || '';
+	let currentDayIso = initialState.dayIso || getLocalIsoDate();
 	let switchingDate = false;
 	const todayIso = getLocalIsoDate();
 
@@ -88,13 +80,10 @@ export function openDayTrackerModal(opts) {
 	body.className = 'tht-day-body tui-scroll';
 
 	const flushPendingInputs = () => {
-		body.querySelectorAll('input, textarea').forEach((el) => {
-			try { el.dispatchEvent(new CustomEvent('tht:flush')); } catch {}
-		});
 		if (document.activeElement && body.contains(document.activeElement)) {
 			try { /** @type {HTMLElement} */ (document.activeElement).blur(); } catch {}
 		}
-		opts.actions.flushEntry?.();
+		session.flush();
 	};
 
 	let modal = null;
@@ -105,11 +94,10 @@ export function openDayTrackerModal(opts) {
 
 	const selectDate = async (nextIso) => {
 		if (!nextIso || nextIso === currentDayIso || switchingDate || modal?.isClosed()) return;
-		if (typeof opts.actions?.selectDate !== 'function') return;
 		flushPendingInputs();
 		switchingDate = true;
 		try {
-			const nextState = await opts.actions.selectDate(nextIso);
+			const nextState = await session.selectDate(nextIso);
 			if (modal?.isClosed() || !nextState) return;
 			currentRecordGuid = nextState.recordGuid;
 			currentDayIso = nextState.dayIso || nextIso;
@@ -150,7 +138,7 @@ export function openDayTrackerModal(opts) {
 		variant: 'default',
 		onClick: () => {
 			close();
-			opts.actions.openPlanner?.();
+			onNavigate?.('planner');
 		}
 	});
 
@@ -161,7 +149,7 @@ export function openDayTrackerModal(opts) {
 		variant: 'default',
 		onClick: () => {
 			close();
-			opts.actions.openReports?.('overview');
+			onNavigate?.('reports', 'overview');
 		}
 	});
 
@@ -172,7 +160,7 @@ export function openDayTrackerModal(opts) {
 		variant: 'default',
 		onClick: () => {
 			flushPendingInputs();
-			opts.actions.openManage?.('active');
+			onNavigate?.('manage', 'active');
 		}
 	});
 
@@ -188,56 +176,33 @@ export function openDayTrackerModal(opts) {
 	const renderContent = () => {
 		closeActivePopover();
 		body.innerHTML = '';
-		const entry = opts.getEntry();
-		const activeCatalog = typeof opts.getCatalog === 'function' ? opts.getCatalog() : opts.catalog;
 
 		const trackerEl = createTrackerSection({
-			recordGuid: currentRecordGuid,
-			dayIso: currentDayIso,
+			session,
+			workspace,
 			sectionTitle: 'Habits',
-			catalog: activeCatalog,
-			values: entry.values,
-			extraHabits: entry.extraHabits || [],
-			streaks: opts.streaks,
-			collapsed: false,
-			collapsedGroups: opts.collapsedGroups,
-			onToggleSection: () => {},
-			onToggleGroup: opts.actions.toggleGroup,
-			onValueChange: opts.actions.setHabitValue,
-			onAddOption: opts.actions.addOption,
-			onAddExtraHabit: opts.actions.addExtraHabit,
-			onRemoveExtraHabit: opts.actions.removeExtraHabit,
-			onDropdownClose: null,
-			onResetQuit: opts.actions.resetQuit,
+			collapsedGroups,
+			onToggleGroup,
 			onOpenManage: () => {
 				flushPendingInputs();
-				opts.actions.openManage?.('active');
+				onNavigate?.('manage', 'active');
 			},
 			onOpenReports: () => {
 				close();
-				opts.actions.openReports?.('overview');
+				onNavigate?.('reports', 'overview');
 			}
 		});
 
 		const activitiesEl = createActivitiesSection({
-			recordGuid: currentRecordGuid,
-			dayIso: currentDayIso,
-			catalog: activeCatalog,
-			activities: entry.activities,
-			memory: entry.memory,
-			collapsed: false,
-			onToggleSection: () => {},
-			onPeriodChange: opts.actions.setPeriodTags,
-			onMemoryChange: opts.actions.setMemory,
-			onAddActivityTag: opts.actions.addActivityTag,
-			onDropdownClose: null,
+			session,
+			workspace,
 			onOpenManage: () => {
 				flushPendingInputs();
-				opts.actions.openManage?.('activities');
+				onNavigate?.('manage', 'activities');
 			},
 			onOpenReports: () => {
 				close();
-				opts.actions.openReports?.('activities');
+				onNavigate?.('reports', 'activities');
 			}
 		});
 
@@ -252,7 +217,7 @@ export function openDayTrackerModal(opts) {
 		replaceGroup: 'habit-tracker',
 		onClose: () => {
 			flushPendingInputs();
-			opts.actions.onClose?.();
+			opts.onClose?.();
 		},
 		ui: opts.ui
 	});
@@ -264,8 +229,7 @@ export function openDayTrackerModal(opts) {
 		backdrop: modal.backdrop,
 		recordGuid: currentRecordGuid,
 		close,
-		rerender: (nextCatalog) => {
-			if (nextCatalog) opts.catalog = nextCatalog;
+		rerender: () => {
 			if (!modal.isClosed()) {
 				renderDayNav();
 				renderContent();

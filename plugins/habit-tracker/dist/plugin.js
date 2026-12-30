@@ -38,9 +38,9 @@ var plugins = (() => {
     return set.size > 0 ? [...set].sort((a, b) => a - b) : [...ALL_DAYS_OF_WEEK];
   }
   __name(normalizeDaysOfWeek, "normalizeDaysOfWeek");
-  function isItemInOffPeriod(item, isoDate, catalog, idKey) {
-    if (!isoDate || typeof isoDate !== "string" || !Array.isArray(catalog?.offPeriods)) return false;
-    for (const off of catalog.offPeriods) {
+  function isItemInOffPeriod(item, isoDate, catalog2, idKey) {
+    if (!isoDate || typeof isoDate !== "string" || !Array.isArray(catalog2?.offPeriods)) return false;
+    for (const off of catalog2.offPeriods) {
       if (!off?.startDate || !off?.endDate) continue;
       if (isoDate < off.startDate || isoDate > off.endDate) continue;
       if (off.scope === "all") return true;
@@ -49,12 +49,12 @@ var plugins = (() => {
     return false;
   }
   __name(isItemInOffPeriod, "isItemInOffPeriod");
-  function isHabitInOffPeriod(habit, isoDate, catalog = null) {
-    return isItemInOffPeriod(habit, isoDate, catalog, "habitIds");
+  function isHabitInOffPeriod(habit, isoDate, catalog2 = null) {
+    return isItemInOffPeriod(habit, isoDate, catalog2, "habitIds");
   }
   __name(isHabitInOffPeriod, "isHabitInOffPeriod");
-  function isPeriodInOffPeriod(period, isoDate, catalog = null) {
-    return isItemInOffPeriod(period, isoDate, catalog, "periodIds");
+  function isPeriodInOffPeriod(period, isoDate, catalog2 = null) {
+    return isItemInOffPeriod(period, isoDate, catalog2, "periodIds");
   }
   __name(isPeriodInOffPeriod, "isPeriodInOffPeriod");
   var ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -160,7 +160,7 @@ var plugins = (() => {
     }
   }
   __name(applyScheduleSnapshot, "applyScheduleSnapshot");
-  function isPeriodScheduledForDate(period, isoDate, catalog = null) {
+  function isPeriodScheduledForDate(period, isoDate, catalog2 = null) {
     if (!isoDate || typeof isoDate !== "string") return true;
     const resolved = resolveScheduleForDate(period, isoDate);
     const days = resolved.daysOfWeek;
@@ -171,11 +171,11 @@ var plugins = (() => {
         if (!days.includes(dow)) return false;
       }
     }
-    if (isPeriodInOffPeriod(period, isoDate, catalog)) return false;
+    if (isPeriodInOffPeriod(period, isoDate, catalog2)) return false;
     return true;
   }
   __name(isPeriodScheduledForDate, "isPeriodScheduledForDate");
-  function isHabitScheduledForDate(habit, isoDate, catalog = null, entry = null) {
+  function isHabitScheduledForDate(habit, isoDate, catalog2 = null, entry = null) {
     if (!isoDate || typeof isoDate !== "string") return true;
     if (Array.isArray(entry?.extraHabits) && habit?.id && entry.extraHabits.includes(habit.id)) {
       return true;
@@ -189,7 +189,7 @@ var plugins = (() => {
         if (!days.includes(dow)) return false;
       }
     }
-    if (isHabitInOffPeriod(habit, isoDate, catalog)) return false;
+    if (isHabitInOffPeriod(habit, isoDate, catalog2)) return false;
     return true;
   }
   __name(isHabitScheduledForDate, "isHabitScheduledForDate");
@@ -685,30 +685,30 @@ var plugins = (() => {
     return { days, label, pct };
   }
   __name(formatQuitDaysSummary, "formatQuitDaysSummary");
-  function resetQuitHabit(catalog, habitId, atIso = getLocalIsoDate()) {
-    const next = normalizeCatalog(catalog);
+  function resetQuitHabit(catalog2, habitId, atIso = getLocalIsoDate()) {
+    const next = normalizeCatalog(catalog2);
     const habit = next.habits.find((h) => h.id === habitId);
     if (!habit || habit.type !== "quit") return next;
     habit.quitStartedAt = normalizeQuitStartDate(atIso);
     return next;
   }
   __name(resetQuitHabit, "resetQuitHabit");
-  function getVisibleGroupsForDay(catalog, values = {}, dayIso = null, extraHabits = []) {
+  function getVisibleGroupsForDay(catalog2, values = {}, dayIso = null, extraHabits = []) {
     const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
     const byGroup = /* @__PURE__ */ new Map();
-    for (const g of catalog.groups) {
+    for (const g of catalog2.groups) {
       byGroup.set(g.id, []);
     }
-    for (const habit of catalog.habits) {
+    for (const habit of catalog2.habits) {
       const val = values[habit.id];
-      const scheduled = isHabitScheduledForDate(habit, dayIso, catalog, entry);
+      const scheduled = isHabitScheduledForDate(habit, dayIso, catalog2, entry);
       const isVisible = habit.active && scheduled || hasRecordedValue(habit, val);
       if (!isVisible) continue;
-      const bucket = byGroup.get(habit.groupId) || byGroup.get(catalog.groups[0]?.id);
+      const bucket = byGroup.get(habit.groupId) || byGroup.get(catalog2.groups[0]?.id);
       if (bucket) bucket.push(habit);
     }
     const result = [];
-    for (const group of catalog.groups) {
+    for (const group of catalog2.groups) {
       const list = byGroup.get(group.id) || [];
       if (list.length === 0) continue;
       list.sort((a, b) => a.order - b.order);
@@ -717,24 +717,24 @@ var plugins = (() => {
     return result;
   }
   __name(getVisibleGroupsForDay, "getVisibleGroupsForDay");
-  function getUnscheduledActiveHabitsForDay(catalog, values = {}, dayIso = null, extraHabits = []) {
+  function getUnscheduledActiveHabitsForDay(catalog2, values = {}, dayIso = null, extraHabits = []) {
     const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
-    return (catalog?.habits || []).filter((habit) => {
+    return (catalog2?.habits || []).filter((habit) => {
       if (!habit.active) return false;
-      if (isHabitScheduledForDate(habit, dayIso, catalog, entry)) return false;
+      if (isHabitScheduledForDate(habit, dayIso, catalog2, entry)) return false;
       if (hasRecordedValue(habit, values[habit.id])) return false;
       return true;
     }).sort((a, b) => a.order - b.order);
   }
   __name(getUnscheduledActiveHabitsForDay, "getUnscheduledActiveHabitsForDay");
-  function computeDayProgress(catalog, values = {}, dayIso = null, extraHabits = []) {
+  function computeDayProgress(catalog2, values = {}, dayIso = null, extraHabits = []) {
     const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
     const todayIso = getLocalIsoDate();
     let done = 0;
     let total = 0;
-    for (const habit of catalog.habits) {
+    for (const habit of catalog2.habits) {
       const isActiveDay = dayIso ? isHabitActiveOnDate(habit, dayIso) : habit.active;
-      if (!isActiveDay || !isHabitScheduledForDate(habit, dayIso, catalog, entry)) continue;
+      if (!isActiveDay || !isHabitScheduledForDate(habit, dayIso, catalog2, entry)) continue;
       if (habit.type === "quit" && dayIso) {
         const startIso = normalizeQuitStartDate(habit.quitStartedAt);
         if (dayIso < startIso || dayIso > todayIso) continue;
@@ -745,8 +745,8 @@ var plugins = (() => {
     return { done, total };
   }
   __name(computeDayProgress, "computeDayProgress");
-  function addHabit(catalog, input) {
-    const next = normalizeCatalog(catalog);
+  function addHabit(catalog2, input) {
+    const next = normalizeCatalog(catalog2);
     const name = String(input?.name || "").trim();
     if (!name) return next;
     const id = generateUniqueId(name, next.habits.map((h) => h.id), "habit");
@@ -820,8 +820,8 @@ var plugins = (() => {
     }
   }
   __name(patchItemSchedule, "patchItemSchedule");
-  function updateHabit(catalog, habitId, patch) {
-    const next = normalizeCatalog(catalog);
+  function updateHabit(catalog2, habitId, patch) {
+    const next = normalizeCatalog(catalog2);
     const habit = next.habits.find((h) => h.id === habitId);
     if (!habit || !patch) return next;
     if (typeof patch.name === "string" && patch.name.trim()) habit.name = patch.name.trim();
@@ -876,8 +876,8 @@ var plugins = (() => {
     return next;
   }
   __name(updateHabit, "updateHabit");
-  function setHabitActive(catalog, habitId, active) {
-    const next = normalizeCatalog(catalog);
+  function setHabitActive(catalog2, habitId, active) {
+    const next = normalizeCatalog(catalog2);
     const habit = next.habits.find((h) => h.id === habitId);
     if (!habit) return next;
     habit.active = Boolean(active);
@@ -885,14 +885,14 @@ var plugins = (() => {
     return next;
   }
   __name(setHabitActive, "setHabitActive");
-  function deleteHabit(catalog, habitId) {
-    const next = normalizeCatalog(catalog);
+  function deleteHabit(catalog2, habitId) {
+    const next = normalizeCatalog(catalog2);
     next.habits = next.habits.filter((h) => h.id !== habitId);
     return next;
   }
   __name(deleteHabit, "deleteHabit");
-  function moveHabitInGroup(catalog, groupId, fromIndex, toIndex) {
-    const next = normalizeCatalog(catalog);
+  function moveHabitInGroup(catalog2, groupId, fromIndex, toIndex) {
+    const next = normalizeCatalog(catalog2);
     const siblings = next.habits.filter((h) => h.groupId === groupId && h.active).sort((a, b) => a.order - b.order);
     if (fromIndex < 0 || toIndex < 0 || fromIndex >= siblings.length || toIndex >= siblings.length || fromIndex === toIndex) {
       return next;
@@ -905,8 +905,8 @@ var plugins = (() => {
     return next;
   }
   __name(moveHabitInGroup, "moveHabitInGroup");
-  function addGroup(catalog, input) {
-    const next = normalizeCatalog(catalog);
+  function addGroup(catalog2, input) {
+    const next = normalizeCatalog(catalog2);
     const name = String(input?.name || "").trim();
     if (!name) return next;
     const id = generateUniqueId(name, next.groups.map((g) => g.id), "group");
@@ -919,8 +919,8 @@ var plugins = (() => {
     return next;
   }
   __name(addGroup, "addGroup");
-  function updateGroup(catalog, groupId, patch) {
-    const next = normalizeCatalog(catalog);
+  function updateGroup(catalog2, groupId, patch) {
+    const next = normalizeCatalog(catalog2);
     const group = next.groups.find((g) => g.id === groupId);
     if (!group || !patch) return next;
     if (typeof patch.name === "string" && patch.name.trim()) group.name = patch.name.trim();
@@ -928,8 +928,8 @@ var plugins = (() => {
     return next;
   }
   __name(updateGroup, "updateGroup");
-  function moveGroup(catalog, fromIndex, toIndex) {
-    const next = normalizeCatalog(catalog);
+  function moveGroup(catalog2, fromIndex, toIndex) {
+    const next = normalizeCatalog(catalog2);
     if (fromIndex < 0 || toIndex < 0 || fromIndex >= next.groups.length || toIndex >= next.groups.length || fromIndex === toIndex) {
       return next;
     }
@@ -941,8 +941,8 @@ var plugins = (() => {
     return next;
   }
   __name(moveGroup, "moveGroup");
-  function deleteGroup(catalog, groupId) {
-    const next = normalizeCatalog(catalog);
+  function deleteGroup(catalog2, groupId) {
+    const next = normalizeCatalog(catalog2);
     if (next.groups.length <= 1) return next;
     const remaining = next.groups.filter((g) => g.id !== groupId);
     if (remaining.length === next.groups.length) return next;
@@ -961,14 +961,14 @@ var plugins = (() => {
     return next;
   }
   __name(deleteGroup, "deleteGroup");
-  function setActivitiesShowMemory(catalog, showMemory) {
-    const next = normalizeCatalog(catalog);
+  function setActivitiesShowMemory(catalog2, showMemory) {
+    const next = normalizeCatalog(catalog2);
     next.activities.showMemory = Boolean(showMemory);
     return next;
   }
   __name(setActivitiesShowMemory, "setActivitiesShowMemory");
-  function addOptionToHabit(catalog, habitId, label) {
-    const next = normalizeCatalog(catalog);
+  function addOptionToHabit(catalog2, habitId, label) {
+    const next = normalizeCatalog(catalog2);
     const habit = next.habits.find((h) => h.id === habitId);
     const clean = String(label || "").trim();
     if (!habit || !clean || habit.type !== "select" && habit.type !== "multiselect") {
@@ -984,32 +984,32 @@ var plugins = (() => {
     return { catalog: next, option };
   }
   __name(addOptionToHabit, "addOptionToHabit");
-  function getVisiblePeriodsForDay(catalog, activitiesMap = {}, dayIso = null, includeUnscheduled = false) {
-    const periods = catalog?.activities?.periods || [];
+  function getVisiblePeriodsForDay(catalog2, activitiesMap = {}, dayIso = null, includeUnscheduled = false) {
+    const periods = catalog2?.activities?.periods || [];
     return periods.filter((p) => {
       const hasRecorded = Array.isArray(activitiesMap[p.id]) && activitiesMap[p.id].length > 0;
       if (hasRecorded) return true;
       if (!p.active) return false;
       if (includeUnscheduled) return true;
-      return isPeriodScheduledForDate(p, dayIso, catalog);
+      return isPeriodScheduledForDate(p, dayIso, catalog2);
     }).sort((a, b) => a.order - b.order);
   }
   __name(getVisiblePeriodsForDay, "getVisiblePeriodsForDay");
-  function computeActivitiesProgress(catalog, activitiesMap = {}, dayIso = null) {
-    const periods = catalog?.activities?.periods || [];
+  function computeActivitiesProgress(catalog2, activitiesMap = {}, dayIso = null) {
+    const periods = catalog2?.activities?.periods || [];
     let filled = 0;
     let total = 0;
     for (const p of periods) {
       const isActiveDay = dayIso ? isPeriodActiveOnDate(p, dayIso) : p.active;
-      if (!isActiveDay || !isPeriodScheduledForDate(p, dayIso, catalog)) continue;
+      if (!isActiveDay || !isPeriodScheduledForDate(p, dayIso, catalog2)) continue;
       total++;
       if (Array.isArray(activitiesMap[p.id]) && activitiesMap[p.id].length > 0) filled++;
     }
     return { filled, total };
   }
   __name(computeActivitiesProgress, "computeActivitiesProgress");
-  function addActivityPeriod(catalog, input) {
-    const next = normalizeCatalog(catalog);
+  function addActivityPeriod(catalog2, input) {
+    const next = normalizeCatalog(catalog2);
     const name = String(input?.name || "").trim();
     if (!name) return next;
     const id = generateUniqueId(name, next.activities.periods.map((p) => p.id), "period");
@@ -1033,8 +1033,8 @@ var plugins = (() => {
     return next;
   }
   __name(addActivityPeriod, "addActivityPeriod");
-  function updateActivityPeriod(catalog, periodId, patch) {
-    const next = normalizeCatalog(catalog);
+  function updateActivityPeriod(catalog2, periodId, patch) {
+    const next = normalizeCatalog(catalog2);
     const period = next.activities.periods.find((p) => p.id === periodId);
     if (!period || !patch) return next;
     if (typeof patch.name === "string" && patch.name.trim()) period.name = patch.name.trim();
@@ -1045,8 +1045,8 @@ var plugins = (() => {
     return next;
   }
   __name(updateActivityPeriod, "updateActivityPeriod");
-  function setActivityPeriodActive(catalog, periodId, active) {
-    const next = normalizeCatalog(catalog);
+  function setActivityPeriodActive(catalog2, periodId, active) {
+    const next = normalizeCatalog(catalog2);
     const period = next.activities.periods.find((p) => p.id === periodId);
     if (!period) return next;
     period.active = Boolean(active);
@@ -1054,8 +1054,8 @@ var plugins = (() => {
     return next;
   }
   __name(setActivityPeriodActive, "setActivityPeriodActive");
-  function deleteActivityPeriod(catalog, periodId) {
-    const next = normalizeCatalog(catalog);
+  function deleteActivityPeriod(catalog2, periodId) {
+    const next = normalizeCatalog(catalog2);
     next.activities.periods = next.activities.periods.filter((p) => p.id !== periodId);
     next.activities.periods.forEach((p, idx) => {
       p.order = idx;
@@ -1063,8 +1063,8 @@ var plugins = (() => {
     return next;
   }
   __name(deleteActivityPeriod, "deleteActivityPeriod");
-  function moveActivityPeriod(catalog, fromIndex, toIndex) {
-    const next = normalizeCatalog(catalog);
+  function moveActivityPeriod(catalog2, fromIndex, toIndex) {
+    const next = normalizeCatalog(catalog2);
     const activeList = next.activities.periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
     if (fromIndex < 0 || toIndex < 0 || fromIndex >= activeList.length || toIndex >= activeList.length || fromIndex === toIndex) {
       return next;
@@ -1077,8 +1077,8 @@ var plugins = (() => {
     return next;
   }
   __name(moveActivityPeriod, "moveActivityPeriod");
-  function addActivityTag(catalog, label, color = null) {
-    const next = normalizeCatalog(catalog);
+  function addActivityTag(catalog2, label, color = null) {
+    const next = normalizeCatalog(catalog2);
     const clean = String(label || "").trim();
     if (!clean) return { catalog: next, tag: null };
     const existing = next.activities.tags.find((t) => t.label.toLowerCase() === clean.toLowerCase());
@@ -1097,8 +1097,8 @@ var plugins = (() => {
     return { catalog: next, tag };
   }
   __name(addActivityTag, "addActivityTag");
-  function updateActivityTag(catalog, tagId, patch) {
-    const next = normalizeCatalog(catalog);
+  function updateActivityTag(catalog2, tagId, patch) {
+    const next = normalizeCatalog(catalog2);
     const tag = next.activities.tags.find((t) => t.id === tagId);
     if (!tag || !patch) return next;
     if (typeof patch.label === "string" && patch.label.trim()) tag.label = patch.label.trim();
@@ -1112,14 +1112,14 @@ var plugins = (() => {
     return next;
   }
   __name(updateActivityTag, "updateActivityTag");
-  function deleteActivityTag(catalog, tagId) {
-    const next = normalizeCatalog(catalog);
+  function deleteActivityTag(catalog2, tagId) {
+    const next = normalizeCatalog(catalog2);
     next.activities.tags = next.activities.tags.filter((t) => t.id !== tagId);
     return next;
   }
   __name(deleteActivityTag, "deleteActivityTag");
-  function addOffPeriod(catalog, { name, startDate, endDate, scope = "all", habitIds = [], periodIds = [] }) {
-    const next = normalizeCatalog(catalog);
+  function addOffPeriod(catalog2, { name, startDate, endDate, scope = "all", habitIds = [], periodIds = [] }) {
+    const next = normalizeCatalog(catalog2);
     const cleanName = String(name || "").trim() || "Time Off";
     const id = generateUniqueId(cleanName, (next.offPeriods || []).map((p) => p.id), "off");
     const updated = normalizeCatalog({
@@ -1132,22 +1132,22 @@ var plugins = (() => {
     return updated;
   }
   __name(addOffPeriod, "addOffPeriod");
-  function updateOffPeriod(catalog, id, patch) {
-    const next = normalizeCatalog(catalog);
+  function updateOffPeriod(catalog2, id, patch) {
+    const next = normalizeCatalog(catalog2);
     const updatedList = (next.offPeriods || []).map((p) => p.id === id ? { ...p, ...patch, id } : p);
     return normalizeCatalog({ ...next, offPeriods: updatedList });
   }
   __name(updateOffPeriod, "updateOffPeriod");
-  function deleteOffPeriod(catalog, id) {
-    const next = normalizeCatalog(catalog);
+  function deleteOffPeriod(catalog2, id) {
+    const next = normalizeCatalog(catalog2);
     return normalizeCatalog({
       ...next,
       offPeriods: (next.offPeriods || []).filter((p) => p.id !== id)
     });
   }
   __name(deleteOffPeriod, "deleteOffPeriod");
-  function updateCalendarIntegration(catalog, patch) {
-    const next = normalizeCatalog(catalog);
+  function updateCalendarIntegration(catalog2, patch) {
+    const next = normalizeCatalog(catalog2);
     return normalizeCatalog({
       ...next,
       calendarIntegration: {
@@ -5811,7 +5811,7 @@ var plugins = (() => {
     return toIsoDate(d);
   }
   __name(shiftPeriodAnchor, "shiftPeriodAnchor");
-  function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate(), catalog = null) {
+  function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate(), catalog2 = null) {
     if (habit?.type === "quit") {
       const rawStart = String(habit.quitStartedAt || "").trim();
       const startIsoMatch = rawStart.match(/^(\d{4}-\d{2}-\d{2})/);
@@ -5824,7 +5824,7 @@ var plugins = (() => {
         safety2++;
         const val = entriesByDate?.[cursor2]?.values?.[habit.id];
         const slipped = val === "slipped" || val?.slipped === true;
-        const scheduled = isHabitScheduledForDate(habit, cursor2, catalog, entriesByDate?.[cursor2]);
+        const scheduled = isHabitScheduledForDate(habit, cursor2, catalog2, entriesByDate?.[cursor2]);
         if (slipped) break;
         if (scheduled) current2++;
         cursor2 = addDaysIso(cursor2, -1);
@@ -5837,7 +5837,7 @@ var plugins = (() => {
         fwdSafety2++;
         const val = entriesByDate?.[walk2]?.values?.[habit.id];
         const slipped = val === "slipped" || val?.slipped === true;
-        const scheduled = isHabitScheduledForDate(habit, walk2, catalog, entriesByDate?.[walk2]);
+        const scheduled = isHabitScheduledForDate(habit, walk2, catalog2, entriesByDate?.[walk2]);
         if (slipped) {
           run2 = 0;
         } else if (scheduled) {
@@ -5864,7 +5864,7 @@ var plugins = (() => {
     while (cursor >= earliestIso && safety < 4e3) {
       safety++;
       const done = doneSet.has(cursor);
-      const scheduled = isHabitScheduledForDate(habit, cursor, catalog, entriesByDate?.[cursor]);
+      const scheduled = isHabitScheduledForDate(habit, cursor, catalog2, entriesByDate?.[cursor]);
       if (done) {
         current++;
       } else if (cursor === todayIso) {
@@ -5883,7 +5883,7 @@ var plugins = (() => {
       if (doneSet.has(walk)) {
         run++;
         if (run > best) best = run;
-      } else if (isHabitScheduledForDate(habit, walk, catalog, entriesByDate?.[walk])) {
+      } else if (isHabitScheduledForDate(habit, walk, catalog2, entriesByDate?.[walk])) {
         run = 0;
       }
       walk = addDaysIso(walk, 1);
@@ -5891,8 +5891,8 @@ var plugins = (() => {
     return { current, best };
   }
   __name(computeHabitStreak, "computeHabitStreak");
-  function computeCurrentHabitStreak(habit, entriesByDate, todayIso, catalog, completionIndex) {
-    if (habit?.type === "quit") return computeHabitStreak(habit, entriesByDate, todayIso, catalog).current;
+  function computeCurrentHabitStreak(habit, entriesByDate, todayIso, catalog2, completionIndex) {
+    if (habit?.type === "quit") return computeHabitStreak(habit, entriesByDate, todayIso, catalog2).current;
     if (!completionIndex?.dates?.size || !completionIndex.earliestIso) return 0;
     let current = 0;
     let cursor = todayIso;
@@ -5901,7 +5901,7 @@ var plugins = (() => {
       safety++;
       if (completionIndex.dates.has(cursor)) {
         current++;
-      } else if (cursor !== todayIso && isHabitScheduledForDate(habit, cursor, catalog, entriesByDate?.[cursor])) {
+      } else if (cursor !== todayIso && isHabitScheduledForDate(habit, cursor, catalog2, entriesByDate?.[cursor])) {
         break;
       }
       cursor = addDaysIso(cursor, -1);
@@ -5909,7 +5909,7 @@ var plugins = (() => {
     return current;
   }
   __name(computeCurrentHabitStreak, "computeCurrentHabitStreak");
-  function computeHabitStats(habit, entriesByDate, dates, todayIso = getLocalIsoDate(), catalog = null) {
+  function computeHabitStats(habit, entriesByDate, dates, todayIso = getLocalIsoDate(), catalog2 = null) {
     let completedDays = 0;
     let scheduledElapsedDays = 0;
     let totalValue = 0;
@@ -5922,7 +5922,7 @@ var plugins = (() => {
       const activeOnDay = isHabitActiveOnDate(habit, iso);
       const isBeforeStart = Boolean(quitStartIso && iso < quitStartIso || habit.createdAt && iso < habit.createdAt);
       const isAfterArchive = Boolean(!habit.active && habit.archivedAt && iso >= habit.archivedAt);
-      const scheduled = isHabitScheduledForDate(habit, iso, catalog, entriesByDate?.[iso]);
+      const scheduled = isHabitScheduledForDate(habit, iso, catalog2, entriesByDate?.[iso]);
       const val = entriesByDate?.[iso]?.values?.[habit.id];
       const recorded = hasRecordedValue(habit, val);
       const countsInSchedule = !isFuture && scheduled && (activeOnDay || recorded);
@@ -5965,7 +5965,7 @@ var plugins = (() => {
     const denom = Math.max(1, scheduledElapsedDays);
     const rate = Math.min(100, Math.round(completedDays / denom * 100));
     const avgValue = completedDays > 0 ? Math.round(totalValue / completedDays * 10) / 10 : 0;
-    const streaks = computeHabitStreak(habit, entriesByDate, todayIso, catalog);
+    const streaks = computeHabitStreak(habit, entriesByDate, todayIso, catalog2);
     let periodBestStreak = 0;
     let periodRun = 0;
     for (const pt of series) {
@@ -6082,7 +6082,7 @@ var plugins = (() => {
     };
   }
   __name(computeNumericLineChartData, "computeNumericLineChartData");
-  function computeActivitiesBreakdown(catalog, entriesByDate, dates) {
+  function computeActivitiesBreakdown(catalog2, entriesByDate, dates) {
     const tagCounts = /* @__PURE__ */ new Map();
     const periodCounts = /* @__PURE__ */ new Map();
     const memories = [];
@@ -6102,7 +6102,7 @@ var plugins = (() => {
         memories.push({ iso, text: entry.memory.trim() });
       }
     }
-    const tagDefs = catalog?.activities?.tags || [];
+    const tagDefs = catalog2?.activities?.tags || [];
     const tags = [...tagCounts.entries()].map(([id, count]) => {
       const def = tagDefs.find((t) => t.id === id);
       return {
@@ -6113,7 +6113,7 @@ var plugins = (() => {
         count
       };
     }).sort((a, b) => b.count - a.count);
-    const periodDefs = catalog?.activities?.periods || [];
+    const periodDefs = catalog2?.activities?.periods || [];
     const periods = periodDefs.filter((p) => p.active || periodCounts.has(p.id)).sort((a, b) => a.order - b.order).map((p) => ({
       id: p.id,
       name: p.name,
@@ -6131,10 +6131,10 @@ var plugins = (() => {
     return s;
   }
   __name(escapeCsvCell, "escapeCsvCell");
-  function exportReportAsCsv(catalog, entriesByDate, dates) {
-    const habits = (catalog?.habits || []).filter((h) => h.active);
-    const periods = (catalog?.activities?.periods || []).filter((p) => p.active);
-    const tagLabels = new Map((catalog?.activities?.tags || []).map((t) => [t.id, t.label]));
+  function exportReportAsCsv(catalog2, entriesByDate, dates) {
+    const habits = (catalog2?.habits || []).filter((h) => h.active);
+    const periods = (catalog2?.activities?.periods || []).filter((p) => p.active);
+    const tagLabels = new Map((catalog2?.activities?.tags || []).map((t) => [t.id, t.label]));
     const header = [
       "Date",
       ...habits.map((h) => h.name),
@@ -6171,7 +6171,7 @@ var plugins = (() => {
     return rows.join("\n");
   }
   __name(exportReportAsCsv, "exportReportAsCsv");
-  function exportReportAsJson(catalog, entriesByDate, dates, periodLabel = "") {
+  function exportReportAsJson(catalog2, entriesByDate, dates, periodLabel = "") {
     const days = {};
     for (const iso of dates) {
       if (entriesByDate?.[iso]) days[iso] = entriesByDate[iso];
@@ -6181,8 +6181,8 @@ var plugins = (() => {
         exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
         period: periodLabel,
         range: { start: dates[0] || null, end: dates[dates.length - 1] || null },
-        habits: catalog?.habits || [],
-        activities: catalog?.activities || {},
+        habits: catalog2?.habits || [],
+        activities: catalog2?.activities || {},
         days
       },
       null,
@@ -6210,7 +6210,33 @@ var plugins = (() => {
     let activeDayIso = initialDayIso || todayIso();
     let activeEntry = readEntry(activeRecord);
     let pendingWrite = Promise.resolve();
+    const pendingTimers = /* @__PURE__ */ new Map();
     const completionIndexes = /* @__PURE__ */ new Map();
+    const schedulePending = /* @__PURE__ */ __name((key, commitFn, delayMs = 180) => {
+      const prev = pendingTimers.get(key);
+      if (prev) clearTimeout(prev.timer);
+      const timer = setTimeout(() => {
+        pendingTimers.delete(key);
+        commitFn();
+      }, delayMs);
+      pendingTimers.set(key, { timer, commit: commitFn });
+    }, "schedulePending");
+    const flushPending = /* @__PURE__ */ __name((key = null) => {
+      if (key !== null) {
+        const entry = pendingTimers.get(key);
+        if (entry) {
+          clearTimeout(entry.timer);
+          pendingTimers.delete(key);
+          entry.commit();
+        }
+        return;
+      }
+      for (const [k, entry] of [...pendingTimers.entries()]) {
+        clearTimeout(entry.timer);
+        pendingTimers.delete(k);
+        entry.commit();
+      }
+    }, "flushPending");
     const persistEntry = /* @__PURE__ */ __name((rec, entry) => {
       const snapshot = {
         ...entry,
@@ -6224,6 +6250,7 @@ var plugins = (() => {
       return p;
     }, "persistEntry");
     const flush = /* @__PURE__ */ __name(async () => {
+      flushPending();
       await pendingWrite;
     }, "flush");
     const getCompletionIndex = /* @__PURE__ */ __name((habit) => {
@@ -6268,12 +6295,12 @@ var plugins = (() => {
       entry.values[habitId] = nextVal;
       persistEntry(activeRecord, entry);
       syncHistory(entry);
-      const catalog = getCatalog();
-      const habit = catalog.habits.find((h) => h.id === habitId);
+      const catalog2 = getCatalog();
+      const habit = catalog2.habits.find((h) => h.id === habitId);
       let streak = streaksByHabitId[habitId] || 0;
       if (habit && habit.active && habit.type !== "quit") {
         const completionIndex = syncCompletionIndex(habit, entry);
-        streak = computeCurrentHabitStreak(habit, historyByDate, todayIso(), catalog, completionIndex);
+        streak = computeCurrentHabitStreak(habit, historyByDate, todayIso(), catalog2, completionIndex);
         streaksByHabitId[habitId] = streak;
         onStreakChange?.(habitId, streak);
       }
@@ -6334,6 +6361,8 @@ var plugins = (() => {
       setPeriodTags,
       setMemory,
       selectDate,
+      schedulePending,
+      flushPending,
       flush
     };
   }
@@ -6429,7 +6458,7 @@ var plugins = (() => {
     return null;
   }
   __name(readCatalogFromJournal, "readCatalogFromJournal");
-  async function writeCatalogToJournal(journalCol, catalog) {
+  async function writeCatalogToJournal(journalCol, catalog2) {
     if (!journalCol || typeof journalCol.getConfiguration !== "function" || typeof journalCol.saveConfiguration !== "function") {
       return false;
     }
@@ -6439,7 +6468,7 @@ var plugins = (() => {
       ...cfg,
       custom: {
         ...cfg.custom || {},
-        [JOURNAL_CATALOG_CUSTOM_KEY]: normalizeCatalog(catalog)
+        [JOURNAL_CATALOG_CUSTOM_KEY]: normalizeCatalog(catalog2)
       }
     };
     try {
@@ -6516,7 +6545,7 @@ var plugins = (() => {
     onProgressChange = null
   }) {
     let journalCol = null;
-    let catalog = null;
+    let catalog2 = null;
     let catalogVersion = 0;
     let historyByDate = {};
     let streaksByHabitId = {};
@@ -6527,12 +6556,12 @@ var plugins = (() => {
         return journalCol;
       }, "ensureJournalCol"),
       onUpdate: /* @__PURE__ */ __name((nextCatalog) => {
-        catalog = nextCatalog;
+        catalog2 = nextCatalog;
         catalogVersion++;
-        onCatalogChange?.(catalog, catalogVersion);
+        onCatalogChange?.(catalog2, catalogVersion);
       }, "onUpdate")
     });
-    catalog = catalogStore.load();
+    catalog2 = catalogStore.load();
     const initJournal = /* @__PURE__ */ __name(async () => {
       journalCol = await findJournalCollection(dataApi);
       if (journalCol) {
@@ -6540,10 +6569,10 @@ var plugins = (() => {
         const existingInJournal = readCatalogFromJournal(journalCol);
         if (existingInJournal) {
           if (!catalogStore.isDirty() && !catalogStore.isEditing()) {
-            catalog = catalogStore.handleReload();
+            catalog2 = catalogStore.handleReload();
           }
-        } else if (catalog) {
-          await writeCatalogToJournal(journalCol, catalog);
+        } else if (catalog2) {
+          await writeCatalogToJournal(journalCol, catalog2);
         }
       }
       return journalCol;
@@ -6576,9 +6605,9 @@ var plugins = (() => {
       historyByDate = entriesByDate;
       const todayIso = getLocalIsoDate();
       const streaks = {};
-      for (const habit of catalog?.habits || []) {
+      for (const habit of catalog2?.habits || []) {
         if (!habit.active) continue;
-        streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, catalog).current;
+        streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, catalog2).current;
       }
       streaksByHabitId = streaks;
       return streaks;
@@ -6606,27 +6635,27 @@ var plugins = (() => {
       }
     }, "getRecordByIso");
     const addOption = /* @__PURE__ */ __name(async (habitId, label) => {
-      const { catalog: nextCatalog, option } = addOptionToHabit(catalog, habitId, label);
+      const { catalog: nextCatalog, option } = addOptionToHabit(catalog2, habitId, label);
       if (!option) return null;
       catalogStore.stage(nextCatalog);
       return option;
     }, "addOption");
     const addTag = /* @__PURE__ */ __name(async (label) => {
-      const { catalog: nextCatalog, tag } = addActivityTag(catalog, label);
+      const { catalog: nextCatalog, tag } = addActivityTag(catalog2, label);
       if (!tag) return null;
       catalogStore.stage(nextCatalog);
       return tag;
     }, "addTag");
     const resetQuit = /* @__PURE__ */ __name(async (habitId, atIso) => {
-      await catalogStore.commit(resetQuitHabit(catalog, habitId, atIso));
+      await catalogStore.commit(resetQuitHabit(catalog2, habitId, atIso));
     }, "resetQuit");
     const updateHabitTime = /* @__PURE__ */ __name(async (habitId, startTime, endTime) => {
-      await catalogStore.commit(updateHabit(catalog, habitId, { startTime, endTime }));
+      await catalogStore.commit(updateHabit(catalog2, habitId, { startTime, endTime }));
     }, "updateHabitTime");
     const createDaySession = /* @__PURE__ */ __name((initialRecord, initialDayIso, onRerender = null) => createTrackerSession({
       initialRecord,
       initialDayIso,
-      getCatalog: /* @__PURE__ */ __name(() => catalog, "getCatalog"),
+      getCatalog: /* @__PURE__ */ __name(() => catalog2, "getCatalog"),
       historyByDate,
       streaksByHabitId,
       readEntry: /* @__PURE__ */ __name((rec) => readDayEntry(rec), "readEntry"),
@@ -6637,7 +6666,7 @@ var plugins = (() => {
       onRerender
     }), "createDaySession");
     return {
-      getCatalog: /* @__PURE__ */ __name(() => catalog, "getCatalog"),
+      getCatalog: /* @__PURE__ */ __name(() => catalog2, "getCatalog"),
       getCatalogVersion: /* @__PURE__ */ __name(() => catalogVersion, "getCatalogVersion"),
       getStreaks: /* @__PURE__ */ __name(() => streaksByHabitId, "getStreaks"),
       getHistoryByDate: /* @__PURE__ */ __name(() => historyByDate, "getHistoryByDate"),
@@ -6649,8 +6678,8 @@ var plugins = (() => {
       commit: /* @__PURE__ */ __name((next) => catalogStore.commit(next), "commit"),
       flush: /* @__PURE__ */ __name(() => catalogStore.flush(), "flush"),
       handleReload: /* @__PURE__ */ __name(() => {
-        catalog = catalogStore.handleReload();
-        return catalog;
+        catalog2 = catalogStore.handleReload();
+        return catalog2;
       }, "handleReload"),
       initJournal,
       collectJournalHistory,
@@ -10775,7 +10804,7 @@ var plugins = (() => {
       const active = ui.getActivePanel?.();
       if (active && !panels.includes(active)) panels.push(active);
       let needsRetry = false;
-      const catalog = getCatalog();
+      const catalog2 = getCatalog();
       const verStr = String(getCatalogVersion());
       for (const panel of panels) {
         const panelEl = panel?.getElement?.();
@@ -10801,7 +10830,7 @@ var plugins = (() => {
         if (existingPlannerBtn) existingPlannerBtn.remove();
         const dayEntry = readDayEntry(record);
         const dayIso = extractIsoDateFromRecord(record);
-        const { done, total } = computeDayProgress(catalog, dayEntry.values, dayIso, dayEntry.extraHabits);
+        const { done, total } = computeDayProgress(catalog2, dayEntry.values, dayIso, dayEntry.extraHabits);
         const triggerBtn = document.createElement("button");
         triggerBtn.type = "button";
         triggerBtn.className = "tht-journal-trigger button-none button-small button-minimal-hover";
@@ -11462,43 +11491,33 @@ var plugins = (() => {
   __name(openExtraHabitDropdown, "openExtraHabitDropdown");
   function createTrackerSection(opts) {
     const {
-      recordGuid,
-      dayIso = null,
-      catalog,
-      streaks = {},
-      collapsed,
+      session,
+      workspace,
       collapsedGroups,
-      onToggleSection,
       onToggleGroup,
-      onValueChange,
-      onAddOption,
-      onDropdownClose,
-      onResetQuit,
-      onAddExtraHabit,
-      onRemoveExtraHabit,
       onOpenManage,
       onOpenReports
     } = opts;
-    const values = { ...opts.values || {} };
-    const extraHabits = Array.isArray(opts.extraHabits) ? opts.extraHabits : [];
+    const { record, dayIso } = session.getState();
+    const recordGuid = record?.guid || "";
+    const entry = session.getEntry();
+    const catalog2 = workspace.getCatalog();
+    const streaks = workspace.getStreaks();
+    const values = { ...entry.values || {} };
+    const extraHabits = Array.isArray(entry.extraHabits) ? entry.extraHabits : [];
     const container = document.createElement("div");
     container.className = "tht-container";
-    if (collapsed) container.classList.add("is-collapsed");
     container.dataset.recordGuid = recordGuid;
     const header = document.createElement("div");
     header.className = "tht-header";
-    const toggleBtn = document.createElement("button");
-    toggleBtn.type = "button";
+    const toggleBtn = document.createElement("div");
     toggleBtn.className = "tht-toggle";
-    const caret = document.createElement("span");
-    caret.className = "tht-caret";
-    caret.setAttribute("aria-hidden", "true");
     const titleSpan = document.createElement("span");
-    titleSpan.textContent = opts.sectionTitle || "Tracker";
+    titleSpan.textContent = opts.sectionTitle || "Habits";
     const badge = document.createElement("span");
     badge.className = "tht-badge";
     const refreshBadge = /* @__PURE__ */ __name(() => {
-      const { done, total } = computeDayProgress(catalog, values, dayIso, extraHabits);
+      const { done, total } = computeDayProgress(workspace.getCatalog(), values, dayIso, extraHabits);
       if (total === 0) {
         badge.style.display = "none";
         return;
@@ -11508,13 +11527,7 @@ var plugins = (() => {
       badge.classList.toggle("is-complete", done === total && total > 0);
     }, "refreshBadge");
     refreshBadge();
-    toggleBtn.append(caret, titleSpan, badge);
-    toggleBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      container.classList.toggle("is-collapsed");
-      onToggleSection();
-    });
+    toggleBtn.append(titleSpan, badge);
     const actions = document.createElement("div");
     actions.className = "tht-header-actions";
     let statusFilter = "all";
@@ -11558,12 +11571,13 @@ var plugins = (() => {
       values[habitId] = nextVal;
       refreshBadge();
       for (const fn of groupRefreshers) fn();
-      onValueChange(habitId, nextVal);
+      session.setHabitValue(habitId, nextVal);
     }, "emitChange");
     const renderBody = /* @__PURE__ */ __name(() => {
       body.innerHTML = "";
       groupRefreshers.length = 0;
-      const rawGroups = getVisibleGroupsForDay(catalog, values, dayIso, extraHabits);
+      const activeCatalog = workspace.getCatalog();
+      const rawGroups = getVisibleGroupsForDay(activeCatalog, values, dayIso, extraHabits);
       const visibleGroups = rawGroups.map(({ group, habits }) => {
         const filtered = habits.filter((h) => {
           if (statusFilter === "all") return true;
@@ -11626,14 +11640,27 @@ var plugins = (() => {
           const rowsEl = document.createElement("div");
           rowsEl.className = "tht-group-rows";
           for (const habit of habits) {
-            rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose, streaks[habit.id] || 0, onResetQuit, extraHabits.includes(habit.id), onRemoveExtraHabit, dayIso));
+            rowsEl.appendChild(buildHabitRow({
+              habit,
+              values,
+              dayIso,
+              getOptions: /* @__PURE__ */ __name(() => workspace.getCatalog()?.habits?.find((h) => h.id === habit.id)?.options || habit.options || [], "getOptions"),
+              streakCount: streaks[habit.id] || 0,
+              isExtra: extraHabits.includes(habit.id),
+              emitChange,
+              schedulePending: session.schedulePending,
+              flushPendingKey: session.flushPending,
+              onAddOption: /* @__PURE__ */ __name((id, label) => workspace.addOption(id, label), "onAddOption"),
+              onResetQuit: /* @__PURE__ */ __name((id, atIso) => workspace.resetQuit(id, atIso), "onResetQuit"),
+              onRemoveExtraHabit: /* @__PURE__ */ __name((id) => session.removeExtraHabit(id), "onRemoveExtraHabit")
+            }));
           }
           groupEl.append(groupBtn, rowsEl);
           body.appendChild(groupEl);
         }
       }
-      const unscheduled = getUnscheduledActiveHabitsForDay(catalog, values, dayIso, extraHabits);
-      if (unscheduled.length > 0 && typeof onAddExtraHabit === "function") {
+      const unscheduled = getUnscheduledActiveHabitsForDay(activeCatalog, values, dayIso, extraHabits);
+      if (unscheduled.length > 0) {
         const extraRow = document.createElement("div");
         extraRow.className = "tht-extra-row";
         const extraBtn = document.createElement("button");
@@ -11644,7 +11671,7 @@ var plugins = (() => {
         extraBtn.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          openExtraHabitDropdown(extraBtn, unscheduled, onAddExtraHabit);
+          openExtraHabitDropdown(extraBtn, unscheduled, (id) => session.addExtraHabit(id));
         });
         extraRow.appendChild(extraBtn);
         body.appendChild(extraRow);
@@ -11663,7 +11690,20 @@ var plugins = (() => {
     return container;
   }
   __name(createTrackerSection, "createTrackerSection");
-  function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose = null, streakCount = 0, onResetQuit = null, isExtra = false, onRemoveExtraHabit = null, dayIso = null) {
+  function buildHabitRow({
+    habit,
+    values,
+    dayIso = null,
+    getOptions = null,
+    streakCount = 0,
+    isExtra = false,
+    emitChange,
+    schedulePending = null,
+    flushPendingKey = null,
+    onAddOption = null,
+    onResetQuit = null,
+    onRemoveExtraHabit = null
+  }) {
     const card = document.createElement("div");
     card.className = "tht-card";
     card.dataset.color = habit.color || "blue";
@@ -11805,7 +11845,7 @@ var plugins = (() => {
         ringBtn.innerHTML = `<span class="tht-ring-glyph">${complete ? CHECK_SVG : PLUS_SVG}</span>`;
       }, "syncNumberUI");
       syncNumberUI(initialNum);
-      let numTimer = null;
+      const pendingKey = `habit:${habit.id}`;
       const commitNumber = /* @__PURE__ */ __name((val) => {
         const parsed = Number(val);
         const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
@@ -11814,24 +11854,18 @@ var plugins = (() => {
       }, "commitNumber");
       input.addEventListener("input", () => {
         syncNumberUI(Number(input.value) || 0);
-        if (numTimer) clearTimeout(numTimer);
-        numTimer = setTimeout(() => {
-          numTimer = null;
-          commitNumber(input.value);
-        }, 180);
+        if (typeof schedulePending === "function") {
+          schedulePending(pendingKey, () => commitNumber(input.value), 180);
+        }
       });
       const flushNumber = /* @__PURE__ */ __name(() => {
-        if (numTimer) {
-          clearTimeout(numTimer);
-          numTimer = null;
-        }
+        if (typeof flushPendingKey === "function") flushPendingKey(pendingKey);
         const parsed = Number(input.value);
         const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
         input.value = String(clean);
         commitNumber(clean);
       }, "flushNumber");
       input.addEventListener("blur", flushNumber);
-      input.addEventListener("tht:flush", flushNumber);
       input.addEventListener("keydown", (ev) => {
         ev.stopPropagation();
         if (ev.key === "Enter") input.blur();
@@ -11961,14 +11995,15 @@ var plugins = (() => {
         openSelectDropdown({
           triggerEl: trigger,
           habit,
+          getOptions,
           getValue: /* @__PURE__ */ __name(() => values[habit.id], "getValue"),
           onChangeValue: /* @__PURE__ */ __name((nextVal) => {
             emitChange(habit.id, nextVal);
-            renderSelectTriggerContent(trigger, habit, nextVal, removeOption);
+            const liveHabit = typeof getOptions === "function" ? { ...habit, options: getOptions() } : habit;
+            renderSelectTriggerContent(trigger, liveHabit, nextVal, removeOption);
             syncSelectState(nextVal);
           }, "onChangeValue"),
-          onAddOption,
-          onClose: onDropdownClose
+          onAddOption
         });
       });
       right.appendChild(trigger);
@@ -11985,25 +12020,19 @@ var plugins = (() => {
         applyProgress(done ? 100 : 0, done);
       }, "syncTextState");
       syncTextState(initialTxt);
-      let txtTimer = null;
+      const pendingKey = `habit:${habit.id}`;
       const flushText = /* @__PURE__ */ __name(() => {
-        if (txtTimer) {
-          clearTimeout(txtTimer);
-          txtTimer = null;
-        }
+        if (typeof flushPendingKey === "function") flushPendingKey(pendingKey);
         syncTextState(input.value);
         emitChange(habit.id, input.value);
       }, "flushText");
       input.addEventListener("input", () => {
         syncTextState(input.value);
-        if (txtTimer) clearTimeout(txtTimer);
-        txtTimer = setTimeout(() => {
-          txtTimer = null;
-          emitChange(habit.id, input.value);
-        }, 250);
+        if (typeof schedulePending === "function") {
+          schedulePending(pendingKey, () => emitChange(habit.id, input.value), 250);
+        }
       });
       input.addEventListener("blur", flushText);
-      input.addEventListener("tht:flush", flushText);
       input.addEventListener("keydown", (ev) => {
         ev.stopPropagation();
         if (ev.key === "Enter") input.blur();
@@ -12019,44 +12048,34 @@ var plugins = (() => {
   // plugins/habit-tracker/src/activities-section.js
   function createActivitiesSection(opts) {
     const {
-      recordGuid,
-      dayIso = null,
-      catalog,
-      getCatalog = null,
-      collapsed,
-      onToggleSection,
-      onPeriodChange,
-      onMemoryChange,
-      onAddActivityTag,
-      onDropdownClose,
+      session,
+      workspace,
       onOpenManage,
       onOpenReports
     } = opts;
+    const { record, dayIso } = session.getState();
+    const recordGuid = record?.guid || "";
+    const entry = session.getEntry();
+    const readCatalog = /* @__PURE__ */ __name(() => workspace.getCatalog(), "readCatalog");
     let showAllDays = false;
-    let currentMemory = typeof opts.memory === "string" ? opts.memory : "";
-    const readCatalog = /* @__PURE__ */ __name(() => typeof getCatalog === "function" ? getCatalog() : catalog, "readCatalog");
+    let currentMemory = typeof entry.memory === "string" ? entry.memory : "";
     const activitiesMap = {};
-    for (const [k, v] of Object.entries(opts.activities || {})) {
+    for (const [k, v] of Object.entries(entry.activities || {})) {
       if (Array.isArray(v)) activitiesMap[k] = [...v];
     }
     const container = document.createElement("div");
     container.className = "tht-container tht-activities-container";
-    if (collapsed) container.classList.add("is-collapsed");
     container.dataset.recordGuid = recordGuid;
     const header = document.createElement("div");
     header.className = "tht-header";
-    const toggleBtn = document.createElement("button");
-    toggleBtn.type = "button";
+    const toggleBtn = document.createElement("div");
     toggleBtn.className = "tht-toggle";
-    const caret = document.createElement("span");
-    caret.className = "tht-caret";
-    caret.setAttribute("aria-hidden", "true");
     const titleSpan = document.createElement("span");
     titleSpan.textContent = "Activities";
     const badge = document.createElement("span");
     badge.className = "tht-badge";
     const refreshBadge = /* @__PURE__ */ __name(() => {
-      const { filled, total } = computeActivitiesProgress(catalog, activitiesMap, dayIso);
+      const { filled, total } = computeActivitiesProgress(readCatalog(), activitiesMap, dayIso);
       if (total === 0) {
         badge.style.display = "none";
         return;
@@ -12066,13 +12085,7 @@ var plugins = (() => {
       badge.classList.toggle("is-complete", filled === total && total > 0);
     }, "refreshBadge");
     refreshBadge();
-    toggleBtn.append(caret, titleSpan, badge);
-    toggleBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      container.classList.toggle("is-collapsed");
-      onToggleSection();
-    });
+    toggleBtn.append(titleSpan, badge);
     const actions = document.createElement("div");
     actions.className = "tht-header-actions";
     const filterBtn = document.createElement("button");
@@ -12164,7 +12177,7 @@ var plugins = (() => {
           activitiesMap[period.id] = nextIds;
           refreshBadge();
           renderSelectTriggerContent(trigger, { type: "multiselect", options: getAllTags() }, nextIds, removeTag);
-          onPeriodChange(period.id, nextIds);
+          session.setPeriodTags(period.id, nextIds);
         }, "removeTag");
         renderSelectTriggerContent(trigger, { type: "multiselect", options: getAllTags() }, activitiesMap[period.id] || [], removeTag);
         trigger.addEventListener("click", (ev) => {
@@ -12179,17 +12192,16 @@ var plugins = (() => {
               activitiesMap[period.id] = nextIds;
               refreshBadge();
               renderSelectTriggerContent(trigger, { type: "multiselect", options: getAllTags() }, nextIds, removeTag);
-              onPeriodChange(period.id, nextIds);
+              session.setPeriodTags(period.id, nextIds);
             }, "onChangeValue"),
-            onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => onAddActivityTag(labelText), "onAddOption"),
-            onClose: onDropdownClose
+            onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => workspace.addActivityTag(labelText), "onAddOption")
           });
         });
         control.appendChild(trigger);
         row.append(label, control);
         rowsWrap.appendChild(row);
       }
-      if (catalog?.activities?.showMemory !== false) {
+      if (readCatalog()?.activities?.showMemory !== false) {
         const memRow = document.createElement("div");
         memRow.className = "tht-row tht-memory-row";
         const label = document.createElement("div");
@@ -12209,26 +12221,17 @@ var plugins = (() => {
             textarea.style.height = `${textarea.scrollHeight}px`;
           }
         }, "autoResize");
-        let memTimer = null;
         const flushMemory = /* @__PURE__ */ __name(() => {
-          if (memTimer) {
-            clearTimeout(memTimer);
-            memTimer = null;
-          }
+          session.flushPending("memory");
           currentMemory = textarea.value;
-          onMemoryChange(currentMemory);
+          session.setMemory(currentMemory);
         }, "flushMemory");
         textarea.addEventListener("input", () => {
           currentMemory = textarea.value;
           autoResize();
-          if (memTimer) clearTimeout(memTimer);
-          memTimer = setTimeout(() => {
-            memTimer = null;
-            onMemoryChange(currentMemory);
-          }, 250);
+          session.schedulePending("memory", () => session.setMemory(textarea.value), 250);
         });
         textarea.addEventListener("blur", flushMemory);
-        textarea.addEventListener("tht:flush", flushMemory);
         textarea.addEventListener("keydown", (ev) => {
           ev.stopPropagation();
           if (ev.key === "Escape") textarea.blur();
@@ -12258,8 +12261,10 @@ var plugins = (() => {
 
   // plugins/habit-tracker/src/day-modal.js
   function openDayTrackerModal(opts) {
-    let currentRecordGuid = opts.recordGuid;
-    let currentDayIso = opts.dayIso || getLocalIsoDate();
+    const { session, workspace, collapsedGroups, onToggleGroup, onNavigate } = opts;
+    const initialState = session.getState();
+    let currentRecordGuid = initialState.record?.guid || "";
+    let currentDayIso = initialState.dayIso || getLocalIsoDate();
     let switchingDate = false;
     const todayIso = getLocalIsoDate();
     const shell = document.createElement("div");
@@ -12297,19 +12302,13 @@ var plugins = (() => {
     const body = document.createElement("div");
     body.className = "tht-day-body tui-scroll";
     const flushPendingInputs = /* @__PURE__ */ __name(() => {
-      body.querySelectorAll("input, textarea").forEach((el) => {
-        try {
-          el.dispatchEvent(new CustomEvent("tht:flush"));
-        } catch {
-        }
-      });
       if (document.activeElement && body.contains(document.activeElement)) {
         try {
           document.activeElement.blur();
         } catch {
         }
       }
-      opts.actions.flushEntry?.();
+      session.flush();
     }, "flushPendingInputs");
     let modal = null;
     const close = /* @__PURE__ */ __name(() => {
@@ -12318,11 +12317,10 @@ var plugins = (() => {
     }, "close");
     const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
       if (!nextIso || nextIso === currentDayIso || switchingDate || modal?.isClosed()) return;
-      if (typeof opts.actions?.selectDate !== "function") return;
       flushPendingInputs();
       switchingDate = true;
       try {
-        const nextState = await opts.actions.selectDate(nextIso);
+        const nextState = await session.selectDate(nextIso);
         if (modal?.isClosed() || !nextState) return;
         currentRecordGuid = nextState.recordGuid;
         currentDayIso = nextState.dayIso || nextIso;
@@ -12360,7 +12358,7 @@ var plugins = (() => {
       variant: "default",
       onClick: /* @__PURE__ */ __name(() => {
         close();
-        opts.actions.openPlanner?.();
+        onNavigate?.("planner");
       }, "onClick")
     });
     const reportsBtn = createButton({
@@ -12370,7 +12368,7 @@ var plugins = (() => {
       variant: "default",
       onClick: /* @__PURE__ */ __name(() => {
         close();
-        opts.actions.openReports?.("overview");
+        onNavigate?.("reports", "overview");
       }, "onClick")
     });
     const settingsBtn = createButton({
@@ -12380,7 +12378,7 @@ var plugins = (() => {
       variant: "default",
       onClick: /* @__PURE__ */ __name(() => {
         flushPendingInputs();
-        opts.actions.openManage?.("active");
+        onNavigate?.("manage", "active");
       }, "onClick")
     });
     const doneBtn = createButton({
@@ -12393,56 +12391,31 @@ var plugins = (() => {
     const renderContent = /* @__PURE__ */ __name(() => {
       closeActivePopover();
       body.innerHTML = "";
-      const entry = opts.getEntry();
-      const activeCatalog = typeof opts.getCatalog === "function" ? opts.getCatalog() : opts.catalog;
       const trackerEl = createTrackerSection({
-        recordGuid: currentRecordGuid,
-        dayIso: currentDayIso,
+        session,
+        workspace,
         sectionTitle: "Habits",
-        catalog: activeCatalog,
-        values: entry.values,
-        extraHabits: entry.extraHabits || [],
-        streaks: opts.streaks,
-        collapsed: false,
-        collapsedGroups: opts.collapsedGroups,
-        onToggleSection: /* @__PURE__ */ __name(() => {
-        }, "onToggleSection"),
-        onToggleGroup: opts.actions.toggleGroup,
-        onValueChange: opts.actions.setHabitValue,
-        onAddOption: opts.actions.addOption,
-        onAddExtraHabit: opts.actions.addExtraHabit,
-        onRemoveExtraHabit: opts.actions.removeExtraHabit,
-        onDropdownClose: null,
-        onResetQuit: opts.actions.resetQuit,
+        collapsedGroups,
+        onToggleGroup,
         onOpenManage: /* @__PURE__ */ __name(() => {
           flushPendingInputs();
-          opts.actions.openManage?.("active");
+          onNavigate?.("manage", "active");
         }, "onOpenManage"),
         onOpenReports: /* @__PURE__ */ __name(() => {
           close();
-          opts.actions.openReports?.("overview");
+          onNavigate?.("reports", "overview");
         }, "onOpenReports")
       });
       const activitiesEl = createActivitiesSection({
-        recordGuid: currentRecordGuid,
-        dayIso: currentDayIso,
-        catalog: activeCatalog,
-        activities: entry.activities,
-        memory: entry.memory,
-        collapsed: false,
-        onToggleSection: /* @__PURE__ */ __name(() => {
-        }, "onToggleSection"),
-        onPeriodChange: opts.actions.setPeriodTags,
-        onMemoryChange: opts.actions.setMemory,
-        onAddActivityTag: opts.actions.addActivityTag,
-        onDropdownClose: null,
+        session,
+        workspace,
         onOpenManage: /* @__PURE__ */ __name(() => {
           flushPendingInputs();
-          opts.actions.openManage?.("activities");
+          onNavigate?.("manage", "activities");
         }, "onOpenManage"),
         onOpenReports: /* @__PURE__ */ __name(() => {
           close();
-          opts.actions.openReports?.("activities");
+          onNavigate?.("reports", "activities");
         }, "onOpenReports")
       });
       body.append(trackerEl, activitiesEl);
@@ -12454,7 +12427,7 @@ var plugins = (() => {
       replaceGroup: "habit-tracker",
       onClose: /* @__PURE__ */ __name(() => {
         flushPendingInputs();
-        opts.actions.onClose?.();
+        opts.onClose?.();
       }, "onClose"),
       ui: opts.ui
     });
@@ -12464,8 +12437,7 @@ var plugins = (() => {
       backdrop: modal.backdrop,
       recordGuid: currentRecordGuid,
       close,
-      rerender: /* @__PURE__ */ __name((nextCatalog) => {
-        if (nextCatalog) opts.catalog = nextCatalog;
+      rerender: /* @__PURE__ */ __name(() => {
         if (!modal.isClosed()) {
           renderDayNav();
           renderContent();
@@ -12636,14 +12608,14 @@ var plugins = (() => {
     onClose
   }) {
     const notifyChange = onChangeCatalog;
-    let catalog = initialCatalog;
+    let catalog2 = initialCatalog;
     let editingHabitId = null;
     let editingPeriodId = null;
     let editingOffId = null;
     let editingSnapshot = null;
     let pendingDeleteKey = null;
     const startEditSnapshot = /* @__PURE__ */ __name(() => {
-      editingSnapshot = JSON.parse(JSON.stringify(catalog));
+      editingSnapshot = JSON.parse(JSON.stringify(catalog2));
     }, "startEditSnapshot");
     const discardEditSnapshot = /* @__PURE__ */ __name(async () => {
       if (editingSnapshot) {
@@ -12673,7 +12645,7 @@ var plugins = (() => {
         label: "Habits",
         icon: "ti-checkbox",
         keywords: "habits tracker checkbox number select multiselect text",
-        badge: /* @__PURE__ */ __name(() => catalog.habits.filter((h) => h.active).length, "badge")
+        badge: /* @__PURE__ */ __name(() => catalog2.habits.filter((h) => h.active).length, "badge")
       },
       {
         id: "activities",
@@ -12681,7 +12653,7 @@ var plugins = (() => {
         label: "Activities",
         icon: "ti-clock",
         keywords: "activities periods day morning afternoon night tags memory",
-        badge: /* @__PURE__ */ __name(() => (catalog.activities?.periods || []).filter((p) => p.active).length, "badge")
+        badge: /* @__PURE__ */ __name(() => (catalog2.activities?.periods || []).filter((p) => p.active).length, "badge")
       },
       {
         id: "timeoff",
@@ -12689,7 +12661,7 @@ var plugins = (() => {
         label: "Time Off",
         icon: "ti-calendar-event",
         keywords: "vacation holiday time off pause break streak",
-        badge: /* @__PURE__ */ __name(() => (catalog.offPeriods || []).length, "badge")
+        badge: /* @__PURE__ */ __name(() => (catalog2.offPeriods || []).length, "badge")
       },
       {
         id: "groups",
@@ -12697,7 +12669,7 @@ var plugins = (() => {
         label: "Groups",
         icon: "ti-folder",
         keywords: "groups categories goals tasks",
-        badge: /* @__PURE__ */ __name(() => catalog.groups.length, "badge")
+        badge: /* @__PURE__ */ __name(() => catalog2.groups.length, "badge")
       },
       {
         id: "archived",
@@ -12705,7 +12677,7 @@ var plugins = (() => {
         label: "Archived",
         icon: "ti-archive",
         keywords: "archived deactivated inactive history restore reactivate delete",
-        badge: /* @__PURE__ */ __name(() => catalog.habits.filter((h) => !h.active).length, "badge")
+        badge: /* @__PURE__ */ __name(() => catalog2.habits.filter((h) => !h.active).length, "badge")
       },
       {
         id: "planner",
@@ -12713,15 +12685,15 @@ var plugins = (() => {
         label: "Planner & Events",
         icon: "ti-calendar-event",
         keywords: "planner calendar events integration collection date",
-        badge: /* @__PURE__ */ __name(() => catalog.calendarIntegration?.enabled !== false ? "On" : "Off", "badge")
+        badge: /* @__PURE__ */ __name(() => catalog2.calendarIntegration?.enabled !== false ? "On" : "Off", "badge")
       }
     ];
     let handle = null;
     const commitCatalog = /* @__PURE__ */ __name(async (next, rerender = true) => {
       pendingDeleteKey = null;
-      catalog = next;
+      catalog2 = next;
       if (typeof notifyChange === "function") {
-        await notifyChange(catalog);
+        await notifyChange(catalog2);
       }
       if (rerender) handle?.rerender();
     }, "commitCatalog");
@@ -12756,7 +12728,7 @@ var plugins = (() => {
       const row1 = document.createElement("div");
       row1.className = "tui-row-wrap tht-hab-row1";
       const colorIconPicker = createColorIconPicker({
-        color: OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
+        color: OPTION_COLORS[catalog2.habits.length % OPTION_COLORS.length],
         icon: "ti-circle",
         colors: OPTION_COLORS,
         fallbackIcon: "ti-circle",
@@ -12768,13 +12740,13 @@ var plugins = (() => {
       nameInput.placeholder = "New habit name\u2026";
       nameInput.value = "";
       const groupSelect = createSelect({
-        value: catalog.groups[0]?.id,
-        options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
+        value: catalog2.groups[0]?.id,
+        options: catalog2.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
         title: "Group",
         header: "Select or create group",
         minWidth: 130,
         onCreateOption: /* @__PURE__ */ __name((label) => {
-          const next = addGroup(catalog, { name: label, icon: "ti-folder" });
+          const next = addGroup(catalog2, { name: label, icon: "ti-folder" });
           const created = next.groups[next.groups.length - 1];
           commitCatalog(next, false);
           return created ? { value: created.id, label: created.name, icon: created.icon } : null;
@@ -13003,7 +12975,7 @@ var plugins = (() => {
           const parsedGoalDays = Number(quitGoalInput.value);
           payload.target = Number.isFinite(parsedGoalDays) && parsedGoalDays > 0 ? parsedGoalDays : 0;
         }
-        commitCatalog(addHabit(catalog, payload));
+        commitCatalog(addHabit(catalog2, payload));
       }, "submitHabit");
       const saveBtn = createIconButton({
         icon: "ti-plus",
@@ -13028,8 +13000,8 @@ var plugins = (() => {
       pane.appendChild(form);
       const list = document.createElement("div");
       list.className = "tui-list";
-      for (const group of catalog.groups) {
-        const groupHabits = catalog.habits.filter((h) => h.active && h.groupId === group.id).sort((a, b) => a.order - b.order);
+      for (const group of catalog2.groups) {
+        const groupHabits = catalog2.habits.filter((h) => h.active && h.groupId === group.id).sort((a, b) => a.order - b.order);
         if (groupHabits.length === 0) continue;
         const gTitle = document.createElement("div");
         gTitle.className = "tui-field-label";
@@ -13057,14 +13029,14 @@ var plugins = (() => {
             onChange: /* @__PURE__ */ __name(({ color: nextColor, icon: nextIcon }) => {
               h.color = nextColor;
               h.icon = nextIcon;
-              commitCatalog(updateHabit(catalog, h.id, { color: nextColor, icon: nextIcon }), false);
+              commitCatalog(updateHabit(catalog2, h.id, { color: nextColor, icon: nextIcon }), false);
             }, "onChange")
           });
           const rowNameIn = createInlineRenameInput({
             getValue: /* @__PURE__ */ __name(() => h.name, "getValue"),
             onCommit: /* @__PURE__ */ __name((trimmed) => {
               h.name = trimmed;
-              commitCatalog(updateHabit(catalog, h.id, { name: trimmed }), false);
+              commitCatalog(updateHabit(catalog2, h.id, { name: trimmed }), false);
             }, "onCommit")
           });
           const rowTail = document.createElement("div");
@@ -13112,7 +13084,7 @@ var plugins = (() => {
                   editingHabitId = null;
                   editingSnapshot = null;
                 }
-                commitCatalog(setHabitActive(catalog, h.id, false));
+                commitCatalog(setHabitActive(catalog2, h.id, false));
               }, "onClick")
             })
           );
@@ -13127,11 +13099,11 @@ var plugins = (() => {
             eMetaRow.className = "tui-row-wrap tht-hab-meta-row tht-edit-top-row";
             const eGroupSelect = createSelect({
               value: h.groupId,
-              options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
+              options: catalog2.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
               title: "Group",
               header: "Select group",
               minWidth: 130,
-              onChange: /* @__PURE__ */ __name((nextGroupId) => commitCatalog(updateHabit(catalog, h.id, { groupId: nextGroupId })), "onChange")
+              onChange: /* @__PURE__ */ __name((nextGroupId) => commitCatalog(updateHabit(catalog2, h.id, { groupId: nextGroupId })), "onChange")
             });
             eMetaRow.appendChild(eGroupSelect.el);
             editBox.appendChild(eMetaRow);
@@ -13139,7 +13111,7 @@ var plugins = (() => {
             const eSchedSplitRow = document.createElement("div");
             eSchedSplitRow.className = "tht-sched-split-row";
             const eDaysCtrl = createWeekdayPills(h.daysOfWeek, (nextDays) => {
-              commitCatalog(updateHabit(catalog, h.id, {
+              commitCatalog(updateHabit(catalog2, h.id, {
                 daysOfWeek: nextDays,
                 effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
               }), false);
@@ -13153,7 +13125,7 @@ var plugins = (() => {
               startTime: h.startTime || "",
               endTime: h.endTime || "",
               onChange: /* @__PURE__ */ __name(({ startTime: nextStart, endTime: nextEnd }) => {
-                commitCatalog(updateHabit(catalog, h.id, {
+                commitCatalog(updateHabit(catalog2, h.id, {
                   startTime: nextStart,
                   endTime: nextEnd,
                   effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
@@ -13179,7 +13151,7 @@ var plugins = (() => {
               eUnit.value = h.unit || "";
               const saveNum = /* @__PURE__ */ __name(() => {
                 const tNum = Number(eTarget.value);
-                commitCatalog(updateHabit(catalog, h.id, {
+                commitCatalog(updateHabit(catalog2, h.id, {
                   target: Number.isFinite(tNum) && tNum > 0 ? tNum : 0,
                   unit: eUnit.value.trim()
                 }), false);
@@ -13202,7 +13174,7 @@ var plugins = (() => {
                 onChange: /* @__PURE__ */ __name((iso) => {
                   const d = new Date(iso);
                   if (!Number.isNaN(d.getTime())) {
-                    commitCatalog(updateHabit(catalog, h.id, { quitStartedAt: getLocalIsoDate(d) }), false);
+                    commitCatalog(updateHabit(catalog2, h.id, { quitStartedAt: getLocalIsoDate(d) }), false);
                   }
                 }, "onChange")
               });
@@ -13214,7 +13186,7 @@ var plugins = (() => {
               eQuitGoal.value = h.target ? String(h.target) : "";
               eQuitGoal.addEventListener("blur", () => {
                 const dNum = Number(eQuitGoal.value);
-                commitCatalog(updateHabit(catalog, h.id, {
+                commitCatalog(updateHabit(catalog2, h.id, {
                   target: Number.isFinite(dNum) && dNum > 0 ? dNum : 0
                 }), false);
               });
@@ -13246,14 +13218,14 @@ var plugins = (() => {
                   onChange: /* @__PURE__ */ __name(({ color: c, icon: ic }) => {
                     opt.color = c;
                     opt.icon = ic;
-                    commitCatalog(updateHabit(catalog, h.id, { options: curOpts }), false);
+                    commitCatalog(updateHabit(catalog2, h.id, { options: curOpts }), false);
                   }, "onChange")
                 });
                 const oLbl = createInlineRenameInput({
                   getValue: /* @__PURE__ */ __name(() => opt.label, "getValue"),
                   onCommit: /* @__PURE__ */ __name((trimmed) => {
                     opt.label = trimmed;
-                    commitCatalog(updateHabit(catalog, h.id, { options: curOpts }), false);
+                    commitCatalog(updateHabit(catalog2, h.id, { options: curOpts }), false);
                   }, "onCommit")
                 });
                 const oActs = document.createElement("div");
@@ -13265,7 +13237,7 @@ var plugins = (() => {
                   onClick: /* @__PURE__ */ __name(() => {
                     if (prefSet.has(opt.id)) prefSet.delete(opt.id);
                     else prefSet.add(opt.id);
-                    commitCatalog(updateHabit(catalog, h.id, { preferredOptionIds: [...prefSet] }));
+                    commitCatalog(updateHabit(catalog2, h.id, { preferredOptionIds: [...prefSet] }));
                   }, "onClick")
                 });
                 starBtn.classList.add("tht-opt-pref-btn");
@@ -13277,7 +13249,7 @@ var plugins = (() => {
                   onClick: /* @__PURE__ */ __name(() => {
                     curOpts.splice(oi, 1);
                     prefSet.delete(opt.id);
-                    commitCatalog(updateHabit(catalog, h.id, { options: curOpts, preferredOptionIds: [...prefSet] }));
+                    commitCatalog(updateHabit(catalog2, h.id, { options: curOpts, preferredOptionIds: [...prefSet] }));
                   }, "onClick")
                 });
                 rmBtn.classList.add("tht-opt-remove-btn");
@@ -13291,7 +13263,7 @@ var plugins = (() => {
                 onReorder: /* @__PURE__ */ __name((from, to) => {
                   const [moved] = curOpts.splice(from, 1);
                   curOpts.splice(to, 0, moved);
-                  commitCatalog(updateHabit(catalog, h.id, { options: curOpts }));
+                  commitCatalog(updateHabit(catalog2, h.id, { options: curOpts }));
                 }, "onReorder")
               });
               const eAddRow = document.createElement("div");
@@ -13315,7 +13287,7 @@ var plugins = (() => {
                   if (!lbl) return;
                   const id = generateUniqueId(lbl, curOpts.map((o) => o.id), "opt");
                   curOpts.push({ id, label: lbl, color: OPTION_COLORS[curOpts.length % OPTION_COLORS.length], icon: "" });
-                  commitCatalog(updateHabit(catalog, h.id, { options: curOpts }));
+                  commitCatalog(updateHabit(catalog2, h.id, { options: curOpts }));
                 }
               });
               eAddRow.append(eDashedSpacer, eDashed, eAddOpt, eEnterHint);
@@ -13326,7 +13298,7 @@ var plugins = (() => {
               editBox.appendChild(eOptsWrap);
             }
             eApplyCtrl = createScheduleApplyControl(h, (eff) => {
-              commitCatalog(updateHabit(catalog, h.id, { removeScheduleFrom: eff }));
+              commitCatalog(updateHabit(catalog2, h.id, { removeScheduleFrom: eff }));
             });
             const eFooterRow = document.createElement("div");
             eFooterRow.className = "tht-edit-footer-row";
@@ -13359,7 +13331,7 @@ var plugins = (() => {
         }
         makeSortableList(gList, {
           items: itemEls,
-          onReorder: /* @__PURE__ */ __name((from, to) => commitCatalog(moveHabitInGroup(catalog, group.id, from, to)), "onReorder")
+          onReorder: /* @__PURE__ */ __name((from, to) => commitCatalog(moveHabitInGroup(catalog2, group.id, from, to)), "onReorder")
         });
         list.appendChild(gList);
       }
@@ -13376,12 +13348,12 @@ var plugins = (() => {
         createToggleRow({
           title: "Daily memory",
           description: "Show a Memory note at the bottom of Activities.",
-          checked: catalog.activities?.showMemory !== false,
-          onChange: /* @__PURE__ */ __name((v) => commitCatalog(setActivitiesShowMemory(catalog, v), false), "onChange")
+          checked: catalog2.activities?.showMemory !== false,
+          onChange: /* @__PURE__ */ __name((v) => commitCatalog(setActivitiesShowMemory(catalog2, v), false), "onChange")
         })
       );
-      const periods = catalog.activities?.periods || [];
-      const tags = catalog.activities?.tags || [];
+      const periods = catalog2.activities?.periods || [];
+      const tags = catalog2.activities?.tags || [];
       const pHeading = document.createElement("div");
       pHeading.className = "tui-field-label";
       pHeading.textContent = "Periods of the day";
@@ -13418,7 +13390,7 @@ var plugins = (() => {
           pName.focus();
           return;
         }
-        commitCatalog(addActivityPeriod(catalog, {
+        commitCatalog(addActivityPeriod(catalog2, {
           name: clean,
           icon: pColorIconPicker.getIcon() || "ti-clock",
           color: pColorIconPicker.getColor(),
@@ -13464,14 +13436,14 @@ var plugins = (() => {
           onChange: /* @__PURE__ */ __name(({ color: nextColor, icon: nextIcon }) => {
             p.color = nextColor;
             p.icon = nextIcon;
-            commitCatalog(updateActivityPeriod(catalog, p.id, { color: nextColor, icon: nextIcon }), false);
+            commitCatalog(updateActivityPeriod(catalog2, p.id, { color: nextColor, icon: nextIcon }), false);
           }, "onChange")
         });
         const nm = createInlineRenameInput({
           getValue: /* @__PURE__ */ __name(() => p.name, "getValue"),
           onCommit: /* @__PURE__ */ __name((trimmed) => {
             p.name = trimmed;
-            commitCatalog(updateActivityPeriod(catalog, p.id, { name: trimmed }), false);
+            commitCatalog(updateActivityPeriod(catalog2, p.id, { name: trimmed }), false);
           }, "onCommit")
         });
         const rowTail = document.createElement("div");
@@ -13503,7 +13475,7 @@ var plugins = (() => {
               handle?.rerender();
             }, "onClick")
           }),
-          createIconButton({ icon: "ti-archive", variant: "ghost", title: "Archive period", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog, p.id, false)), "onClick") })
+          createIconButton({ icon: "ti-archive", variant: "ghost", title: "Archive period", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog2, p.id, false)), "onClick") })
         );
         rowTail.append(metaWrap, acts);
         item.append(grip, icPicker.el, nm, rowTail);
@@ -13516,7 +13488,7 @@ var plugins = (() => {
           const pSchedSplit2 = document.createElement("div");
           pSchedSplit2.className = "tht-sched-split-row";
           const eDaysCtrl = createWeekdayPills(p.daysOfWeek, (nextDays) => {
-            commitCatalog(updateActivityPeriod(catalog, p.id, {
+            commitCatalog(updateActivityPeriod(catalog2, p.id, {
               daysOfWeek: nextDays,
               effectiveFrom: pApplyCtrl?.getEffectiveFrom() ?? null
             }), false);
@@ -13530,7 +13502,7 @@ var plugins = (() => {
             startTime: p.startTime || "",
             endTime: p.endTime || "",
             onChange: /* @__PURE__ */ __name(({ startTime: nextStart, endTime: nextEnd }) => {
-              commitCatalog(updateActivityPeriod(catalog, p.id, {
+              commitCatalog(updateActivityPeriod(catalog2, p.id, {
                 startTime: nextStart,
                 endTime: nextEnd,
                 effectiveFrom: pApplyCtrl?.getEffectiveFrom() ?? null
@@ -13540,7 +13512,7 @@ var plugins = (() => {
           eTimeCol.append(eTimeLbl, eTimeRange.el);
           pSchedSplit2.append(eDaysCtrl.el, eTimeCol);
           pApplyCtrl = createScheduleApplyControl(p, (eff) => {
-            commitCatalog(updateActivityPeriod(catalog, p.id, { removeScheduleFrom: eff }));
+            commitCatalog(updateActivityPeriod(catalog2, p.id, { removeScheduleFrom: eff }));
           });
           const pFooterRow = document.createElement("div");
           pFooterRow.className = "tht-edit-footer-row";
@@ -13573,7 +13545,7 @@ var plugins = (() => {
       }
       makeSortableList(pList, {
         items: activePeriodEls,
-        onReorder: /* @__PURE__ */ __name((from, to) => commitCatalog(moveActivityPeriod(catalog, from, to)), "onReorder")
+        onReorder: /* @__PURE__ */ __name((from, to) => commitCatalog(moveActivityPeriod(catalog2, from, to)), "onReorder")
       });
       for (const p of archivedPeriods) {
         const item = document.createElement("div");
@@ -13584,8 +13556,8 @@ var plugins = (() => {
         const acts = document.createElement("div");
         acts.className = "tht-list-actions";
         acts.append(
-          createIconButton({ iconHtml: RESTORE_SVG, variant: "ghost", title: "Reactivate period", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog, p.id, true)), "onClick") }),
-          createDeleteButton(`period:${p.id}`, () => commitCatalog(deleteActivityPeriod(catalog, p.id)))
+          createIconButton({ iconHtml: RESTORE_SVG, variant: "ghost", title: "Reactivate period", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog2, p.id, true)), "onClick") }),
+          createDeleteButton(`period:${p.id}`, () => commitCatalog(deleteActivityPeriod(catalog2, p.id)))
         );
         item.append(main, acts);
         pList.appendChild(item);
@@ -13616,7 +13588,7 @@ var plugins = (() => {
           tLabel.focus();
           return;
         }
-        const { catalog: next, tag } = addActivityTag(catalog, clean, tColorPicker.getColor());
+        const { catalog: next, tag } = addActivityTag(catalog2, clean, tColorPicker.getColor());
         const nextWithIcon = tag ? updateActivityTag(next, tag.id, { icon: tColorPicker.getIcon() }) : next;
         commitCatalog(nextWithIcon);
       }, "submitTag");
@@ -13659,14 +13631,14 @@ var plugins = (() => {
           onChange: /* @__PURE__ */ __name(({ color: nextColor, icon: nextIcon }) => {
             tag.color = nextColor;
             tag.icon = nextIcon;
-            commitCatalog(updateActivityTag(catalog, tag.id, { color: nextColor, icon: nextIcon }), false);
+            commitCatalog(updateActivityTag(catalog2, tag.id, { color: nextColor, icon: nextIcon }), false);
           }, "onChange")
         });
         const lblIn = createInlineRenameInput({
           getValue: /* @__PURE__ */ __name(() => tag.label, "getValue"),
           onCommit: /* @__PURE__ */ __name((trimmed) => {
             tag.label = trimmed;
-            commitCatalog(updateActivityTag(catalog, tag.id, { label: trimmed }));
+            commitCatalog(updateActivityTag(catalog2, tag.id, { label: trimmed }));
           }, "onCommit")
         });
         const acts = document.createElement("div");
@@ -13678,12 +13650,12 @@ var plugins = (() => {
             iconHtml: isArchived ? RESTORE_SVG : "",
             variant: "ghost",
             title: isArchived ? "Reactivate tag" : "Archive tag",
-            onClick: /* @__PURE__ */ __name(() => commitCatalog(updateActivityTag(catalog, tag.id, { active: isArchived })), "onClick")
+            onClick: /* @__PURE__ */ __name(() => commitCatalog(updateActivityTag(catalog2, tag.id, { active: isArchived })), "onClick")
           })
         );
         if (isArchived) {
           acts.appendChild(
-            createDeleteButton(`tag:${tag.id}`, () => commitCatalog(deleteActivityTag(catalog, tag.id)))
+            createDeleteButton(`tag:${tag.id}`, () => commitCatalog(deleteActivityTag(catalog2, tag.id)))
           );
         }
         item.append(colPicker.el, lblIn, acts);
@@ -13726,7 +13698,7 @@ var plugins = (() => {
           nameIn.focus();
           return;
         }
-        commitCatalog(addGroup(catalog, { name, icon: iconPicker.getIcon() || "ti-folder" }));
+        commitCatalog(addGroup(catalog2, { name, icon: iconPicker.getIcon() || "ti-folder" }));
       }, "submitGroup");
       nameIn.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter") {
@@ -13744,8 +13716,8 @@ var plugins = (() => {
       const list = document.createElement("div");
       list.className = "tui-native-list";
       const groupEls = [];
-      for (let i = 0; i < catalog.groups.length; i++) {
-        const g = catalog.groups[i];
+      for (let i = 0; i < catalog2.groups.length; i++) {
+        const g = catalog2.groups[i];
         const item = document.createElement("div");
         item.className = "tui-native-row";
         const grip = createDragHandle("Drag to reorder group");
@@ -13754,13 +13726,13 @@ var plugins = (() => {
           showColor: false,
           fallbackIcon: "ti-folder",
           title: "Change group icon",
-          onChange: /* @__PURE__ */ __name(({ icon: nextIcon }) => commitCatalog(updateGroup(catalog, g.id, { icon: nextIcon }), false), "onChange")
+          onChange: /* @__PURE__ */ __name(({ icon: nextIcon }) => commitCatalog(updateGroup(catalog2, g.id, { icon: nextIcon }), false), "onChange")
         });
         const gName = createInlineRenameInput({
           getValue: /* @__PURE__ */ __name(() => g.name, "getValue"),
           onCommit: /* @__PURE__ */ __name((trimmed) => {
             g.name = trimmed;
-            commitCatalog(updateGroup(catalog, g.id, { name: trimmed }), false);
+            commitCatalog(updateGroup(catalog2, g.id, { name: trimmed }), false);
           }, "onCommit")
         });
         const acts = document.createElement("div");
@@ -13768,8 +13740,8 @@ var plugins = (() => {
         acts.append(
           createDeleteButton(
             `group:${g.id}`,
-            () => commitCatalog(deleteGroup(catalog, g.id)),
-            { disabled: catalog.groups.length <= 1, disabledTitle: "At least one group is required" }
+            () => commitCatalog(deleteGroup(catalog2, g.id)),
+            { disabled: catalog2.groups.length <= 1, disabledTitle: "At least one group is required" }
           )
         );
         item.append(grip, gIconPicker.el, gName, acts);
@@ -13778,7 +13750,7 @@ var plugins = (() => {
       }
       makeSortableList(list, {
         items: groupEls,
-        onReorder: /* @__PURE__ */ __name((from, to) => commitCatalog(moveGroup(catalog, from, to)), "onReorder")
+        onReorder: /* @__PURE__ */ __name((from, to) => commitCatalog(moveGroup(catalog2, from, to)), "onReorder")
       });
       pane.appendChild(list);
     }, "renderGroupsTab");
@@ -13789,7 +13761,7 @@ var plugins = (() => {
           "Hidden on new days; past entries remain visible."
         )
       );
-      const archived = catalog.habits.filter((h) => !h.active);
+      const archived = catalog2.habits.filter((h) => !h.active);
       if (archived.length === 0) {
         pane.appendChild(createEmptyHint("No archived habits yet."));
         return;
@@ -13799,7 +13771,7 @@ var plugins = (() => {
       for (const h of archived) {
         const item = document.createElement("div");
         item.className = "tui-list-item";
-        const group = catalog.groups.find((g) => g.id === h.groupId);
+        const group = catalog2.groups.find((g) => g.id === h.groupId);
         const meta = [TYPE_META[h.type]?.label || h.type, group?.name, h.archivedAt ? `archived ${h.archivedAt}` : null].filter(Boolean).join(" \xB7 ");
         const main = document.createElement("div");
         main.className = "tht-list-item-main";
@@ -13807,8 +13779,8 @@ var plugins = (() => {
         const acts = document.createElement("div");
         acts.className = "tht-list-actions";
         acts.append(
-          createIconButton({ iconHtml: RESTORE_SVG, variant: "ghost", title: "Reactivate habit", onClick: /* @__PURE__ */ __name(() => commitCatalog(setHabitActive(catalog, h.id, true)), "onClick") }),
-          createDeleteButton(`habit:${h.id}`, () => commitCatalog(deleteHabit(catalog, h.id)))
+          createIconButton({ iconHtml: RESTORE_SVG, variant: "ghost", title: "Reactivate habit", onClick: /* @__PURE__ */ __name(() => commitCatalog(setHabitActive(catalog2, h.id, true)), "onClick") }),
+          createDeleteButton(`habit:${h.id}`, () => commitCatalog(deleteHabit(catalog2, h.id)))
         );
         item.append(main, acts);
         list.appendChild(item);
@@ -13818,8 +13790,8 @@ var plugins = (() => {
     const renderHabitScopePicker = /* @__PURE__ */ __name((selectedHabitIds, onHabitChange, selectedPeriodIds = [], onPeriodChange = null) => {
       const wrap = document.createElement("div");
       wrap.className = "tht-off-habits-wrap";
-      const activeHabits = catalog.habits.filter((h) => h.active).sort((a, b) => a.order - b.order);
-      const activePeriods = (catalog.activities?.periods || []).filter((p) => p.active).sort((a, b) => a.order - b.order);
+      const activeHabits = catalog2.habits.filter((h) => h.active).sort((a, b) => a.order - b.order);
+      const activePeriods = (catalog2.activities?.periods || []).filter((p) => p.active).sort((a, b) => a.order - b.order);
       if (activeHabits.length === 0 && activePeriods.length === 0) {
         wrap.appendChild(createEmptyHint("No active habits or periods available."));
         return wrap;
@@ -13912,7 +13884,7 @@ var plugins = (() => {
         onClick: /* @__PURE__ */ __name(() => {
           const startDate = draftOffStart || getLocalIsoDate();
           const endDate = draftOffEnd || startDate;
-          const next = addOffPeriod(catalog, {
+          const next = addOffPeriod(catalog2, {
             name: draftOffName.trim() || "Time Off",
             startDate,
             endDate,
@@ -13944,7 +13916,7 @@ var plugins = (() => {
         ));
       }
       pane.appendChild(form);
-      const periods = catalog.offPeriods || [];
+      const periods = catalog2.offPeriods || [];
       if (periods.length === 0) {
         pane.appendChild(createEmptyHint("No vacations or holidays configured."));
         return;
@@ -13963,7 +13935,7 @@ var plugins = (() => {
         ic.innerHTML = renderIconHtml("ti-calendar-event");
         const nameInp = createInlineRenameInput({
           getValue: /* @__PURE__ */ __name(() => p.name, "getValue"),
-          onCommit: /* @__PURE__ */ __name((nextName) => commitCatalog(updateOffPeriod(catalog, p.id, { name: nextName })), "onCommit")
+          onCommit: /* @__PURE__ */ __name((nextName) => commitCatalog(updateOffPeriod(catalog2, p.id, { name: nextName })), "onCommit")
         });
         const dateText = p.startDate === p.endDate ? p.startDate : `${p.startDate} \u2192 ${p.endDate}`;
         const hCount = (p.habitIds || []).length;
@@ -14001,7 +13973,7 @@ var plugins = (() => {
               editingOffId = null;
               editingSnapshot = null;
             }
-            commitCatalog(deleteOffPeriod(catalog, p.id));
+            commitCatalog(deleteOffPeriod(catalog2, p.id));
           })
         );
         item.append(main, acts);
@@ -14027,7 +13999,7 @@ var plugins = (() => {
               p.endDate = nextEnd;
               const nextDateText = nextStart === nextEnd ? nextStart : `${nextStart} \u2192 ${nextEnd}`;
               meta.textContent = `${nextDateText} \xB7 ${scopeText}`;
-              commitCatalog(updateOffPeriod(catalog, p.id, { startDate: nextStart, endDate: nextEnd }), false);
+              commitCatalog(updateOffPeriod(catalog2, p.id, { startDate: nextStart, endDate: nextEnd }), false);
             }, "onChange")
           });
           const eScope = createSelect({
@@ -14036,16 +14008,16 @@ var plugins = (() => {
               { value: "all", label: "All habits & periods" },
               { value: "selected", label: "Selected items" }
             ],
-            onChange: /* @__PURE__ */ __name((val) => commitCatalog(updateOffPeriod(catalog, p.id, { scope: val })), "onChange")
+            onChange: /* @__PURE__ */ __name((val) => commitCatalog(updateOffPeriod(catalog2, p.id, { scope: val })), "onChange")
           });
           eRow.append(eRange.el, eScope.el);
           editBox.appendChild(eRow);
           if (p.scope === "selected") {
             editBox.appendChild(renderHabitScopePicker(
               p.habitIds || [],
-              (nextIds) => commitCatalog(updateOffPeriod(catalog, p.id, { habitIds: nextIds })),
+              (nextIds) => commitCatalog(updateOffPeriod(catalog2, p.id, { habitIds: nextIds })),
               p.periodIds || [],
-              (nextPids) => commitCatalog(updateOffPeriod(catalog, p.id, { periodIds: nextPids }))
+              (nextPids) => commitCatalog(updateOffPeriod(catalog2, p.id, { periodIds: nextPids }))
             ));
           }
           const offFooter = document.createElement("div");
@@ -14086,20 +14058,20 @@ var plugins = (() => {
           "Connect one or more Thymer collections with a date property (such as Calendar, Classes, or Deadlines) to centralize everything in your Planner."
         )
       );
-      const cfg = catalog.calendarIntegration || { enabled: true, sources: [{ collectionGuid: "", dateFieldId: "", colorFieldId: "", enabled: true }] };
+      const cfg = catalog2.calendarIntegration || { enabled: true, sources: [{ collectionGuid: "", dateFieldId: "", colorFieldId: "", enabled: true }] };
       const sources = Array.isArray(cfg.sources) && cfg.sources.length > 0 ? cfg.sources.map((s) => ({ ...s })) : [{ collectionGuid: cfg.collectionGuid || "", dateFieldId: cfg.dateFieldId || "", colorFieldId: cfg.colorFieldId || "", enabled: true }];
       pane.appendChild(
         createToggleRow({
           title: "Show collection events in Planner",
           description: "Display timed and all-day events alongside your habits and periods.",
           checked: cfg.enabled !== false,
-          onChange: /* @__PURE__ */ __name((val) => commitCatalog(updateCalendarIntegration(catalog, { enabled: val })), "onChange")
+          onChange: /* @__PURE__ */ __name((val) => commitCatalog(updateCalendarIntegration(catalog2, { enabled: val })), "onChange")
         })
       );
       const eligibleCollections = (Array.isArray(collections) ? collections : []).filter((c) => !c.isJournal);
       const autoCol = eligibleCollections.find((c) => c.name.toLowerCase() === "calendar") || eligibleCollections.find((c) => c.hasCalendarView) || eligibleCollections.find((c) => c.dateFields.length > 0) || null;
       const saveSources = /* @__PURE__ */ __name((nextSources, rerender = true) => {
-        commitCatalog(updateCalendarIntegration(catalog, {
+        commitCatalog(updateCalendarIntegration(catalog2, {
           sources: nextSources,
           collectionGuid: nextSources[0]?.collectionGuid || "",
           dateFieldId: nextSources[0]?.dateFieldId || "",
@@ -14356,7 +14328,7 @@ var plugins = (() => {
         return false;
       }, "onBeforeEscape"),
       onClose: /* @__PURE__ */ __name(() => {
-        if (typeof onClose === "function") onClose(catalog);
+        if (typeof onClose === "function") onClose(catalog2);
       }, "onClose"),
       renderPage: /* @__PURE__ */ __name((tabId, pane) => {
         if (tabId === "active") renderActiveTab(pane);
@@ -14372,7 +14344,7 @@ var plugins = (() => {
 
   // plugins/habit-tracker/src/reports-modal.js
   function openReportsModal({
-    catalog,
+    catalog: catalog2,
     entriesByDate = {},
     recordsByDate = {},
     initialTab = "overview",
@@ -14407,7 +14379,7 @@ var plugins = (() => {
     const hasAnyMemory = Object.values(entriesByDate || {}).some(
       (e) => typeof e?.memory === "string" && e.memory.trim().length > 0
     );
-    const showMemoriesTab = catalog.activities?.showMemory !== false || hasAnyMemory;
+    const showMemoriesTab = catalog2.activities?.showMemory !== false || hasAnyMemory;
     const isHabitVisibleInPeriod = /* @__PURE__ */ __name((habit, dates) => {
       const startQuit = habit.type === "quit" ? normalizeQuitStartDate(habit.quitStartedAt) : null;
       return (dates || []).some((iso) => {
@@ -14452,7 +14424,7 @@ var plugins = (() => {
         label: "Archived & Changes",
         icon: "ti-archive",
         keywords: "archived old habits periods history routine changes schedule",
-        badge: /* @__PURE__ */ __name(() => catalog.habits.filter((h) => !h.active).length + (catalog.activities?.periods || []).filter((p) => !p.active).length, "badge")
+        badge: /* @__PURE__ */ __name(() => catalog2.habits.filter((h) => !h.active).length + (catalog2.activities?.periods || []).filter((p) => !p.active).length, "badge")
       }
     ];
     const createPeriodToolbar = /* @__PURE__ */ __name(({ allowModeSwitch = true } = {}) => {
@@ -14520,14 +14492,14 @@ var plugins = (() => {
       );
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
       pane.appendChild(bar);
-      const visibleHabits = catalog.habits.filter((h) => isHabitVisibleInPeriod(h, period.dates));
+      const visibleHabits = catalog2.habits.filter((h) => isHabitVisibleInPeriod(h, period.dates));
       if (visibleHabits.length === 0) {
         pane.appendChild(createEmptyHint("No habits in this period."));
         return;
       }
       const allStats = visibleHabits.map((h) => ({
         habit: h,
-        stats: computeHabitStats(h, entriesByDate, period.dates, todayIso, catalog)
+        stats: computeHabitStats(h, entriesByDate, period.dates, todayIso, catalog2)
       }));
       const activeStats = allStats.filter((s) => s.habit.active);
       const kpiStats = activeStats.length > 0 ? activeStats : allStats;
@@ -14960,7 +14932,7 @@ var plugins = (() => {
       );
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: false });
       pane.appendChild(bar);
-      const visibleHabits = catalog.habits.filter((h) => isHabitVisibleInPeriod(h, period.dates));
+      const visibleHabits = catalog2.habits.filter((h) => isHabitVisibleInPeriod(h, period.dates));
       if (visibleHabits.length === 0) {
         pane.appendChild(createEmptyHint("No habits in this period."));
         return;
@@ -14997,7 +14969,7 @@ var plugins = (() => {
       table.appendChild(thead);
       const tbody = document.createElement("tbody");
       for (const habit of visibleHabits) {
-        const stats = computeHabitStats(habit, entriesByDate, period.dates, todayIso, catalog);
+        const stats = computeHabitStats(habit, entriesByDate, period.dates, todayIso, catalog2);
         const tr = document.createElement("tr");
         tr.dataset.color = habit.color || "blue";
         const nameTd = document.createElement("td");
@@ -15038,7 +15010,7 @@ var plugins = (() => {
       );
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
       pane.appendChild(bar);
-      const { tags, periods } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
+      const { tags, periods } = computeActivitiesBreakdown(catalog2, entriesByDate, period.dates);
       const totalTagLogs = tags.reduce((s, t) => s + (t.count || 0), 0);
       const topTagLabel = tags[0]?.label || "\u2014";
       const activeActivityDays = period.dates.filter((iso) => {
@@ -15116,7 +15088,7 @@ var plugins = (() => {
       );
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
       pane.appendChild(bar);
-      const { memories } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
+      const { memories } = computeActivitiesBreakdown(catalog2, entriesByDate, period.dates);
       if (memories.length === 0) {
         pane.appendChild(createEmptyHint("No memories logged in this period."));
         return;
@@ -15196,7 +15168,7 @@ var plugins = (() => {
         }
         return wrap;
       }, "renderScheduleTimeline");
-      const archivedHabits = (catalog.habits || []).filter((h) => !h.active);
+      const archivedHabits = (catalog2.habits || []).filter((h) => !h.active);
       const hHeading = document.createElement("div");
       hHeading.className = "tui-field-label";
       hHeading.textContent = `Archived Habits (${archivedHabits.length})`;
@@ -15211,7 +15183,7 @@ var plugins = (() => {
           const startIso = habit.createdAt || earliestEntryIso;
           const endIso = habit.archivedAt && habit.archivedAt > startIso ? addDaysIso(habit.archivedAt, -1) : habit.archivedAt || todayIso;
           const spanDates = buildRangeDates(startIso, endIso <= todayIso ? endIso : todayIso);
-          const stats = computeHabitStats(habit, entriesByDate, spanDates, todayIso, catalog);
+          const stats = computeHabitStats(habit, entriesByDate, spanDates, todayIso, catalog2);
           const card = document.createElement("div");
           card.className = "tht-rep-card";
           card.dataset.color = habit.color || "blue";
@@ -15251,7 +15223,7 @@ var plugins = (() => {
         }
         pane.appendChild(cardsWrap);
       }
-      const archivedPeriods = (catalog.activities?.periods || []).filter((p) => !p.active);
+      const archivedPeriods = (catalog2.activities?.periods || []).filter((p) => !p.active);
       const pHeading = document.createElement("div");
       pHeading.className = "tui-field-label";
       pHeading.textContent = `Archived Activity Periods (${archivedPeriods.length})`;
@@ -15262,7 +15234,7 @@ var plugins = (() => {
         const pCards = document.createElement("div");
         pCards.className = "tht-rep-cards";
         pCards.style.marginBottom = "18px";
-        const tagsMap = new Map((catalog.activities?.tags || []).map((t) => [t.id, t]));
+        const tagsMap = new Map((catalog2.activities?.tags || []).map((t) => [t.id, t]));
         for (const p of archivedPeriods) {
           let loggedDays = 0;
           const tagCounts = /* @__PURE__ */ new Map();
@@ -15300,8 +15272,8 @@ var plugins = (() => {
         pane.appendChild(pCards);
       }
       const activeChanged = [
-        ...(catalog.habits || []).filter((h) => h.active && Array.isArray(h.scheduleHistory) && h.scheduleHistory.length > 1).map((h) => ({ kind: "Habit", item: h })),
-        ...(catalog.activities?.periods || []).filter((p) => p.active && Array.isArray(p.scheduleHistory) && p.scheduleHistory.length > 1).map((p) => ({ kind: "Period", item: p }))
+        ...(catalog2.habits || []).filter((h) => h.active && Array.isArray(h.scheduleHistory) && h.scheduleHistory.length > 1).map((h) => ({ kind: "Habit", item: h })),
+        ...(catalog2.activities?.periods || []).filter((p) => p.active && Array.isArray(p.scheduleHistory) && p.scheduleHistory.length > 1).map((p) => ({ kind: "Period", item: p }))
       ];
       if (activeChanged.length > 0) {
         const cHeading = document.createElement("div");
@@ -15337,7 +15309,7 @@ var plugins = (() => {
         onClick: /* @__PURE__ */ __name(() => {
           const p = getPeriod();
           const slug = `${mode}-${p.dates[0] || todayIso}`;
-          downloadTextFile(`habit-tracker-${slug}.csv`, exportReportAsCsv(catalog, entriesByDate, p.dates), "text/csv;charset=utf-8");
+          downloadTextFile(`habit-tracker-${slug}.csv`, exportReportAsCsv(catalog2, entriesByDate, p.dates), "text/csv;charset=utf-8");
         }, "onClick")
       },
       {
@@ -15346,7 +15318,7 @@ var plugins = (() => {
         onClick: /* @__PURE__ */ __name(() => {
           const p = getPeriod();
           const slug = `${mode}-${p.dates[0] || todayIso}`;
-          downloadTextFile(`habit-tracker-${slug}.json`, exportReportAsJson(catalog, entriesByDate, p.dates, p.label), "application/json;charset=utf-8");
+          downloadTextFile(`habit-tracker-${slug}.json`, exportReportAsJson(catalog2, entriesByDate, p.dates, p.label), "application/json;charset=utf-8");
         }, "onClick")
       }
     ];
@@ -15581,7 +15553,7 @@ var plugins = (() => {
       ctx.onFlushCatalog?.();
     }, "flushInputs");
     const getEventsForDay = /* @__PURE__ */ __name((iso) => (cachedEvents || []).filter((ev) => ev.startIso <= iso && ev.endIso >= iso), "getEventsForDay");
-    const getOffPeriodsForDay = /* @__PURE__ */ __name((catalog, iso) => (catalog?.offPeriods || []).filter(
+    const getOffPeriodsForDay = /* @__PURE__ */ __name((catalog2, iso) => (catalog2?.offPeriods || []).filter(
       (op) => op?.startDate && op?.endDate && iso >= op.startDate && iso <= op.endDate
     ), "getOffPeriodsForDay");
     const renderTopBar = /* @__PURE__ */ __name(() => {
@@ -16080,7 +16052,7 @@ var plugins = (() => {
       return block;
     }, "createPlannerBlockCard");
     const renderDayView = /* @__PURE__ */ __name(() => {
-      const catalog = ctx.getCatalog();
+      const catalog2 = ctx.getCatalog();
       const streaks = typeof ctx.getStreaks === "function" ? ctx.getStreaks() || {} : {};
       const shell = document.createElement("div");
       shell.className = "tht-sched-day-shell";
@@ -16093,7 +16065,7 @@ var plugins = (() => {
           onToday: /* @__PURE__ */ __name(() => switchDate(getLocalIsoDate()), "onToday")
         }).el
       );
-      const dayOffs = getOffPeriodsForDay(catalog, currentIso);
+      const dayOffs = getOffPeriodsForDay(catalog2, currentIso);
       if (dayOffs.length > 0) {
         const offWrap = document.createElement("div");
         offWrap.className = "tht-sched-off-list";
@@ -16105,10 +16077,10 @@ var plugins = (() => {
         }
         rail.appendChild(offWrap);
       }
-      const scheduledHabits = (catalog.habits || []).filter((h) => (isHabitActiveOnDate(h, currentIso) || hasRecordedValue(h, activeEntry.values?.[h.id])) && isHabitScheduledForDate(h, currentIso, catalog, activeEntry)).sort((a, b) => a.order - b.order);
+      const scheduledHabits = (catalog2.habits || []).filter((h) => (isHabitActiveOnDate(h, currentIso) || hasRecordedValue(h, activeEntry.values?.[h.id])) && isHabitScheduledForDate(h, currentIso, catalog2, activeEntry)).sort((a, b) => a.order - b.order);
       const anytimeHabits = scheduledHabits.filter((h) => !formatHabitTimeRange(resolveScheduleForDate(h, currentIso)));
       const timedHabits = scheduledHabits.filter((h) => Boolean(formatHabitTimeRange(resolveScheduleForDate(h, currentIso))));
-      const unscheduled = getUnscheduledActiveHabitsForDay(catalog, activeEntry.values, currentIso, activeEntry.extraHabits);
+      const unscheduled = getUnscheduledActiveHabitsForDay(catalog2, activeEntry.values, currentIso, activeEntry.extraHabits);
       if (anytimeHabits.length > 0 || unscheduled.length > 0) {
         let extraTriggerBtn = null;
         if (unscheduled.length > 0) {
@@ -16172,8 +16144,8 @@ var plugins = (() => {
       }
       const main = document.createElement("div");
       main.className = "tht-sched-day-main";
-      const periods = (catalog.activities?.periods || []).filter((p) => (isPeriodActiveOnDate(p, currentIso) || activeEntry.activities?.[p.id]?.length > 0) && isPeriodScheduledForDate(p, currentIso, catalog)).sort((a, b) => a.order - b.order);
-      const allTags = catalog.activities?.tags || [];
+      const periods = (catalog2.activities?.periods || []).filter((p) => (isPeriodActiveOnDate(p, currentIso) || activeEntry.activities?.[p.id]?.length > 0) && isPeriodScheduledForDate(p, currentIso, catalog2)).sort((a, b) => a.order - b.order);
+      const allTags = catalog2.activities?.tags || [];
       const dayEvents = getEventsForDay(currentIso);
       const allDayEvents = dayEvents.filter((ev) => !ev.startTime);
       const timedEvents = dayEvents.filter((ev) => Boolean(ev.startTime));
@@ -16199,7 +16171,7 @@ var plugins = (() => {
       grid.appendChild(renderHourGutter());
       const dayCol = createHourColumn("tht-sched-day-col");
       if (currentIso === getLocalIsoDate()) appendNowLine(dayCol);
-      if (catalog.activities?.showMemory !== false) {
+      if (catalog2.activities?.showMemory !== false) {
         const { sec: memSec, body: memBody } = createRailSection("memory", "Memory");
         const ta = document.createElement("textarea");
         ta.className = "tht-text-input tht-memory-textarea";
@@ -16337,7 +16309,7 @@ var plugins = (() => {
       return shell;
     }, "renderDayView");
     const renderMultiDayView = /* @__PURE__ */ __name(async () => {
-      const catalog = ctx.getCatalog();
+      const catalog2 = ctx.getCatalog();
       const numDays = viewMode === "3days" ? 3 : 7;
       const startIso = viewMode === "3days" ? currentIso : getWeekStartIso(currentIso);
       const todayIso = getLocalIsoDate();
@@ -16360,7 +16332,7 @@ var plugins = (() => {
       for (const day of days) {
         const dObj = fromIsoDate(day.iso);
         const dowLbl = dObj.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase();
-        const prog = computeDayProgress(catalog, day.entry.values, day.iso, day.entry.extraHabits);
+        const prog = computeDayProgress(catalog2, day.entry.values, day.iso, day.entry.extraHabits);
         const progHtml = prog.total > 0 ? `<span class="tht-sched-week-prog${prog.done === prog.total ? " is-complete" : ""}">${prog.done}/${prog.total}</span>` : "";
         const btn = document.createElement("button");
         btn.type = "button";
@@ -16374,8 +16346,8 @@ var plugins = (() => {
         headRow.appendChild(btn);
       }
       board.appendChild(headRow);
-      const activePeriods = (catalog.activities?.periods || []).filter((p) => p.active).sort((a, b) => a.order - b.order);
-      const allTags = catalog.activities?.tags || [];
+      const activePeriods = (catalog2.activities?.periods || []).filter((p) => p.active).sort((a, b) => a.order - b.order);
+      const allTags = catalog2.activities?.tags || [];
       const renderMiniHabit = /* @__PURE__ */ __name((day, h) => {
         const ok = isHabitCompleted(h, day.entry.values?.[h.id]);
         const item = document.createElement(h.type === "checkbox" ? "button" : "div");
@@ -16399,9 +16371,9 @@ var plugins = (() => {
         return item;
       }, "renderMiniHabit");
       const anytimeCols = days.map((day) => ({
-        habits: (catalog.habits || []).filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog, day.entry) && !formatHabitTimeRange(resolveScheduleForDate(h, day.iso))).sort((a, b) => a.order - b.order),
+        habits: (catalog2.habits || []).filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog2, day.entry) && !formatHabitTimeRange(resolveScheduleForDate(h, day.iso))).sort((a, b) => a.order - b.order),
         events: getEventsForDay(day.iso).filter((ev) => !ev.startTime),
-        offs: getOffPeriodsForDay(catalog, day.iso)
+        offs: getOffPeriodsForDay(catalog2, day.iso)
       }));
       if (anytimeCols.some((c) => c.habits.length > 0 || c.events.length > 0 || c.offs.length > 0)) {
         const anyRow = document.createElement("div");
@@ -16453,7 +16425,7 @@ var plugins = (() => {
           });
           colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
         }
-        const dayTimedHabits = (catalog.habits || []).filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog, day.entry) && Boolean(formatHabitTimeRange(resolveScheduleForDate(h, day.iso)))).sort((a, b) => a.order - b.order);
+        const dayTimedHabits = (catalog2.habits || []).filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog2, day.entry) && Boolean(formatHabitTimeRange(resolveScheduleForDate(h, day.iso)))).sort((a, b) => a.order - b.order);
         dayTimedHabits.forEach((h, idx) => {
           const slot = parsePeriodSlot(h, idx, day.iso);
           const durMin = Math.max(15, slot.endMin - slot.startMin);
@@ -16469,7 +16441,7 @@ var plugins = (() => {
           colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
         });
         activePeriods.forEach((p, idx) => {
-          if (!isPeriodActiveOnDate(p, day.iso) || !isPeriodScheduledForDate(p, day.iso, catalog)) return;
+          if (!isPeriodActiveOnDate(p, day.iso) || !isPeriodScheduledForDate(p, day.iso, catalog2)) return;
           const slot = parsePeriodSlot(p, idx, day.iso);
           const durMin = Math.max(30, slot.endMin - slot.startMin);
           const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * hh) + 1;
@@ -16518,7 +16490,7 @@ var plugins = (() => {
       return board;
     }, "renderMultiDayView");
     const renderMonthView = /* @__PURE__ */ __name(async () => {
-      const catalog = ctx.getCatalog();
+      const catalog2 = ctx.getCatalog();
       const anchor = fromIsoDate(currentIso);
       const viewYear = anchor.getFullYear();
       const viewMonth = anchor.getMonth();
@@ -16544,9 +16516,9 @@ var plugins = (() => {
         const rec = iso === currentIso ? activeRecord : await ctx.getRecordByIso(iso);
         if (destroyed) return grid;
         const entry = rec ? ctx.readEntry(rec) : { values: {}, activities: {}, extraHabits: [] };
-        const prog = computeDayProgress(catalog, entry.values, iso, entry.extraHabits);
+        const prog = computeDayProgress(catalog2, entry.values, iso, entry.extraHabits);
         const events = getEventsForDay(iso);
-        const offs = getOffPeriodsForDay(catalog, iso);
+        const offs = getOffPeriodsForDay(catalog2, iso);
         const cell = document.createElement("div");
         cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? " is-out" : ""}${iso === todayIso ? " is-today" : ""}`;
         cell.tabIndex = 0;
@@ -16885,44 +16857,27 @@ var plugins = (() => {
       const dayLabel = (typeof record.getName === "function" ? record.getName() : record.name) || initialDayIso || "Today";
       const session = this._workspace.createDaySession(record, initialDayIso, () => this._activeDayModal?.rerender(this._workspace.getCatalog()));
       this._activeDayModal = openDayTrackerModal({
-        recordGuid: record.guid,
-        dayIso: initialDayIso,
+        session,
+        workspace: this._workspace,
         dayLabel,
-        catalog: this._workspace.getCatalog(),
-        getCatalog: /* @__PURE__ */ __name(() => this._workspace.getCatalog(), "getCatalog"),
-        getEntry: /* @__PURE__ */ __name(() => session.getEntry(), "getEntry"),
-        streaks: this._workspace.getStreaks(),
         collapsedGroups: this._collapsedGroups,
-        ui: this.ui,
-        actions: {
-          selectDate: /* @__PURE__ */ __name((nextIso) => session.selectDate(nextIso), "selectDate"),
-          toggleGroup: /* @__PURE__ */ __name((groupId) => this._toggleGroup(groupId), "toggleGroup"),
-          setHabitValue: /* @__PURE__ */ __name((habitId, nextVal) => session.setHabitValue(habitId, nextVal), "setHabitValue"),
-          addOption: /* @__PURE__ */ __name((habitId, label) => this._workspace.addOption(habitId, label), "addOption"),
-          addExtraHabit: /* @__PURE__ */ __name((habitId) => session.addExtraHabit(habitId), "addExtraHabit"),
-          removeExtraHabit: /* @__PURE__ */ __name((habitId) => session.removeExtraHabit(habitId), "removeExtraHabit"),
-          setPeriodTags: /* @__PURE__ */ __name((periodId, tagIds) => session.setPeriodTags(periodId, tagIds), "setPeriodTags"),
-          setMemory: /* @__PURE__ */ __name((nextMemory) => session.setMemory(nextMemory), "setMemory"),
-          addActivityTag: /* @__PURE__ */ __name((label) => this._workspace.addActivityTag(label), "addActivityTag"),
-          flushEntry: /* @__PURE__ */ __name(() => session.flush(), "flushEntry"),
-          flushCatalog: /* @__PURE__ */ __name(() => {
-            if (!this._unloaded) this._workspace.flush();
-          }, "flushCatalog"),
-          resetQuit: /* @__PURE__ */ __name((habitId, atIso) => this._workspace.resetQuit(habitId, atIso), "resetQuit"),
-          openManage: /* @__PURE__ */ __name((tab = "active") => this._openManageModal(tab), "openManage"),
-          openReports: /* @__PURE__ */ __name((tab = "overview") => this._openReportsModal(tab), "openReports"),
-          openPlanner: /* @__PURE__ */ __name(() => this._openPlannerPanel(), "openPlanner"),
-          onClose: /* @__PURE__ */ __name(async () => {
-            this._activeDayModal = null;
-            await session.flush();
-            if (!this._unloaded && !this._workspace.isEditing()) {
-              this._workspace.flush();
-            }
-            const { record: activeRec, dayIso } = session.getState();
-            this._triggerCtrl.updateProgress(activeRec, dayIso);
-            this._schedulePlannerRefresh();
-          }, "onClose")
-        }
+        onToggleGroup: /* @__PURE__ */ __name((groupId) => this._toggleGroup(groupId), "onToggleGroup"),
+        onNavigate: /* @__PURE__ */ __name((target, tab) => {
+          if (target === "planner") this._openPlannerPanel();
+          else if (target === "reports") this._openReportsModal(tab || "overview");
+          else if (target === "manage") this._openManageModal(tab || "active");
+        }, "onNavigate"),
+        onClose: /* @__PURE__ */ __name(async () => {
+          this._activeDayModal = null;
+          await session.flush();
+          if (!this._unloaded && !this._workspace.isEditing()) {
+            this._workspace.flush();
+          }
+          const { record: activeRec, dayIso } = session.getState();
+          this._triggerCtrl.updateProgress(activeRec, dayIso);
+          this._schedulePlannerRefresh();
+        }, "onClose"),
+        ui: this.ui
       });
     }
     _toggleGroup(groupId) {

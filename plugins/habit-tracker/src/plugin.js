@@ -244,44 +244,27 @@ export class Plugin extends AppPlugin {
 		const session = this._workspace.createDaySession(record, initialDayIso, () => this._activeDayModal?.rerender(this._workspace.getCatalog()));
 
 		this._activeDayModal = openDayTrackerModal({
-			recordGuid: record.guid,
-			dayIso: initialDayIso,
+			session,
+			workspace: this._workspace,
 			dayLabel,
-			catalog: this._workspace.getCatalog(),
-			getCatalog: () => this._workspace.getCatalog(),
-			getEntry: () => session.getEntry(),
-			streaks: this._workspace.getStreaks(),
 			collapsedGroups: this._collapsedGroups,
-			ui: this.ui,
-			actions: {
-				selectDate: (nextIso) => session.selectDate(nextIso),
-				toggleGroup: (groupId) => this._toggleGroup(groupId),
-				setHabitValue: (habitId, nextVal) => session.setHabitValue(habitId, nextVal),
-				addOption: (habitId, label) => this._workspace.addOption(habitId, label),
-				addExtraHabit: (habitId) => session.addExtraHabit(habitId),
-				removeExtraHabit: (habitId) => session.removeExtraHabit(habitId),
-				setPeriodTags: (periodId, tagIds) => session.setPeriodTags(periodId, tagIds),
-				setMemory: (nextMemory) => session.setMemory(nextMemory),
-				addActivityTag: (label) => this._workspace.addActivityTag(label),
-				flushEntry: () => session.flush(),
-				flushCatalog: () => {
-					if (!this._unloaded) this._workspace.flush();
-				},
-				resetQuit: (habitId, atIso) => this._workspace.resetQuit(habitId, atIso),
-				openManage: (tab = 'active') => this._openManageModal(tab),
-				openReports: (tab = 'overview') => this._openReportsModal(tab),
-				openPlanner: () => this._openPlannerPanel(),
-				onClose: async () => {
-					this._activeDayModal = null;
-					await session.flush();
-					if (!this._unloaded && !this._workspace.isEditing()) {
-						this._workspace.flush();
-					}
-					const { record: activeRec, dayIso } = session.getState();
-					this._triggerCtrl.updateProgress(activeRec, dayIso);
-					this._schedulePlannerRefresh();
+			onToggleGroup: (groupId) => this._toggleGroup(groupId),
+			onNavigate: (target, tab) => {
+				if (target === 'planner') this._openPlannerPanel();
+				else if (target === 'reports') this._openReportsModal(tab || 'overview');
+				else if (target === 'manage') this._openManageModal(tab || 'active');
+			},
+			onClose: async () => {
+				this._activeDayModal = null;
+				await session.flush();
+				if (!this._unloaded && !this._workspace.isEditing()) {
+					this._workspace.flush();
 				}
-			}
+				const { record: activeRec, dayIso } = session.getState();
+				this._triggerCtrl.updateProgress(activeRec, dayIso);
+				this._schedulePlannerRefresh();
+			},
+			ui: this.ui
 		});
 	}
 

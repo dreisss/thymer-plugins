@@ -25,7 +25,35 @@ export function createTrackerSession({
 	let activeDayIso = initialDayIso || todayIso();
 	let activeEntry = readEntry(activeRecord);
 	let pendingWrite = Promise.resolve();
+	const pendingTimers = new Map();
 	const completionIndexes = new Map();
+
+	const schedulePending = (key, commitFn, delayMs = 180) => {
+		const prev = pendingTimers.get(key);
+		if (prev) clearTimeout(prev.timer);
+		const timer = setTimeout(() => {
+			pendingTimers.delete(key);
+			commitFn();
+		}, delayMs);
+		pendingTimers.set(key, { timer, commit: commitFn });
+	};
+
+	const flushPending = (key = null) => {
+		if (key !== null) {
+			const entry = pendingTimers.get(key);
+			if (entry) {
+				clearTimeout(entry.timer);
+				pendingTimers.delete(key);
+				entry.commit();
+			}
+			return;
+		}
+		for (const [k, entry] of [...pendingTimers.entries()]) {
+			clearTimeout(entry.timer);
+			pendingTimers.delete(k);
+			entry.commit();
+		}
+	};
 
 	const persistEntry = (rec, entry) => {
 		const snapshot = {
@@ -40,6 +68,7 @@ export function createTrackerSession({
 	};
 
 	const flush = async () => {
+		flushPending();
 		await pendingWrite;
 	};
 
@@ -164,6 +193,8 @@ export function createTrackerSession({
 		setPeriodTags,
 		setMemory,
 		selectDate,
+		schedulePending,
+		flushPending,
 		flush
 	};
 }
