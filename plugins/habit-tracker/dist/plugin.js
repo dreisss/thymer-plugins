@@ -9739,11 +9739,13 @@ var plugins = (() => {
 			margin: 0;
 		}
 		.tht-sched-anytime-list .tht-card-content {
-			padding: 6px 8px;
-			gap: 8px;
-			min-height: 32px;
+			padding: 4px 8px;
+			gap: 6px;
+			height: 34px;
+			min-height: 34px;
 			min-width: 0;
 			overflow: hidden;
+			box-sizing: border-box;
 		}
 		.tht-sched-anytime-list .tht-card-left {
 			min-width: 0;
@@ -9756,9 +9758,21 @@ var plugins = (() => {
 		}
 		.tht-sched-anytime-list .tht-habit-pill {
 			font-size: 13px;
+			padding: 2px 6px;
+			gap: 5px;
 			max-width: 100%;
 		}
-		.tht-sched-anytime-list .tht-card-status {
+		.tht-sched-anytime-list .tht-habit-icon,
+		.tht-sched-block .tht-habit-icon {
+			width: 16px;
+			height: 16px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.tht-sched-anytime-list .tht-card-status,
+		.tht-sched-anytime-list .tht-card-quit-badge {
 			display: none;
 		}
 		.tht-sched-anytime-list .tht-card-text {
@@ -9770,10 +9784,8 @@ var plugins = (() => {
 		.tht-sched-block.is-no-name .tht-sched-block-title > span {
 			display: none;
 		}
-		.tht-sched-anytime-list .tht-card.is-no-name .tht-habit-pill,
-		.tht-sched-block.is-no-name .tht-habit-pill {
-			padding: 2px 5px;
-			gap: 0;
+		.tht-sched-block.is-no-time .tht-time-chip {
+			display: none;
 		}
 		.tht-sched-anytime-list .tht-card.is-ctrl-only .tht-card-left,
 		.tht-sched-block.is-ctrl-only .tht-sched-block-head {
@@ -9791,13 +9803,6 @@ var plugins = (() => {
 		.tht-sched-block.is-hover-no-name:hover .tht-habit-name,
 		.tht-sched-block.is-hover-no-name:focus-within .tht-habit-name {
 			display: none;
-		}
-		.tht-sched-anytime-list .tht-card.is-hover-no-name:hover .tht-habit-pill,
-		.tht-sched-anytime-list .tht-card.is-hover-no-name:focus-within .tht-habit-pill,
-		.tht-sched-block.is-hover-no-name:hover .tht-habit-pill,
-		.tht-sched-block.is-hover-no-name:focus-within .tht-habit-pill {
-			padding: 2px 5px;
-			gap: 0;
 		}
 		.tht-sched-anytime-list .tht-card.is-hover-ctrl-only:hover .tht-card-left,
 		.tht-sched-anytime-list .tht-card.is-hover-ctrl-only:focus-within .tht-card-left,
@@ -10003,15 +10008,19 @@ var plugins = (() => {
 			gap: 8px;
 			width: 100%;
 			min-width: 0;
+			overflow: hidden;
 		}
 		.tht-sched-habit-card .tht-sched-block-head {
 			flex: 0 1 auto;
 			min-width: 0;
+			overflow: hidden;
 			gap: 6px;
 		}
 		.tht-sched-habit-card .tht-sched-habit-ctrl {
 			flex: 0 0 auto;
 			margin-left: auto;
+			max-width: 100%;
+			overflow: hidden;
 		}
 		.tht-sched-block.is-wrapped-habit .tht-sched-habit-card {
 			flex-direction: column;
@@ -10488,6 +10497,29 @@ var plugins = (() => {
 			white-space: nowrap;
 			flex: 1 1 auto;
 			min-width: 0;
+		}
+		.tht-sched-month-val {
+			display: inline-flex;
+			align-items: center;
+			gap: 3px;
+			flex-wrap: wrap;
+			min-width: 0;
+			margin-left: auto;
+		}
+		.tht-sched-month-item.has-value .tht-sched-month-item-lbl:empty + .tht-sched-month-val {
+			margin-left: 0;
+		}
+		.tht-sched-month-pill {
+			font-size: 11px;
+			padding: 1px 6px;
+			line-height: 1.3;
+		}
+		.tht-sched-month-numval {
+			font-size: 11.5px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+			color: var(--hab-fg, var(--text-default));
+			white-space: nowrap;
 		}
 		.tht-sched-block.is-compact {
 			left: 3px;
@@ -16365,6 +16397,10 @@ var plugins = (() => {
           onAddOption: /* @__PURE__ */ __name((id, label) => workspace.addOption(id, label), "onAddOption")
         });
         rowEl.dataset.filled = hasRecordedValue(h, entry.values?.[h.id]) ? "1" : "0";
+        if (h.type === "quit") {
+          const numEl = rowEl.querySelector(".tht-card-num");
+          if (numEl && numEl.textContent === "Reset today") numEl.textContent = "0d";
+        }
         habList.appendChild(rowEl);
       }
       return habList;
@@ -16823,6 +16859,7 @@ var plugins = (() => {
         iconHtml = "",
         timeStr = "",
         label = "",
+        valueHtml = "",
         done = false,
         checkbox = null,
         onOpenNote = null,
@@ -16830,14 +16867,14 @@ var plugins = (() => {
         onClick = null
       }) => {
         const el = document.createElement("div");
-        el.className = `tht-sched-month-item${done ? " is-done" : ""}${onClick ? " is-clickable" : ""}`;
+        el.className = `tht-sched-month-item${done ? " is-done" : ""}${onClick ? " is-clickable" : ""}${valueHtml ? " has-value" : ""}`;
         if (onClick) {
           el.setAttribute("role", "button");
           el.tabIndex = 0;
         }
         el.dataset.color = color;
         el.title = timeStr ? `${timeStr} \xB7 ${label}` : label;
-        el.innerHTML = `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}<span class="tht-sched-month-item-lbl">${escapeHtml(label)}</span>${timeStr ? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeStr)}</span></span>` : ""}`;
+        el.innerHTML = `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}${label ? `<span class="tht-sched-month-item-lbl">${escapeHtml(label)}</span>` : ""}${valueHtml ? `<span class="tht-sched-month-val">${valueHtml}</span>` : ""}${timeStr ? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeStr)}</span></span>` : ""}`;
         if (typeof onOpenNote === "function") {
           el.appendChild(createOpenNoteButton({ title: openNoteTitle, onOpen: onOpenNote }));
         }
@@ -16918,15 +16955,8 @@ var plugins = (() => {
             const singleDayEvents = sortByTimeWithAllDayFirst(
               events.filter((ev) => !spannedEvents.has(ev)).map((ev) => ({ ev, sortTime: ev.startTime || "" }))
             ).map((x) => x.ev);
-            const maxSingle = Math.max(1, 3 - Math.min(2, laneCount));
-            for (const ev of singleDayEvents.slice(0, maxSingle)) {
+            for (const ev of singleDayEvents) {
               body.appendChild(renderEventCard(ev, { compact: true, monthCompact: true }));
-            }
-            if (singleDayEvents.length > maxSingle) {
-              const more = document.createElement("span");
-              more.className = "tht-sched-month-more";
-              more.textContent = `+${singleDayEvents.length - maxSingle} more`;
-              body.appendChild(more);
             }
           } else if (monthTab === "schedule") {
             for (const op of offs.slice(0, 1)) {
@@ -16953,17 +16983,62 @@ var plugins = (() => {
             const dayHabits = (catalog2.habits || []).filter((h) => (isHabitActiveOnDate(h, iso) || hasRecordedValue(h, entry.values?.[h.id])) && isHabitScheduledForDate(h, iso, catalog2, entry));
             for (const h of dayHabits) {
               const sched = resolveScheduleForDate(h, iso);
-              const done = isHabitCompleted(h, entry.values?.[h.id]);
-              const toggleHabit = h.type === "checkbox" ? async () => {
-                await ctrl.setHabitValue(iso, h.id, entry.values?.[h.id] !== true);
-                render();
-              } : null;
-              const checkboxEl = toggleHabit ? createCheckbox({
-                checked: done,
-                label: h.name,
-                className: "tht-card-action-btn",
-                onChange: toggleHabit
-              }).el : null;
+              const val = entry.values?.[h.id];
+              const done = isHabitCompleted(h, val);
+              let valueHtml = "";
+              let onItemClick = null;
+              let checkboxEl = null;
+              if (h.type === "checkbox") {
+                onItemClick = /* @__PURE__ */ __name(async () => {
+                  await ctrl.setHabitValue(iso, h.id, val !== true);
+                  render();
+                }, "onItemClick");
+                checkboxEl = createCheckbox({
+                  checked: done,
+                  label: h.name,
+                  className: "tht-card-action-btn",
+                  onChange: onItemClick
+                }).el;
+              } else if (h.type === "select" || h.type === "multiselect") {
+                const selIds = Array.isArray(val) ? val : val ? [val] : [];
+                const opts = workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [];
+                const selOpts = selIds.map((id) => opts.find((o) => o.id === id)).filter(Boolean);
+                if (selOpts.length > 0) {
+                  valueHtml = selOpts.map((o) => `<span class="tht-pill tht-sched-month-pill" data-color="${escapeHtml(o.color || "blue")}">${o.icon ? renderIconHtml(o.icon) : ""}<span>${escapeHtml(o.label)}</span></span>`).join("");
+                }
+                onItemClick = /* @__PURE__ */ __name((anchor2) => {
+                  openSelectDropdown({
+                    triggerEl: anchor2,
+                    habit: h,
+                    getOptions: /* @__PURE__ */ __name(() => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [], "getOptions"),
+                    getValue: /* @__PURE__ */ __name(() => entry.values?.[h.id], "getValue"),
+                    onChangeValue: /* @__PURE__ */ __name(async (nextVal) => {
+                      await ctrl.setHabitValue(iso, h.id, nextVal);
+                      render();
+                    }, "onChangeValue"),
+                    onAddOption: /* @__PURE__ */ __name((id, lbl) => workspace.addOption(id, lbl), "onAddOption"),
+                    onClose: /* @__PURE__ */ __name(() => workspace.flush(), "onClose")
+                  });
+                }, "onItemClick");
+              } else if (h.type === "number") {
+                const cur = typeof val === "number" ? val : 0;
+                const target = typeof h.target === "number" && h.target > 0 ? h.target : 0;
+                if (cur > 0 || target > 0) {
+                  valueHtml = `<span class="tht-sched-month-numval">${target > 0 ? `${cur}/${target}` : cur}</span>`;
+                }
+              } else if (h.type === "quit") {
+                const startIso = normalizeQuitStartDate(h.quitStartedAt);
+                if (iso <= todayIso && iso >= startIso) {
+                  if (val === "slipped" || val?.slipped === true) {
+                    valueHtml = '<span class="tht-sched-month-numval">0d</span>';
+                  } else {
+                    const diffDays = Math.max(1, Math.floor((fromIsoDate(iso) - fromIsoDate(startIso)) / 864e5) + 1);
+                    valueHtml = `<span class="tht-sched-month-numval">${formatQuitDaysSummary(diffDays, h.target || 0).label}</span>`;
+                  }
+                }
+              } else if (typeof val === "string" && val.trim()) {
+                valueHtml = `<span class="tht-sched-month-numval">${escapeHtml(val.trim())}</span>`;
+              }
               schedItems.push({
                 sortTime: sched.startTime || "",
                 el: createCompactMonthItem({
@@ -16971,51 +17046,39 @@ var plugins = (() => {
                   iconHtml: renderIconHtml(h.icon),
                   timeStr: sched.startTime || "",
                   label: h.name,
+                  valueHtml,
                   done,
                   checkbox: checkboxEl,
-                  onClick: toggleHabit
+                  onClick: onItemClick
                 })
               });
             }
-            const ordered = sortByTimeWithAllDayFirst(schedItems);
-            const maxSched = 4;
-            for (const item of ordered.slice(0, maxSched)) body.appendChild(item.el);
-            if (ordered.length > maxSched) {
-              const more = document.createElement("span");
-              more.className = "tht-sched-month-more";
-              more.textContent = `+${ordered.length - maxSched} more`;
-              body.appendChild(more);
-            }
+            for (const item of sortByTimeWithAllDayFirst(schedItems)) body.appendChild(item.el);
           } else if (monthTab === "activities") {
             const periodItems = [];
             const dayPeriods = activePeriods.filter((p) => isPeriodScheduledForDate(p, iso, catalog2));
             for (const p of dayPeriods) {
+              const tagIds = Array.isArray(entry.activities?.[p.id]) ? entry.activities[p.id] : [];
+              if (tagIds.length === 0) continue;
               const rawTime = String(p.time || "").trim();
               const m = rawTime.match(/(\d{1,2}:\d{2})/);
               const sortTime = m ? m[1].padStart(5, "0") : "";
-              const tagIds = Array.isArray(entry.activities?.[p.id]) ? entry.activities[p.id] : [];
-              const tagLabels = tagIds.map((id) => allTags.find((t) => t.id === id)?.label || id).filter(Boolean);
-              const label = tagLabels.length > 0 ? `${p.name}: ${tagLabels.join(", ")}` : p.name;
+              const resolvedTags = tagIds.map((id) => allTags.find((t) => t.id === id)).filter(Boolean);
+              if (resolvedTags.length === 0) continue;
+              const valueHtml = resolvedTags.map((t) => `<span class="tht-pill tht-sched-month-pill" data-color="${escapeHtml(t.color || "blue")}">${t.icon ? renderIconHtml(t.icon) : ""}<span>${escapeHtml(t.label)}</span></span>`).join("");
               periodItems.push({
                 sortTime,
                 el: createCompactMonthItem({
                   color: p.color || "blue",
                   iconHtml: renderIconHtml(p.icon),
                   timeStr: sortTime,
-                  label,
-                  done: tagLabels.length === 0
+                  label: "",
+                  valueHtml,
+                  done: false
                 })
               });
             }
-            const ordered = sortByTimeWithAllDayFirst(periodItems);
-            const maxAct = 4;
-            for (const item of ordered.slice(0, maxAct)) body.appendChild(item.el);
-            if (ordered.length > maxAct) {
-              const more = document.createElement("span");
-              more.className = "tht-sched-month-more";
-              more.textContent = `+${ordered.length - maxAct} more`;
-              body.appendChild(more);
-            }
+            for (const item of sortByTimeWithAllDayFirst(periodItems)) body.appendChild(item.el);
           }
           cell.appendChild(body);
           weekCells.appendChild(cell);
@@ -17071,41 +17134,50 @@ var plugins = (() => {
         "is-wrapped-habit",
         "is-icon-only"
       );
-      const availW = el.clientWidth - (isBlock ? 18 : 16);
+      const availW = el.clientWidth - (isBlock ? 16 : 14);
       if (availW <= 0) return;
       const iconEl = el.querySelector(".tht-habit-icon, .tht-period-icon, .tht-sched-event-title > i, .tht-sched-block-title > i");
       const iconW = iconEl ? iconEl.offsetWidth + 6 : 20;
-      const minLegibleNamePx = 42;
+      const timeEl = el.querySelector(".tht-time-chip");
+      const timeW = timeEl ? timeEl.offsetWidth + 6 : 0;
+      const minLegibleNamePx = 40;
       if (!ctrlEl) {
-        if (availW < iconW + minLegibleNamePx || nameSpan && nameSpan.scrollWidth > availW && availW < iconW + minLegibleNamePx) {
-          el.classList.add("is-no-name", "is-icon-only");
+        const availForName = availW - iconW - timeW;
+        if (availForName < minLegibleNamePx) {
+          el.classList.add("is-no-name");
+          if (availW < iconW + 12) el.classList.add("is-icon-only");
         }
         return;
       }
       const ctrlW = ctrlEl.offsetWidth;
       const headNaturalW = headEl ? headEl.scrollWidth : titleEl ? titleEl.scrollWidth : 0;
-      if (canWrap && headNaturalW + ctrlW + 10 > availW && el.clientHeight >= 56 && el.clientWidth >= 140) {
+      if (canWrap && headNaturalW + ctrlW + 6 > availW && el.clientHeight >= 56 && el.clientWidth >= 140) {
         el.classList.add("is-wrapped-habit");
         return;
       }
-      const fitsFullRow = headNaturalW + ctrlW + 10 <= availW && (!isBlock || el.clientHeight >= 24);
+      const availForNameWithCtrl = availW - iconW - timeW - ctrlW - 6;
+      const fitsFullRow = headNaturalW + ctrlW + 4 <= availW && (!isBlock || el.clientHeight >= 24) && (!nameSpan || availForNameWithCtrl >= minLegibleNamePx);
       if (fitsFullRow) return;
       if (isFilled) {
-        if (iconW + ctrlW + 6 <= availW) {
+        if (iconW + timeW + ctrlW + 4 <= availW) {
           el.classList.add("is-no-name");
+        } else if (iconW + ctrlW + 4 <= availW) {
+          el.classList.add("is-no-name");
+          if (timeEl) el.classList.add("is-no-time");
         } else {
           el.classList.add("is-ctrl-only");
         }
         return;
       }
       el.classList.add("is-tiny-slot", "is-hover-ctrl");
+      const availForNameAtRest = availW - iconW - timeW;
       if (availW < 34) {
         el.classList.add("is-ctrl-only", "is-hover-ctrl-only");
-      } else if (availW < iconW + minLegibleNamePx) {
-        el.classList.add("is-no-name", "is-icon-only");
+      } else if (nameSpan && availForNameAtRest < minLegibleNamePx) {
+        el.classList.add("is-no-name");
       }
-      if (headNaturalW + ctrlW + 10 > availW) {
-        if (iconW + ctrlW + 6 <= availW) {
+      if (headNaturalW + ctrlW + 4 > availW || nameSpan && availForNameWithCtrl < minLegibleNamePx) {
+        if (iconW + ctrlW + 4 <= availW) {
           el.classList.add("is-hover-no-name");
         } else {
           el.classList.add("is-hover-ctrl-only");

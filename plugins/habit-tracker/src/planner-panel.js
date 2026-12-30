@@ -820,6 +820,10 @@ export function mountPlannerPanel(panel, ctx) {
 				onAddOption: (id, label) => workspace.addOption(id, label)
 			});
 			rowEl.dataset.filled = hasRecordedValue(h, entry.values?.[h.id]) ? '1' : '0';
+			if (h.type === 'quit') {
+				const numEl = rowEl.querySelector('.tht-card-num');
+				if (numEl && numEl.textContent === 'Reset today') numEl.textContent = '0d';
+			}
 			habList.appendChild(rowEl);
 		}
 		return habList;
@@ -1330,6 +1334,7 @@ export function mountPlannerPanel(panel, ctx) {
 			iconHtml = '',
 			timeStr = '',
 			label = '',
+			valueHtml = '',
 			done = false,
 			checkbox = null,
 			onOpenNote = null,
@@ -1337,14 +1342,14 @@ export function mountPlannerPanel(panel, ctx) {
 			onClick = null
 		}) => {
 			const el = document.createElement('div');
-			el.className = `tht-sched-month-item${done ? ' is-done' : ''}${onClick ? ' is-clickable' : ''}`;
+			el.className = `tht-sched-month-item${done ? ' is-done' : ''}${onClick ? ' is-clickable' : ''}${valueHtml ? ' has-value' : ''}`;
 			if (onClick) {
 				el.setAttribute('role', 'button');
 				el.tabIndex = 0;
 			}
 			el.dataset.color = color;
 			el.title = timeStr ? `${timeStr} · ${label}` : label;
-			el.innerHTML = `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ''}<span class="tht-sched-month-item-lbl">${escapeHtml(label)}</span>${timeStr ? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeStr)}</span></span>` : ''}`;
+			el.innerHTML = `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ''}${label ? `<span class="tht-sched-month-item-lbl">${escapeHtml(label)}</span>` : ''}${valueHtml ? `<span class="tht-sched-month-val">${valueHtml}</span>` : ''}${timeStr ? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeStr)}</span></span>` : ''}`;
 			if (typeof onOpenNote === 'function') {
 				el.appendChild(createOpenNoteButton({ title: openNoteTitle, onOpen: onOpenNote }));
 			}
@@ -1438,15 +1443,8 @@ export function mountPlannerPanel(panel, ctx) {
 							.filter((ev) => !spannedEvents.has(ev))
 							.map((ev) => ({ ev, sortTime: ev.startTime || '' }))
 					).map((x) => x.ev);
-					const maxSingle = Math.max(1, 3 - Math.min(2, laneCount));
-					for (const ev of singleDayEvents.slice(0, maxSingle)) {
+					for (const ev of singleDayEvents) {
 						body.appendChild(renderEventCard(ev, { compact: true, monthCompact: true }));
-					}
-					if (singleDayEvents.length > maxSingle) {
-						const more = document.createElement('span');
-						more.className = 'tht-sched-month-more';
-						more.textContent = `+${singleDayEvents.length - maxSingle} more`;
-						body.appendChild(more);
 					}
 				} else if (monthTab === 'schedule') {
 					for (const op of offs.slice(0, 1)) {
@@ -1474,21 +1472,63 @@ export function mountPlannerPanel(panel, ctx) {
 						.filter((h) => (isHabitActiveOnDate(h, iso) || hasRecordedValue(h, entry.values?.[h.id])) && isHabitScheduledForDate(h, iso, catalog, entry));
 					for (const h of dayHabits) {
 						const sched = resolveScheduleForDate(h, iso);
-						const done = isHabitCompleted(h, entry.values?.[h.id]);
-						const toggleHabit = h.type === 'checkbox'
-							? async () => {
-								await ctrl.setHabitValue(iso, h.id, entry.values?.[h.id] !== true);
+						const val = entry.values?.[h.id];
+						const done = isHabitCompleted(h, val);
+						let valueHtml = '';
+						let onItemClick = null;
+						let checkboxEl = null;
+
+						if (h.type === 'checkbox') {
+							onItemClick = async () => {
+								await ctrl.setHabitValue(iso, h.id, val !== true);
 								render();
-							}
-							: null;
-						const checkboxEl = toggleHabit
-							? createCheckbox({
+							};
+							checkboxEl = createCheckbox({
 								checked: done,
 								label: h.name,
 								className: 'tht-card-action-btn',
-								onChange: toggleHabit
-							}).el
-							: null;
+								onChange: onItemClick
+							}).el;
+						} else if (h.type === 'select' || h.type === 'multiselect') {
+							const selIds = Array.isArray(val) ? val : (val ? [val] : []);
+							const opts = workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [];
+							const selOpts = selIds.map((id) => opts.find((o) => o.id === id)).filter(Boolean);
+							if (selOpts.length > 0) {
+								valueHtml = selOpts
+									.map((o) => `<span class="tht-pill tht-sched-month-pill" data-color="${escapeHtml(o.color || 'blue')}">${o.icon ? renderIconHtml(o.icon) : ''}<span>${escapeHtml(o.label)}</span></span>`)
+									.join('');
+							}
+							onItemClick = (anchor) => {
+								openSelectDropdown({
+									triggerEl: anchor,
+									habit: h,
+									getOptions: () => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [],
+									getValue: () => entry.values?.[h.id],
+									onChangeValue: async (nextVal) => { await ctrl.setHabitValue(iso, h.id, nextVal); render(); },
+									onAddOption: (id, lbl) => workspace.addOption(id, lbl),
+									onClose: () => workspace.flush()
+								});
+							};
+						} else if (h.type === 'number') {
+							const cur = typeof val === 'number' ? val : 0;
+							const target = typeof h.target === 'number' && h.target > 0 ? h.target : 0;
+							if (cur > 0 || target > 0) {
+								valueHtml = `<span class="tht-sched-month-numval">${target > 0 ? `${cur}/${target}` : cur}</span>`;
+							}
+						} else if (h.type === 'quit') {
+							const startIso = normalizeQuitStartDate(h.quitStartedAt);
+							if (iso <= todayIso && iso >= startIso) {
+								if (val === 'slipped' || val?.slipped === true) {
+									valueHtml = '<span class="tht-sched-month-numval">0d</span>';
+								} else {
+									const diffDays = Math.max(1, Math.floor((fromIsoDate(iso) - fromIsoDate(startIso)) / 86400000) + 1);
+									valueHtml = `<span class="tht-sched-month-numval">${formatQuitDaysSummary(diffDays, h.target || 0).label}</span>`;
+								}
+							}
+						} else if (typeof val === 'string' && val.trim()) {
+							valueHtml = `<span class="tht-sched-month-numval">${escapeHtml(val.trim())}</span>`;
+						}
+
 						schedItems.push({
 							sortTime: sched.startTime || '',
 							el: createCompactMonthItem({
@@ -1496,53 +1536,43 @@ export function mountPlannerPanel(panel, ctx) {
 								iconHtml: renderIconHtml(h.icon),
 								timeStr: sched.startTime || '',
 								label: h.name,
+								valueHtml,
 								done,
 								checkbox: checkboxEl,
-								onClick: toggleHabit
+								onClick: onItemClick
 							})
 						});
 					}
-					const ordered = sortByTimeWithAllDayFirst(schedItems);
-					const maxSched = 4;
-					for (const item of ordered.slice(0, maxSched)) body.appendChild(item.el);
-					if (ordered.length > maxSched) {
-						const more = document.createElement('span');
-						more.className = 'tht-sched-month-more';
-						more.textContent = `+${ordered.length - maxSched} more`;
-						body.appendChild(more);
-					}
+					for (const item of sortByTimeWithAllDayFirst(schedItems)) body.appendChild(item.el);
 				} else if (monthTab === 'activities') {
 					const periodItems = [];
 					const dayPeriods = activePeriods.filter((p) => isPeriodScheduledForDate(p, iso, catalog));
 					for (const p of dayPeriods) {
+						const tagIds = Array.isArray(entry.activities?.[p.id]) ? entry.activities[p.id] : [];
+						if (tagIds.length === 0) continue;
 						const rawTime = String(p.time || '').trim();
 						const m = rawTime.match(/(\d{1,2}:\d{2})/);
 						const sortTime = m ? m[1].padStart(5, '0') : '';
-						const tagIds = Array.isArray(entry.activities?.[p.id]) ? entry.activities[p.id] : [];
-						const tagLabels = tagIds
-							.map((id) => allTags.find((t) => t.id === id)?.label || id)
+						const resolvedTags = tagIds
+							.map((id) => allTags.find((t) => t.id === id))
 							.filter(Boolean);
-						const label = tagLabels.length > 0 ? `${p.name}: ${tagLabels.join(', ')}` : p.name;
+						if (resolvedTags.length === 0) continue;
+						const valueHtml = resolvedTags
+							.map((t) => `<span class="tht-pill tht-sched-month-pill" data-color="${escapeHtml(t.color || 'blue')}">${t.icon ? renderIconHtml(t.icon) : ''}<span>${escapeHtml(t.label)}</span></span>`)
+							.join('');
 						periodItems.push({
 							sortTime,
 							el: createCompactMonthItem({
 								color: p.color || 'blue',
 								iconHtml: renderIconHtml(p.icon),
 								timeStr: sortTime,
-								label,
-								done: tagLabels.length === 0
+								label: '',
+								valueHtml,
+								done: false
 							})
 						});
 					}
-					const ordered = sortByTimeWithAllDayFirst(periodItems);
-					const maxAct = 4;
-					for (const item of ordered.slice(0, maxAct)) body.appendChild(item.el);
-					if (ordered.length > maxAct) {
-						const more = document.createElement('span');
-						more.className = 'tht-sched-month-more';
-						more.textContent = `+${ordered.length - maxAct} more`;
-						body.appendChild(more);
-					}
+					for (const item of sortByTimeWithAllDayFirst(periodItems)) body.appendChild(item.el);
 				}
 
 				cell.appendChild(body);
@@ -1602,16 +1632,20 @@ export function mountPlannerPanel(panel, ctx) {
 			'is-wrapped-habit',
 			'is-icon-only'
 		);
-		const availW = el.clientWidth - (isBlock ? 18 : 16);
+		const availW = el.clientWidth - (isBlock ? 16 : 14);
 		if (availW <= 0) return;
 
 		const iconEl = el.querySelector('.tht-habit-icon, .tht-period-icon, .tht-sched-event-title > i, .tht-sched-block-title > i');
 		const iconW = iconEl ? (iconEl.offsetWidth + 6) : 20;
-		const minLegibleNamePx = 42;
+		const timeEl = el.querySelector('.tht-time-chip');
+		const timeW = timeEl ? (timeEl.offsetWidth + 6) : 0;
+		const minLegibleNamePx = 40;
 
 		if (!ctrlEl) {
-			if (availW < iconW + minLegibleNamePx || (nameSpan && nameSpan.scrollWidth > availW && availW < iconW + minLegibleNamePx)) {
-				el.classList.add('is-no-name', 'is-icon-only');
+			const availForName = availW - iconW - timeW;
+			if (availForName < minLegibleNamePx) {
+				el.classList.add('is-no-name');
+				if (availW < iconW + 12) el.classList.add('is-icon-only');
 			}
 			return;
 		}
@@ -1619,18 +1653,22 @@ export function mountPlannerPanel(panel, ctx) {
 		const ctrlW = ctrlEl.offsetWidth;
 		const headNaturalW = headEl ? headEl.scrollWidth : (titleEl ? titleEl.scrollWidth : 0);
 
-		if (canWrap && headNaturalW + ctrlW + 10 > availW && el.clientHeight >= 56 && el.clientWidth >= 140) {
+		if (canWrap && headNaturalW + ctrlW + 6 > availW && el.clientHeight >= 56 && el.clientWidth >= 140) {
 			el.classList.add('is-wrapped-habit');
 			return;
 		}
 
-		const fitsFullRow = headNaturalW + ctrlW + 10 <= availW && (!isBlock || el.clientHeight >= 24);
+		const availForNameWithCtrl = availW - iconW - timeW - ctrlW - 6;
+		const fitsFullRow = headNaturalW + ctrlW + 4 <= availW && (!isBlock || el.clientHeight >= 24) && (!nameSpan || availForNameWithCtrl >= minLegibleNamePx);
 		if (fitsFullRow) return;
 
 		if (isFilled) {
 			// Filled items keep control visible even without hover; drop name first, then icon if needed
-			if (iconW + ctrlW + 6 <= availW) {
+			if (iconW + timeW + ctrlW + 4 <= availW) {
 				el.classList.add('is-no-name');
+			} else if (iconW + ctrlW + 4 <= availW) {
+				el.classList.add('is-no-name');
+				if (timeEl) el.classList.add('is-no-time');
 			} else {
 				el.classList.add('is-ctrl-only');
 			}
@@ -1639,15 +1677,16 @@ export function mountPlannerPanel(panel, ctx) {
 
 		// Unfilled items hide control at rest and reveal it on hover/focus (priority: control > icon > name)
 		el.classList.add('is-tiny-slot', 'is-hover-ctrl');
+		const availForNameAtRest = availW - iconW - timeW;
 		if (availW < 34) {
 			el.classList.add('is-ctrl-only', 'is-hover-ctrl-only');
-		} else if (availW < iconW + minLegibleNamePx) {
-			el.classList.add('is-no-name', 'is-icon-only');
+		} else if (nameSpan && availForNameAtRest < minLegibleNamePx) {
+			el.classList.add('is-no-name');
 		}
 
 		// On hover, ensure the revealed control has enough room by hiding name or icon if needed
-		if (headNaturalW + ctrlW + 10 > availW) {
-			if (iconW + ctrlW + 6 <= availW) {
+		if (headNaturalW + ctrlW + 4 > availW || (nameSpan && availForNameWithCtrl < minLegibleNamePx)) {
+			if (iconW + ctrlW + 4 <= availW) {
 				el.classList.add('is-hover-no-name');
 			} else {
 				el.classList.add('is-hover-ctrl-only');

@@ -3000,11 +3000,13 @@ export function buildStyles() {
 			margin: 0;
 		}
 		.tht-sched-anytime-list .tht-card-content {
-			padding: 6px 8px;
-			gap: 8px;
-			min-height: 32px;
+			padding: 4px 8px;
+			gap: 6px;
+			height: 34px;
+			min-height: 34px;
 			min-width: 0;
 			overflow: hidden;
+			box-sizing: border-box;
 		}
 		.tht-sched-anytime-list .tht-card-left {
 			min-width: 0;
@@ -3017,9 +3019,21 @@ export function buildStyles() {
 		}
 		.tht-sched-anytime-list .tht-habit-pill {
 			font-size: 13px;
+			padding: 2px 6px;
+			gap: 5px;
 			max-width: 100%;
 		}
-		.tht-sched-anytime-list .tht-card-status {
+		.tht-sched-anytime-list .tht-habit-icon,
+		.tht-sched-block .tht-habit-icon {
+			width: 16px;
+			height: 16px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			flex-shrink: 0;
+		}
+		.tht-sched-anytime-list .tht-card-status,
+		.tht-sched-anytime-list .tht-card-quit-badge {
 			display: none;
 		}
 		.tht-sched-anytime-list .tht-card-text {
@@ -3031,10 +3045,8 @@ export function buildStyles() {
 		.tht-sched-block.is-no-name .tht-sched-block-title > span {
 			display: none;
 		}
-		.tht-sched-anytime-list .tht-card.is-no-name .tht-habit-pill,
-		.tht-sched-block.is-no-name .tht-habit-pill {
-			padding: 2px 5px;
-			gap: 0;
+		.tht-sched-block.is-no-time .tht-time-chip {
+			display: none;
 		}
 		.tht-sched-anytime-list .tht-card.is-ctrl-only .tht-card-left,
 		.tht-sched-block.is-ctrl-only .tht-sched-block-head {
@@ -3052,13 +3064,6 @@ export function buildStyles() {
 		.tht-sched-block.is-hover-no-name:hover .tht-habit-name,
 		.tht-sched-block.is-hover-no-name:focus-within .tht-habit-name {
 			display: none;
-		}
-		.tht-sched-anytime-list .tht-card.is-hover-no-name:hover .tht-habit-pill,
-		.tht-sched-anytime-list .tht-card.is-hover-no-name:focus-within .tht-habit-pill,
-		.tht-sched-block.is-hover-no-name:hover .tht-habit-pill,
-		.tht-sched-block.is-hover-no-name:focus-within .tht-habit-pill {
-			padding: 2px 5px;
-			gap: 0;
 		}
 		.tht-sched-anytime-list .tht-card.is-hover-ctrl-only:hover .tht-card-left,
 		.tht-sched-anytime-list .tht-card.is-hover-ctrl-only:focus-within .tht-card-left,
@@ -3264,15 +3269,19 @@ export function buildStyles() {
 			gap: 8px;
 			width: 100%;
 			min-width: 0;
+			overflow: hidden;
 		}
 		.tht-sched-habit-card .tht-sched-block-head {
 			flex: 0 1 auto;
 			min-width: 0;
+			overflow: hidden;
 			gap: 6px;
 		}
 		.tht-sched-habit-card .tht-sched-habit-ctrl {
 			flex: 0 0 auto;
 			margin-left: auto;
+			max-width: 100%;
+			overflow: hidden;
 		}
 		.tht-sched-block.is-wrapped-habit .tht-sched-habit-card {
 			flex-direction: column;
@@ -3749,6 +3758,29 @@ export function buildStyles() {
 			white-space: nowrap;
 			flex: 1 1 auto;
 			min-width: 0;
+		}
+		.tht-sched-month-val {
+			display: inline-flex;
+			align-items: center;
+			gap: 3px;
+			flex-wrap: wrap;
+			min-width: 0;
+			margin-left: auto;
+		}
+		.tht-sched-month-item.has-value .tht-sched-month-item-lbl:empty + .tht-sched-month-val {
+			margin-left: 0;
+		}
+		.tht-sched-month-pill {
+			font-size: 11px;
+			padding: 1px 6px;
+			line-height: 1.3;
+		}
+		.tht-sched-month-numval {
+			font-size: 11.5px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+			color: var(--hab-fg, var(--text-default));
+			white-space: nowrap;
 		}
 		.tht-sched-block.is-compact {
 			left: 3px;
