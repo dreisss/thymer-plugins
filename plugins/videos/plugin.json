@@ -6,16 +6,28 @@
   "home": false,
   "page_field_ids": [],
   "item_name": "Video",
-  "description": "Notes",
+  "description": "YouTube videos, lectures, talks, and podcasts",
   "show_sidebar_items": false,
   "sidebar_display_mode": {
-    "mode": "hidden_completely"
+    "mode": "hidden_records"
   },
   "show_cmdpal_items": true,
   "property_sets": [],
   "property_style": "table",
-  "property_set_default": "all",
-  "property_pinned": [],
+  "property_set_default": "filled",
+  "property_pinned": [
+    "FY1DVXXT60AS57Y",
+    "FDHBYXFEED6Y258",
+    "FHZXFGVXFTPHGKJ",
+    "F897G1WKATN58DN",
+    "F6GMPSMQ7M9M5GH",
+    "FNE0NCWXWV952G6",
+    "F77SMCN0C2B026E",
+    "FZ6AXFY0R29SN8H",
+    "FPJ7J8J1Q23PYC9",
+    "FB32N45D8DADRMQ",
+    "F63DGFQRQJ57PN3"
+  ],
   "fields": [
     {
       "icon": "ti-list-tree",
@@ -71,99 +83,7 @@
       "read_only": false,
       "active": true,
       "type": "choice",
-      "choices": [
-        {
-          "id": "1ER7940X00RZ0Z8NK4ER05EGCW",
-          "label": "Organization",
-          "icon": "ti-building-skyscraper",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "1334JCZW0P3PND1PX4FZDVG8V0",
-          "label": "Tools",
-          "icon": "ti-tools",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "16S1WSXAWSHVHJZ72G6J3JRTCP",
-          "label": "BuJo",
-          "icon": "ti-notebook",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "1SNE2TX8AF1VBRQKJ7Y4V59BQ6",
-          "label": "Calendar",
-          "icon": "ti-calendar-event",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "178QVXF1ZKETD0A82ZY3Z544FA",
-          "label": "Areas",
-          "icon": "ti-world",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "1D7YAK7CCPDFANVK7X22F181WT",
-          "label": "Notes",
-          "icon": "ti-notes",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "14S4RM76XXYR2TX71ZVV78HR8B",
-          "label": "Humans",
-          "icon": "ti-user",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "1CRJT7JZDR9AN019MASV1YNZ5J",
-          "label": "Videos",
-          "icon": "ti-player-play",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "1BDH3BTS6TW1YHDBASQP6M2Y99",
-          "label": "Books",
-          "icon": "ti-books",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "1A1AQN5WHAKRNKV9A3Z6951AG9",
-          "label": "Classes",
-          "icon": "ti-writing",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "1DZSD7921D10VKEWRK9P7H7QX2",
-          "label": "Courses",
-          "icon": "ti-books",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "1JCXTCEXX5MCY5Q6D0NSGKK4WN",
-          "label": "Projects",
-          "icon": "ti-tools",
-          "color": "13",
-          "active": true
-        },
-        {
-          "id": "1WA5P0CFY2RWR78RV7EZQ15K0F",
-          "label": "Texts",
-          "icon": "ti-files",
-          "color": "13",
-          "active": true
-        }
-      ]
+      "choices": []
     },
     {
       "id": "FY1DVXXT60AS57Y",
@@ -173,7 +93,7 @@
       "active": true,
       "many": true,
       "read_only": false,
-      "filter_colguid": "14S4RM76XXYR2TX71ZVV78HR8B"
+      "filter_colguid": null
     },
     {
       "id": "FDHBYXFEED6Y258",
@@ -185,31 +105,94 @@
       "read_only": false,
       "choices": [
         {
-          "active": true,
-          "icon": "",
           "id": "0BTMMMATV9AT7EC",
-          "label": "Cronicles",
-          "color": "0"
+          "label": "Chronicles",
+          "color": "0",
+          "icon": "",
+          "active": true
         },
         {
-          "active": true,
-          "icon": "",
           "id": "0PJKBFNYDT87CV3",
           "label": "Lecture",
-          "color": "4"
+          "color": "4",
+          "icon": "",
+          "active": true
         },
         {
-          "active": true,
-          "icon": "",
           "id": "0BPJAGNH92AK0JV",
           "label": "Podcast",
-          "color": "8"
+          "color": "8",
+          "icon": "",
+          "active": true
+        },
+        {
+          "id": "0GENREDEVLOG000",
+          "label": "Devlog",
+          "color": "5",
+          "icon": "",
+          "active": true
+        },
+        {
+          "id": "0GENREDOCUMENTA",
+          "label": "Documentary",
+          "color": "6",
+          "icon": "",
+          "active": true
+        },
+        {
+          "id": "0GENREESSAY0000",
+          "label": "Essay",
+          "color": "7",
+          "icon": "",
+          "active": true
+        },
+        {
+          "id": "0GENREEXPLAINER",
+          "label": "Explainer",
+          "color": "9",
+          "icon": "",
+          "active": true
+        },
+        {
+          "id": "0GENREINTERVIEW",
+          "label": "Interview",
+          "color": "10",
+          "icon": "",
+          "active": true
+        },
+        {
+          "id": "0GENREREVIEW000",
+          "label": "Review",
+          "color": "11",
+          "icon": "",
+          "active": true
+        },
+        {
+          "id": "0GENRETALK00000",
+          "label": "Talk",
+          "color": "12",
+          "icon": "",
+          "active": true
+        },
+        {
+          "id": "0GENRETUTORIAL0",
+          "label": "Tutorial",
+          "color": "14",
+          "icon": "",
+          "active": true
+        },
+        {
+          "id": "0GENREVLOG00000",
+          "label": "Vlog",
+          "color": "1",
+          "icon": "",
+          "active": true
         }
       ]
     },
     {
       "id": "FHZXFGVXFTPHGKJ",
-      "label": "Content",
+      "label": "Topics",
       "type": "hashtag",
       "icon": "ti-tag",
       "active": true,
@@ -218,7 +201,7 @@
     },
     {
       "id": "F897G1WKATN58DN",
-      "label": "Link",
+      "label": "URL",
       "type": "url",
       "icon": "ti-link",
       "active": true,
@@ -235,7 +218,7 @@
       "read_only": false,
       "choices": [
         {
-          "active": true,
+          "active": false,
           "icon": "",
           "id": "0DN7ADA77JXJSZ8",
           "label": "Not Started",
@@ -245,7 +228,7 @@
           "active": true,
           "icon": "",
           "id": "0PZNVMQX5MNRKEX",
-          "label": "On Going",
+          "label": "In Progress",
           "color": "1"
         },
         {
@@ -263,14 +246,7 @@
           "color": "3"
         },
         {
-          "active": true,
-          "icon": "",
-          "id": "09M7ZV72NZVA7ZP",
-          "label": "Finished",
-          "color": "2"
-        },
-        {
-          "active": true,
+          "active": false,
           "icon": "",
           "id": "0PBA5R7ZXBAEK1E",
           "label": "Not Finished",
@@ -281,7 +257,14 @@
           "icon": "",
           "id": "0N0FKZHY33E5BJQ",
           "label": "Dropped",
-          "color": "4"
+          "color": "0"
+        },
+        {
+          "active": true,
+          "icon": "",
+          "id": "09M7ZV72NZVA7ZP",
+          "label": "Finished",
+          "color": "2"
         }
       ]
     },
@@ -304,39 +287,39 @@
       "read_only": false,
       "choices": [
         {
-          "active": true,
-          "icon": "",
           "id": "0J7NR20HMWS2E3N",
           "label": "⭐",
-          "color": "0"
+          "color": "0",
+          "icon": "",
+          "active": true
         },
         {
-          "active": true,
-          "icon": "",
           "id": "0BRJA0DJ07CQBP7",
           "label": "⭐⭐",
-          "color": "8"
+          "color": "8",
+          "icon": "",
+          "active": true
         },
         {
-          "active": true,
-          "icon": "",
           "id": "0TS30QFY6M0KZMT",
           "label": "⭐⭐⭐",
-          "color": "1"
+          "color": "1",
+          "icon": "",
+          "active": true
         },
         {
-          "active": true,
-          "icon": "",
           "id": "0BKTSH714M2W7MM",
           "label": "⭐⭐⭐⭐",
-          "color": "14"
+          "color": "14",
+          "icon": "",
+          "active": true
         },
         {
-          "active": true,
-          "icon": "",
           "id": "0GDF6HTWP6GSJX2",
           "label": "⭐⭐⭐⭐⭐",
-          "color": "2"
+          "color": "2",
+          "icon": "",
+          "active": true
         }
       ]
     },
@@ -362,19 +345,21 @@
       "id": "FB32N45D8DADRMQ",
       "label": "Prequel",
       "type": "record",
-      "icon": "ti-location",
+      "icon": "ti-link",
       "active": true,
       "many": false,
-      "read_only": false
+      "read_only": false,
+      "filter_colguid": "1CRJT7JZDR9AN019MASV1YNZ5J"
     },
     {
       "id": "F63DGFQRQJ57PN3",
       "label": "Sequel",
       "type": "record",
-      "icon": "ti-location",
+      "icon": "ti-link",
       "active": true,
       "many": true,
-      "read_only": false
+      "read_only": false,
+      "filter_colguid": "1CRJT7JZDR9AN019MASV1YNZ5J"
     },
     {
       "icon": "ti-align-left",
@@ -395,7 +380,7 @@
   },
   "custom": {
     "autoFillOnLinkChange": true,
-    "defaultStatus": "Not Started",
+    "defaultStatus": "Planned",
     "humanCollectionName": "Humans",
     "uploadBannerAsBlob": true,
     "bannerFormat": "webp",
@@ -404,7 +389,7 @@
     "fields": {
       "status": "Status",
       "author": "Author",
-      "link": "Link"
+      "link": "URL"
     }
   },
   "views": [
@@ -430,7 +415,7 @@
       "opts": {
         "gallery_style": "cover"
       },
-      "query": "@Videos.Status = \"On Going\" OR @Videos.Status = \"Planned\" OR @Videos.Status = \"Not Finished\""
+      "query": "@Videos.Status != \"Finished\" and @Videos.Status != \"Dropped\""
     },
     {
       "id": "VR9QSYWKMJYZE7Q",
@@ -455,6 +440,46 @@
         "gallery_style": "cover"
       },
       "query": "@Videos.Status = \"Finished\" OR @Videos.Status = \"Dropped\""
+    },
+    {
+      "id": "VVIDTOP00000001",
+      "label": "Top Rated",
+      "type": "gallery",
+      "icon": "ti-star",
+      "shown": true,
+      "read_only": false,
+      "field_ids": [
+        "title",
+        "FY1DVXXT60AS57Y",
+        "FDHBYXFEED6Y258",
+        "F77SMCN0C2B026E"
+      ],
+      "sort_field_id": "FNE0NCWXWV952G6",
+      "sort_dir": "desc",
+      "opts": {
+        "gallery_style": "cover"
+      },
+      "query": "@Videos.Rating = \"⭐⭐⭐⭐⭐\""
+    },
+    {
+      "id": "VALLVIDEOS00001",
+      "label": "All",
+      "type": "table",
+      "icon": "ti-table",
+      "shown": true,
+      "read_only": false,
+      "field_ids": [
+        "title",
+        "F6GMPSMQ7M9M5GH",
+        "FY1DVXXT60AS57Y",
+        "FDHBYXFEED6Y258",
+        "FHZXFGVXFTPHGKJ",
+        "FNE0NCWXWV952G6",
+        "F77SMCN0C2B026E"
+      ],
+      "sort_field_id": "FNE0NCWXWV952G6",
+      "sort_dir": "desc",
+      "query": ""
     }
   ]
 }

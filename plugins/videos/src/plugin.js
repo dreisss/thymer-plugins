@@ -131,10 +131,15 @@ function captureCursorSnapshot() {
 
 export class Plugin extends CollectionPlugin {
 	onLoad() {
+		this._unloaded = false;
 		this._eventIds = [];
 		this._uiHandles = [];
 		this._processingRecords = new Set();
 		this._lastProcessedUrl = new Map();
+		this._handledNewVideoGuids = new Set();
+		this._isAutoPromptOpen = false;
+		this._skipAutoPrompt = false;
+		this._autoPromptTimers = new Set();
 		this._lastCursorSnapshot = null;
 		this._cursorDebounceTimer = null;
 		this._onSelectionChange = null;
@@ -147,6 +152,9 @@ export class Plugin extends CollectionPlugin {
 	}
 
 	onUnload() {
+		this._unloaded = true;
+		for (const tid of this._autoPromptTimers || []) clearTimeout(tid);
+		this._autoPromptTimers?.clear();
 		closeActiveVideoUrlPrompt();
 		if (this._cursorDebounceTimer !== null) {
 			clearTimeout(this._cursorDebounceTimer);
@@ -172,6 +180,8 @@ export class Plugin extends CollectionPlugin {
 		this._uiHandles = [];
 		this._processingRecords?.clear();
 		this._lastProcessedUrl?.clear();
+		this._handledNewVideoGuids?.clear();
+		this._isAutoPromptOpen = false;
 		this._lastCursorSnapshot = null;
 	}
 
@@ -236,6 +246,8 @@ export class Plugin extends CollectionPlugin {
 				const record = ev.getRecord();
 				if (!record) return;
 				applyDefaultStatus(record, this._config);
+				if (this._skipAutoPrompt) return;
+				this._handleAutoOpenNewVideo(record);
 			})
 		);
 
@@ -246,6 +258,68 @@ export class Plugin extends CollectionPlugin {
 				this._handleRecordUpdated(ev);
 			})
 		);
+	}
+
+	async _openRecordInPanel(recordGuid) {
+		if (!recordGuid) return;
+		const navTarget = {
+			type: typeof NAVIGATION_PANEL_EDITOR !== 'undefined' ? NAVIGATION_PANEL_EDITOR : 'edit_panel',
+			rootId: recordGuid,
+			subId: null,
+			workspaceGuid: null
+		};
+		let panel = this.ui.getActivePanel();
+		if (!panel && typeof this.ui.createPanel === 'function') {
+			panel = await this.ui.createPanel();
+		}
+		if (panel && typeof panel.navigateTo === 'function') {
+			await panel.navigateTo(navTarget);
+		}
+	}
+
+	async _handleAutoOpenNewVideo(record) {
+		if (!record?.guid) return;
+		if (this._handledNewVideoGuids.has(record.guid) || this._isAutoPromptOpen) return;
+		this._handledNewVideoGuids.add(record.guid);
+
+		// Wait briefly in case the caller sets Link right after creation
+		await new Promise((r) => {
+			const tid = setTimeout(() => {
+				this._autoPromptTimers?.delete(tid);
+				r();
+			}, 120);
+			this._autoPromptTimers?.add(tid);
+		});
+		if (this._unloaded || this._handledNewVideoGuids === null) return;
+		if (this._processingRecords.has(record.guid)) return;
+
+		// Ensure this record actually belongs to Videos (has the Link/URL property)
+		const linkProp = findProperty(record, this._config.fields.link);
+		if (!linkProp || linkProp.text?.()) return;
+
+		await this._openRecordInPanel(record.guid);
+
+		this._isAutoPromptOpen = true;
+		let rawUrl = null;
+		try {
+			rawUrl = await promptForVideoUrl(this.ui);
+		} finally {
+			this._isAutoPromptOpen = false;
+		}
+		if (!rawUrl || this._unloaded) return;
+
+		const parsed = parseVideoUrl(rawUrl);
+		if (!parsed) {
+			this.ui.addToaster({
+				title: 'Invalid video URL',
+				message: 'Please enter a valid http(s) video URL.',
+				dismissible: true,
+				autoDestroyTime: 5000
+			});
+			return;
+		}
+
+		await this._runEnrichment(record, parsed.normalizedUrl, true, true);
 	}
 
 	async _handleAddVideoFromUrl() {
@@ -280,6 +354,7 @@ export class Plugin extends CollectionPlugin {
 			});
 			return;
 		}
+		this._handledNewVideoGuids.add(newGuid);
 
 		// Insert clickable record link with icon where the cursor was
 		if (cursorSnapshot?.lineGuid) {
@@ -295,15 +370,7 @@ export class Plugin extends CollectionPlugin {
 		}
 
 		// Navigate active panel to the newly created video record immediately so the UI feels instant
-		const panel = this.ui.getActivePanel();
-		if (panel) {
-			panel.navigateTo({
-				type: NAVIGATION_PANEL_EDITOR,
-				rootId: newGuid,
-				subId: null,
-				workspaceGuid: null
-			});
-		}
+		await this._openRecordInPanel(newGuid);
 
 		const record = this.data.getRecord(newGuid);
 		if (record) {
