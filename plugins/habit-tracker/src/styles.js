@@ -3803,7 +3803,7 @@ export function buildStyles() {
 		}
 		.tht-sched-block.is-short-period {
 			flex-direction: row;
-			align-items: center;
+			align-items: flex-start;
 			justify-content: space-between;
 			gap: 8px;
 			padding: 6px 10px;
