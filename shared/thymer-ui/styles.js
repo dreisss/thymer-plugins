@@ -1395,33 +1395,18 @@ export function buildThymerUICSS() {
 		.tui-dt-inline {
 			display: flex;
 			flex-direction: column;
-			border-radius: var(--radius-large, 8px);
-			border: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--cmdpal-bg-color, var(--panel-bg-color, transparent));
-			overflow: hidden;
+			background: transparent;
 		}
 
-		.tui-dt-inline-daybar {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 4px;
-			padding: 6px 10px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 3%, transparent));
+		.tui-dt-inline .tui-dt-body {
+			padding: 2px 0;
 		}
 
-		.tui-dt-inline-step {
-			width: 26px;
-			height: 26px;
-			padding: 0;
-		}
-
-		.tui-dt-inline-today {
-			flex: 1;
-			height: 26px;
-			font-size: 12px;
-			font-weight: 600;
+		.tui-dt-head .tui-dt-month,
+		.tui-dt-head .tui-dt-nav-dot {
+			background: transparent;
+			border: none;
+			box-shadow: none;
 		}
 
 		.tui-dt-head {

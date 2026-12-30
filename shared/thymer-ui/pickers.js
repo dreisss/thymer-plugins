@@ -1941,32 +1941,8 @@ export function createInlineCalendar({
 	const grid = document.createElement('div');
 	grid.className = 'tui-dt-grid';
 
-	const dayBar = document.createElement('div');
-	dayBar.className = 'tui-dt-inline-daybar';
-
-	const prevDayBtn = document.createElement('button');
-	prevDayBtn.type = 'button';
-	prevDayBtn.className = 'tui-btn tui-btn-ghost tui-dt-inline-step';
-	prevDayBtn.title = 'Previous day';
-	prevDayBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
-
-	const todayBtn = document.createElement('button');
-	todayBtn.type = 'button';
-	todayBtn.className = 'tui-btn tui-btn-ghost tui-dt-inline-today';
-	todayBtn.textContent = 'Today';
-	todayBtn.title = 'Jump to Today';
-
-	const nextDayBtn = document.createElement('button');
-	nextDayBtn.type = 'button';
-	nextDayBtn.className = 'tui-btn tui-btn-ghost tui-dt-inline-step';
-	nextDayBtn.title = 'Next day';
-	nextDayBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
-
-	dayBar.append(prevDayBtn, todayBtn, nextDayBtn);
-
 	const render = () => {
 		const today = new Date();
-		todayBtn.disabled = sameDay(selected, today);
 
 		const firstOfMonth = new Date(viewYear, viewMonth, 1);
 		monthLabel.textContent = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
@@ -2034,33 +2010,9 @@ export function createInlineCalendar({
 		render();
 		onToday ? onToday() : onSelectDate?.(toIso(selected));
 	});
-	prevDayBtn.addEventListener('click', () => {
-		if (onPrevDay) onPrevDay();
-		else {
-			selected = new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() - 1, 12, 0, 0, 0);
-			viewYear = selected.getFullYear();
-			viewMonth = selected.getMonth();
-			render();
-			onSelectDate?.(toIso(selected));
-		}
-	});
-	nextDayBtn.addEventListener('click', () => {
-		if (onNextDay) onNextDay();
-		else {
-			selected = new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + 1, 12, 0, 0, 0);
-			viewYear = selected.getFullYear();
-			viewMonth = selected.getMonth();
-			render();
-			onSelectDate?.(toIso(selected));
-		}
-	});
-	todayBtn.addEventListener('click', () => {
-		if (onToday) onToday();
-		else todayDotBtn.click();
-	});
 
 	body.append(head, weekdays, grid);
-	wrap.append(body, dayBar);
+	wrap.append(body);
 	render();
 
 	return {
