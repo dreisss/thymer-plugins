@@ -103,7 +103,7 @@ All bundled plugins (`plugins/*`) **must** use `shared/thymer-ui` for modals and
 
 1. **Test first**: Run `npm test` (Node built-in test runner across `plugins/*/test/*.test.js` and `shared/*/test/*.test.js`). Add regression tests for new logic, codecs, UI helpers, and bug fixes.
 2. **Build & verify**: Run `npm run build:all` (or `npm run build <plugin>` for a single plugin) to bundle with `esbuild` and verify Thymer URL-install manifests and size limits.
-3. **Version bumps**: Whenever a Global Plugin's `dist/plugin.js` changes, bump `version` in `plugins/<name>/thymer-plugin.json` and update the version table in root `README.md`. Do not bump versions for plugins whose `dist/` did not change.
+3. **Version bumps (release / milestone batches)**: Do **not** bump plugin versions on every individual commit. Rebuild `dist/plugin.js` when source changes, and bump `version` in `plugins/<name>/thymer-plugin.json` plus the root `README.md` version table **only** when cutting a release or after a meaningful batch of accumulated changes/improvements (and never for plugins whose `dist/` did not change).
 4. **Documentation**:
    - Keep public plugin READMEs (`equation`, `habit-tracker`, `property-manager`, `mobile-search-button`) concise, neutral, and written for general Thymer users — no personal workspace details or marketing fluff.
    - Keep `plugins/<name>/README.md`, `customizations/<name>/README.md`, `shared/thymer-ui/README.md`, `AGENTS.md`, `PRODUCT.md`, and root `README.md` in sync whenever features, shared UI exports, commands, or customizations are added or changed.
