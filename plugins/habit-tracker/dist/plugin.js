@@ -10391,9 +10391,13 @@ var plugins = (() => {
 			color: var(--text-default);
 			background: color-mix(in srgb, var(--text-muted) 22%, transparent);
 		}
+		.tht-sched-block.is-habit-slot.is-short-period,
+		.tht-sched-block.is-habit-slot.is-tiny-slot {
+			justify-content: center;
+		}
 		.tht-sched-block.is-short-period {
 			flex-direction: row;
-			align-items: flex-start;
+			align-items: center;
 			justify-content: space-between;
 			gap: 8px;
 			padding: 6px 10px;
@@ -10418,15 +10422,33 @@ var plugins = (() => {
 		.tht-sched-block.is-tiny-slot .tht-sched-block-head {
 			flex: 1 1 auto;
 			min-width: 0;
-			gap: 4px;
+			gap: 6px;
 		}
-		.tht-sched-block.is-tiny-slot .tht-time-chip {
-			display: none;
-		}
+		.tht-sched-block.is-tiny-slot .tht-sched-habit-ctrl,
 		.tht-sched-block.is-tiny-slot .tht-sched-act-trigger {
+			display: none;
 			flex: 0 1 auto;
 			min-width: 0;
 			margin-left: auto;
+		}
+		.tht-sched-block.is-tiny-slot:hover .tht-time-chip,
+		.tht-sched-block.is-tiny-slot:focus-within .tht-time-chip {
+			display: none;
+		}
+		.tht-sched-block.is-tiny-slot:hover .tht-sched-habit-ctrl,
+		.tht-sched-block.is-tiny-slot:hover .tht-sched-act-trigger,
+		.tht-sched-block.is-tiny-slot:focus-within .tht-sched-habit-ctrl,
+		.tht-sched-block.is-tiny-slot:focus-within .tht-sched-act-trigger {
+			display: flex;
+		}
+		@media (hover: none) {
+			.tht-sched-block.is-tiny-slot .tht-sched-habit-ctrl,
+			.tht-sched-block.is-tiny-slot .tht-sched-act-trigger {
+				display: flex;
+			}
+			.tht-sched-block.is-tiny-slot .tht-time-chip {
+				display: none;
+			}
 		}
 		.tht-sched-event {
 			display: flex;
