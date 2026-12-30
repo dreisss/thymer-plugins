@@ -9742,15 +9742,81 @@ var plugins = (() => {
 			padding: 6px 8px;
 			gap: 8px;
 			min-height: 32px;
+			min-width: 0;
+			overflow: hidden;
+		}
+		.tht-sched-anytime-list .tht-card-left {
+			min-width: 0;
+			flex: 1 1 auto;
+			overflow: hidden;
+		}
+		.tht-sched-anytime-list .tht-card-right {
+			flex-shrink: 0;
+			max-width: 100%;
 		}
 		.tht-sched-anytime-list .tht-habit-pill {
 			font-size: 13px;
+			max-width: 100%;
 		}
 		.tht-sched-anytime-list .tht-card-status {
 			display: none;
 		}
 		.tht-sched-anytime-list .tht-card-text {
 			max-width: 110px;
+		}
+		.tht-sched-anytime-list .tht-card.is-no-name .tht-habit-name,
+		.tht-sched-block.is-no-name .tht-habit-name,
+		.tht-sched-block.is-no-name .tht-sched-event-title > span,
+		.tht-sched-block.is-no-name .tht-sched-block-title > span {
+			display: none;
+		}
+		.tht-sched-anytime-list .tht-card.is-no-name .tht-habit-pill,
+		.tht-sched-block.is-no-name .tht-habit-pill {
+			padding: 2px 5px;
+			gap: 0;
+		}
+		.tht-sched-anytime-list .tht-card.is-ctrl-only .tht-card-left,
+		.tht-sched-block.is-ctrl-only .tht-sched-block-head {
+			display: none;
+		}
+		.tht-sched-anytime-list .tht-card.is-hover-ctrl .tht-card-right {
+			display: none;
+		}
+		.tht-sched-anytime-list .tht-card.is-hover-ctrl:hover .tht-card-right,
+		.tht-sched-anytime-list .tht-card.is-hover-ctrl:focus-within .tht-card-right {
+			display: flex;
+		}
+		.tht-sched-anytime-list .tht-card.is-hover-no-name:hover .tht-habit-name,
+		.tht-sched-anytime-list .tht-card.is-hover-no-name:focus-within .tht-habit-name,
+		.tht-sched-block.is-hover-no-name:hover .tht-habit-name,
+		.tht-sched-block.is-hover-no-name:focus-within .tht-habit-name {
+			display: none;
+		}
+		.tht-sched-anytime-list .tht-card.is-hover-no-name:hover .tht-habit-pill,
+		.tht-sched-anytime-list .tht-card.is-hover-no-name:focus-within .tht-habit-pill,
+		.tht-sched-block.is-hover-no-name:hover .tht-habit-pill,
+		.tht-sched-block.is-hover-no-name:focus-within .tht-habit-pill {
+			padding: 2px 5px;
+			gap: 0;
+		}
+		.tht-sched-anytime-list .tht-card.is-hover-ctrl-only:hover .tht-card-left,
+		.tht-sched-anytime-list .tht-card.is-hover-ctrl-only:focus-within .tht-card-left,
+		.tht-sched-block.is-hover-ctrl-only:hover .tht-sched-block-head,
+		.tht-sched-block.is-hover-ctrl-only:focus-within .tht-sched-block-head {
+			display: none;
+		}
+		@media (hover: none) {
+			.tht-sched-anytime-list .tht-card.is-hover-ctrl .tht-card-right {
+				display: flex;
+			}
+			.tht-sched-anytime-list .tht-card.is-hover-no-name .tht-habit-name,
+			.tht-sched-block.is-hover-no-name .tht-habit-name {
+				display: none;
+			}
+			.tht-sched-anytime-list .tht-card.is-hover-ctrl-only .tht-card-left,
+			.tht-sched-block.is-hover-ctrl-only .tht-sched-block-head {
+				display: none;
+			}
 		}
 		.tht-sched-time-edit {
 			cursor: pointer;
@@ -10284,14 +10350,14 @@ var plugins = (() => {
 			border-left: none;
 		}
 		.tht-sched-month-cell {
-			min-height: 108px;
-			padding: 6px;
+			min-height: 136px;
+			padding: 8px;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
 			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
 			background: var(--cards-bg, transparent);
 			display: flex;
 			flex-direction: column;
-			gap: 4px;
+			gap: 6px;
 			box-sizing: border-box;
 			transition: background-color 90ms ease;
 		}
@@ -10301,13 +10367,14 @@ var plugins = (() => {
 			gap: 4px;
 		}
 		.tht-sched-event.is-month-compact {
-			height: 24px;
-			padding: 0 6px;
-			font-size: 11.5px;
+			min-height: 28px;
+			height: auto;
+			padding: 3px 8px;
+			font-size: 12.5px;
 		}
 		.tht-sched-month-item .tht-card-action-btn {
-			width: 14px;
-			height: 14px;
+			width: 15px;
+			height: 15px;
 			border-radius: 3px;
 			border: 2px solid var(--hab-fg);
 			background: transparent;
@@ -10364,28 +10431,28 @@ var plugins = (() => {
 		.tht-sched-month-cell-body {
 			display: flex;
 			flex-direction: column;
-			gap: 3px;
+			gap: 5px;
 			min-width: 0;
 		}
 		.tht-sched-month-more {
-			font-size: 10.5px;
+			font-size: 11px;
 			color: var(--text-muted);
 			padding-left: 4px;
 		}
 		.tht-sched-month-item {
 			display: flex;
 			align-items: center;
-			gap: 5px;
+			gap: 6px;
 			width: 100%;
 			min-width: 0;
-			height: 24px;
-			padding: 0 6px;
-			border-radius: var(--radius-normal, 5px);
+			min-height: 28px;
+			padding: 3px 8px;
+			border-radius: var(--radius-normal, 6px);
 			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 32%, transparent);
 			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 34%, var(--cards-bg, transparent));
 			color: var(--text-default);
 			font-family: inherit;
-			font-size: 11.5px;
+			font-size: 12.5px;
 			text-align: left;
 			box-sizing: border-box;
 			transition: border-color 110ms ease;
@@ -10408,11 +10475,11 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			flex-shrink: 0;
-			font-size: 12px;
+			font-size: 13px;
 		}
 		.tht-sched-month-time {
-			padding: 1px 4px;
-			font-size: 10px;
+			padding: 1px 5px;
+			font-size: 11px;
 			flex-shrink: 0;
 		}
 		.tht-sched-month-item-lbl {
@@ -16225,6 +16292,7 @@ var plugins = (() => {
         timeLabel: slot.label,
         bodyEl: trigger
       });
+      block.dataset.filled = entry.activities?.[period.id]?.length > 0 ? "1" : "0";
       return { startMin: slot.startMin, endMin: slot.endMin, el: block };
     }, "createPeriodBlock");
     const createPlannerBlockCard = /* @__PURE__ */ __name(({
@@ -16284,20 +16352,20 @@ var plugins = (() => {
       const habList = document.createElement("div");
       habList.className = "tht-sched-anytime-list";
       for (const h of habits) {
-        habList.appendChild(
-          buildHabitRow({
-            habit: h,
-            values: entry.values,
-            dayIso,
-            getOptions: /* @__PURE__ */ __name(() => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [], "getOptions"),
-            streakCount: streaks[h.id] || 0,
-            isExtra: Array.isArray(entry.extraHabits) && entry.extraHabits.includes(h.id),
-            emitChange: /* @__PURE__ */ __name((habitId, nextVal) => ctrl.setHabitValue(dayIso, habitId, nextVal), "emitChange"),
-            schedulePending: session?.schedulePending,
-            flushPendingKey: session?.flushPending,
-            onAddOption: /* @__PURE__ */ __name((id, label) => workspace.addOption(id, label), "onAddOption")
-          })
-        );
+        const rowEl = buildHabitRow({
+          habit: h,
+          values: entry.values,
+          dayIso,
+          getOptions: /* @__PURE__ */ __name(() => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [], "getOptions"),
+          streakCount: streaks[h.id] || 0,
+          isExtra: Array.isArray(entry.extraHabits) && entry.extraHabits.includes(h.id),
+          emitChange: /* @__PURE__ */ __name((habitId, nextVal) => ctrl.setHabitValue(dayIso, habitId, nextVal), "emitChange"),
+          schedulePending: session?.schedulePending,
+          flushPendingKey: session?.flushPending,
+          onAddOption: /* @__PURE__ */ __name((id, label) => workspace.addOption(id, label), "onAddOption")
+        });
+        rowEl.dataset.filled = hasRecordedValue(h, entry.values?.[h.id]) ? "1" : "0";
+        habList.appendChild(rowEl);
       }
       return habList;
     }, "renderAnytimeHabitsList");
@@ -16515,6 +16583,7 @@ var plugins = (() => {
         const block = document.createElement("div");
         block.className = `tht-sched-block is-habit-slot${isSingleLine ? " is-short-period" : ""}`;
         block.dataset.color = h.color || "blue";
+        block.dataset.filled = hasRecordedValue(h, activeEntry.values?.[h.id]) ? "1" : "0";
         block.style.top = `${topPx}px`;
         block.style.height = `${heightPx}px`;
         block.appendChild(renderTimedHabitRow(h));
@@ -16677,6 +16746,7 @@ var plugins = (() => {
             const block = document.createElement("div");
             block.className = `tht-sched-block is-compact is-habit-slot${isSingleLine ? " is-short-period" : ""}`;
             block.dataset.color = h.color || "blue";
+            block.dataset.filled = hasRecordedValue(h, day.entry.values?.[h.id]) ? "1" : "0";
             block.style.top = `${topPx}px`;
             block.style.height = `${heightPx}px`;
             block.appendChild(renderTimedHabitRow(h, day));
@@ -16836,7 +16906,7 @@ var plugins = (() => {
             if (laneCount > 0) {
               const spacer = document.createElement("div");
               spacer.className = "tht-sched-month-span-spacer";
-              spacer.style.height = `${laneCount * 29}px`;
+              spacer.style.height = `${laneCount * 30}px`;
               body.appendChild(spacer);
             }
             for (const op of offs.slice(0, 1)) {
@@ -16990,38 +17060,94 @@ var plugins = (() => {
       wrap.appendChild(grid);
       return wrap;
     }, "renderMonthView");
+    const applyCompactPriority = /* @__PURE__ */ __name((el, { headEl, titleEl, nameSpan, ctrlEl, isFilled, canWrap = false, isBlock = false }) => {
+      el.classList.remove(
+        "is-tiny-slot",
+        "is-hover-ctrl",
+        "is-no-name",
+        "is-ctrl-only",
+        "is-hover-no-name",
+        "is-hover-ctrl-only",
+        "is-wrapped-habit",
+        "is-icon-only"
+      );
+      const availW = el.clientWidth - (isBlock ? 18 : 16);
+      if (availW <= 0) return;
+      const iconEl = el.querySelector(".tht-habit-icon, .tht-period-icon, .tht-sched-event-title > i, .tht-sched-block-title > i");
+      const iconW = iconEl ? iconEl.offsetWidth + 6 : 20;
+      const minLegibleNamePx = 42;
+      if (!ctrlEl) {
+        if (availW < iconW + minLegibleNamePx || nameSpan && nameSpan.scrollWidth > availW && availW < iconW + minLegibleNamePx) {
+          el.classList.add("is-no-name", "is-icon-only");
+        }
+        return;
+      }
+      const ctrlW = ctrlEl.offsetWidth;
+      const headNaturalW = headEl ? headEl.scrollWidth : titleEl ? titleEl.scrollWidth : 0;
+      if (canWrap && headNaturalW + ctrlW + 10 > availW && el.clientHeight >= 56 && el.clientWidth >= 140) {
+        el.classList.add("is-wrapped-habit");
+        return;
+      }
+      const fitsFullRow = headNaturalW + ctrlW + 10 <= availW && (!isBlock || el.clientHeight >= 24);
+      if (fitsFullRow) return;
+      if (isFilled) {
+        if (iconW + ctrlW + 6 <= availW) {
+          el.classList.add("is-no-name");
+        } else {
+          el.classList.add("is-ctrl-only");
+        }
+        return;
+      }
+      el.classList.add("is-tiny-slot", "is-hover-ctrl");
+      if (availW < 34) {
+        el.classList.add("is-ctrl-only", "is-hover-ctrl-only");
+      } else if (availW < iconW + minLegibleNamePx) {
+        el.classList.add("is-no-name", "is-icon-only");
+      }
+      if (headNaturalW + ctrlW + 10 > availW) {
+        if (iconW + ctrlW + 6 <= availW) {
+          el.classList.add("is-hover-no-name");
+        } else {
+          el.classList.add("is-hover-ctrl-only");
+        }
+      }
+    }, "applyCompactPriority");
     const syncCrampedPlannerCards = /* @__PURE__ */ __name(() => {
       if (destroyed || ctrl.getViewMode() === "month") return;
       const mobile = isMobilePlanner();
       const blocks = container.querySelectorAll(".tht-sched-block");
       for (const block of blocks) {
-        block.classList.remove("is-tiny-slot", "is-icon-only", "is-wrapped-habit", "is-mobile-stacked");
+        block.classList.remove("is-mobile-stacked");
         const headEl = block.querySelector(".tht-sched-block-head");
         const titleEl = block.querySelector(".tht-habit-pill, .tht-sched-event-title");
         const ctrlEl = block.querySelector(".tht-sched-habit-ctrl, .tht-sched-act-trigger");
         if (mobile) {
-          const isOverflowing2 = block.scrollWidth > block.clientWidth + 1 || headEl && headEl.scrollWidth > headEl.clientWidth + 1 || titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1;
-          if (isOverflowing2) block.classList.add("is-mobile-stacked");
+          const isOverflowing = block.scrollWidth > block.clientWidth + 1 || headEl && headEl.scrollWidth > headEl.clientWidth + 1 || titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1;
+          if (isOverflowing) block.classList.add("is-mobile-stacked");
           continue;
         }
-        const habitCard = block.querySelector(".tht-sched-habit-card");
-        if (habitCard && headEl && ctrlEl) {
-          const neededRowWidth = headEl.scrollWidth + ctrlEl.offsetWidth + 24;
-          if (neededRowWidth > block.clientWidth && block.clientHeight >= 56 && block.clientWidth >= 140) {
-            block.classList.add("is-wrapped-habit");
-          }
-        }
-        const nameSpan = block.querySelector(".tht-habit-name, .tht-sched-event-title > span");
-        const isVeryNarrow = block.clientWidth < 88 || nameSpan && nameSpan.clientWidth > 0 && nameSpan.clientWidth < 34;
-        const isOverflowing = block.scrollWidth > block.clientWidth + 1 || headEl && headEl.scrollWidth > headEl.clientWidth + 1 || titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1 || nameSpan && nameSpan.scrollWidth > nameSpan.clientWidth + 8;
-        if (!ctrlEl) {
-          if (isVeryNarrow) block.classList.add("is-icon-only");
-          continue;
-        }
-        if (isVeryNarrow) {
-          block.classList.add("is-icon-only", "is-tiny-slot");
-        } else if (block.clientHeight < 24 || isOverflowing) {
-          block.classList.add("is-tiny-slot");
+        applyCompactPriority(block, {
+          headEl,
+          titleEl,
+          nameSpan: block.querySelector(".tht-habit-name, .tht-sched-event-title > span"),
+          ctrlEl,
+          isFilled: block.dataset.filled === "1" || block.classList.contains("is-complete"),
+          canWrap: Boolean(block.querySelector(".tht-sched-habit-card")),
+          isBlock: true
+        });
+      }
+      if (!mobile) {
+        const anytimeCards = container.querySelectorAll(".tht-sched-anytime-list .tht-card");
+        for (const card of anytimeCards) {
+          applyCompactPriority(card, {
+            headEl: card.querySelector(".tht-card-left"),
+            titleEl: card.querySelector(".tht-habit-pill"),
+            nameSpan: card.querySelector(".tht-habit-name"),
+            ctrlEl: card.querySelector(".tht-card-right"),
+            isFilled: card.dataset.filled === "1" || card.classList.contains("is-complete"),
+            canWrap: false,
+            isBlock: false
+          });
         }
       }
     }, "syncCrampedPlannerCards");

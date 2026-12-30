@@ -3003,15 +3003,81 @@ export function buildStyles() {
 			padding: 6px 8px;
 			gap: 8px;
 			min-height: 32px;
+			min-width: 0;
+			overflow: hidden;
+		}
+		.tht-sched-anytime-list .tht-card-left {
+			min-width: 0;
+			flex: 1 1 auto;
+			overflow: hidden;
+		}
+		.tht-sched-anytime-list .tht-card-right {
+			flex-shrink: 0;
+			max-width: 100%;
 		}
 		.tht-sched-anytime-list .tht-habit-pill {
 			font-size: 13px;
+			max-width: 100%;
 		}
 		.tht-sched-anytime-list .tht-card-status {
 			display: none;
 		}
 		.tht-sched-anytime-list .tht-card-text {
 			max-width: 110px;
+		}
+		.tht-sched-anytime-list .tht-card.is-no-name .tht-habit-name,
+		.tht-sched-block.is-no-name .tht-habit-name,
+		.tht-sched-block.is-no-name .tht-sched-event-title > span,
+		.tht-sched-block.is-no-name .tht-sched-block-title > span {
+			display: none;
+		}
+		.tht-sched-anytime-list .tht-card.is-no-name .tht-habit-pill,
+		.tht-sched-block.is-no-name .tht-habit-pill {
+			padding: 2px 5px;
+			gap: 0;
+		}
+		.tht-sched-anytime-list .tht-card.is-ctrl-only .tht-card-left,
+		.tht-sched-block.is-ctrl-only .tht-sched-block-head {
+			display: none;
+		}
+		.tht-sched-anytime-list .tht-card.is-hover-ctrl .tht-card-right {
+			display: none;
+		}
+		.tht-sched-anytime-list .tht-card.is-hover-ctrl:hover .tht-card-right,
+		.tht-sched-anytime-list .tht-card.is-hover-ctrl:focus-within .tht-card-right {
+			display: flex;
+		}
+		.tht-sched-anytime-list .tht-card.is-hover-no-name:hover .tht-habit-name,
+		.tht-sched-anytime-list .tht-card.is-hover-no-name:focus-within .tht-habit-name,
+		.tht-sched-block.is-hover-no-name:hover .tht-habit-name,
+		.tht-sched-block.is-hover-no-name:focus-within .tht-habit-name {
+			display: none;
+		}
+		.tht-sched-anytime-list .tht-card.is-hover-no-name:hover .tht-habit-pill,
+		.tht-sched-anytime-list .tht-card.is-hover-no-name:focus-within .tht-habit-pill,
+		.tht-sched-block.is-hover-no-name:hover .tht-habit-pill,
+		.tht-sched-block.is-hover-no-name:focus-within .tht-habit-pill {
+			padding: 2px 5px;
+			gap: 0;
+		}
+		.tht-sched-anytime-list .tht-card.is-hover-ctrl-only:hover .tht-card-left,
+		.tht-sched-anytime-list .tht-card.is-hover-ctrl-only:focus-within .tht-card-left,
+		.tht-sched-block.is-hover-ctrl-only:hover .tht-sched-block-head,
+		.tht-sched-block.is-hover-ctrl-only:focus-within .tht-sched-block-head {
+			display: none;
+		}
+		@media (hover: none) {
+			.tht-sched-anytime-list .tht-card.is-hover-ctrl .tht-card-right {
+				display: flex;
+			}
+			.tht-sched-anytime-list .tht-card.is-hover-no-name .tht-habit-name,
+			.tht-sched-block.is-hover-no-name .tht-habit-name {
+				display: none;
+			}
+			.tht-sched-anytime-list .tht-card.is-hover-ctrl-only .tht-card-left,
+			.tht-sched-block.is-hover-ctrl-only .tht-sched-block-head {
+				display: none;
+			}
 		}
 		.tht-sched-time-edit {
 			cursor: pointer;
@@ -3545,14 +3611,14 @@ export function buildStyles() {
 			border-left: none;
 		}
 		.tht-sched-month-cell {
-			min-height: 108px;
-			padding: 6px;
+			min-height: 136px;
+			padding: 8px;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
 			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
 			background: var(--cards-bg, transparent);
 			display: flex;
 			flex-direction: column;
-			gap: 4px;
+			gap: 6px;
 			box-sizing: border-box;
 			transition: background-color 90ms ease;
 		}
@@ -3562,13 +3628,14 @@ export function buildStyles() {
 			gap: 4px;
 		}
 		.tht-sched-event.is-month-compact {
-			height: 24px;
-			padding: 0 6px;
-			font-size: 11.5px;
+			min-height: 28px;
+			height: auto;
+			padding: 3px 8px;
+			font-size: 12.5px;
 		}
 		.tht-sched-month-item .tht-card-action-btn {
-			width: 14px;
-			height: 14px;
+			width: 15px;
+			height: 15px;
 			border-radius: 3px;
 			border: 2px solid var(--hab-fg);
 			background: transparent;
@@ -3625,28 +3692,28 @@ export function buildStyles() {
 		.tht-sched-month-cell-body {
 			display: flex;
 			flex-direction: column;
-			gap: 3px;
+			gap: 5px;
 			min-width: 0;
 		}
 		.tht-sched-month-more {
-			font-size: 10.5px;
+			font-size: 11px;
 			color: var(--text-muted);
 			padding-left: 4px;
 		}
 		.tht-sched-month-item {
 			display: flex;
 			align-items: center;
-			gap: 5px;
+			gap: 6px;
 			width: 100%;
 			min-width: 0;
-			height: 24px;
-			padding: 0 6px;
-			border-radius: var(--radius-normal, 5px);
+			min-height: 28px;
+			padding: 3px 8px;
+			border-radius: var(--radius-normal, 6px);
 			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 32%, transparent);
 			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 34%, var(--cards-bg, transparent));
 			color: var(--text-default);
 			font-family: inherit;
-			font-size: 11.5px;
+			font-size: 12.5px;
 			text-align: left;
 			box-sizing: border-box;
 			transition: border-color 110ms ease;
@@ -3669,11 +3736,11 @@ export function buildStyles() {
 			display: inline-flex;
 			align-items: center;
 			flex-shrink: 0;
-			font-size: 12px;
+			font-size: 13px;
 		}
 		.tht-sched-month-time {
-			padding: 1px 4px;
-			font-size: 10px;
+			padding: 1px 5px;
+			font-size: 11px;
 			flex-shrink: 0;
 		}
 		.tht-sched-month-item-lbl {

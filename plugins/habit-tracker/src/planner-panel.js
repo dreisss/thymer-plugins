@@ -741,6 +741,7 @@ export function mountPlannerPanel(panel, ctx) {
 			timeLabel: slot.label,
 			bodyEl: trigger
 		});
+		block.dataset.filled = (entry.activities?.[period.id]?.length > 0) ? '1' : '0';
 		return { startMin: slot.startMin, endMin: slot.endMin, el: block };
 	};
 
@@ -806,20 +807,20 @@ export function mountPlannerPanel(panel, ctx) {
 		const habList = document.createElement('div');
 		habList.className = 'tht-sched-anytime-list';
 		for (const h of habits) {
-			habList.appendChild(
-				buildHabitRow({
-					habit: h,
-					values: entry.values,
-					dayIso,
-					getOptions: () => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [],
-					streakCount: streaks[h.id] || 0,
-					isExtra: Array.isArray(entry.extraHabits) && entry.extraHabits.includes(h.id),
-					emitChange: (habitId, nextVal) => ctrl.setHabitValue(dayIso, habitId, nextVal),
-					schedulePending: session?.schedulePending,
-					flushPendingKey: session?.flushPending,
-					onAddOption: (id, label) => workspace.addOption(id, label)
-				})
-			);
+			const rowEl = buildHabitRow({
+				habit: h,
+				values: entry.values,
+				dayIso,
+				getOptions: () => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [],
+				streakCount: streaks[h.id] || 0,
+				isExtra: Array.isArray(entry.extraHabits) && entry.extraHabits.includes(h.id),
+				emitChange: (habitId, nextVal) => ctrl.setHabitValue(dayIso, habitId, nextVal),
+				schedulePending: session?.schedulePending,
+				flushPendingKey: session?.flushPending,
+				onAddOption: (id, label) => workspace.addOption(id, label)
+			});
+			rowEl.dataset.filled = hasRecordedValue(h, entry.values?.[h.id]) ? '1' : '0';
+			habList.appendChild(rowEl);
 		}
 		return habList;
 	};
@@ -1049,6 +1050,7 @@ export function mountPlannerPanel(panel, ctx) {
 			const block = document.createElement('div');
 			block.className = `tht-sched-block is-habit-slot${isSingleLine ? ' is-short-period' : ''}`;
 			block.dataset.color = h.color || 'blue';
+			block.dataset.filled = hasRecordedValue(h, activeEntry.values?.[h.id]) ? '1' : '0';
 			block.style.top = `${topPx}px`;
 			block.style.height = `${heightPx}px`;
 			block.appendChild(renderTimedHabitRow(h));
@@ -1238,6 +1240,7 @@ export function mountPlannerPanel(panel, ctx) {
 					const block = document.createElement('div');
 					block.className = `tht-sched-block is-compact is-habit-slot${isSingleLine ? ' is-short-period' : ''}`;
 					block.dataset.color = h.color || 'blue';
+					block.dataset.filled = hasRecordedValue(h, day.entry.values?.[h.id]) ? '1' : '0';
 					block.style.top = `${topPx}px`;
 					block.style.height = `${heightPx}px`;
 					block.appendChild(renderTimedHabitRow(h, day));
@@ -1421,7 +1424,7 @@ export function mountPlannerPanel(panel, ctx) {
 					if (laneCount > 0) {
 						const spacer = document.createElement('div');
 						spacer.className = 'tht-sched-month-span-spacer';
-						spacer.style.height = `${laneCount * 29}px`;
+						spacer.style.height = `${laneCount * 30}px`;
 						body.appendChild(spacer);
 					}
 					for (const op of offs.slice(0, 1)) {
@@ -1588,12 +1591,76 @@ export function mountPlannerPanel(panel, ctx) {
 		return wrap;
 	};
 
+	const applyCompactPriority = (el, { headEl, titleEl, nameSpan, ctrlEl, isFilled, canWrap = false, isBlock = false }) => {
+		el.classList.remove(
+			'is-tiny-slot',
+			'is-hover-ctrl',
+			'is-no-name',
+			'is-ctrl-only',
+			'is-hover-no-name',
+			'is-hover-ctrl-only',
+			'is-wrapped-habit',
+			'is-icon-only'
+		);
+		const availW = el.clientWidth - (isBlock ? 18 : 16);
+		if (availW <= 0) return;
+
+		const iconEl = el.querySelector('.tht-habit-icon, .tht-period-icon, .tht-sched-event-title > i, .tht-sched-block-title > i');
+		const iconW = iconEl ? (iconEl.offsetWidth + 6) : 20;
+		const minLegibleNamePx = 42;
+
+		if (!ctrlEl) {
+			if (availW < iconW + minLegibleNamePx || (nameSpan && nameSpan.scrollWidth > availW && availW < iconW + minLegibleNamePx)) {
+				el.classList.add('is-no-name', 'is-icon-only');
+			}
+			return;
+		}
+
+		const ctrlW = ctrlEl.offsetWidth;
+		const headNaturalW = headEl ? headEl.scrollWidth : (titleEl ? titleEl.scrollWidth : 0);
+
+		if (canWrap && headNaturalW + ctrlW + 10 > availW && el.clientHeight >= 56 && el.clientWidth >= 140) {
+			el.classList.add('is-wrapped-habit');
+			return;
+		}
+
+		const fitsFullRow = headNaturalW + ctrlW + 10 <= availW && (!isBlock || el.clientHeight >= 24);
+		if (fitsFullRow) return;
+
+		if (isFilled) {
+			// Filled items keep control visible even without hover; drop name first, then icon if needed
+			if (iconW + ctrlW + 6 <= availW) {
+				el.classList.add('is-no-name');
+			} else {
+				el.classList.add('is-ctrl-only');
+			}
+			return;
+		}
+
+		// Unfilled items hide control at rest and reveal it on hover/focus (priority: control > icon > name)
+		el.classList.add('is-tiny-slot', 'is-hover-ctrl');
+		if (availW < 34) {
+			el.classList.add('is-ctrl-only', 'is-hover-ctrl-only');
+		} else if (availW < iconW + minLegibleNamePx) {
+			el.classList.add('is-no-name', 'is-icon-only');
+		}
+
+		// On hover, ensure the revealed control has enough room by hiding name or icon if needed
+		if (headNaturalW + ctrlW + 10 > availW) {
+			if (iconW + ctrlW + 6 <= availW) {
+				el.classList.add('is-hover-no-name');
+			} else {
+				el.classList.add('is-hover-ctrl-only');
+			}
+		}
+	};
+
 	const syncCrampedPlannerCards = () => {
 		if (destroyed || ctrl.getViewMode() === 'month') return;
 		const mobile = isMobilePlanner();
 		const blocks = container.querySelectorAll('.tht-sched-block');
 		for (const block of blocks) {
-			block.classList.remove('is-tiny-slot', 'is-icon-only', 'is-wrapped-habit', 'is-mobile-stacked');
+			block.classList.remove('is-mobile-stacked');
 			const headEl = block.querySelector('.tht-sched-block-head');
 			const titleEl = block.querySelector('.tht-habit-pill, .tht-sched-event-title');
 			const ctrlEl = block.querySelector('.tht-sched-habit-ctrl, .tht-sched-act-trigger');
@@ -1607,31 +1674,29 @@ export function mountPlannerPanel(panel, ctx) {
 				continue;
 			}
 
-			// For habit cards: stay 1-line whenever horizontally feasible; only wrap to 2 lines if tall enough and needed
-			const habitCard = block.querySelector('.tht-sched-habit-card');
-			if (habitCard && headEl && ctrlEl) {
-				const neededRowWidth = headEl.scrollWidth + ctrlEl.offsetWidth + 24;
-				if (neededRowWidth > block.clientWidth && block.clientHeight >= 56 && block.clientWidth >= 140) {
-					block.classList.add('is-wrapped-habit');
-				}
-			}
+			applyCompactPriority(block, {
+				headEl,
+				titleEl,
+				nameSpan: block.querySelector('.tht-habit-name, .tht-sched-event-title > span'),
+				ctrlEl,
+				isFilled: block.dataset.filled === '1' || block.classList.contains('is-complete'),
+				canWrap: Boolean(block.querySelector('.tht-sched-habit-card')),
+				isBlock: true
+			});
+		}
 
-			const nameSpan = block.querySelector('.tht-habit-name, .tht-sched-event-title > span');
-			const isVeryNarrow = block.clientWidth < 88 || (nameSpan && nameSpan.clientWidth > 0 && nameSpan.clientWidth < 34);
-			const isOverflowing =
-				block.scrollWidth > block.clientWidth + 1 ||
-				(headEl && headEl.scrollWidth > headEl.clientWidth + 1) ||
-				(titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1) ||
-				(nameSpan && nameSpan.scrollWidth > nameSpan.clientWidth + 8);
-
-			if (!ctrlEl) {
-				if (isVeryNarrow) block.classList.add('is-icon-only');
-				continue;
-			}
-			if (isVeryNarrow) {
-				block.classList.add('is-icon-only', 'is-tiny-slot');
-			} else if (block.clientHeight < 24 || isOverflowing) {
-				block.classList.add('is-tiny-slot');
+		if (!mobile) {
+			const anytimeCards = container.querySelectorAll('.tht-sched-anytime-list .tht-card');
+			for (const card of anytimeCards) {
+				applyCompactPriority(card, {
+					headEl: card.querySelector('.tht-card-left'),
+					titleEl: card.querySelector('.tht-habit-pill'),
+					nameSpan: card.querySelector('.tht-habit-name'),
+					ctrlEl: card.querySelector('.tht-card-right'),
+					isFilled: card.dataset.filled === '1' || card.classList.contains('is-complete'),
+					canWrap: false,
+					isBlock: false
+				});
 			}
 		}
 	};
