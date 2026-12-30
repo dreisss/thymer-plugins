@@ -24,6 +24,7 @@ class Plugin extends CollectionPlugin {
 		this._lastGoogleTitles = new Map();
 		this._activeModalCleanup = null;
 		this._activePopoverCleanup = null;
+		this._modalSeq = 0;
 
 		this._injectModalCSS();
 
@@ -110,6 +111,9 @@ class Plugin extends CollectionPlugin {
 		if (typeof this._activeModalCleanup === 'function') {
 			this._activeModalCleanup();
 			this._activeModalCleanup = null;
+		}
+		if (typeof document !== 'undefined') {
+			for (const stale of document.querySelectorAll('.tcal-backdrop')) stale.remove();
 		}
 		if (typeof document !== 'undefined' && this._onPointerDown) {
 			document.removeEventListener('pointerdown', this._onPointerDown, { capture: true });
@@ -1486,11 +1490,14 @@ class Plugin extends CollectionPlugin {
 	}
 
 	async _openNewEventModal() {
-		if (typeof document === 'undefined') return;
+		if (typeof document === 'undefined' || this._unloaded) return;
+		const modalSeq = ++this._modalSeq;
 		this._closePopover();
 		if (typeof this._activeModalCleanup === 'function') this._activeModalCleanup();
+		for (const stale of document.querySelectorAll('.tcal-backdrop')) stale.remove();
 
 		const col = await this._getCalendarCollection();
+		if (this._unloaded || modalSeq !== this._modalSeq) return;
 		const defaultYmd = this._resolveCreationYmd();
 		let selectedIso = defaultYmd.length === 8
 			? `${defaultYmd.slice(0, 4)}-${defaultYmd.slice(4, 6)}-${defaultYmd.slice(6, 8)}`
@@ -1631,12 +1638,15 @@ class Plugin extends CollectionPlugin {
 			}
 		};
 
+		let submitting = false;
 		const submit = async () => {
+			if (submitting || this._unloaded) return;
 			const title = titleIn.value.trim();
 			if (!title) {
 				titleIn.focus();
 				return;
 			}
+			submitting = true;
 			const iso = selectedIso;
 			const timeStr = selectedTime;
 			const eIso = endIso;
@@ -1714,7 +1724,7 @@ class Plugin extends CollectionPlugin {
 		createBtn.addEventListener('click', submit);
 		titleIn.addEventListener('keydown', (ev) => {
 			ev.stopPropagation();
-			if (ev.key === 'Enter') {
+			if (ev.key === 'Enter' && !ev.repeat) {
 				ev.preventDefault();
 				submit();
 			}

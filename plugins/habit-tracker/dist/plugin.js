@@ -7007,14 +7007,14 @@ var plugins = (() => {
 			transition: border-color 120ms ease, background-color 120ms ease;
 		}
 
-		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"], .tht-sched-block[data-color="blue"], .tht-sched-event[data-color="blue"], .tht-sched-tag[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
-		.tht-card[data-color="green"], .tht-period-icon[data-color="green"], .tht-sched-block[data-color="green"], .tht-sched-event[data-color="green"], .tht-sched-tag[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
-		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"], .tht-sched-block[data-color="orange"], .tht-sched-event[data-color="orange"], .tht-sched-tag[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
-		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"], .tht-sched-block[data-color="purple"], .tht-sched-event[data-color="purple"], .tht-sched-tag[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
-		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"], .tht-sched-block[data-color="pink"], .tht-sched-event[data-color="pink"], .tht-sched-tag[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
-		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"], .tht-sched-block[data-color="cyan"], .tht-sched-event[data-color="cyan"], .tht-sched-tag[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
-		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"], .tht-sched-block[data-color="yellow"], .tht-sched-event[data-color="yellow"], .tht-sched-tag[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
-		.tht-card[data-color="red"], .tht-period-icon[data-color="red"], .tht-sched-block[data-color="red"], .tht-sched-event[data-color="red"], .tht-sched-tag[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
+		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"], .tht-sched-block[data-color="blue"], .tht-sched-event[data-color="blue"], .tht-sched-tag[data-color="blue"], .tht-sched-month-item[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
+		.tht-card[data-color="green"], .tht-period-icon[data-color="green"], .tht-sched-block[data-color="green"], .tht-sched-event[data-color="green"], .tht-sched-tag[data-color="green"], .tht-sched-month-item[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
+		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"], .tht-sched-block[data-color="orange"], .tht-sched-event[data-color="orange"], .tht-sched-tag[data-color="orange"], .tht-sched-month-item[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
+		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"], .tht-sched-block[data-color="purple"], .tht-sched-event[data-color="purple"], .tht-sched-tag[data-color="purple"], .tht-sched-month-item[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
+		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"], .tht-sched-block[data-color="pink"], .tht-sched-event[data-color="pink"], .tht-sched-tag[data-color="pink"], .tht-sched-month-item[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
+		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"], .tht-sched-block[data-color="cyan"], .tht-sched-event[data-color="cyan"], .tht-sched-tag[data-color="cyan"], .tht-sched-month-item[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
+		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"], .tht-sched-block[data-color="yellow"], .tht-sched-event[data-color="yellow"], .tht-sched-tag[data-color="yellow"], .tht-sched-month-item[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
+		.tht-card[data-color="red"], .tht-period-icon[data-color="red"], .tht-sched-block[data-color="red"], .tht-sched-event[data-color="red"], .tht-sched-tag[data-color="red"], .tht-sched-month-item[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
 
 		.tht-card:hover {
 			border-color: color-mix(in srgb, var(--hab-fg) 42%, var(--divider-color, transparent));
@@ -9931,10 +9931,29 @@ var plugins = (() => {
 		}
 		.tht-sched-habit-card {
 			display: flex;
-			flex-direction: column;
-			gap: 5px;
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
 			width: 100%;
 			min-width: 0;
+		}
+		.tht-sched-habit-card .tht-sched-block-head {
+			flex: 0 1 auto;
+			min-width: 0;
+			gap: 6px;
+		}
+		.tht-sched-habit-card .tht-sched-habit-ctrl {
+			flex: 0 0 auto;
+			margin-left: auto;
+		}
+		.tht-sched-block.is-wrapped-habit .tht-sched-habit-card {
+			flex-direction: column;
+			align-items: stretch;
+			gap: 5px;
+		}
+		.tht-sched-block.is-wrapped-habit .tht-sched-habit-ctrl {
+			margin-left: 0;
 		}
 		.tht-sched-habit-card.is-complete .tht-habit-pill .tht-habit-name {
 			text-decoration: line-through;
@@ -9967,20 +9986,65 @@ var plugins = (() => {
 			gap: 6px;
 			min-width: 0;
 		}
-		.tht-sched-habit-card.is-short {
-			flex-direction: row;
+		.tht-sched-block.is-icon-only .tht-habit-name,
+		.tht-sched-block.is-icon-only .tht-sched-event-title > span,
+		.tht-sched-block.is-icon-only .tht-sched-block-title > span,
+		.tht-sched-block.is-icon-only .tht-time-chip {
+			display: none;
+		}
+		.tht-sched-block.is-icon-only .tht-habit-pill {
+			padding: 2px 4px;
+			gap: 0;
+		}
+		.tht-open-note-btn {
+			display: inline-flex;
 			align-items: center;
-			justify-content: space-between;
-			gap: 8px;
+			justify-content: center;
+			width: 20px;
+			height: 20px;
+			padding: 0;
+			border: none;
+			border-radius: 5px;
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 13px;
+			line-height: 1;
+			cursor: pointer;
+			flex-shrink: 0;
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 90ms ease, background-color 90ms ease, color 90ms ease;
 		}
-		.tht-sched-habit-card.is-short .tht-sched-block-head {
-			flex: 0 1 auto;
-			min-width: 0;
-			gap: 6px;
+		.tht-open-note-btn:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent));
+			color: var(--text-default);
 		}
-		.tht-sched-habit-card.is-short .tht-sched-habit-ctrl {
-			flex: 0 0 auto;
-			margin-left: auto;
+		.tht-open-note-btn:focus-visible {
+			opacity: 1;
+			pointer-events: auto;
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 1px;
+		}
+		.tht-sched-heading:hover .tht-open-note-btn,
+		.tht-sched-heading:focus-within .tht-open-note-btn,
+		.tht-sched-event:hover .tht-open-note-btn,
+		.tht-sched-event:focus-within .tht-open-note-btn,
+		.tht-sched-block:hover .tht-open-note-btn,
+		.tht-sched-block:focus-within .tht-open-note-btn,
+		.tht-sched-week-dayhead:hover .tht-open-note-btn,
+		.tht-sched-week-dayhead:focus-within .tht-open-note-btn,
+		.tht-sched-month-cell:hover .tht-open-note-btn,
+		.tht-sched-month-cell:focus-within .tht-open-note-btn,
+		.tht-sched-month-item:hover .tht-open-note-btn,
+		.tht-sched-month-item:focus-within .tht-open-note-btn {
+			opacity: 1;
+			pointer-events: auto;
+		}
+		@media (hover: none) {
+			.tht-open-note-btn {
+				opacity: 0.78;
+				pointer-events: auto;
+			}
 		}
 		.tht-sched-time-edit {
 			border: none;
@@ -10078,10 +10142,16 @@ var plugins = (() => {
 			justify-content: flex-start;
 		}
 		.tht-sched-event.is-compact {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
 			padding: 3px 8px;
 			font-size: 13px;
 		}
 		.tht-sched-event.is-compact.is-timed {
+			flex-direction: column;
+			align-items: stretch;
 			left: 3px;
 			right: 3px;
 			padding: 4px 8px;
@@ -10222,9 +10292,40 @@ var plugins = (() => {
 			display: flex;
 			flex-direction: column;
 			gap: 4px;
-			cursor: pointer;
 			box-sizing: border-box;
 			transition: background-color 90ms ease;
+		}
+		.tht-sched-month-top-right {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+		}
+		.tht-sched-event.is-month-compact {
+			height: 24px;
+			padding: 0 6px;
+			font-size: 11.5px;
+		}
+		.tht-sched-month-item .tht-card-action-btn {
+			width: 14px;
+			height: 14px;
+			border-radius: 3px;
+			border: 2px solid var(--hab-fg);
+			background: transparent;
+			color: transparent;
+			margin: 0 0 0 auto;
+			flex-shrink: 0;
+			opacity: 0;
+			transition: opacity 90ms ease;
+		}
+		.tht-sched-month-item.is-done .tht-card-action-btn {
+			background: var(--hab-fg);
+			border-color: var(--hab-fg);
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, var(--panel-bg-color, #ffffff)));
+			opacity: 1;
+		}
+		.tht-sched-month-item:hover .tht-card-action-btn,
+		.tht-sched-month-item:focus-within .tht-card-action-btn {
+			opacity: 1;
 		}
 		.tht-sched-month-cell:nth-child(7n+1) {
 			border-left: none;
@@ -10274,28 +10375,29 @@ var plugins = (() => {
 		.tht-sched-month-item {
 			display: flex;
 			align-items: center;
-			gap: 4px;
+			gap: 5px;
 			width: 100%;
 			min-width: 0;
-			height: 20px;
-			padding: 0 5px;
-			border-radius: 4px;
-			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 22%, transparent);
-			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 22%, var(--cards-bg, transparent));
+			height: 24px;
+			padding: 0 6px;
+			border-radius: var(--radius-normal, 5px);
+			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 32%, transparent);
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 34%, var(--cards-bg, transparent));
 			color: var(--text-default);
 			font-family: inherit;
-			font-size: 11px;
+			font-size: 11.5px;
 			text-align: left;
 			box-sizing: border-box;
+			transition: border-color 110ms ease;
 		}
 		.tht-sched-month-item.is-clickable {
 			cursor: pointer;
 		}
 		.tht-sched-month-item.is-clickable:hover {
-			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 50%, transparent);
+			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 72%, transparent);
 		}
 		.tht-sched-month-item.is-done {
-			opacity: 0.6;
+			opacity: 0.65;
 		}
 		.tht-sched-month-item.is-done .tht-sched-month-item-lbl {
 			text-decoration: line-through;
@@ -10306,18 +10408,18 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			flex-shrink: 0;
-			font-size: 11.5px;
+			font-size: 12px;
 		}
 		.tht-sched-month-time {
+			padding: 1px 4px;
 			font-size: 10px;
-			color: var(--text-muted);
-			font-variant-numeric: tabular-nums;
 			flex-shrink: 0;
 		}
 		.tht-sched-month-item-lbl {
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
+			flex: 1 1 auto;
 			min-width: 0;
 		}
 		.tht-sched-block.is-compact {
@@ -10430,11 +10532,6 @@ var plugins = (() => {
 			font-size: 11.5px;
 			font-weight: 600;
 			letter-spacing: 0.04em;
-			cursor: pointer;
-		}
-		.tht-sched-week-dayhead:hover {
-			color: var(--text-default);
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
 		}
 		.tht-sched-week-daynum {
 			display: inline-flex;
@@ -15661,6 +15758,14 @@ var plugins = (() => {
       const heading = document.createElement("div");
       heading.className = "tht-sched-heading";
       heading.innerHTML = `<span class="tht-sched-heading-main">${escapeHtml(mainTitle)}</span><span class="tht-sched-heading-year">${escapeHtml(yearStr)}</span>`;
+      if (viewMode === "day" && ctrl.getActiveRec()) {
+        heading.appendChild(
+          createOpenNoteButton({
+            title: "Open day journal note",
+            onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(ctrl.getActiveRec()), "onOpen")
+          })
+        );
+      }
       leftGroup.appendChild(heading);
       if (viewMode !== "day") {
         const stepIso = /* @__PURE__ */ __name((delta) => viewMode === "month" ? shiftPeriodAnchor("month", currentIso, delta) : addDaysIso(currentIso, delta * (viewMode === "week" ? 7 : 3)), "stepIso");
@@ -15803,18 +15908,9 @@ var plugins = (() => {
       });
       const actions = document.createElement("div");
       actions.className = "tui-row";
-      actions.style.justifyContent = "space-between";
+      actions.style.justifyContent = "flex-end";
       actions.style.marginTop = "4px";
       actions.append(
-        createButton({
-          label: "Open page",
-          icon: "ti-external-link",
-          variant: "ghost",
-          onClick: /* @__PURE__ */ __name(() => {
-            closeActivePopover();
-            ctx.onOpenRecord?.(ev.record);
-          }, "onClick")
-        }),
         createButton({
           label: "Save",
           icon: "ti-check",
@@ -15840,14 +15936,29 @@ var plugins = (() => {
         if (!destroyed) titleIn.focus();
       });
     }, "openEventEditPopover");
+    const createOpenNoteButton = /* @__PURE__ */ __name(({ title = "Open page", onOpen }) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "tht-open-note-btn";
+      btn.title = title;
+      btn.setAttribute("aria-label", title);
+      btn.innerHTML = '<i class="ti ti-arrow-up-right" aria-hidden="true"></i>';
+      btn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        ev.preventDefault();
+        onOpen(btn);
+      });
+      return btn;
+    }, "createOpenNoteButton");
     const openEventOrRecord = /* @__PURE__ */ __name((ev, anchorEl) => {
       if (plannerRepo) openEventEditPopover(ev, anchorEl);
       else ctx.onOpenRecord?.(ev.record);
     }, "openEventOrRecord");
-    const renderEventCard = /* @__PURE__ */ __name((ev, { compact = false, timed = false } = {}) => {
-      const card = document.createElement("button");
-      card.type = "button";
-      card.className = `tht-sched-event${compact ? " is-compact" : ""}${timed ? " is-timed" : ""}`;
+    const renderEventCard = /* @__PURE__ */ __name((ev, { compact = false, timed = false, monthCompact = false } = {}) => {
+      const card = document.createElement("div");
+      card.setAttribute("role", "button");
+      card.tabIndex = 0;
+      card.className = `tht-sched-event${compact ? " is-compact" : ""}${timed ? " is-timed" : ""}${monthCompact ? " is-month-compact" : ""}`;
       card.dataset.color = ev.color || "blue";
       const timeLabel = ev.startTime ? ev.endTime ? `${ev.startTime} \u2013 ${ev.endTime}` : ev.startTime : "All day";
       card.title = `${ev.title} (${timeLabel}) \u2014 Click to edit`;
@@ -15861,6 +15972,11 @@ var plugins = (() => {
 					<span class="tht-sched-block-time">${escapeHtml(timeLabel)}</span>
 				</div>
 			`;
+        if (ev.record) {
+          card.querySelector(".tht-sched-block-head")?.appendChild(
+            createOpenNoteButton({ title: "Open event page", onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(ev.record), "onOpen") })
+          );
+        }
       } else {
         card.innerHTML = `
 				<span class="tht-sched-event-title">
@@ -15868,18 +15984,31 @@ var plugins = (() => {
 					<span>${escapeHtml(ev.title)}</span>
 				</span>
 			`;
+        if (ev.record) {
+          card.appendChild(
+            createOpenNoteButton({ title: "Open event page", onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(ev.record), "onOpen") })
+          );
+        }
       }
       card.addEventListener("click", (clickEv) => {
+        if (clickEv.target.closest(".tht-open-note-btn")) return;
         clickEv.stopPropagation();
         openEventOrRecord(ev, card);
       });
+      card.addEventListener("keydown", (keyEv) => {
+        if (keyEv.target !== card) return;
+        if (keyEv.key === "Enter" || keyEv.key === " ") {
+          keyEv.preventDefault();
+          openEventOrRecord(ev, card);
+        }
+      });
       return card;
     }, "renderEventCard");
-    const renderTimedHabitRow = /* @__PURE__ */ __name((habit, durMin = 60, dayCtx = null) => {
+    const renderTimedHabitRow = /* @__PURE__ */ __name((habit, dayCtx = null) => {
       const targetIso = dayCtx?.iso || ctrl.getCurrentIso();
       const targetEntry = dayCtx?.entry || ctrl.getActiveEntry();
       const wrap = document.createElement("div");
-      wrap.className = `tht-sched-habit-card${durMin <= 45 ? " is-short" : ""}`;
+      wrap.className = "tht-sched-habit-card";
       wrap.dataset.color = habit.color || "blue";
       const val = targetEntry.values[habit.id];
       const isDone = isHabitCompleted(habit, val);
@@ -16106,6 +16235,8 @@ var plugins = (() => {
       titleHtml,
       timeLabel = "",
       onTimeClick = null,
+      onOpenNote = null,
+      openNoteTitle = "Open page",
       onClick = null,
       bodyEl = null
     }) => {
@@ -16119,6 +16250,9 @@ var plugins = (() => {
       const bHead = document.createElement("div");
       bHead.className = "tht-sched-block-head";
       bHead.innerHTML = `<span class="tht-sched-block-title">${titleHtml}</span>`;
+      if (typeof onOpenNote === "function") {
+        bHead.appendChild(createOpenNoteButton({ title: openNoteTitle, onOpen: onOpenNote }));
+      }
       if (timeLabel) {
         const timeEl = document.createElement(onTimeClick ? "button" : "span");
         if (onTimeClick) {
@@ -16368,6 +16502,8 @@ var plugins = (() => {
           heightPx,
           titleHtml: `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`,
           timeLabel,
+          onOpenNote: ev.record ? () => ctx.onOpenRecord?.(ev.record) : null,
+          openNoteTitle: "Open event page",
           onClick: /* @__PURE__ */ __name((anchor) => openEventOrRecord(ev, anchor), "onClick")
         });
         dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
@@ -16381,7 +16517,7 @@ var plugins = (() => {
         block.dataset.color = h.color || "blue";
         block.style.top = `${topPx}px`;
         block.style.height = `${heightPx}px`;
-        block.appendChild(renderTimedHabitRow(h, isSingleLine ? 30 : 60));
+        block.appendChild(renderTimedHabitRow(h));
         dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
       });
       layoutTimedBlocks(dayCol, dayTimedItems, 5);
@@ -16440,15 +16576,16 @@ var plugins = (() => {
         const dowLbl = dObj.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase();
         const prog = computeDayProgress(catalog2, day.entry.values, day.iso, day.entry.extraHabits);
         const progHtml = prog.total > 0 ? `<span class="tht-sched-week-prog${prog.done === prog.total ? " is-complete" : ""}">${prog.done}/${prog.total}</span>` : "";
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = `tht-sched-week-dayhead${day.iso === todayIso ? " is-today" : ""}`;
-        btn.title = `Open ${day.iso} in Day view`;
-        btn.innerHTML = `<span class="tht-sched-week-daynum">${dObj.getDate()}</span><span>${escapeHtml(dowLbl)}</span>${progHtml}`;
-        btn.addEventListener("click", () => {
-          switchDate(day.iso, "day");
-        });
-        headRow.appendChild(btn);
+        const dayHead = document.createElement("div");
+        dayHead.className = `tht-sched-week-dayhead${day.iso === todayIso ? " is-today" : ""}`;
+        dayHead.innerHTML = `<span class="tht-sched-week-daynum">${dObj.getDate()}</span><span>${escapeHtml(dowLbl)}</span>${progHtml}`;
+        dayHead.appendChild(
+          createOpenNoteButton({
+            title: `Open ${day.iso} in Day view`,
+            onOpen: /* @__PURE__ */ __name(() => switchDate(day.iso, "day"), "onOpen")
+          })
+        );
+        headRow.appendChild(dayHead);
       }
       board.appendChild(headRow);
       const anytimeCols = days.map((day) => ({
@@ -16526,6 +16663,8 @@ var plugins = (() => {
               className: "is-compact",
               titleHtml: `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`,
               timeLabel,
+              onOpenNote: ev.record ? () => ctx.onOpenRecord?.(ev.record) : null,
+              openNoteTitle: "Open event page",
               onClick: /* @__PURE__ */ __name((anchor) => openEventOrRecord(ev, anchor), "onClick")
             });
             colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
@@ -16540,7 +16679,7 @@ var plugins = (() => {
             block.dataset.color = h.color || "blue";
             block.style.top = `${topPx}px`;
             block.style.height = `${heightPx}px`;
-            block.appendChild(renderTimedHabitRow(h, isSingleLine ? 30 : 60, day));
+            block.appendChild(renderTimedHabitRow(h, day));
             colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
           });
         }
@@ -16609,17 +16748,44 @@ var plugins = (() => {
         if (aAll !== bAll) return aAll ? -1 : 1;
         return String(a.sortTime || "").localeCompare(String(b.sortTime || ""));
       }), "sortByTimeWithAllDayFirst");
-      const createCompactMonthItem = /* @__PURE__ */ __name(({ color = "blue", iconHtml = "", timeStr = "", label = "", done = false, onClick = null }) => {
-        const el = document.createElement(onClick ? "button" : "div");
-        if (onClick) el.type = "button";
+      const createCompactMonthItem = /* @__PURE__ */ __name(({
+        color = "blue",
+        iconHtml = "",
+        timeStr = "",
+        label = "",
+        done = false,
+        checkbox = null,
+        onOpenNote = null,
+        openNoteTitle = "Open page",
+        onClick = null
+      }) => {
+        const el = document.createElement("div");
         el.className = `tht-sched-month-item${done ? " is-done" : ""}${onClick ? " is-clickable" : ""}`;
+        if (onClick) {
+          el.setAttribute("role", "button");
+          el.tabIndex = 0;
+        }
         el.dataset.color = color;
         el.title = timeStr ? `${timeStr} \xB7 ${label}` : label;
-        el.innerHTML = `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}${timeStr ? `<span class="tht-sched-month-time">${escapeHtml(timeStr)}</span>` : ""}<span class="tht-sched-month-item-lbl">${escapeHtml(label)}</span>`;
+        el.innerHTML = `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}<span class="tht-sched-month-item-lbl">${escapeHtml(label)}</span>${timeStr ? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeStr)}</span></span>` : ""}`;
+        if (typeof onOpenNote === "function") {
+          el.appendChild(createOpenNoteButton({ title: openNoteTitle, onOpen: onOpenNote }));
+        }
+        if (checkbox) {
+          el.appendChild(checkbox);
+        }
         if (onClick) {
           el.addEventListener("click", (ev) => {
+            if (ev.target.closest(".tht-open-note-btn, .tht-card-action-btn")) return;
             ev.stopPropagation();
             onClick(el);
+          });
+          el.addEventListener("keydown", (ev) => {
+            if (ev.target !== el) return;
+            if (ev.key === "Enter" || ev.key === " ") {
+              ev.preventDefault();
+              onClick(el);
+            }
           });
         }
         return el;
@@ -16645,22 +16811,24 @@ var plugins = (() => {
           const offs = ctrl.getOffPeriodsForDay(iso);
           const cell = document.createElement("div");
           cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? " is-out" : ""}${iso === todayIso ? " is-today" : ""}`;
-          cell.tabIndex = 0;
-          cell.setAttribute("role", "button");
-          cell.setAttribute("aria-label", `Open ${iso} in Day view`);
-          const openMonthCellDay = /* @__PURE__ */ __name(() => {
-            switchDate(iso, "day");
-          }, "openMonthCellDay");
-          cell.addEventListener("click", openMonthCellDay);
-          cell.addEventListener("keydown", (ev) => {
-            if (ev.key === "Enter" || ev.key === " ") {
-              ev.preventDefault();
-              openMonthCellDay();
-            }
-          });
           const top = document.createElement("div");
           top.className = "tht-sched-month-cell-top";
-          top.innerHTML = `<span class="tht-sched-month-num">${cellDate.getDate()}</span>${prog.total > 0 ? `<span class="tht-sched-week-prog${prog.done === prog.total ? " is-complete" : ""}">${prog.done}/${prog.total}</span>` : ""}`;
+          top.innerHTML = `<span class="tht-sched-month-num">${cellDate.getDate()}</span>`;
+          const topRight = document.createElement("div");
+          topRight.className = "tht-sched-month-top-right";
+          topRight.appendChild(
+            createOpenNoteButton({
+              title: `Open ${iso} in Day view`,
+              onOpen: /* @__PURE__ */ __name(() => switchDate(iso, "day"), "onOpen")
+            })
+          );
+          if (prog.total > 0) {
+            const progSpan = document.createElement("span");
+            progSpan.className = `tht-sched-week-prog${prog.done === prog.total ? " is-complete" : ""}`;
+            progSpan.textContent = `${prog.done}/${prog.total}`;
+            topRight.appendChild(progSpan);
+          }
+          top.appendChild(topRight);
           cell.appendChild(top);
           const body = document.createElement("div");
           body.className = "tht-sched-month-cell-body";
@@ -16682,7 +16850,7 @@ var plugins = (() => {
             ).map((x) => x.ev);
             const maxSingle = Math.max(1, 3 - Math.min(2, laneCount));
             for (const ev of singleDayEvents.slice(0, maxSingle)) {
-              body.appendChild(renderEventCard(ev, { compact: true }));
+              body.appendChild(renderEventCard(ev, { compact: true, monthCompact: true }));
             }
             if (singleDayEvents.length > maxSingle) {
               const more = document.createElement("span");
@@ -16706,6 +16874,8 @@ var plugins = (() => {
                   iconHtml: '<i class="ti ti-calendar-event" aria-hidden="true"></i>',
                   timeStr: ev.startTime || "",
                   label: ev.title,
+                  onOpenNote: ev.record ? () => ctx.onOpenRecord?.(ev.record) : null,
+                  openNoteTitle: "Open event page",
                   onClick: /* @__PURE__ */ __name((anchor2) => openEventOrRecord(ev, anchor2), "onClick")
                 })
               });
@@ -16714,6 +16884,16 @@ var plugins = (() => {
             for (const h of dayHabits) {
               const sched = resolveScheduleForDate(h, iso);
               const done = isHabitCompleted(h, entry.values?.[h.id]);
+              const toggleHabit = h.type === "checkbox" ? async () => {
+                await ctrl.setHabitValue(iso, h.id, entry.values?.[h.id] !== true);
+                render();
+              } : null;
+              const checkboxEl = toggleHabit ? createCheckbox({
+                checked: done,
+                label: h.name,
+                className: "tht-card-action-btn",
+                onChange: toggleHabit
+              }).el : null;
               schedItems.push({
                 sortTime: sched.startTime || "",
                 el: createCompactMonthItem({
@@ -16722,10 +16902,8 @@ var plugins = (() => {
                   timeStr: sched.startTime || "",
                   label: h.name,
                   done,
-                  onClick: h.type === "checkbox" ? async () => {
-                    await ctrl.setHabitValue(iso, h.id, entry.values?.[h.id] !== true);
-                    render();
-                  } : null
+                  checkbox: checkboxEl,
+                  onClick: toggleHabit
                 })
               });
             }
@@ -16778,17 +16956,29 @@ var plugins = (() => {
           spansLayer.className = "tht-sched-month-spans";
           for (const span of spans) {
             const ev = span.event;
-            const bar = document.createElement("button");
-            bar.type = "button";
-            bar.className = `tht-sched-event is-compact tht-sched-month-span${span.contLeft ? " is-cont-left" : ""}${span.contRight ? " is-cont-right" : ""}`;
+            const bar = document.createElement("div");
+            bar.setAttribute("role", "button");
+            bar.tabIndex = 0;
+            bar.className = `tht-sched-event is-compact is-month-compact tht-sched-month-span${span.contLeft ? " is-cont-left" : ""}${span.contRight ? " is-cont-right" : ""}`;
             bar.dataset.color = ev.color || "blue";
             bar.style.gridColumn = `${span.startCol + 1} / ${span.endCol + 2}`;
             bar.style.gridRow = String(span.lane + 1);
             bar.title = ev.title;
             bar.innerHTML = `<span class="tht-sched-event-title"><i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span></span>`;
+            if (ev.record) {
+              bar.appendChild(createOpenNoteButton({ title: "Open event page", onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(ev.record), "onOpen") }));
+            }
             bar.addEventListener("click", (clickEv) => {
+              if (clickEv.target.closest(".tht-open-note-btn")) return;
               clickEv.stopPropagation();
               openEventOrRecord(ev, bar);
+            });
+            bar.addEventListener("keydown", (keyEv) => {
+              if (keyEv.target !== bar) return;
+              if (keyEv.key === "Enter" || keyEv.key === " ") {
+                keyEv.preventDefault();
+                openEventOrRecord(ev, bar);
+              }
             });
             spansLayer.appendChild(bar);
           }
@@ -16805,17 +16995,32 @@ var plugins = (() => {
       const mobile = isMobilePlanner();
       const blocks = container.querySelectorAll(".tht-sched-block");
       for (const block of blocks) {
-        block.classList.remove("is-tiny-slot", "is-mobile-stacked");
+        block.classList.remove("is-tiny-slot", "is-icon-only", "is-wrapped-habit", "is-mobile-stacked");
         const headEl = block.querySelector(".tht-sched-block-head");
         const titleEl = block.querySelector(".tht-habit-pill, .tht-sched-event-title");
-        const isOverflowing = block.scrollWidth > block.clientWidth + 1 || headEl && headEl.scrollWidth > headEl.clientWidth + 1 || titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1;
+        const ctrlEl = block.querySelector(".tht-sched-habit-ctrl, .tht-sched-act-trigger");
         if (mobile) {
-          if (isOverflowing) block.classList.add("is-mobile-stacked");
+          const isOverflowing2 = block.scrollWidth > block.clientWidth + 1 || headEl && headEl.scrollWidth > headEl.clientWidth + 1 || titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1;
+          if (isOverflowing2) block.classList.add("is-mobile-stacked");
           continue;
         }
-        const ctrlEl = block.querySelector(".tht-sched-habit-ctrl, .tht-sched-act-trigger");
-        if (!ctrlEl) continue;
-        if (block.clientHeight < 24 || isOverflowing) {
+        const habitCard = block.querySelector(".tht-sched-habit-card");
+        if (habitCard && headEl && ctrlEl) {
+          const neededRowWidth = headEl.scrollWidth + ctrlEl.offsetWidth + 24;
+          if (neededRowWidth > block.clientWidth && block.clientHeight >= 56 && block.clientWidth >= 140) {
+            block.classList.add("is-wrapped-habit");
+          }
+        }
+        const nameSpan = block.querySelector(".tht-habit-name, .tht-sched-event-title > span");
+        const isVeryNarrow = block.clientWidth < 88 || nameSpan && nameSpan.clientWidth > 0 && nameSpan.clientWidth < 34;
+        const isOverflowing = block.scrollWidth > block.clientWidth + 1 || headEl && headEl.scrollWidth > headEl.clientWidth + 1 || titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1 || nameSpan && nameSpan.scrollWidth > nameSpan.clientWidth + 8;
+        if (!ctrlEl) {
+          if (isVeryNarrow) block.classList.add("is-icon-only");
+          continue;
+        }
+        if (isVeryNarrow) {
+          block.classList.add("is-icon-only", "is-tiny-slot");
+        } else if (block.clientHeight < 24 || isOverflowing) {
           block.classList.add("is-tiny-slot");
         }
       }
