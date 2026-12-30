@@ -1705,10 +1705,20 @@ export function mountPlannerPanel(panel, ctx) {
 			const ctrlEl = block.querySelector('.tht-sched-habit-ctrl, .tht-sched-act-trigger');
 
 			if (mobile) {
+				block.classList.remove(
+					'is-tiny-slot',
+					'is-hover-ctrl',
+					'is-no-name',
+					'is-ctrl-only',
+					'is-hover-no-name',
+					'is-hover-ctrl-only',
+					'is-wrapped-habit',
+					'is-icon-only',
+					'is-no-time'
+				);
 				const isOverflowing =
-					block.scrollWidth > block.clientWidth + 1 ||
-					(headEl && headEl.scrollWidth > headEl.clientWidth + 1) ||
-					(titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1);
+					block.scrollHeight > block.clientHeight + 2 ||
+					block.scrollWidth > block.clientWidth + 1;
 				if (isOverflowing) block.classList.add('is-mobile-stacked');
 				continue;
 			}

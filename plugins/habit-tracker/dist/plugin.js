@@ -7203,7 +7203,8 @@ var plugins = (() => {
 			color: var(--text-default, currentColor);
 		}
 
-		.tht-card-action-btn {
+		.tht-card-action-btn,
+		.tht-card-action-btn.tui-check {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
@@ -7226,12 +7227,15 @@ var plugins = (() => {
 			height: 10px;
 		}
 
-		.tht-card-action-btn:hover {
+		.tht-card-action-btn:hover,
+		.tht-card-action-btn.tui-check:hover {
 			border-color: var(--hab-fg);
 			background: color-mix(in srgb, var(--hab-fg) 16%, transparent);
 		}
 
-		.tht-card.is-complete .tht-card-action-btn {
+		.tht-card.is-complete .tht-card-action-btn,
+		.tht-card.is-complete .tht-card-action-btn.tui-check.is-checked,
+		.tht-card-action-btn.tui-check.is-checked {
 			background: var(--hab-fg);
 			border-color: var(--hab-fg);
 			color: var(--ed-check-done-fg, var(--button-primary-fg-color, var(--panel-bg-color, #ffffff)));
@@ -10038,7 +10042,8 @@ var plugins = (() => {
 			font-size: 13px;
 			padding: 2px 8px;
 		}
-		.tht-sched-habit-card .tht-card-action-btn {
+		.tht-sched-habit-card .tht-card-action-btn,
+		.tht-sched-habit-card .tht-card-action-btn.tui-check {
 			width: 16px;
 			height: 16px;
 			border-radius: 3px;
@@ -10047,7 +10052,9 @@ var plugins = (() => {
 			color: transparent;
 			margin: 0;
 		}
-		.tht-sched-habit-card.is-complete .tht-card-action-btn {
+		.tht-sched-habit-card.is-complete .tht-card-action-btn,
+		.tht-sched-habit-card.is-complete .tht-card-action-btn.tui-check.is-checked,
+		.tht-sched-habit-card .tht-card-action-btn.tui-check.is-checked {
 			background: var(--hab-fg);
 			border-color: var(--hab-fg);
 			color: var(--ed-check-done-fg, var(--button-primary-fg-color, var(--panel-bg-color, #ffffff)));
@@ -10803,19 +10810,41 @@ var plugins = (() => {
 				min-height: 44px;
 				justify-content: flex-start;
 			}
-			.tht-sched-habit-card {
-				flex-direction: row;
-				align-items: center;
-				justify-content: space-between;
-				gap: 8px;
+			.tht-sched-block,
+			.tht-sched-block.is-short-period {
+				flex-direction: column;
+				align-items: stretch;
+				justify-content: flex-start;
+				gap: 6px;
+				padding: 8px 10px;
 			}
-			.tht-sched-habit-card .tht-sched-block-head {
-				flex: 1 1 auto;
+			.tht-sched-block .tht-sched-block-head {
+				flex: 0 0 auto;
+				flex-direction: column;
+				align-items: flex-start;
+				gap: 4px;
+				width: 100%;
 				min-width: 0;
+			}
+			.tht-sched-block .tht-sched-block-title,
+			.tht-sched-block .tht-habit-pill,
+			.tht-sched-block .tht-sched-event-title {
+				max-width: 100%;
+				width: 100%;
+			}
+			.tht-sched-habit-card {
+				flex-direction: column;
+				align-items: stretch;
+				justify-content: flex-start;
+				gap: 6px;
+				flex: 1 1 auto;
 			}
 			.tht-sched-habit-card .tht-sched-habit-ctrl {
 				flex: 0 0 auto;
-				margin-left: auto;
+				width: 100%;
+				justify-content: flex-end;
+				margin-left: 0;
+				gap: 8px;
 			}
 			.tht-sched-habit-card .tht-card-action-btn {
 				width: 20px;
@@ -10823,34 +10852,7 @@ var plugins = (() => {
 			}
 			.tht-sched-block.is-mobile-stacked {
 				height: auto !important;
-				min-height: 54px;
-			}
-			.tht-sched-block.is-habit-slot.is-mobile-stacked {
-				min-height: 68px;
-			}
-			.tht-sched-block.is-mobile-stacked .tht-sched-block-head {
-				flex-direction: column;
-				align-items: flex-start;
-				gap: 3px;
-				width: 100%;
-			}
-			.tht-sched-block.is-mobile-stacked .tht-habit-pill,
-			.tht-sched-block.is-mobile-stacked .tht-sched-event-title {
-				max-width: 100%;
-			}
-			.tht-sched-block.is-mobile-stacked .tht-sched-habit-card {
-				flex-direction: column;
-				align-items: stretch;
-				justify-content: space-between;
-				gap: 6px;
-				flex: 1 1 auto;
-			}
-			.tht-sched-block.is-mobile-stacked .tht-sched-habit-ctrl {
-				align-self: flex-end;
-				justify-content: flex-end;
-				margin-left: auto;
-				margin-top: auto;
-				gap: 8px;
+				min-height: 76px;
 			}
 			.tht-sched-block .tht-time-chip {
 				display: inline-flex !important;
@@ -10865,12 +10867,18 @@ var plugins = (() => {
 				height: 30px;
 			}
 			.tht-sched-block .tht-text-input {
+				width: 100%;
 				height: 32px;
 				font-size: 16px;
 			}
-			.tht-sched-block .tht-select-trigger {
+			.tht-sched-block .tht-select-trigger,
+			.tht-sched-block .tht-sched-act-trigger {
+				width: 100%;
+				max-width: 100%;
 				min-height: 32px;
 				padding: 3px 8px;
+				margin-left: 0;
+				justify-content: space-between;
 			}
 			.tht-sched-week-head,
 			.tht-sched-week-anyrow,
@@ -17194,7 +17202,18 @@ var plugins = (() => {
         const titleEl = block.querySelector(".tht-habit-pill, .tht-sched-event-title");
         const ctrlEl = block.querySelector(".tht-sched-habit-ctrl, .tht-sched-act-trigger");
         if (mobile) {
-          const isOverflowing = block.scrollWidth > block.clientWidth + 1 || headEl && headEl.scrollWidth > headEl.clientWidth + 1 || titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1;
+          block.classList.remove(
+            "is-tiny-slot",
+            "is-hover-ctrl",
+            "is-no-name",
+            "is-ctrl-only",
+            "is-hover-no-name",
+            "is-hover-ctrl-only",
+            "is-wrapped-habit",
+            "is-icon-only",
+            "is-no-time"
+          );
+          const isOverflowing = block.scrollHeight > block.clientHeight + 2 || block.scrollWidth > block.clientWidth + 1;
           if (isOverflowing) block.classList.add("is-mobile-stacked");
           continue;
         }
