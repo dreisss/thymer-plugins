@@ -296,6 +296,15 @@ function push(jsCodeStr, jsonConfStr, cfgLabel = 'plugin.json') {
 		.catch(console.error);
 }
 
+function hasCustomConfig(configPath) {
+	try {
+		const raw = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+		return Boolean(raw?.custom && typeof raw.custom === 'object' && Object.keys(raw.custom).length > 0);
+	} catch {
+		return false;
+	}
+}
+
 let pushTimer = null;
 function schedulePush(reason, forcePublicConfig = false) {
 	if (pushTimer) clearTimeout(pushTimer);
@@ -304,9 +313,15 @@ function schedulePush(reason, forcePublicConfig = false) {
 		console.log(`📝 ${reason}`);
 		try {
 			const jsCodeStr = fs.readFileSync(target.devOutFile, 'utf8');
-			const useDevOverride = !forcePublicConfig && !pushConfig && fs.existsSync(target.devConfigFile);
+			const hasDevOverride = fs.existsSync(target.devConfigFile);
+			const useDevOverride = !forcePublicConfig && !pushConfig && hasDevOverride;
 			const cfgPath = useDevOverride ? target.devConfigFile : target.configFile;
 			const cfgLabel = path.relative(ROOT, cfgPath);
+			if (useDevOverride) {
+				console.log(`🔒 Preserving local customizations from ${cfgLabel}`);
+			} else if (!pushConfig && !forcePublicConfig && hasCustomConfig(target.configFile)) {
+				console.warn(`⚠️  No ${path.relative(ROOT, target.devConfigFile)} found; pushing ${cfgLabel} may overwrite live user customizations.`);
+			}
 			const jsonConfStr = fs.readFileSync(cfgPath, 'utf8');
 			push(jsCodeStr, jsonConfStr, cfgLabel);
 		} catch (err) {
