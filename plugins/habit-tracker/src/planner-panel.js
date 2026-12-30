@@ -869,7 +869,7 @@ export function mountPlannerPanel(panel, ctx) {
 			block.className = `tht-sched-block is-habit-slot${durMin <= 45 ? ' is-short-period' : ''}`;
 			block.dataset.color = h.color || 'blue';
 			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT) + 1;
-			const heightPx = Math.max(22, snapSlotPx((durMin / 60) * HOUR_HEIGHT) - 2);
+			const heightPx = Math.max(44, snapSlotPx((durMin / 60) * HOUR_HEIGHT) - 2);
 			block.style.top = `${topPx}px`;
 			block.style.height = `${heightPx}px`;
 			block.appendChild(renderTimedHabitRow(h, durMin));
