@@ -268,14 +268,14 @@ export function buildStyles() {
 			transition: border-color 120ms ease, background-color 120ms ease;
 		}
 
-		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"], .tht-sched-block[data-color="blue"], .tht-sched-event[data-color="blue"], .tht-sched-mini-habit[data-color="blue"], .tht-sched-tag[data-color="blue"], .tht-sched-habit[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
-		.tht-card[data-color="green"], .tht-period-icon[data-color="green"], .tht-sched-block[data-color="green"], .tht-sched-event[data-color="green"], .tht-sched-mini-habit[data-color="green"], .tht-sched-tag[data-color="green"], .tht-sched-habit[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
-		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"], .tht-sched-block[data-color="orange"], .tht-sched-event[data-color="orange"], .tht-sched-mini-habit[data-color="orange"], .tht-sched-tag[data-color="orange"], .tht-sched-habit[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
-		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"], .tht-sched-block[data-color="purple"], .tht-sched-event[data-color="purple"], .tht-sched-mini-habit[data-color="purple"], .tht-sched-tag[data-color="purple"], .tht-sched-habit[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
-		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"], .tht-sched-block[data-color="pink"], .tht-sched-event[data-color="pink"], .tht-sched-mini-habit[data-color="pink"], .tht-sched-tag[data-color="pink"], .tht-sched-habit[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
-		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"], .tht-sched-block[data-color="cyan"], .tht-sched-event[data-color="cyan"], .tht-sched-mini-habit[data-color="cyan"], .tht-sched-tag[data-color="cyan"], .tht-sched-habit[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
-		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"], .tht-sched-block[data-color="yellow"], .tht-sched-event[data-color="yellow"], .tht-sched-mini-habit[data-color="yellow"], .tht-sched-tag[data-color="yellow"], .tht-sched-habit[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
-		.tht-card[data-color="red"], .tht-period-icon[data-color="red"], .tht-sched-block[data-color="red"], .tht-sched-event[data-color="red"], .tht-sched-mini-habit[data-color="red"], .tht-sched-tag[data-color="red"], .tht-sched-habit[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
+		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"], .tht-sched-block[data-color="blue"], .tht-sched-event[data-color="blue"], .tht-sched-mini-habit[data-color="blue"], .tht-sched-tag[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
+		.tht-card[data-color="green"], .tht-period-icon[data-color="green"], .tht-sched-block[data-color="green"], .tht-sched-event[data-color="green"], .tht-sched-mini-habit[data-color="green"], .tht-sched-tag[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
+		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"], .tht-sched-block[data-color="orange"], .tht-sched-event[data-color="orange"], .tht-sched-mini-habit[data-color="orange"], .tht-sched-tag[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
+		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"], .tht-sched-block[data-color="purple"], .tht-sched-event[data-color="purple"], .tht-sched-mini-habit[data-color="purple"], .tht-sched-tag[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
+		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"], .tht-sched-block[data-color="pink"], .tht-sched-event[data-color="pink"], .tht-sched-mini-habit[data-color="pink"], .tht-sched-tag[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
+		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"], .tht-sched-block[data-color="cyan"], .tht-sched-event[data-color="cyan"], .tht-sched-mini-habit[data-color="cyan"], .tht-sched-tag[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
+		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"], .tht-sched-block[data-color="yellow"], .tht-sched-event[data-color="yellow"], .tht-sched-mini-habit[data-color="yellow"], .tht-sched-tag[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
+		.tht-card[data-color="red"], .tht-period-icon[data-color="red"], .tht-sched-block[data-color="red"], .tht-sched-event[data-color="red"], .tht-sched-mini-habit[data-color="red"], .tht-sched-tag[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
 
 		.tht-card:hover {
 			border-color: color-mix(in srgb, var(--hab-fg) 42%, var(--divider-color, transparent));
@@ -2253,14 +2253,6 @@ export function buildStyles() {
 				padding: 0 10px;
 				font-size: 16px;
 			}
-			.tht-dropdown-add-btn {
-				width: 38px;
-				height: 38px;
-			}
-			.tht-dropdown-add-btn svg {
-				width: 16px;
-				height: 16px;
-			}
 			.tht-header {
 				min-height: 30px;
 			}
@@ -2993,265 +2985,12 @@ export function buildStyles() {
 			letter-spacing: 0.04em;
 			color: var(--text-muted);
 		}
-		.tht-sched-minical-arrows {
-			display: inline-flex;
-			gap: 2px;
-		}
-		.tht-sched-minical-btn {
-			width: 20px;
-			height: 20px;
-			padding: 0;
-			border: none;
-			border-radius: 4px;
-			background: transparent;
-			color: var(--text-muted);
-			cursor: pointer;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			font-size: 12px;
-		}
-		.tht-sched-minical-btn:hover {
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
-			color: var(--text-default);
-		}
-		.tht-sched-minical-grid {
-			display: grid;
-			grid-template-columns: repeat(7, minmax(0, 1fr));
-			gap: 2px;
-		}
-		.tht-sched-minical-dow {
-			font-size: 10px;
-			font-weight: 500;
-			color: var(--text-muted);
-			text-align: center;
-			padding: 2px 0;
-		}
-		.tht-sched-minical-day {
-			height: 24px;
-			padding: 0;
-			border: none;
-			border-radius: 4px;
-			background: transparent;
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 11.5px;
-			font-variant-numeric: tabular-nums;
-			cursor: pointer;
-		}
-		.tht-sched-minical-day:hover {
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
-		}
-		.tht-sched-minical-day.is-out {
-			color: var(--text-muted);
-			opacity: 0.4;
-		}
-		.tht-sched-minical-day.is-today {
-			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
-		}
-		.tht-sched-minical-day.is-selected {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
-			font-weight: 600;
-		}
-		.tht-sched-habit,
-		.tht-sched-task {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 8px;
-			min-height: 30px;
-			padding: 4px 6px;
-			border-radius: var(--radius-normal, 5px);
-			cursor: pointer;
-			box-sizing: border-box;
-			transition: background-color 90ms ease;
-		}
-		.tht-sched-habit .tht-habit-icon {
-			color: var(--hab-fg, var(--text-muted));
-		}
-		.tht-sched-habit .tht-select-trigger {
-			justify-content: flex-end;
-			margin-left: 0;
-		}
-		.tht-sched-habit .tht-text-input {
-			max-width: 120px;
-			text-align: right;
-			margin-left: 0;
-		}
-		.tht-sched-habit:hover,
-		.tht-sched-task:hover {
-			background: var(--cmdpal-hover-bg-color, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 11%, transparent)));
-		}
-		.tht-sched-task {
-			justify-content: flex-start;
-			align-items: flex-start;
-		}
-		.tht-sched-task .tht-card-action-btn {
-			--hab-fg: var(--ed-check-div-border, var(--color-primary-500, rgba(128, 128, 128, 0.7)));
-			margin: 2px 0 0;
-			flex-shrink: 0;
-		}
-		.tht-sched-task.is-done .tht-card-action-btn {
-			background: var(--hab-fg);
-			border-color: var(--hab-fg);
-			color: var(--ed-check-done-fg, var(--button-primary-fg-color, #ffffff));
-		}
-		.tht-sched-habit.is-complete,
-		.tht-sched-task.is-done {
-			opacity: 0.65;
-		}
-		.tht-sched-task.is-done .tht-sched-task-lbl {
-			text-decoration: line-through;
-			color: var(--text-muted);
-		}
-		.tht-sched-habit-left {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
-			min-width: 0;
-		}
-		.tht-sched-habit-name {
-			font-size: 13px;
-			line-height: 1.35;
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
-		.tht-sched-task-lbl {
-			font-size: 13px;
-			line-height: 1.35;
-			flex: 1 1 auto;
-			min-width: 0;
-			white-space: normal;
-			word-break: break-word;
-		}
 		.tht-sched-rail-head .tht-extra-btn {
 			padding: 2px 7px;
 			font-size: 11px;
 			line-height: 1.2;
 			border-radius: 5px;
 		}
-		.tht-sched-task-search {
-			width: 100%;
-			height: 32px;
-			padding: 0 10px;
-			font-size: 13px;
-			box-sizing: border-box;
-		}
-		.tht-sched-task {
-			position: relative;
-			padding-left: 16px;
-			cursor: grab;
-		}
-		.tht-sched-task:active {
-			cursor: grabbing;
-		}
-		.tht-sched-task-grip {
-			position: absolute;
-			left: 3px;
-			top: 6px;
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			color: var(--text-muted);
-			opacity: 0;
-			pointer-events: none;
-			transition: opacity 90ms ease;
-		}
-		.tht-sched-task:hover .tht-sched-task-grip,
-		.tht-sched-task:focus-within .tht-sched-task-grip {
-			opacity: 0.72;
-		}
-		.tht-sched-task-grip svg {
-			width: 10px;
-			height: 14px;
-		}
-		.tht-sched-task-text {
-			cursor: text;
-			border-radius: 3px;
-			outline: none;
-		}
-		.tht-sched-task-text[contenteditable="true"] {
-			background: var(--input-bg-color, color-mix(in srgb, var(--text-default) 6%, transparent));
-			box-shadow: 0 0 0 1px var(--input-border-focus, var(--button-primary-bg-color));
-			padding: 0 3px;
-		}
-		.tht-sched-task-link {
-			display: inline;
-			padding: 0;
-			margin: 0;
-			border: none;
-			background: transparent;
-			color: var(--enum-cyan-fg, var(--color-primary-500, #38bdf8));
-			font-family: inherit;
-			font-size: inherit;
-			font-weight: inherit;
-			cursor: pointer;
-			text-decoration: underline;
-			text-underline-offset: 2px;
-			vertical-align: baseline;
-		}
-		.tht-sched-task-link:hover {
-			opacity: 0.85;
-		}
-		.tht-sched-task-date {
-			display: inline;
-			padding: 1px 4px;
-			border-radius: 3px;
-			background: var(--enum-green-bg, color-mix(in srgb, var(--enum-green-fg, #4ade80) 14%, transparent));
-			border-bottom: 1.5px solid var(--enum-green-fg, #4ade80);
-			color: var(--text-default);
-			font-size: 12px;
-			font-variant-numeric: tabular-nums;
-			white-space: nowrap;
-		}
-		.tht-sched-task-edit-in {
-			width: 100%;
-			height: 28px;
-			padding: 0 8px;
-			font-size: 13px;
-			box-sizing: border-box;
-		}
-		.tht-sched-task-open-btn {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 18px;
-			height: 18px;
-			padding: 0;
-			margin-left: 3px;
-			border: none;
-			border-radius: 4px;
-			background: transparent;
-			color: var(--text-muted);
-			cursor: pointer;
-			opacity: 0.65;
-			vertical-align: middle;
-			font-size: 12px;
-			transition: opacity 90ms ease, background-color 90ms ease, color 90ms ease;
-		}
-		.tht-sched-task:hover .tht-sched-task-open-btn,
-		.tht-sched-task:focus-within .tht-sched-task-open-btn,
-		.tht-sched-task-open-btn:hover {
-			opacity: 1;
-		}
-		.tht-sched-task-open-btn:hover {
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent));
-			color: var(--text-default);
-		}
-		.tht-sched-task-open-btn:focus-visible,
-		.tht-sched-task-link:focus-visible {
-			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
-			outline-offset: 2px;
-		}
-		.tht-sched-task-chips {
-			display: flex;
-			flex-wrap: wrap;
-			gap: 4px;
-		}
-		.tht-sched-task-list,
-		.tht-sched-rail-habits,
 		.tht-sched-anytime-list {
 			display: flex;
 			flex-direction: column;
@@ -3274,67 +3013,6 @@ export function buildStyles() {
 		.tht-sched-anytime-list .tht-card-text {
 			max-width: 110px;
 		}
-		.tht-sched-overdue-tag {
-			display: inline-block;
-			margin-left: 6px;
-			padding: 1px 5px;
-			border-radius: 4px;
-			font-size: 11px;
-			font-weight: 500;
-			background: var(--enum-red-bg, color-mix(in srgb, var(--enum-red-fg, #e5484d) 16%, transparent));
-			color: var(--enum-red-fg, #e5484d);
-			font-variant-numeric: tabular-nums;
-		}
-		.tht-sched-task.is-dragging-task {
-			opacity: 0.35;
-		}
-		.tht-sched-drop-line {
-			position: absolute;
-			left: 0;
-			right: 0;
-			height: 2px;
-			background: var(--button-primary-bg-color, var(--color-primary-500, #5b8cff));
-			z-index: 6;
-			pointer-events: none;
-		}
-		.tht-sched-drop-line::after {
-			content: attr(data-time);
-			position: absolute;
-			left: 6px;
-			top: -10px;
-			padding: 1px 6px;
-			border-radius: 4px;
-			background: var(--button-primary-bg-color, var(--color-primary-500, #5b8cff));
-			color: var(--button-primary-fg-color, #ffffff);
-			font-size: 11px;
-			font-weight: 600;
-			font-variant-numeric: tabular-nums;
-			line-height: 1.3;
-		}
-		.tht-sched-task-time-btn {
-			display: inline-flex;
-			align-items: center;
-			gap: 3px;
-			padding: 2px 5px;
-			border: none;
-			border-radius: 4px;
-			background: transparent;
-			color: var(--text-muted);
-			font-family: inherit;
-			font-size: 11px;
-			cursor: pointer;
-			opacity: 0;
-			flex-shrink: 0;
-		}
-		.tht-sched-task:hover .tht-sched-task-time-btn,
-		.tht-sched-task:focus-within .tht-sched-task-time-btn,
-		.tht-sched-task-time-btn.has-time {
-			opacity: 1;
-		}
-		.tht-sched-task-time-btn:hover {
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
-			color: var(--text-default);
-		}
 		.tht-sched-time-edit {
 			cursor: pointer;
 			border: none;
@@ -3345,12 +3023,6 @@ export function buildStyles() {
 			flex-direction: column;
 			gap: 8px;
 			padding: 10px 12px;
-		}
-		.tht-sched-habit-right {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
-			flex-shrink: 0;
 		}
 		.tht-sched-num-lbl {
 			font-size: 11.5px;
@@ -3975,13 +3647,10 @@ export function buildStyles() {
 			color: var(--text-muted);
 		}
 		.tht-sched-event:focus-visible,
-		.tht-sched-task-time-btn:focus-visible,
 		.tht-sched-time-edit:focus-visible,
 		.tht-sched-mini-habit.is-clickable:focus-visible,
 		.tht-sched-week-dayhead:focus-visible,
-		.tht-sched-month-cell:focus-visible,
-		.tht-sched-minical-btn:focus-visible,
-		.tht-sched-minical-day:focus-visible {
+		.tht-sched-month-cell:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
 			outline-offset: 2px;
 		}
@@ -4138,15 +3807,6 @@ export function buildStyles() {
 			.tht-sched-zoom-lbl {
 				min-width: 24px;
 				font-size: 12px;
-			}
-			.tht-sched-minical-btn {
-				width: 32px;
-				height: 32px;
-				font-size: 15px;
-			}
-			.tht-sched-minical-day {
-				height: 34px;
-				font-size: 13.5px;
 			}
 			.tht-sched-rail-toggle {
 				min-height: 32px;
@@ -4353,7 +4013,6 @@ export function buildStyles() {
 			.tht-select-trigger,
 			.tht-pill-remove,
 			.tht-text-input,
-			.tht-dropdown-add-btn,
 			.tht-habit-row-meta,
 			.tht-rep-seg-btn,
 			.tht-rep-week-cell,
@@ -4363,8 +4022,6 @@ export function buildStyles() {
 			.tht-filter-chip,
 			.tht-sched-block,
 			.tht-sched-event,
-			.tht-sched-habit,
-			.tht-sched-task,
 			.tht-sched-week-dayhead,
 			.tht-sched-month-cell,
 			.tht-sched-mini-habit {

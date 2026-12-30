@@ -119,7 +119,7 @@ export function mountPlannerPanel(panel, ctx) {
 		zoomIndex = clamped;
 		try { localStorage.setItem(ZOOM_KEY, String(zoomIndex)); } catch {}
 		render();
-		requestAnimationFrame(() => {
+		trackRaf(() => {
 			if (!destroyed) container.scrollTop = Math.max(0, Math.round(scrollRatio * getHourHeight()));
 		});
 	};
@@ -298,25 +298,15 @@ export function mountPlannerPanel(panel, ctx) {
 			})
 		);
 
-		const seg = document.createElement('div');
-		seg.className = 'tht-rep-segmented tht-sched-view-seg';
-		for (const m of [
+		const seg = createSegmentedControl([
 			{ id: 'day', label: 'Day' },
 			{ id: '3days', label: '3 Days' },
 			{ id: 'week', label: 'Week' },
 			{ id: 'month', label: 'Month' }
-		]) {
-			const b = document.createElement('button');
-			b.type = 'button';
-			b.className = `tht-rep-seg-btn${viewMode === m.id ? ' is-active' : ''}`;
-			b.setAttribute('aria-pressed', String(viewMode === m.id));
-			b.textContent = m.label;
-			b.addEventListener('click', () => {
-				if (ctrl.getViewMode() === m.id) return;
-				switchDate(ctrl.getCurrentIso(), m.id);
-			});
-			seg.appendChild(b);
-		}
+		], viewMode, 'tht-sched-view-seg', (id) => {
+			if (ctrl.getViewMode() === id) return;
+			switchDate(ctrl.getCurrentIso(), id);
+		});
 
 		if (viewMode !== 'month') {
 			rightGroup.append(utilRight, createZoomControl('tht-sched-zoom-desktop'), seg);
@@ -446,7 +436,12 @@ export function mountPlannerPanel(panel, ctx) {
 
 		pop.append(titleIn, dtPicker.el, actions);
 		mountPopover(pop, anchorEl, { minWidth: 280 });
-		requestAnimationFrame(() => titleIn.focus());
+		trackRaf(() => { if (!destroyed) titleIn.focus(); });
+	};
+
+	const openEventOrRecord = (ev, anchorEl) => {
+		if (plannerRepo) openEventEditPopover(ev, anchorEl);
+		else ctx.onOpenRecord?.(ev.record);
 	};
 
 	const renderEventCard = (ev, { compact = false, timed = false } = {}) => {
@@ -478,8 +473,7 @@ export function mountPlannerPanel(panel, ctx) {
 		}
 		card.addEventListener('click', (clickEv) => {
 			clickEv.stopPropagation();
-			if (plannerRepo) openEventEditPopover(ev, card);
-			else ctx.onOpenRecord?.(ev.record);
+			openEventOrRecord(ev, card);
 		});
 		return card;
 	};
@@ -658,6 +652,62 @@ export function mountPlannerPanel(panel, ctx) {
 	};
 
 	const SINGLE_LINE_CENTER_MAX_PX = 46;
+	const computeBlockRect = (slot, hh, minDur = 30) => {
+		const durMin = Math.max(minDur, slot.endMin - slot.startMin);
+		const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
+		const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
+		return { topPx, heightPx };
+	};
+
+	const createSegmentedControl = (items, activeId, extraClass, onSelect) => {
+		const seg = document.createElement('div');
+		seg.className = `tht-rep-segmented${extraClass ? ` ${extraClass}` : ''}`;
+		for (const item of items) {
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = `tht-rep-seg-btn${activeId === item.id ? ' is-active' : ''}`;
+			btn.setAttribute('aria-pressed', String(activeId === item.id));
+			btn.textContent = item.label;
+			btn.addEventListener('click', () => onSelect(item.id, btn, seg));
+			seg.appendChild(btn);
+		}
+		return seg;
+	};
+
+	const createPeriodBlock = ({ period, idx, iso, hh, entry, allTags, compact = false }) => {
+		const slot = parsePeriodSlot(period, idx, iso);
+		const { topPx, heightPx } = computeBlockRect(slot, hh, 30);
+		const trigger = document.createElement('button');
+		trigger.type = 'button';
+		trigger.className = 'tht-select-trigger tht-sched-act-trigger';
+		renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, entry.activities?.[period.id] || []);
+		trigger.addEventListener('click', (ev) => {
+			ev.stopPropagation();
+			openSelectDropdown({
+				triggerEl: trigger,
+				habit: { id: period.id, type: 'multiselect', options: allTags.filter((t) => t.active !== false) },
+				getOptions: () => (workspace.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
+				getValue: () => entry.activities?.[period.id] || [],
+				onChangeValue: async (nextIds) => {
+					await ctrl.setPeriodTags(iso, period.id, nextIds);
+					render();
+				},
+				onAddOption: async (_id, labelText) => workspace.addActivityTag(labelText),
+				onClose: () => workspace.flush()
+			});
+		});
+		const block = createPlannerBlockCard({
+			color: period.color || 'blue',
+			topPx,
+			heightPx,
+			className: compact ? 'is-compact' : '',
+			titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(period.color || 'blue')}">${renderIconHtml(period.icon)}</span><span>${escapeHtml(period.name)}</span>`,
+			timeLabel: slot.label,
+			bodyEl: trigger
+		});
+		return { startMin: slot.startMin, endMin: slot.endMin, el: block };
+	};
+
 	const createPlannerBlockCard = ({
 		color = 'blue',
 		topPx,
@@ -847,30 +897,20 @@ export function mountPlannerPanel(panel, ctx) {
 		const mobileBar = document.createElement('div');
 		mobileBar.className = 'tht-sched-mobile-bar';
 		if (hasPeriods) {
-			const mobileTabs = document.createElement('div');
-			mobileTabs.className = 'tht-rep-segmented tht-sched-mobile-tabs';
-			for (const tab of [
+			const mobileTabs = createSegmentedControl([
 				{ id: 'schedule', label: 'Schedule' },
 				{ id: 'activities', label: 'Activities' }
-			]) {
-				const btn = document.createElement('button');
-				btn.type = 'button';
-				btn.className = `tht-rep-seg-btn${mobileLane === tab.id ? ' is-active' : ''}`;
-				btn.setAttribute('aria-pressed', String(mobileLane === tab.id));
-				btn.textContent = tab.label;
-				btn.addEventListener('click', () => {
-					if (mobileLane === tab.id) return;
-					mobileLane = tab.id;
-					grid.dataset.mobileLane = mobileLane;
-					for (const child of mobileTabs.children) {
-						const active = child === btn;
-						child.classList.toggle('is-active', active);
-						child.setAttribute('aria-pressed', String(active));
-					}
-					trackRaf(syncCrampedPlannerCards);
-				});
-				mobileTabs.appendChild(btn);
-			}
+			], mobileLane, 'tht-sched-mobile-tabs', (id, btn, segEl) => {
+				if (mobileLane === id) return;
+				mobileLane = id;
+				grid.dataset.mobileLane = mobileLane;
+				for (const child of segEl.children) {
+					const active = child === btn;
+					child.classList.toggle('is-active', active);
+					child.setAttribute('aria-pressed', String(active));
+				}
+				trackRaf(syncCrampedPlannerCards);
+			});
 			mobileBar.appendChild(mobileTabs);
 		} else {
 			const lbl = document.createElement('span');
@@ -913,9 +953,7 @@ export function mountPlannerPanel(panel, ctx) {
 		const dayTimedItems = [];
 		for (const pt of dayTaskMetas.filter((t) => Boolean(t.startTime))) {
 			const slot = parsePeriodSlot({ startTime: pt.startTime, endTime: pt.endTime }, 0);
-			const durMin = Math.max(30, slot.endMin - slot.startMin);
-			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
-			const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
+			const { topPx, heightPx } = computeBlockRect(slot, hh, 30);
 			const tBlock = createPlannerBlockCard({
 				color: pt.isDone ? 'green' : 'purple',
 				topPx,
@@ -935,9 +973,7 @@ export function mountPlannerPanel(panel, ctx) {
 
 		for (const ev of timedEvents) {
 			const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
-			const durMin = Math.max(30, slot.endMin - slot.startMin);
-			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
-			const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
+			const { topPx, heightPx } = computeBlockRect(slot, hh, 30);
 			const timeLabel = ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
 			const evCard = createPlannerBlockCard({
 				color: ev.color || 'blue',
@@ -945,19 +981,14 @@ export function mountPlannerPanel(panel, ctx) {
 				heightPx,
 				titleHtml: `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`,
 				timeLabel,
-				onClick: (anchor) => {
-					if (plannerRepo) openEventEditPopover(ev, anchor);
-					else ctx.onOpenRecord?.(ev.record);
-				}
+				onClick: (anchor) => openEventOrRecord(ev, anchor)
 			});
 			dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
 		}
 
 		timedHabits.forEach((h, idx) => {
 			const slot = parsePeriodSlot(h, idx, currentIso);
-			const durMin = Math.max(15, slot.endMin - slot.startMin);
-			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
-			const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
+			const { topPx, heightPx } = computeBlockRect(slot, hh, 15);
 			const isSingleLine = heightPx <= SINGLE_LINE_CENTER_MAX_PX;
 			const block = document.createElement('div');
 			block.className = `tht-sched-block is-habit-slot${isSingleLine ? ' is-short-period' : ''}`;
@@ -976,43 +1007,9 @@ export function mountPlannerPanel(panel, ctx) {
 			const periodsCol = createHourColumn('tht-sched-day-col tht-sched-periods-col');
 			if (currentIso === getLocalIsoDate()) appendNowLine(periodsCol);
 
-			const periodTimedItems = [];
-			periods.forEach((period, idx) => {
-				const slot = parsePeriodSlot(period, idx, currentIso);
-				const durMin = Math.max(30, slot.endMin - slot.startMin);
-				const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
-				const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
-
-				const trigger = document.createElement('button');
-				trigger.type = 'button';
-				trigger.className = 'tht-select-trigger tht-sched-act-trigger';
-				renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, activeEntry.activities[period.id] || []);
-				trigger.addEventListener('click', (ev) => {
-					ev.stopPropagation();
-					openSelectDropdown({
-						triggerEl: trigger,
-						habit: { id: period.id, type: 'multiselect', options: allTags.filter((t) => t.active !== false) },
-						getOptions: () => (workspace.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
-						getValue: () => activeEntry.activities[period.id] || [],
-						onChangeValue: async (nextIds) => {
-							await ctrl.setPeriodTags(currentIso, period.id, nextIds);
-							render();
-						},
-						onAddOption: async (_id, labelText) => workspace.addActivityTag(labelText),
-						onClose: () => workspace.flush()
-					});
-				});
-
-				const block = createPlannerBlockCard({
-					color: period.color || 'blue',
-					topPx,
-					heightPx,
-					titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(period.color || 'blue')}">${renderIconHtml(period.icon)}</span><span>${escapeHtml(period.name)}</span>`,
-					timeLabel: slot.label,
-					bodyEl: trigger
-				});
-				periodTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
-			});
+			const periodTimedItems = periods.map((period, idx) =>
+				createPeriodBlock({ period, idx, iso: currentIso, hh, entry: activeEntry, allTags })
+			);
 
 			layoutTimedBlocks(periodsCol, periodTimedItems, 5);
 			grid.appendChild(periodsCol);
@@ -1048,25 +1045,14 @@ export function mountPlannerPanel(panel, ctx) {
 		if (hasPeriods) {
 			const tabsWrap = document.createElement('div');
 			tabsWrap.className = 'tht-sched-multiday-bar';
-			const tabs = document.createElement('div');
-			tabs.className = 'tht-rep-segmented tht-sched-multiday-tabs';
-			for (const tab of [
+			tabsWrap.appendChild(createSegmentedControl([
 				{ id: 'schedule', label: 'Schedule' },
 				{ id: 'activities', label: 'Activities' }
-			]) {
-				const btn = document.createElement('button');
-				btn.type = 'button';
-				btn.className = `tht-rep-seg-btn${lane === tab.id ? ' is-active' : ''}`;
-				btn.setAttribute('aria-pressed', String(lane === tab.id));
-				btn.textContent = tab.label;
-				btn.addEventListener('click', () => {
-					if (mobileLane === tab.id) return;
-					mobileLane = tab.id;
-					render();
-				});
-				tabs.appendChild(btn);
-			}
-			tabsWrap.appendChild(tabs);
+			], lane, 'tht-sched-multiday-tabs', (id) => {
+				if (mobileLane === id) return;
+				mobileLane = id;
+				render();
+			}));
 			board.appendChild(tabsWrap);
 		}
 
@@ -1154,9 +1140,7 @@ export function mountPlannerPanel(panel, ctx) {
 			if (lane === 'schedule') {
 				for (const ev of ctrl.getEventsForDay(day.iso).filter((e) => Boolean(e.startTime))) {
 					const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
-					const durMin = Math.max(30, slot.endMin - slot.startMin);
-					const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
-					const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
+					const { topPx, heightPx } = computeBlockRect(slot, hh, 30);
 					const timeLabel = ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
 					const evCard = createPlannerBlockCard({
 						color: ev.color || 'blue',
@@ -1165,10 +1149,7 @@ export function mountPlannerPanel(panel, ctx) {
 						className: 'is-compact',
 						titleHtml: `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`,
 						timeLabel,
-						onClick: (anchor) => {
-							if (plannerRepo) openEventEditPopover(ev, anchor);
-							else ctx.onOpenRecord?.(ev.record);
-						}
+						onClick: (anchor) => openEventOrRecord(ev, anchor)
 					});
 					colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
 				}
@@ -1178,9 +1159,7 @@ export function mountPlannerPanel(panel, ctx) {
 					.sort((a, b) => a.order - b.order);
 				dayTimedHabits.forEach((h, idx) => {
 					const slot = parsePeriodSlot(h, idx, day.iso);
-					const durMin = Math.max(15, slot.endMin - slot.startMin);
-					const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
-					const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
+					const { topPx, heightPx } = computeBlockRect(slot, hh, 15);
 					const isSingleLine = heightPx <= SINGLE_LINE_CENTER_MAX_PX;
 					const block = document.createElement('div');
 					block.className = `tht-sched-block is-compact is-habit-slot${isSingleLine ? ' is-short-period' : ''}`;
@@ -1195,39 +1174,15 @@ export function mountPlannerPanel(panel, ctx) {
 			if (lane === 'activities') {
 				activePeriods.forEach((p, idx) => {
 					if (!isPeriodActiveOnDate(p, day.iso) || !isPeriodScheduledForDate(p, day.iso, catalog)) return;
-					const slot = parsePeriodSlot(p, idx, day.iso);
-					const durMin = Math.max(30, slot.endMin - slot.startMin);
-					const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
-					const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
-					const trigger = document.createElement('button');
-					trigger.type = 'button';
-					trigger.className = 'tht-select-trigger tht-sched-act-trigger';
-					renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, day.entry.activities?.[p.id] || []);
-					trigger.addEventListener('click', (ev) => {
-						ev.stopPropagation();
-						openSelectDropdown({
-							triggerEl: trigger,
-							habit: { id: p.id, type: 'multiselect', options: allTags.filter((t) => t.active !== false) },
-							getOptions: () => (workspace.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
-							getValue: () => day.entry.activities?.[p.id] || [],
-							onChangeValue: async (nextIds) => {
-								await ctrl.setPeriodTags(day.iso, p.id, nextIds);
-								render();
-							},
-							onAddOption: async (_id, labelText) => workspace.addActivityTag(labelText),
-							onClose: () => workspace.flush()
-						});
-					});
-					const block = createPlannerBlockCard({
-						color: p.color || 'blue',
-						topPx,
-						heightPx,
-						className: 'is-compact',
-						titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(p.color || 'blue')}">${renderIconHtml(p.icon)}</span><span>${escapeHtml(p.name)}</span>`,
-						timeLabel: slot.label,
-						bodyEl: trigger
-					});
-					colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
+					colTimedItems.push(createPeriodBlock({
+						period: p,
+						idx,
+						iso: day.iso,
+						hh,
+						entry: day.entry,
+						allTags,
+						compact: true
+					}));
 				});
 			}
 
@@ -1263,22 +1218,11 @@ export function mountPlannerPanel(panel, ctx) {
 
 		const tabsBar = document.createElement('div');
 		tabsBar.className = 'tht-sched-multiday-bar';
-		const tabs = document.createElement('div');
-		tabs.className = 'tht-rep-segmented tht-sched-multiday-tabs';
-		for (const t of monthTabsList) {
-			const btn = document.createElement('button');
-			btn.type = 'button';
-			btn.className = `tht-rep-seg-btn${monthTab === t.id ? ' is-active' : ''}`;
-			btn.setAttribute('aria-pressed', String(monthTab === t.id));
-			btn.textContent = t.label;
-			btn.addEventListener('click', () => {
-				if (monthTab === t.id) return;
-				monthTab = t.id;
-				render();
-			});
-			tabs.appendChild(btn);
-		}
-		tabsBar.appendChild(tabs);
+		tabsBar.appendChild(createSegmentedControl(monthTabsList, monthTab, 'tht-sched-multiday-tabs', (id) => {
+			if (monthTab === id) return;
+			monthTab = id;
+			render();
+		}));
 		wrap.appendChild(tabsBar);
 
 		const grid = document.createElement('div');
@@ -1412,10 +1356,7 @@ export function mountPlannerPanel(panel, ctx) {
 								iconHtml: '<i class="ti ti-calendar-event" aria-hidden="true"></i>',
 								timeStr: ev.startTime || '',
 								label: ev.title,
-								onClick: (anchor) => {
-									if (plannerRepo) openEventEditPopover(ev, anchor);
-									else ctx.onOpenRecord?.(ev.record);
-								}
+								onClick: (anchor) => openEventOrRecord(ev, anchor)
 							})
 						});
 					}
@@ -1504,8 +1445,7 @@ export function mountPlannerPanel(panel, ctx) {
 					bar.innerHTML = `<span class="tht-sched-event-title"><i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span></span>`;
 					bar.addEventListener('click', (clickEv) => {
 						clickEv.stopPropagation();
-						if (plannerRepo) openEventEditPopover(ev, bar);
-						else ctx.onOpenRecord?.(ev.record);
+						openEventOrRecord(ev, bar);
 					});
 					spansLayer.appendChild(bar);
 				}
