@@ -12,7 +12,7 @@ import {
 	renderSelectTriggerContent,
 	openSelectDropdown
 } from './pill-select.js';
-import { setIconContent } from '../../../shared/thymer-ui/index.js';
+import { setIconContent, escapeHtml } from '../../../shared/thymer-ui/index.js';
 
 /**
  * Create the collapsible Activities DOM section for a Journal day record.
