@@ -10253,6 +10253,7 @@ var plugins = (() => {
 			right: 6px;
 			z-index: 2;
 			padding: 6px 10px;
+			min-height: 44px;
 			border-radius: var(--radius-normal, 6px);
 			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 26%, var(--thin-divider-color, var(--divider-color)));
 			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 24%, var(--cards-bg, var(--panel-bg-color, transparent)));
@@ -10528,7 +10529,7 @@ var plugins = (() => {
 		.tht-sched-block.is-compact {
 			left: 3px;
 			right: 3px;
-			padding: 5px 7px;
+			padding: 6px 10px;
 		}
 		.tht-sched-block-head {
 			display: flex;
@@ -16535,7 +16536,7 @@ var plugins = (() => {
         const slot = parsePeriodSlot({ startTime: pt.startTime, endTime: pt.endTime }, 0);
         const durMin = Math.max(30, slot.endMin - slot.startMin);
         const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT) + 1;
-        const heightPx = Math.max(22, snapSlotPx(durMin / 60 * HOUR_HEIGHT) - 2);
+        const heightPx = Math.max(44, snapSlotPx(durMin / 60 * HOUR_HEIGHT) - 2);
         const tBlock = createPlannerBlockCard({
           color: pt.isDone ? "green" : "purple",
           topPx,
@@ -16558,7 +16559,7 @@ var plugins = (() => {
         const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
         const durMin = Math.max(30, slot.endMin - slot.startMin);
         const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT) + 1;
-        const heightPx = Math.max(22, snapSlotPx(durMin / 60 * HOUR_HEIGHT) - 2);
+        const heightPx = Math.max(44, snapSlotPx(durMin / 60 * HOUR_HEIGHT) - 2);
         const timeLabel = ev.endTime ? `${ev.startTime}\u2013${ev.endTime}` : ev.startTime;
         const evCard = createPlannerBlockCard({
           color: ev.color || "blue",
@@ -16597,7 +16598,7 @@ var plugins = (() => {
           const slot = parsePeriodSlot(period, idx, currentIso);
           const durMin = Math.max(30, slot.endMin - slot.startMin);
           const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT) + 1;
-          const heightPx = Math.max(22, snapSlotPx(durMin / 60 * HOUR_HEIGHT) - 2);
+          const heightPx = Math.max(44, snapSlotPx(durMin / 60 * HOUR_HEIGHT) - 2);
           const trigger = document.createElement("button");
           trigger.type = "button";
           trigger.className = "tht-select-trigger tht-sched-act-trigger";

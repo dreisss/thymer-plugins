@@ -3674,6 +3674,7 @@ export function buildStyles() {
 			right: 6px;
 			z-index: 2;
 			padding: 6px 10px;
+			min-height: 44px;
 			border-radius: var(--radius-normal, 6px);
 			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 26%, var(--thin-divider-color, var(--divider-color)));
 			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 24%, var(--cards-bg, var(--panel-bg-color, transparent)));
@@ -3949,7 +3950,7 @@ export function buildStyles() {
 		.tht-sched-block.is-compact {
 			left: 3px;
 			right: 3px;
-			padding: 5px 7px;
+			padding: 6px 10px;
 		}
 		.tht-sched-block-head {
 			display: flex;
