@@ -1003,17 +1003,14 @@ export function mountPlannerPanel(panel, ctx) {
 					openSelectDropdown({
 						triggerEl: trigger,
 						habit: { id: period.id, type: 'multiselect', options: allTags.filter((t) => t.active !== false) },
+						getOptions: () => (ctx.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
 						getValue: () => activeEntry.activities[period.id] || [],
 						onChangeValue: (nextIds) => {
 							if (activeSession) activeSession.setPeriodTags(period.id, nextIds);
 							else activeEntry.activities[period.id] = nextIds;
 							render();
 						},
-						onAddOption: async (_id, labelText) => {
-							const created = await ctx.onAddActivityTag(labelText);
-							if (created && !allTags.some((t) => t.id === created.id)) allTags.push(created);
-							return created;
-						},
+						onAddOption: async (_id, labelText) => ctx.onAddActivityTag(labelText),
 						onClose: ctx.onFlushCatalog
 					});
 				});
@@ -1200,6 +1197,7 @@ export function mountPlannerPanel(panel, ctx) {
 					openSelectDropdown({
 						triggerEl: trigger,
 						habit: { id: p.id, type: 'multiselect', options: allTags.filter((t) => t.active !== false) },
+						getOptions: () => (ctx.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
 						getValue: () => day.entry.activities?.[p.id] || [],
 						onChangeValue: async (nextIds) => {
 							if (day.iso === currentIso && activeSession) {
@@ -1212,11 +1210,7 @@ export function mountPlannerPanel(panel, ctx) {
 							}
 							render();
 						},
-						onAddOption: async (_id, labelText) => {
-							const created = await ctx.onAddActivityTag(labelText);
-							if (created && !allTags.some((t) => t.id === created.id)) allTags.push(created);
-							return created;
-						},
+						onAddOption: async (_id, labelText) => ctx.onAddActivityTag(labelText),
 						onClose: ctx.onFlushCatalog
 					});
 				});

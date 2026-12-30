@@ -36,6 +36,7 @@ export function createActivitiesSection(opts) {
 		recordGuid,
 		dayIso = null,
 		catalog,
+		getCatalog = null,
 		collapsed,
 		onToggleSection,
 		onPeriodChange,
@@ -48,6 +49,7 @@ export function createActivitiesSection(opts) {
 
 	let showAllDays = false;
 	let currentMemory = typeof opts.memory === 'string' ? opts.memory : '';
+	const readCatalog = () => (typeof getCatalog === 'function' ? getCatalog() : catalog);
 
 	const activitiesMap = {};
 	for (const [k, v] of Object.entries(opts.activities || {})) {
@@ -140,12 +142,12 @@ export function createActivitiesSection(opts) {
 	const body = document.createElement('div');
 	body.className = 'tht-body';
 
-	const allTags = catalog?.activities?.tags || [];
-	const getActiveTags = () => allTags.filter((t) => t.active !== false);
+	const getAllTags = () => readCatalog()?.activities?.tags || [];
+	const getActiveTags = () => getAllTags().filter((t) => t.active !== false);
 
 	const renderBody = () => {
 		body.innerHTML = '';
-		const periods = getVisiblePeriodsForDay(catalog, activitiesMap, dayIso, showAllDays);
+		const periods = getVisiblePeriodsForDay(readCatalog(), activitiesMap, dayIso, showAllDays);
 
 		if (periods.length === 0 && !catalog?.activities?.showMemory) {
 			const empty = document.createElement('div');
@@ -199,45 +201,32 @@ export function createActivitiesSection(opts) {
 			trigger.type = 'button';
 			trigger.className = 'tht-select-trigger';
 
-			const displayDescriptor = { type: 'multiselect', options: allTags };
 			const removeTag = (tagId) => {
 				const cur = Array.isArray(activitiesMap[period.id]) ? activitiesMap[period.id] : [];
 				const nextIds = cur.filter((id) => id !== tagId);
 				activitiesMap[period.id] = nextIds;
 				refreshBadge();
-				renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, nextIds, removeTag);
+				renderSelectTriggerContent(trigger, { type: 'multiselect', options: getAllTags() }, nextIds, removeTag);
 				onPeriodChange(period.id, nextIds);
 			};
 
-			renderSelectTriggerContent(trigger, displayDescriptor, activitiesMap[period.id] || [], removeTag);
+			renderSelectTriggerContent(trigger, { type: 'multiselect', options: getAllTags() }, activitiesMap[period.id] || [], removeTag);
 
 			trigger.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
-				const dropdownDescriptor = {
-					id: period.id,
-					type: 'multiselect',
-					options: getActiveTags()
-				};
 				openSelectDropdown({
 					triggerEl: trigger,
-					habit: dropdownDescriptor,
+					habit: { id: period.id, type: 'multiselect', options: getActiveTags() },
+					getOptions: () => getActiveTags(),
 					getValue: () => activitiesMap[period.id] || [],
 					onChangeValue: (nextIds) => {
 						activitiesMap[period.id] = nextIds;
 						refreshBadge();
-						renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, nextIds, removeTag);
+						renderSelectTriggerContent(trigger, { type: 'multiselect', options: getAllTags() }, nextIds, removeTag);
 						onPeriodChange(period.id, nextIds);
 					},
-					onAddOption: async (_id, labelText) => {
-						const created = await onAddActivityTag(labelText);
-						if (created) {
-							const idx = allTags.findIndex((t) => t.id === created.id);
-							if (idx >= 0) allTags[idx] = created;
-							else allTags.push(created);
-						}
-						return created;
-					},
+					onAddOption: async (_id, labelText) => onAddActivityTag(labelText),
 					onClose: onDropdownClose
 				});
 			});

@@ -580,7 +580,6 @@ export function buildHabitRow(habit, values, emitChange, onAddOption, onDropdown
 			resetBtn.title = 'Reset streak (log slip)';
 			resetBtn.innerHTML = RESET_SVG;
 			const resetDate = dayIso || getLocalIsoDate();
-			habit.quitStartedAt = resetDate;
 			emitChange(habit.id, 'slipped');
 			syncQuitState(0);
 			if (typeof onResetQuit === 'function') onResetQuit(habit.id, resetDate);

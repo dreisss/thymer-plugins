@@ -59,14 +59,15 @@ export function renderSelectTriggerContent(triggerEl, habit, value, onRemoveId =
 	}
 }
 
-export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption, onClose }) {
+export function openSelectDropdown({ triggerEl, habit, getOptions = null, getValue, onChangeValue, onAddOption, onClose }) {
 	closeActivePopover();
 	const isMulti = habit.type === 'multiselect';
 	const toSelectOpt = (o) => ({ value: o.id, label: o.label, color: o.color, icon: o.icon });
+	const readOptions = () => (typeof getOptions === 'function' ? getOptions() : (habit.options || []));
 
 	openSelectPopover({
 		triggerEl,
-		getOptions: () => (habit.options || []).map(toSelectOpt),
+		getOptions: () => (readOptions() || []).map(toSelectOpt),
 		getValue,
 		multiple: isMulti,
 		sortSelectedFirst: true,
@@ -78,12 +79,7 @@ export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, 
 		onCreateOption: typeof onAddOption === 'function'
 			? async (label) => {
 				const created = await onAddOption(habit.id, label);
-				if (!created) return null;
-				if (!habit.options) habit.options = [];
-				if (!habit.options.some((o) => o.id === created.id)) {
-					habit.options.push(created);
-				}
-				return toSelectOpt(created);
+				return created ? toSelectOpt(created) : null;
 			}
 			: null,
 		renderOption: (opt, isSelected) => {

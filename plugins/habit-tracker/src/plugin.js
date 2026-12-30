@@ -1,24 +1,16 @@
-import { addOptionToHabit, addActivityTag, resetQuitHabit, getLocalIsoDate } from './schema.js';
+import { getLocalIsoDate } from './schema.js';
 import {
-	findJournalCollection,
-	ensureTrackerField,
-	readDayEntry,
-	writeDayEntry,
-	readCatalogFromJournal,
-	writeCatalogToJournal,
-	createHabitCatalogStore,
+	createHabitWorkspaceStore,
 	loadCollapsedGroups,
 	saveCollapsedGroups
 } from './storage.js';
 import { closeActivePopover, closeModalGroup, ensureThymerUIStyles } from '../../../shared/thymer-ui/index.js';
 import {
 	extractIsoDateFromRecord,
-	computeHabitStreak,
 	isJournalRecord
 } from './analytics.js';
 import { buildStyles } from './styles.js';
 import { createJournalTriggerController } from './dom-sync.js';
-import { createTrackerSession } from './tracker-session.js';
 import { createPlannerRepository } from './planner-repo.js';
 import { openDayTrackerModal } from './day-modal.js';
 import { openManageHabitsModal } from './manage-modal.js';
@@ -30,39 +22,38 @@ export class Plugin extends AppPlugin {
 		this._unloaded = false;
 		this._eventIds = [];
 		this._uiHandles = [];
-		this._journalCol = null;
-		this._catalogVersion = 0;
-		this._streaksByHabitId = {};
-		this._historyByDate = {};
 
-		this._catalogStore = createHabitCatalogStore(this, {
-			getJournalCol: () => this._journalCol,
-			ensureJournalCol: async () => {
-				if (!this._journalCol) this._journalCol = await findJournalCollection(this.data);
-				return this._journalCol;
-			},
-			onUpdate: (nextCatalog) => {
-				this._catalog = nextCatalog;
-				this._catalogVersion++;
+		this._workspace = createHabitWorkspaceStore({
+			plugin: this,
+			dataApi: this.data,
+			onProgressChange: (rec, dayIso) => this._triggerCtrl.updateProgress(rec, dayIso),
+			onStreakChange: (habitId, count) => {
+				if (typeof document !== 'undefined') {
+					document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
+						el.style.display = count > 0 ? '' : 'none';
+						el.title = `${count}-day streak`;
+						const num = el.querySelector('span');
+						if (num) num.textContent = String(count);
+					});
+				}
 			}
 		});
-		this._catalog = this._catalogStore.load();
 		this._collapsedGroups = loadCollapsedGroups();
 		this._activeDayModal = null;
 		this._plannerHandle = null;
 		this._plannerRefreshRaf = null;
 
-		this._plannerRepo = createPlannerRepository(this.data, () => this._catalog);
+		this._plannerRepo = createPlannerRepository(this.data, () => this._workspace.getCatalog());
 		this._triggerCtrl = createJournalTriggerController({
 			ui: this.ui,
-			getCatalog: () => this._catalog,
-			getCatalogVersion: () => this._catalogVersion,
+			getCatalog: () => this._workspace.getCatalog(),
+			getCatalogVersion: () => this._workspace.getCatalogVersion(),
 			isJournalRecord: (rec) => isJournalRecord(rec),
 			onOpenTracker: (rec) => this._openDayModal(rec),
 			onOpenPlanner: (dayIso) => this._openPlannerPanel(dayIso),
 			onSyncActiveModal: () => {
 				if (this._activeDayModal && this._activeDayModal.recordGuid) {
-					this._activeDayModal.rerender(this._catalog);
+					this._activeDayModal.rerender(this._workspace.getCatalog());
 				}
 			}
 		});
@@ -74,9 +65,9 @@ export class Plugin extends AppPlugin {
 		this._registerEvents();
 		this._triggerCtrl.startObserver();
 
-		this._initJournal().then(() => {
+		this._workspace.initJournal().then(() => {
 			if (!this._unloaded) {
-				this._refreshStreaks().then(() => {
+				this._workspace.refreshStreaks().then(() => {
 					if (!this._unloaded) this._triggerCtrl.syncAllPanels(true);
 				});
 			}
@@ -106,46 +97,6 @@ export class Plugin extends AppPlugin {
 		this._uiHandles = [];
 	}
 
-	async _initJournal() {
-		this._journalCol = await findJournalCollection(this.data);
-		if (this._journalCol) {
-			await ensureTrackerField(this._journalCol);
-			const existingInJournal = readCatalogFromJournal(this._journalCol);
-			if (existingInJournal) {
-				if (!this._catalogStore.isDirty() && !this._catalogStore.isEditing()) {
-					this._catalog = this._catalogStore.handleReload();
-				}
-			} else if (this._catalog) {
-				await writeCatalogToJournal(this._journalCol, this._catalog);
-			}
-		}
-	}
-
-	_createDaySession(initialRecord, initialDayIso, onRerender = null) {
-		return createTrackerSession({
-			initialRecord,
-			initialDayIso,
-			getCatalog: () => this._catalog,
-			historyByDate: this._historyByDate,
-			streaksByHabitId: this._streaksByHabitId,
-			readEntry: (rec) => readDayEntry(rec),
-			writeEntry: (rec, entry) => writeDayEntry(rec, entry, this._journalCol),
-			resolveRecordByIso: (iso) => this._getJournalRecordByIso(iso),
-			onProgressChange: (rec, dayIso) => this._triggerCtrl.updateProgress(rec, dayIso),
-			onStreakChange: (habitId, count) => {
-				if (typeof document !== 'undefined') {
-					document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
-						el.style.display = count > 0 ? '' : 'none';
-						el.title = `${count}-day streak`;
-						const num = el.querySelector('span');
-						if (num) num.textContent = String(count);
-					});
-				}
-			},
-			onRerender
-		});
-	}
-
 	_registerPlannerPanel() {
 		if (typeof this.ui?.registerCustomPanelType !== 'function') return;
 		this.ui.registerCustomPanelType('habit-planner', (panel) => {
@@ -154,15 +105,12 @@ export class Plugin extends AppPlugin {
 			this._pendingPlannerIso = null;
 			this._plannerHandle = mountPlannerPanel(panel, {
 				initialIso,
-				getCatalog: () => this._catalog,
-				getStreaks: () => this._streaksByHabitId || {},
-				getRecordByIso: (iso) => this._getJournalRecordByIso(iso),
-				createSession: (rec, iso) => this._createDaySession(rec, iso),
+				getCatalog: () => this._workspace.getCatalog(),
+				getStreaks: () => this._workspace.getStreaks(),
+				getRecordByIso: (iso) => this._workspace.getRecordByIso(iso),
+				createSession: (rec, iso) => this._workspace.createDaySession(rec, iso),
 				plannerRepo: this._plannerRepo,
-				onUpdateHabitTime: async (habitId, startTime, endTime) => {
-					const { updateHabit } = await import('./schema.js');
-					await this._catalogStore.commit(updateHabit(this._catalog, habitId, { startTime, endTime }));
-				},
+				onUpdateHabitTime: (habitId, startTime, endTime) => this._workspace.updateHabitTime(habitId, startTime, endTime),
 				onOpenRecord: async (rec) => {
 					const guid = typeof rec === 'string' ? rec : rec?.guid;
 					if (!guid) return;
@@ -176,22 +124,12 @@ export class Plugin extends AppPlugin {
 						});
 					}
 				},
-				readEntry: (rec) => readDayEntry(rec),
-				writeEntry: (rec, entry) => writeDayEntry(rec, entry, this._journalCol),
-				onAddOption: async (habitId, label) => {
-					const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
-					if (!option) return null;
-					this._catalogStore.stage(nextCatalog);
-					return option;
-				},
-				onAddActivityTag: async (label) => {
-					const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
-					if (!tag) return null;
-					this._catalogStore.stage(nextCatalog);
-					return tag;
-				},
+				readEntry: (rec) => this._workspace.readEntry(rec),
+				writeEntry: (rec, entry) => this._workspace.writeEntry(rec, entry),
+				onAddOption: (habitId, label) => this._workspace.addOption(habitId, label),
+				onAddActivityTag: (label) => this._workspace.addActivityTag(label),
 				onFlushCatalog: () => {
-					if (!this._unloaded) this._catalogStore.flush();
+					if (!this._unloaded) this._workspace.flush();
 				},
 				ui: this.ui,
 				onOpenTracker: (iso) => this._openTrackerForIso(iso || null),
@@ -202,7 +140,7 @@ export class Plugin extends AppPlugin {
 	}
 
 	async _openPlannerPanel(targetIso = null) {
-		await this._catalogStore.flush();
+		await this._workspace.flush();
 		this._pendingPlannerIso = targetIso || null;
 		let panel = this.ui?.getActivePanel?.();
 		if (!panel && typeof this.ui?.createPanel === 'function') {
@@ -255,9 +193,9 @@ export class Plugin extends AppPlugin {
 			this.events.on('panel.navigated', scheduleSync),
 			this.events.on('panel.focused', scheduleSync),
 			this.events.on('reload', () => {
-				const prevVer = this._catalogVersion;
-				this._catalog = this._catalogStore.handleReload();
-				if (this._catalogVersion !== prevVer) {
+				const prevVer = this._workspace.getCatalogVersion();
+				this._workspace.handleReload();
+				if (this._workspace.getCatalogVersion() !== prevVer) {
 					scheduleSync();
 				}
 			}),
@@ -274,81 +212,16 @@ export class Plugin extends AppPlugin {
 		);
 	}
 
-	async _collectJournalHistory() {
-		if (!this._journalCol) {
-			await this._initJournal();
-		}
-		const entriesByDate = {};
-		const recordsByDate = {};
-		if (!this._journalCol || typeof this._journalCol.getAllRecords !== 'function') {
-			return { entriesByDate, recordsByDate };
-		}
-		try {
-			const records = await this._journalCol.getAllRecords();
-			for (const rec of records || []) {
-				const iso = extractIsoDateFromRecord(rec);
-				if (!iso) continue;
-				recordsByDate[iso] = rec;
-				const entry = readDayEntry(rec);
-				if (
-					Object.keys(entry.values || {}).length > 0 ||
-					Object.keys(entry.activities || {}).length > 0 ||
-					(entry.memory && entry.memory.trim())
-				) {
-					entriesByDate[iso] = entry;
-				}
-			}
-		} catch (err) {
-			console.error('[Habit Tracker] Failed to read Journal history:', err);
-		}
-		return { entriesByDate, recordsByDate };
-	}
-
-	async _refreshStreaks() {
-		const { entriesByDate } = await this._collectJournalHistory();
-		this._historyByDate = entriesByDate;
-		const todayIso = getLocalIsoDate();
-		const streaks = {};
-		for (const habit of this._catalog.habits) {
-			if (!habit.active) continue;
-			streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, this._catalog).current;
-		}
-		this._streaksByHabitId = streaks;
-	}
-
-	async _getJournalRecordByIso(iso) {
-		if (!iso) return null;
-		if (!this._journalCol) await this._initJournal();
-		if (!this._journalCol) return null;
-		try {
-			if (typeof this._journalCol.getJournalRecord === 'function') {
-				const user = this.data?.getActiveUsers?.()?.[0];
-				if (user && typeof DateTime !== 'undefined' && typeof DateTime.parseDateTimeString === 'function') {
-					const dt = DateTime.parseDateTimeString(iso);
-					if (dt) {
-						const rec = await this._journalCol.getJournalRecord(user, dt);
-						if (rec) return rec;
-					}
-				}
-			}
-			const records = await this._journalCol.getAllRecords?.();
-			return (records || []).find((r) => extractIsoDateFromRecord(r) === iso) || null;
-		} catch (err) {
-			console.error('[Habit Tracker] Failed to resolve Journal record for date:', iso, err);
-			return null;
-		}
-	}
-
 	async _openTrackerForIso(targetIso = null) {
 		let rec = null;
 		if (targetIso) {
-			rec = await this._getJournalRecordByIso(targetIso);
+			rec = await this._workspace.getRecordByIso(targetIso);
 		} else {
 			const activeRec = this.ui.getActivePanel?.()?.getActiveRecord?.();
 			if (activeRec && isJournalRecord(activeRec)) {
 				rec = activeRec;
 			} else {
-				rec = await this._getJournalRecordByIso(getLocalIsoDate());
+				rec = await this._workspace.getRecordByIso(getLocalIsoDate());
 			}
 		}
 		if (rec && !this._unloaded) {
@@ -368,53 +241,41 @@ export class Plugin extends AppPlugin {
 		const initialDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
 		const dayLabel = (typeof record.getName === 'function' ? record.getName() : record.name) || initialDayIso || 'Today';
 
-		const session = this._createDaySession(record, initialDayIso, () => this._activeDayModal?.rerender(this._catalog));
+		const session = this._workspace.createDaySession(record, initialDayIso, () => this._activeDayModal?.rerender(this._workspace.getCatalog()));
 
 		this._activeDayModal = openDayTrackerModal({
 			recordGuid: record.guid,
 			dayIso: initialDayIso,
 			dayLabel,
-			catalog: this._catalog,
-			getCatalog: () => this._catalog,
+			catalog: this._workspace.getCatalog(),
+			getCatalog: () => this._workspace.getCatalog(),
 			getEntry: () => session.getEntry(),
-			streaks: this._streaksByHabitId,
+			streaks: this._workspace.getStreaks(),
 			collapsedGroups: this._collapsedGroups,
 			ui: this.ui,
 			actions: {
 				selectDate: (nextIso) => session.selectDate(nextIso),
 				toggleGroup: (groupId) => this._toggleGroup(groupId),
 				setHabitValue: (habitId, nextVal) => session.setHabitValue(habitId, nextVal),
-				addOption: async (habitId, label) => {
-					const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
-					if (!option) return null;
-					this._catalogStore.stage(nextCatalog);
-					return option;
-				},
+				addOption: (habitId, label) => this._workspace.addOption(habitId, label),
 				addExtraHabit: (habitId) => session.addExtraHabit(habitId),
 				removeExtraHabit: (habitId) => session.removeExtraHabit(habitId),
 				setPeriodTags: (periodId, tagIds) => session.setPeriodTags(periodId, tagIds),
 				setMemory: (nextMemory) => session.setMemory(nextMemory),
-				addActivityTag: async (label) => {
-					const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
-					if (!tag) return null;
-					this._catalogStore.stage(nextCatalog);
-					return tag;
-				},
+				addActivityTag: (label) => this._workspace.addActivityTag(label),
 				flushEntry: () => session.flush(),
 				flushCatalog: () => {
-					if (!this._unloaded) this._catalogStore.flush();
+					if (!this._unloaded) this._workspace.flush();
 				},
-				resetQuit: async (habitId, atIso) => {
-					await this._catalogStore.commit(resetQuitHabit(this._catalog, habitId, atIso));
-				},
+				resetQuit: (habitId, atIso) => this._workspace.resetQuit(habitId, atIso),
 				openManage: (tab = 'active') => this._openManageModal(tab),
 				openReports: (tab = 'overview') => this._openReportsModal(tab),
 				openPlanner: () => this._openPlannerPanel(),
 				onClose: async () => {
 					this._activeDayModal = null;
 					await session.flush();
-					if (!this._unloaded && !this._catalogStore.isEditing()) {
-						this._catalogStore.flush();
+					if (!this._unloaded && !this._workspace.isEditing()) {
+						this._workspace.flush();
 					}
 					const { record: activeRec, dayIso } = session.getState();
 					this._triggerCtrl.updateProgress(activeRec, dayIso);
@@ -434,36 +295,36 @@ export class Plugin extends AppPlugin {
 	}
 
 	async _openManageModal(initialTab = 'active') {
-		this._catalogStore.beginEdit();
+		this._workspace.beginEdit();
 		this._closeAllModals();
-		await this._catalogStore.flush();
+		await this._workspace.flush();
 		const collections = await this._plannerRepo.getCollectionsMeta();
 		if (this._unloaded) return;
 		openManageHabitsModal({
-			catalog: this._catalog,
+			catalog: this._workspace.getCatalog(),
 			collections,
 			onCreateColorField: (colGuid) => this._plannerRepo.createColorChoiceField(colGuid),
 			initialTab,
 			ui: this.ui,
 			onChangeCatalog: (nextCatalog) => {
-				this._catalogStore.stage(nextCatalog);
+				this._workspace.stage(nextCatalog);
 				this._triggerCtrl.syncAllPanels(true);
 			},
 			onOpenTracker: async () => {
-				await this._catalogStore.flush();
+				await this._workspace.flush();
 				if (!this._unloaded) this._openTrackerForIso();
 			},
 			onOpenPlanner: async () => {
-				await this._catalogStore.flush();
+				await this._workspace.flush();
 				if (!this._unloaded) this._openPlannerPanel();
 			},
 			onOpenReports: async () => {
-				await this._catalogStore.flush();
+				await this._workspace.flush();
 				if (!this._unloaded) this._openReportsModal('overview');
 			},
 			onClose: async () => {
 				if (!this._unloaded) {
-					await this._catalogStore.endEdit();
+					await this._workspace.endEdit();
 					this._triggerCtrl.syncAllPanels(true);
 					this._schedulePlannerRefresh();
 				}
@@ -473,11 +334,11 @@ export class Plugin extends AppPlugin {
 
 	async _openReportsModal(initialTab = 'overview') {
 		this._closeAllModals();
-		await this._catalogStore.flush();
-		const { entriesByDate, recordsByDate } = await this._collectJournalHistory();
+		await this._workspace.flush();
+		const { entriesByDate, recordsByDate } = await this._workspace.collectJournalHistory();
 		if (this._unloaded) return;
 		openReportsModal({
-			catalog: this._catalog,
+			catalog: this._workspace.getCatalog(),
 			entriesByDate,
 			recordsByDate,
 			initialTab,

@@ -11,8 +11,15 @@ import {
 	TRACKER_FIELD_LABEL,
 	normalizeCatalog,
 	parseDailyEntry,
-	serializeDailyEntry
+	serializeDailyEntry,
+	addOptionToHabit,
+	addActivityTag,
+	resetQuitHabit,
+	updateHabit,
+	getLocalIsoDate
 } from './schema.js';
+import { extractIsoDateFromRecord, computeHabitStreak } from './analytics.js';
+import { createTrackerSession } from './tracker-session.js';
 
 const COLLAPSED_GROUPS_KEY = 'dreisss.habitTracker.collapsedGroups.v1';
 const CATALOG_CACHE_KEY = 'dreisss.habitTracker.catalog.v1';
@@ -240,4 +247,193 @@ export function saveCollapsedGroups(set) {
 	} catch {
 		// Ignore storage errors
 	}
+}
+
+/**
+ * Deep workspace persistence store for Habit Tracker:
+ * owns Journal collection resolution, record/entry I/O, history & streak caching,
+ * catalog synchronization, and immutable catalog mutations.
+ *
+ * @param {{
+ *   plugin: any,
+ *   dataApi: any,
+ *   dateTimeApi?: any,
+ *   onCatalogChange?: (catalog: any, version: number) => void,
+ *   onStreakChange?: (habitId: string, count: number) => void,
+ *   onProgressChange?: (record: any, dayIso: string) => void
+ * }} opts
+ */
+export function createHabitWorkspaceStore({
+	plugin,
+	dataApi,
+	dateTimeApi = typeof DateTime !== 'undefined' ? DateTime : null,
+	onCatalogChange = null,
+	onStreakChange = null,
+	onProgressChange = null
+}) {
+	let journalCol = null;
+	let catalog = null;
+	let catalogVersion = 0;
+	let historyByDate = {};
+	let streaksByHabitId = {};
+
+	const catalogStore = createHabitCatalogStore(plugin, {
+		getJournalCol: () => journalCol,
+		ensureJournalCol: async () => {
+			if (!journalCol) journalCol = await findJournalCollection(dataApi);
+			return journalCol;
+		},
+		onUpdate: (nextCatalog) => {
+			catalog = nextCatalog;
+			catalogVersion++;
+			onCatalogChange?.(catalog, catalogVersion);
+		}
+	});
+
+	catalog = catalogStore.load();
+
+	const initJournal = async () => {
+		journalCol = await findJournalCollection(dataApi);
+		if (journalCol) {
+			await ensureTrackerField(journalCol);
+			const existingInJournal = readCatalogFromJournal(journalCol);
+			if (existingInJournal) {
+				if (!catalogStore.isDirty() && !catalogStore.isEditing()) {
+					catalog = catalogStore.handleReload();
+				}
+			} else if (catalog) {
+				await writeCatalogToJournal(journalCol, catalog);
+			}
+		}
+		return journalCol;
+	};
+
+	const collectJournalHistory = async () => {
+		if (!journalCol) await initJournal();
+		const entriesByDate = {};
+		const recordsByDate = {};
+		if (!journalCol || typeof journalCol.getAllRecords !== 'function') {
+			return { entriesByDate, recordsByDate };
+		}
+		try {
+			const records = await journalCol.getAllRecords();
+			for (const rec of records || []) {
+				const iso = extractIsoDateFromRecord(rec);
+				if (!iso) continue;
+				recordsByDate[iso] = rec;
+				const entry = readDayEntry(rec);
+				if (
+					Object.keys(entry.values || {}).length > 0 ||
+					Object.keys(entry.activities || {}).length > 0 ||
+					(entry.memory && entry.memory.trim())
+				) {
+					entriesByDate[iso] = entry;
+				}
+			}
+		} catch (err) {
+			console.error('[Habit Tracker] Failed to read Journal history:', err);
+		}
+		return { entriesByDate, recordsByDate };
+	};
+
+	const refreshStreaks = async () => {
+		const { entriesByDate } = await collectJournalHistory();
+		historyByDate = entriesByDate;
+		const todayIso = getLocalIsoDate();
+		const streaks = {};
+		for (const habit of catalog?.habits || []) {
+			if (!habit.active) continue;
+			streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, catalog).current;
+		}
+		streaksByHabitId = streaks;
+		return streaks;
+	};
+
+	const getRecordByIso = async (iso) => {
+		if (!iso) return null;
+		if (!journalCol) await initJournal();
+		if (!journalCol) return null;
+		try {
+			if (typeof journalCol.getJournalRecord === 'function') {
+				const user = dataApi?.getActiveUsers?.()?.[0];
+				if (user && dateTimeApi && typeof dateTimeApi.parseDateTimeString === 'function') {
+					const dt = dateTimeApi.parseDateTimeString(iso);
+					if (dt) {
+						const rec = await journalCol.getJournalRecord(user, dt);
+						if (rec) return rec;
+					}
+				}
+			}
+			const records = await journalCol.getAllRecords?.();
+			return (records || []).find((r) => extractIsoDateFromRecord(r) === iso) || null;
+		} catch (err) {
+			console.error('[Habit Tracker] Failed to resolve Journal record for date:', iso, err);
+			return null;
+		}
+	};
+
+	const addOption = async (habitId, label) => {
+		const { catalog: nextCatalog, option } = addOptionToHabit(catalog, habitId, label);
+		if (!option) return null;
+		catalogStore.stage(nextCatalog);
+		return option;
+	};
+
+	const addTag = async (label) => {
+		const { catalog: nextCatalog, tag } = addActivityTag(catalog, label);
+		if (!tag) return null;
+		catalogStore.stage(nextCatalog);
+		return tag;
+	};
+
+	const resetQuit = async (habitId, atIso) => {
+		await catalogStore.commit(resetQuitHabit(catalog, habitId, atIso));
+	};
+
+	const updateHabitTime = async (habitId, startTime, endTime) => {
+		await catalogStore.commit(updateHabit(catalog, habitId, { startTime, endTime }));
+	};
+
+	const createDaySession = (initialRecord, initialDayIso, onRerender = null) => createTrackerSession({
+		initialRecord,
+		initialDayIso,
+		getCatalog: () => catalog,
+		historyByDate,
+		streaksByHabitId,
+		readEntry: (rec) => readDayEntry(rec),
+		writeEntry: (rec, entry) => writeDayEntry(rec, entry, journalCol),
+		resolveRecordByIso: (iso) => getRecordByIso(iso),
+		onProgressChange,
+		onStreakChange,
+		onRerender
+	});
+
+	return {
+		getCatalog: () => catalog,
+		getCatalogVersion: () => catalogVersion,
+		getStreaks: () => streaksByHabitId,
+		getHistoryByDate: () => historyByDate,
+		getJournalCol: () => journalCol,
+		beginEdit: () => catalogStore.beginEdit(),
+		endEdit: () => catalogStore.endEdit(),
+		isEditing: () => catalogStore.isEditing(),
+		stage: (next) => catalogStore.stage(next),
+		commit: (next) => catalogStore.commit(next),
+		flush: () => catalogStore.flush(),
+		handleReload: () => {
+			catalog = catalogStore.handleReload();
+			return catalog;
+		},
+		initJournal,
+		collectJournalHistory,
+		refreshStreaks,
+		getRecordByIso,
+		readEntry: (rec) => readDayEntry(rec),
+		writeEntry: (rec, entry) => writeDayEntry(rec, entry, journalCol),
+		addOption,
+		addActivityTag: addTag,
+		resetQuit,
+		updateHabitTime,
+		createDaySession
+	};
 }

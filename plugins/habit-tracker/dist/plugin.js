@@ -4,9 +4,6 @@ var plugins = (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
   var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
-  var __esm = (fn, res) => function __init() {
-    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
-  };
   var __export = (target, all) => {
     for (var name in all)
       __defProp(target, name, { get: all[name], enumerable: true });
@@ -21,73 +18,16 @@ var plugins = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // plugins/habit-tracker/src/schema.js
-  var schema_exports = {};
-  __export(schema_exports, {
-    ALL_DAYS_OF_WEEK: () => ALL_DAYS_OF_WEEK,
-    DEFAULT_ACTIVITIES_CONFIG: () => DEFAULT_ACTIVITIES_CONFIG,
-    DEFAULT_CATALOG: () => DEFAULT_CATALOG,
-    HABIT_TYPES: () => HABIT_TYPES,
-    LEGACY_DEFAULT_ICONS: () => LEGACY_DEFAULT_ICONS,
-    OPTION_COLORS: () => OPTION_COLORS,
-    TRACKER_FIELD_ID: () => TRACKER_FIELD_ID,
-    TRACKER_FIELD_LABEL: () => TRACKER_FIELD_LABEL,
-    addActivityPeriod: () => addActivityPeriod,
-    addActivityTag: () => addActivityTag,
-    addGroup: () => addGroup,
-    addHabit: () => addHabit,
-    addOffPeriod: () => addOffPeriod,
-    addOptionToHabit: () => addOptionToHabit,
-    computeActivitiesProgress: () => computeActivitiesProgress,
-    computeDayProgress: () => computeDayProgress,
-    deleteActivityPeriod: () => deleteActivityPeriod,
-    deleteActivityTag: () => deleteActivityTag,
-    deleteGroup: () => deleteGroup,
-    deleteHabit: () => deleteHabit,
-    deleteOffPeriod: () => deleteOffPeriod,
-    formatHabitTimeRange: () => formatHabitTimeRange,
-    formatQuitDaysSummary: () => formatQuitDaysSummary,
-    formatQuitElapsed: () => formatQuitElapsed,
-    formatScheduleLabel: () => formatScheduleLabel,
-    generateUniqueId: () => generateUniqueId,
-    getLocalIsoDate: () => getLocalIsoDate,
-    getUnscheduledActiveHabitsForDay: () => getUnscheduledActiveHabitsForDay,
-    getVisibleGroupsForDay: () => getVisibleGroupsForDay,
-    getVisiblePeriodsForDay: () => getVisiblePeriodsForDay,
-    hasRecordedValue: () => hasRecordedValue,
-    isHabitActiveOnDate: () => isHabitActiveOnDate,
-    isHabitCompleted: () => isHabitCompleted,
-    isHabitInOffPeriod: () => isHabitInOffPeriod,
-    isHabitScheduledForDate: () => isHabitScheduledForDate,
-    isPeriodActiveOnDate: () => isPeriodActiveOnDate,
-    isPeriodInOffPeriod: () => isPeriodInOffPeriod,
-    isPeriodScheduledForDate: () => isPeriodScheduledForDate,
-    moveActivityPeriod: () => moveActivityPeriod,
-    moveGroup: () => moveGroup,
-    moveHabitInGroup: () => moveHabitInGroup,
-    normalizeActivitiesConfig: () => normalizeActivitiesConfig,
-    normalizeCatalog: () => normalizeCatalog,
-    normalizeDaysOfWeek: () => normalizeDaysOfWeek,
-    normalizeOptions: () => normalizeOptions,
-    normalizeQuitStartDate: () => normalizeQuitStartDate,
-    normalizeScheduleHistory: () => normalizeScheduleHistory,
-    parseDailyEntry: () => parseDailyEntry,
-    parseTimeRangeParts: () => parseTimeRangeParts,
-    reorderGroup: () => reorderGroup,
-    reorderHabitInGroup: () => reorderHabitInGroup,
-    resetQuitHabit: () => resetQuitHabit,
-    resolveScheduleForDate: () => resolveScheduleForDate,
-    serializeDailyEntry: () => serializeDailyEntry,
-    setActivitiesShowMemory: () => setActivitiesShowMemory,
-    setActivityPeriodActive: () => setActivityPeriodActive,
-    setHabitActive: () => setHabitActive,
-    updateActivityPeriod: () => updateActivityPeriod,
-    updateActivityTag: () => updateActivityTag,
-    updateCalendarIntegration: () => updateCalendarIntegration,
-    updateGroup: () => updateGroup,
-    updateHabit: () => updateHabit,
-    updateOffPeriod: () => updateOffPeriod
+  // plugins/habit-tracker/src/plugin.js
+  var plugin_exports = {};
+  __export(plugin_exports, {
+    Plugin: () => Plugin
   });
+
+  // plugins/habit-tracker/src/schema.js
+  var HABIT_TYPES = ["checkbox", "number", "select", "multiselect", "text", "quit"];
+  var OPTION_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
+  var ALL_DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6];
   function normalizeDaysOfWeek(raw) {
     if (!Array.isArray(raw) || raw.length === 0) return [...ALL_DAYS_OF_WEEK];
     const set = /* @__PURE__ */ new Set();
@@ -97,6 +37,7 @@ var plugins = (() => {
     }
     return set.size > 0 ? [...set].sort((a, b) => a - b) : [...ALL_DAYS_OF_WEEK];
   }
+  __name(normalizeDaysOfWeek, "normalizeDaysOfWeek");
   function isItemInOffPeriod(item, isoDate, catalog, idKey) {
     if (!isoDate || typeof isoDate !== "string" || !Array.isArray(catalog?.offPeriods)) return false;
     for (const off of catalog.offPeriods) {
@@ -107,12 +48,16 @@ var plugins = (() => {
     }
     return false;
   }
+  __name(isItemInOffPeriod, "isItemInOffPeriod");
   function isHabitInOffPeriod(habit, isoDate, catalog = null) {
     return isItemInOffPeriod(habit, isoDate, catalog, "habitIds");
   }
+  __name(isHabitInOffPeriod, "isHabitInOffPeriod");
   function isPeriodInOffPeriod(period, isoDate, catalog = null) {
     return isItemInOffPeriod(period, isoDate, catalog, "periodIds");
   }
+  __name(isPeriodInOffPeriod, "isPeriodInOffPeriod");
+  var ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   function normalizeScheduleHistory(rawHistory, fallback = {}) {
     if (!Array.isArray(rawHistory) || rawHistory.length === 0) return [];
     const byDate = /* @__PURE__ */ new Map();
@@ -130,6 +75,7 @@ var plugins = (() => {
     }
     return [...byDate.values()].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
   }
+  __name(normalizeScheduleHistory, "normalizeScheduleHistory");
   function resolveScheduleForDate(item, isoDate = null) {
     const baseDays = normalizeDaysOfWeek(item?.daysOfWeek);
     const baseTimes = parseTimeRangeParts(item);
@@ -148,6 +94,7 @@ var plugins = (() => {
       endTime: chosen.startTime ? chosen.endTime || "" : ""
     };
   }
+  __name(resolveScheduleForDate, "resolveScheduleForDate");
   function isItemActiveOnDate(item, isoDate = null) {
     if (!item) return false;
     if (!isoDate || typeof isoDate !== "string") return item.active !== false;
@@ -160,12 +107,15 @@ var plugins = (() => {
     }
     return true;
   }
+  __name(isItemActiveOnDate, "isItemActiveOnDate");
   function isHabitActiveOnDate(habit, isoDate = null) {
     return isItemActiveOnDate(habit, isoDate);
   }
+  __name(isHabitActiveOnDate, "isHabitActiveOnDate");
   function isPeriodActiveOnDate(period, isoDate = null) {
     return isItemActiveOnDate(period, isoDate);
   }
+  __name(isPeriodActiveOnDate, "isPeriodActiveOnDate");
   function applyScheduleSnapshot(item, nextSchedule, effectiveFrom = null) {
     const prevDays = normalizeDaysOfWeek(item.daysOfWeek);
     const prevTimes = parseTimeRangeParts(item);
@@ -209,6 +159,7 @@ var plugins = (() => {
       }
     }
   }
+  __name(applyScheduleSnapshot, "applyScheduleSnapshot");
   function isPeriodScheduledForDate(period, isoDate, catalog = null) {
     if (!isoDate || typeof isoDate !== "string") return true;
     const resolved = resolveScheduleForDate(period, isoDate);
@@ -223,6 +174,7 @@ var plugins = (() => {
     if (isPeriodInOffPeriod(period, isoDate, catalog)) return false;
     return true;
   }
+  __name(isPeriodScheduledForDate, "isPeriodScheduledForDate");
   function isHabitScheduledForDate(habit, isoDate, catalog = null, entry = null) {
     if (!isoDate || typeof isoDate !== "string") return true;
     if (Array.isArray(entry?.extraHabits) && habit?.id && entry.extraHabits.includes(habit.id)) {
@@ -240,6 +192,7 @@ var plugins = (() => {
     if (isHabitInOffPeriod(habit, isoDate, catalog)) return false;
     return true;
   }
+  __name(isHabitScheduledForDate, "isHabitScheduledForDate");
   function formatScheduleLabel(daysOfWeek) {
     const days = normalizeDaysOfWeek(daysOfWeek);
     if (days.length === 7) return "All week";
@@ -264,11 +217,90 @@ var plugins = (() => {
     ranges.push(start === prev ? shortNames[start] : `${shortNames[start]}\u2013${shortNames[prev]}`);
     return ranges.join(", ");
   }
+  __name(formatScheduleLabel, "formatScheduleLabel");
+  var TRACKER_FIELD_ID = "tracker_data";
+  var TRACKER_FIELD_LABEL = "Tracker Data";
+  var LEGACY_DEFAULT_ICONS = {
+    "\u{1F3AF}": "ti-target",
+    "\u{1F4DD}": "ti-checkbox",
+    "ti-checklist": "ti-checkbox",
+    "ti-list-check": "ti-checkbox",
+    "\u{1F4C4}": "ti-book",
+    "\u{1F4D6}": "ti-books",
+    "\u{1F938}": "ti-activity",
+    "\u{1F6B4}": "ti-bike",
+    "\u23F0": "ti-alarm",
+    "\u{1F6CF}\uFE0F": "ti-bed",
+    "\u{1F373}": "ti-coffee",
+    "\u{1F357}": "ti-tools-kitchen-2",
+    "\u{1F305}": "ti-sunrise",
+    "\u{1F3D9}\uFE0F": "ti-sun",
+    "\u{1F306}": "ti-sunset",
+    "\u{1F303}": "ti-moon",
+    "\u{1F552}": "ti-clock",
+    "\u{1F4CC}": "ti-folder",
+    "\u2022": "ti-circle",
+    "ti-point": "ti-circle"
+  };
   function normalizeIcon(icon, fallback) {
     const raw = typeof icon === "string" ? icon.trim() : "";
     if (!raw) return fallback;
     return LEGACY_DEFAULT_ICONS[raw] || raw;
   }
+  __name(normalizeIcon, "normalizeIcon");
+  var DEFAULT_PERIOD_COLORS = {
+    morning: "orange",
+    after_lunch: "yellow",
+    before_night: "purple",
+    night: "blue"
+  };
+  var DEFAULT_ACTIVITIES_CONFIG = {
+    periods: [
+      { id: "morning", name: "Morning free time", icon: "ti-sunrise", color: "orange", active: true, order: 0 },
+      { id: "after_lunch", name: "After lunch free time", icon: "ti-sun", color: "yellow", active: true, order: 1 },
+      { id: "before_night", name: "Before night free time", icon: "ti-sunset", color: "purple", active: true, order: 2 },
+      { id: "night", name: "Night free time", icon: "ti-moon", color: "blue", active: true, order: 3 }
+    ],
+    tags: [
+      { id: "reading", label: "Reading", color: "blue", icon: "ti-book", active: true },
+      { id: "study", label: "Study", color: "purple", icon: "ti-school", active: true },
+      { id: "coding", label: "Coding", color: "cyan", icon: "ti-code", active: true },
+      { id: "exercise", label: "Exercise", color: "green", icon: "ti-activity", active: true },
+      { id: "rest", label: "Rest", color: "orange", icon: "ti-coffee", active: true }
+    ],
+    showMemory: true
+  };
+  var DEFAULT_CATALOG = {
+    version: 1,
+    groups: [
+      { id: "goals", name: "goals", icon: "ti-target", order: 0 },
+      { id: "tasks", name: "tasks", icon: "ti-checkbox", order: 1 }
+    ],
+    habits: [
+      { id: "pages_read", groupId: "goals", name: "Pages Read", icon: "ti-books", color: "green", type: "number", target: 20, unit: "pages", active: true, order: 0 },
+      { id: "stretching", groupId: "goals", name: "Stretching", icon: "ti-activity", color: "purple", type: "checkbox", active: true, order: 1 },
+      {
+        id: "exercise",
+        groupId: "goals",
+        name: "Exercise",
+        icon: "ti-bike",
+        color: "orange",
+        type: "multiselect",
+        options: [
+          { id: "gym", label: "Gym", color: "blue", icon: "ti-barbell" },
+          { id: "run", label: "Run", color: "green", icon: "ti-run" },
+          { id: "walk", label: "Walk", color: "orange", icon: "ti-walk" }
+        ],
+        active: true,
+        order: 2
+      },
+      { id: "wake_up", groupId: "tasks", name: "Wake up in time", icon: "ti-alarm", color: "yellow", type: "checkbox", active: true, order: 0 },
+      { id: "make_bed", groupId: "tasks", name: "Make the bed", icon: "ti-bed", color: "cyan", type: "checkbox", active: true, order: 1 },
+      { id: "breakfast", groupId: "tasks", name: "Breakfast", icon: "ti-coffee", color: "orange", type: "checkbox", active: true, order: 2 },
+      { id: "lunch", groupId: "tasks", name: "Lunch", icon: "ti-tools-kitchen-2", color: "pink", type: "checkbox", active: true, order: 3 }
+    ],
+    activities: DEFAULT_ACTIVITIES_CONFIG
+  };
   function generateUniqueId(label, existingIds = [], fallbackPrefix = "item") {
     const used = new Set(existingIds);
     const base = String(label || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || fallbackPrefix;
@@ -277,12 +309,14 @@ var plugins = (() => {
     while (used.has(`${base}_${n}`)) n++;
     return `${base}_${n}`;
   }
+  __name(generateUniqueId, "generateUniqueId");
   function getLocalIsoDate(now = /* @__PURE__ */ new Date()) {
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, "0");
     const d = String(now.getDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
   }
+  __name(getLocalIsoDate, "getLocalIsoDate");
   function parseTimeRangeParts(item) {
     let startTime = typeof item?.startTime === "string" ? item.startTime.trim() : "";
     let endTime = typeof item?.endTime === "string" ? item.endTime.trim() : "";
@@ -295,11 +329,13 @@ var plugins = (() => {
     if (!startTime) endTime = "";
     return { startTime, endTime };
   }
+  __name(parseTimeRangeParts, "parseTimeRangeParts");
   function formatHabitTimeRange(item) {
     const { startTime, endTime } = parseTimeRangeParts(item);
     if (startTime && endTime) return `${startTime}\u2013${endTime}`;
     return startTime || endTime || "";
   }
+  __name(formatHabitTimeRange, "formatHabitTimeRange");
   function normalizeQuitStartDate(raw) {
     if (typeof raw === "string" && raw.trim()) {
       const s = raw.trim();
@@ -310,6 +346,7 @@ var plugins = (() => {
     }
     return getLocalIsoDate();
   }
+  __name(normalizeQuitStartDate, "normalizeQuitStartDate");
   function normalizeOptions(rawOptions) {
     if (!Array.isArray(rawOptions)) return [];
     const seen = /* @__PURE__ */ new Set();
@@ -328,6 +365,7 @@ var plugins = (() => {
     }
     return out;
   }
+  __name(normalizeOptions, "normalizeOptions");
   function normalizeActivitiesConfig(raw) {
     const src = raw && typeof raw === "object" && Array.isArray(raw.periods) ? raw : DEFAULT_ACTIVITIES_CONFIG;
     const periodIds = /* @__PURE__ */ new Set();
@@ -390,6 +428,7 @@ var plugins = (() => {
       showMemory: src.showMemory !== false
     };
   }
+  __name(normalizeActivitiesConfig, "normalizeActivitiesConfig");
   function normalizeCatalog(raw) {
     const src = raw && typeof raw === "object" && Array.isArray(raw.groups) && Array.isArray(raw.habits) ? raw : DEFAULT_CATALOG;
     const groupIds = /* @__PURE__ */ new Set();
@@ -541,6 +580,7 @@ var plugins = (() => {
       calendarIntegration: normalizeCalendarIntegration(src.calendarIntegration)
     };
   }
+  __name(normalizeCatalog, "normalizeCatalog");
   function parseDailyEntry(rawText) {
     const empty = { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
     if (!rawText || typeof rawText !== "string") return empty;
@@ -567,6 +607,7 @@ var plugins = (() => {
     }
     return empty;
   }
+  __name(parseDailyEntry, "parseDailyEntry");
   function serializeDailyEntry(entry) {
     const cleanValues = {};
     const values = entry?.values || {};
@@ -593,6 +634,7 @@ var plugins = (() => {
     if (cleanExtraHabits.length > 0) payload.extraHabits = cleanExtraHabits;
     return JSON.stringify(payload);
   }
+  __name(serializeDailyEntry, "serializeDailyEntry");
   function hasRecordedValue(habit, value) {
     if (value === void 0 || value === null) return false;
     switch (habit?.type) {
@@ -612,6 +654,7 @@ var plugins = (() => {
         return Boolean(value);
     }
   }
+  __name(hasRecordedValue, "hasRecordedValue");
   function isHabitCompleted(habit, value, dayIso = null, todayIso = getLocalIsoDate()) {
     if (habit?.type === "quit") {
       if (dayIso && typeof dayIso === "string") {
@@ -632,31 +675,7 @@ var plugins = (() => {
     }
     return hasRecordedValue(habit, value);
   }
-  function formatQuitElapsed(startIso, targetDays = 0, nowMs = Date.now()) {
-    const startMs = Date.parse(startIso || "");
-    const totalMs = Number.isFinite(startMs) ? Math.max(0, nowMs - startMs) : 0;
-    const totalSec = Math.floor(totalMs / 1e3);
-    const days = Math.floor(totalSec / 86400);
-    const hours = Math.floor(totalSec % 86400 / 3600);
-    const mins = Math.floor(totalSec % 3600 / 60);
-    const secs = totalSec % 60;
-    let line1 = "";
-    let line2 = "";
-    if (days > 0) {
-      line1 = `${days}d, ${hours}h`;
-      line2 = `${mins}m, ${secs}s`;
-    } else if (hours > 0) {
-      line1 = `${hours}h, ${mins}m`;
-      line2 = `${secs}s`;
-    } else {
-      line1 = `${mins}m, ${secs}s`;
-      line2 = "";
-    }
-    const elapsedDays = totalMs / 864e5;
-    const goalDays = targetDays > 0 ? targetDays : elapsedDays < 1 ? 1 : elapsedDays < 7 ? 7 : elapsedDays < 30 ? 30 : elapsedDays < 90 ? 90 : 365;
-    const pct = Math.min(100, Math.round(elapsedDays / goalDays * 100));
-    return { line1, line2, days, totalMs, pct };
-  }
+  __name(isHabitCompleted, "isHabitCompleted");
   function formatQuitDaysSummary(cleanDays, targetDays = 0) {
     const days = Math.max(0, Math.floor(Number(cleanDays) || 0));
     const target = Number(targetDays) > 0 ? Math.floor(Number(targetDays)) : 0;
@@ -665,6 +684,7 @@ var plugins = (() => {
     const pct = Math.min(100, Math.round(days / Math.max(1, goal) * 100));
     return { days, label, pct };
   }
+  __name(formatQuitDaysSummary, "formatQuitDaysSummary");
   function resetQuitHabit(catalog, habitId, atIso = getLocalIsoDate()) {
     const next = normalizeCatalog(catalog);
     const habit = next.habits.find((h) => h.id === habitId);
@@ -672,6 +692,7 @@ var plugins = (() => {
     habit.quitStartedAt = normalizeQuitStartDate(atIso);
     return next;
   }
+  __name(resetQuitHabit, "resetQuitHabit");
   function getVisibleGroupsForDay(catalog, values = {}, dayIso = null, extraHabits = []) {
     const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
     const byGroup = /* @__PURE__ */ new Map();
@@ -695,6 +716,7 @@ var plugins = (() => {
     }
     return result;
   }
+  __name(getVisibleGroupsForDay, "getVisibleGroupsForDay");
   function getUnscheduledActiveHabitsForDay(catalog, values = {}, dayIso = null, extraHabits = []) {
     const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
     return (catalog?.habits || []).filter((habit) => {
@@ -704,6 +726,7 @@ var plugins = (() => {
       return true;
     }).sort((a, b) => a.order - b.order);
   }
+  __name(getUnscheduledActiveHabitsForDay, "getUnscheduledActiveHabitsForDay");
   function computeDayProgress(catalog, values = {}, dayIso = null, extraHabits = []) {
     const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
     const todayIso = getLocalIsoDate();
@@ -721,6 +744,7 @@ var plugins = (() => {
     }
     return { done, total };
   }
+  __name(computeDayProgress, "computeDayProgress");
   function addHabit(catalog, input) {
     const next = normalizeCatalog(catalog);
     const name = String(input?.name || "").trim();
@@ -767,6 +791,7 @@ var plugins = (() => {
     next.habits.push(habit);
     return next;
   }
+  __name(addHabit, "addHabit");
   function patchItemSchedule(item, patch) {
     if (patch.removeScheduleFrom && Array.isArray(item.scheduleHistory)) {
       item.scheduleHistory = item.scheduleHistory.filter((s) => s.effectiveFrom !== patch.removeScheduleFrom);
@@ -794,6 +819,7 @@ var plugins = (() => {
       }, patch.effectiveFrom || null);
     }
   }
+  __name(patchItemSchedule, "patchItemSchedule");
   function updateHabit(catalog, habitId, patch) {
     const next = normalizeCatalog(catalog);
     const habit = next.habits.find((h) => h.id === habitId);
@@ -849,6 +875,7 @@ var plugins = (() => {
     }
     return next;
   }
+  __name(updateHabit, "updateHabit");
   function setHabitActive(catalog, habitId, active) {
     const next = normalizeCatalog(catalog);
     const habit = next.habits.find((h) => h.id === habitId);
@@ -857,27 +884,13 @@ var plugins = (() => {
     habit.archivedAt = habit.active ? null : getLocalIsoDate();
     return next;
   }
+  __name(setHabitActive, "setHabitActive");
   function deleteHabit(catalog, habitId) {
     const next = normalizeCatalog(catalog);
     next.habits = next.habits.filter((h) => h.id !== habitId);
     return next;
   }
-  function reorderHabitInGroup(catalog, habitId, delta) {
-    const next = normalizeCatalog(catalog);
-    const target = next.habits.find((h) => h.id === habitId);
-    if (!target) return next;
-    const siblings = next.habits.filter((h) => h.groupId === target.groupId && h.active === target.active).sort((a, b) => a.order - b.order);
-    const idx = siblings.findIndex((h) => h.id === habitId);
-    const swapIdx = idx + delta;
-    if (idx === -1 || swapIdx < 0 || swapIdx >= siblings.length) return next;
-    const tmp = siblings[idx];
-    siblings[idx] = siblings[swapIdx];
-    siblings[swapIdx] = tmp;
-    siblings.forEach((h, i) => {
-      h.order = i;
-    });
-    return next;
-  }
+  __name(deleteHabit, "deleteHabit");
   function moveHabitInGroup(catalog, groupId, fromIndex, toIndex) {
     const next = normalizeCatalog(catalog);
     const siblings = next.habits.filter((h) => h.groupId === groupId && h.active).sort((a, b) => a.order - b.order);
@@ -891,6 +904,7 @@ var plugins = (() => {
     });
     return next;
   }
+  __name(moveHabitInGroup, "moveHabitInGroup");
   function addGroup(catalog, input) {
     const next = normalizeCatalog(catalog);
     const name = String(input?.name || "").trim();
@@ -904,6 +918,7 @@ var plugins = (() => {
     });
     return next;
   }
+  __name(addGroup, "addGroup");
   function updateGroup(catalog, groupId, patch) {
     const next = normalizeCatalog(catalog);
     const group = next.groups.find((g) => g.id === groupId);
@@ -912,19 +927,7 @@ var plugins = (() => {
     if (typeof patch.icon === "string" && patch.icon.trim()) group.icon = patch.icon.trim();
     return next;
   }
-  function reorderGroup(catalog, groupId, delta) {
-    const next = normalizeCatalog(catalog);
-    const idx = next.groups.findIndex((g) => g.id === groupId);
-    const swapIdx = idx + delta;
-    if (idx === -1 || swapIdx < 0 || swapIdx >= next.groups.length) return next;
-    const tmp = next.groups[idx];
-    next.groups[idx] = next.groups[swapIdx];
-    next.groups[swapIdx] = tmp;
-    next.groups.forEach((g, i) => {
-      g.order = i;
-    });
-    return next;
-  }
+  __name(updateGroup, "updateGroup");
   function moveGroup(catalog, fromIndex, toIndex) {
     const next = normalizeCatalog(catalog);
     if (fromIndex < 0 || toIndex < 0 || fromIndex >= next.groups.length || toIndex >= next.groups.length || fromIndex === toIndex) {
@@ -937,6 +940,7 @@ var plugins = (() => {
     });
     return next;
   }
+  __name(moveGroup, "moveGroup");
   function deleteGroup(catalog, groupId) {
     const next = normalizeCatalog(catalog);
     if (next.groups.length <= 1) return next;
@@ -956,11 +960,13 @@ var plugins = (() => {
     next.groups = remaining;
     return next;
   }
+  __name(deleteGroup, "deleteGroup");
   function setActivitiesShowMemory(catalog, showMemory) {
     const next = normalizeCatalog(catalog);
     next.activities.showMemory = Boolean(showMemory);
     return next;
   }
+  __name(setActivitiesShowMemory, "setActivitiesShowMemory");
   function addOptionToHabit(catalog, habitId, label) {
     const next = normalizeCatalog(catalog);
     const habit = next.habits.find((h) => h.id === habitId);
@@ -977,6 +983,7 @@ var plugins = (() => {
     habit.options.push(option);
     return { catalog: next, option };
   }
+  __name(addOptionToHabit, "addOptionToHabit");
   function getVisiblePeriodsForDay(catalog, activitiesMap = {}, dayIso = null, includeUnscheduled = false) {
     const periods = catalog?.activities?.periods || [];
     return periods.filter((p) => {
@@ -987,6 +994,7 @@ var plugins = (() => {
       return isPeriodScheduledForDate(p, dayIso, catalog);
     }).sort((a, b) => a.order - b.order);
   }
+  __name(getVisiblePeriodsForDay, "getVisiblePeriodsForDay");
   function computeActivitiesProgress(catalog, activitiesMap = {}, dayIso = null) {
     const periods = catalog?.activities?.periods || [];
     let filled = 0;
@@ -999,6 +1007,7 @@ var plugins = (() => {
     }
     return { filled, total };
   }
+  __name(computeActivitiesProgress, "computeActivitiesProgress");
   function addActivityPeriod(catalog, input) {
     const next = normalizeCatalog(catalog);
     const name = String(input?.name || "").trim();
@@ -1023,6 +1032,7 @@ var plugins = (() => {
     });
     return next;
   }
+  __name(addActivityPeriod, "addActivityPeriod");
   function updateActivityPeriod(catalog, periodId, patch) {
     const next = normalizeCatalog(catalog);
     const period = next.activities.periods.find((p) => p.id === periodId);
@@ -1034,6 +1044,7 @@ var plugins = (() => {
     period.time = formatHabitTimeRange(period);
     return next;
   }
+  __name(updateActivityPeriod, "updateActivityPeriod");
   function setActivityPeriodActive(catalog, periodId, active) {
     const next = normalizeCatalog(catalog);
     const period = next.activities.periods.find((p) => p.id === periodId);
@@ -1042,6 +1053,7 @@ var plugins = (() => {
     period.archivedAt = period.active ? null : getLocalIsoDate();
     return next;
   }
+  __name(setActivityPeriodActive, "setActivityPeriodActive");
   function deleteActivityPeriod(catalog, periodId) {
     const next = normalizeCatalog(catalog);
     next.activities.periods = next.activities.periods.filter((p) => p.id !== periodId);
@@ -1050,6 +1062,7 @@ var plugins = (() => {
     });
     return next;
   }
+  __name(deleteActivityPeriod, "deleteActivityPeriod");
   function moveActivityPeriod(catalog, fromIndex, toIndex) {
     const next = normalizeCatalog(catalog);
     const activeList = next.activities.periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
@@ -1063,6 +1076,7 @@ var plugins = (() => {
     });
     return next;
   }
+  __name(moveActivityPeriod, "moveActivityPeriod");
   function addActivityTag(catalog, label, color = null) {
     const next = normalizeCatalog(catalog);
     const clean = String(label || "").trim();
@@ -1082,6 +1096,7 @@ var plugins = (() => {
     next.activities.tags.push(tag);
     return { catalog: next, tag };
   }
+  __name(addActivityTag, "addActivityTag");
   function updateActivityTag(catalog, tagId, patch) {
     const next = normalizeCatalog(catalog);
     const tag = next.activities.tags.find((t) => t.id === tagId);
@@ -1096,11 +1111,13 @@ var plugins = (() => {
     if (typeof patch.active === "boolean") tag.active = patch.active;
     return next;
   }
+  __name(updateActivityTag, "updateActivityTag");
   function deleteActivityTag(catalog, tagId) {
     const next = normalizeCatalog(catalog);
     next.activities.tags = next.activities.tags.filter((t) => t.id !== tagId);
     return next;
   }
+  __name(deleteActivityTag, "deleteActivityTag");
   function addOffPeriod(catalog, { name, startDate, endDate, scope = "all", habitIds = [], periodIds = [] }) {
     const next = normalizeCatalog(catalog);
     const cleanName = String(name || "").trim() || "Time Off";
@@ -1114,11 +1131,13 @@ var plugins = (() => {
     });
     return updated;
   }
+  __name(addOffPeriod, "addOffPeriod");
   function updateOffPeriod(catalog, id, patch) {
     const next = normalizeCatalog(catalog);
     const updatedList = (next.offPeriods || []).map((p) => p.id === id ? { ...p, ...patch, id } : p);
     return normalizeCatalog({ ...next, offPeriods: updatedList });
   }
+  __name(updateOffPeriod, "updateOffPeriod");
   function deleteOffPeriod(catalog, id) {
     const next = normalizeCatalog(catalog);
     return normalizeCatalog({
@@ -1126,6 +1145,7 @@ var plugins = (() => {
       offPeriods: (next.offPeriods || []).filter((p) => p.id !== id)
     });
   }
+  __name(deleteOffPeriod, "deleteOffPeriod");
   function updateCalendarIntegration(catalog, patch) {
     const next = normalizeCatalog(catalog);
     return normalizeCatalog({
@@ -1136,159 +1156,7 @@ var plugins = (() => {
       }
     });
   }
-  var HABIT_TYPES, OPTION_COLORS, ALL_DAYS_OF_WEEK, ISO_DATE_RE, TRACKER_FIELD_ID, TRACKER_FIELD_LABEL, LEGACY_DEFAULT_ICONS, DEFAULT_PERIOD_COLORS, DEFAULT_ACTIVITIES_CONFIG, DEFAULT_CATALOG;
-  var init_schema = __esm({
-    "plugins/habit-tracker/src/schema.js"() {
-      HABIT_TYPES = ["checkbox", "number", "select", "multiselect", "text", "quit"];
-      OPTION_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
-      ALL_DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6];
-      __name(normalizeDaysOfWeek, "normalizeDaysOfWeek");
-      __name(isItemInOffPeriod, "isItemInOffPeriod");
-      __name(isHabitInOffPeriod, "isHabitInOffPeriod");
-      __name(isPeriodInOffPeriod, "isPeriodInOffPeriod");
-      ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-      __name(normalizeScheduleHistory, "normalizeScheduleHistory");
-      __name(resolveScheduleForDate, "resolveScheduleForDate");
-      __name(isItemActiveOnDate, "isItemActiveOnDate");
-      __name(isHabitActiveOnDate, "isHabitActiveOnDate");
-      __name(isPeriodActiveOnDate, "isPeriodActiveOnDate");
-      __name(applyScheduleSnapshot, "applyScheduleSnapshot");
-      __name(isPeriodScheduledForDate, "isPeriodScheduledForDate");
-      __name(isHabitScheduledForDate, "isHabitScheduledForDate");
-      __name(formatScheduleLabel, "formatScheduleLabel");
-      TRACKER_FIELD_ID = "tracker_data";
-      TRACKER_FIELD_LABEL = "Tracker Data";
-      LEGACY_DEFAULT_ICONS = {
-        "\u{1F3AF}": "ti-target",
-        "\u{1F4DD}": "ti-checkbox",
-        "ti-checklist": "ti-checkbox",
-        "ti-list-check": "ti-checkbox",
-        "\u{1F4C4}": "ti-book",
-        "\u{1F4D6}": "ti-books",
-        "\u{1F938}": "ti-activity",
-        "\u{1F6B4}": "ti-bike",
-        "\u23F0": "ti-alarm",
-        "\u{1F6CF}\uFE0F": "ti-bed",
-        "\u{1F373}": "ti-coffee",
-        "\u{1F357}": "ti-tools-kitchen-2",
-        "\u{1F305}": "ti-sunrise",
-        "\u{1F3D9}\uFE0F": "ti-sun",
-        "\u{1F306}": "ti-sunset",
-        "\u{1F303}": "ti-moon",
-        "\u{1F552}": "ti-clock",
-        "\u{1F4CC}": "ti-folder",
-        "\u2022": "ti-circle",
-        "ti-point": "ti-circle"
-      };
-      __name(normalizeIcon, "normalizeIcon");
-      DEFAULT_PERIOD_COLORS = {
-        morning: "orange",
-        after_lunch: "yellow",
-        before_night: "purple",
-        night: "blue"
-      };
-      DEFAULT_ACTIVITIES_CONFIG = {
-        periods: [
-          { id: "morning", name: "Morning free time", icon: "ti-sunrise", color: "orange", active: true, order: 0 },
-          { id: "after_lunch", name: "After lunch free time", icon: "ti-sun", color: "yellow", active: true, order: 1 },
-          { id: "before_night", name: "Before night free time", icon: "ti-sunset", color: "purple", active: true, order: 2 },
-          { id: "night", name: "Night free time", icon: "ti-moon", color: "blue", active: true, order: 3 }
-        ],
-        tags: [
-          { id: "reading", label: "Reading", color: "blue", icon: "ti-book", active: true },
-          { id: "study", label: "Study", color: "purple", icon: "ti-school", active: true },
-          { id: "coding", label: "Coding", color: "cyan", icon: "ti-code", active: true },
-          { id: "exercise", label: "Exercise", color: "green", icon: "ti-activity", active: true },
-          { id: "rest", label: "Rest", color: "orange", icon: "ti-coffee", active: true }
-        ],
-        showMemory: true
-      };
-      DEFAULT_CATALOG = {
-        version: 1,
-        groups: [
-          { id: "goals", name: "goals", icon: "ti-target", order: 0 },
-          { id: "tasks", name: "tasks", icon: "ti-checkbox", order: 1 }
-        ],
-        habits: [
-          { id: "pages_read", groupId: "goals", name: "Pages Read", icon: "ti-books", color: "green", type: "number", target: 20, unit: "pages", active: true, order: 0 },
-          { id: "stretching", groupId: "goals", name: "Stretching", icon: "ti-activity", color: "purple", type: "checkbox", active: true, order: 1 },
-          {
-            id: "exercise",
-            groupId: "goals",
-            name: "Exercise",
-            icon: "ti-bike",
-            color: "orange",
-            type: "multiselect",
-            options: [
-              { id: "gym", label: "Gym", color: "blue", icon: "ti-barbell" },
-              { id: "run", label: "Run", color: "green", icon: "ti-run" },
-              { id: "walk", label: "Walk", color: "orange", icon: "ti-walk" }
-            ],
-            active: true,
-            order: 2
-          },
-          { id: "wake_up", groupId: "tasks", name: "Wake up in time", icon: "ti-alarm", color: "yellow", type: "checkbox", active: true, order: 0 },
-          { id: "make_bed", groupId: "tasks", name: "Make the bed", icon: "ti-bed", color: "cyan", type: "checkbox", active: true, order: 1 },
-          { id: "breakfast", groupId: "tasks", name: "Breakfast", icon: "ti-coffee", color: "orange", type: "checkbox", active: true, order: 2 },
-          { id: "lunch", groupId: "tasks", name: "Lunch", icon: "ti-tools-kitchen-2", color: "pink", type: "checkbox", active: true, order: 3 }
-        ],
-        activities: DEFAULT_ACTIVITIES_CONFIG
-      };
-      __name(generateUniqueId, "generateUniqueId");
-      __name(getLocalIsoDate, "getLocalIsoDate");
-      __name(parseTimeRangeParts, "parseTimeRangeParts");
-      __name(formatHabitTimeRange, "formatHabitTimeRange");
-      __name(normalizeQuitStartDate, "normalizeQuitStartDate");
-      __name(normalizeOptions, "normalizeOptions");
-      __name(normalizeActivitiesConfig, "normalizeActivitiesConfig");
-      __name(normalizeCatalog, "normalizeCatalog");
-      __name(parseDailyEntry, "parseDailyEntry");
-      __name(serializeDailyEntry, "serializeDailyEntry");
-      __name(hasRecordedValue, "hasRecordedValue");
-      __name(isHabitCompleted, "isHabitCompleted");
-      __name(formatQuitElapsed, "formatQuitElapsed");
-      __name(formatQuitDaysSummary, "formatQuitDaysSummary");
-      __name(resetQuitHabit, "resetQuitHabit");
-      __name(getVisibleGroupsForDay, "getVisibleGroupsForDay");
-      __name(getUnscheduledActiveHabitsForDay, "getUnscheduledActiveHabitsForDay");
-      __name(computeDayProgress, "computeDayProgress");
-      __name(addHabit, "addHabit");
-      __name(patchItemSchedule, "patchItemSchedule");
-      __name(updateHabit, "updateHabit");
-      __name(setHabitActive, "setHabitActive");
-      __name(deleteHabit, "deleteHabit");
-      __name(reorderHabitInGroup, "reorderHabitInGroup");
-      __name(moveHabitInGroup, "moveHabitInGroup");
-      __name(addGroup, "addGroup");
-      __name(updateGroup, "updateGroup");
-      __name(reorderGroup, "reorderGroup");
-      __name(moveGroup, "moveGroup");
-      __name(deleteGroup, "deleteGroup");
-      __name(setActivitiesShowMemory, "setActivitiesShowMemory");
-      __name(addOptionToHabit, "addOptionToHabit");
-      __name(getVisiblePeriodsForDay, "getVisiblePeriodsForDay");
-      __name(computeActivitiesProgress, "computeActivitiesProgress");
-      __name(addActivityPeriod, "addActivityPeriod");
-      __name(updateActivityPeriod, "updateActivityPeriod");
-      __name(setActivityPeriodActive, "setActivityPeriodActive");
-      __name(deleteActivityPeriod, "deleteActivityPeriod");
-      __name(moveActivityPeriod, "moveActivityPeriod");
-      __name(addActivityTag, "addActivityTag");
-      __name(updateActivityTag, "updateActivityTag");
-      __name(deleteActivityTag, "deleteActivityTag");
-      __name(addOffPeriod, "addOffPeriod");
-      __name(updateOffPeriod, "updateOffPeriod");
-      __name(deleteOffPeriod, "deleteOffPeriod");
-      __name(updateCalendarIntegration, "updateCalendarIntegration");
-    }
-  });
-
-  // plugins/habit-tracker/src/plugin.js
-  var plugin_exports = {};
-  __export(plugin_exports, {
-    Plugin: () => Plugin
-  });
-  init_schema();
+  __name(updateCalendarIntegration, "updateCalendarIntegration");
 
   // shared/thymer-ui/styles.js
   var STYLE_ELEMENT_ID = "thymer-shared-ui-styles-v1";
@@ -5810,178 +5678,7 @@ var plugins = (() => {
   }
   __name(createSyncedConfigStore, "createSyncedConfigStore");
 
-  // plugins/habit-tracker/src/storage.js
-  init_schema();
-  var COLLAPSED_GROUPS_KEY = "dreisss.habitTracker.collapsedGroups.v1";
-  var CATALOG_CACHE_KEY = "dreisss.habitTracker.catalog.v1";
-  var CATALOG_SAVED_AT_KEY = "dreisss.habitTracker.catalogSavedAt.v1";
-  var JOURNAL_CATALOG_CUSTOM_KEY = "habitTrackerCatalog";
-  async function findJournalCollection(dataApi) {
-    if (!dataApi || typeof dataApi.getAllCollections !== "function") return null;
-    try {
-      const collections = await dataApi.getAllCollections();
-      return collections.find((col) => typeof col.isJournalPlugin === "function" && col.isJournalPlugin()) || null;
-    } catch {
-      return null;
-    }
-  }
-  __name(findJournalCollection, "findJournalCollection");
-  async function ensureTrackerField(journalCol) {
-    if (!journalCol || typeof journalCol.getConfiguration !== "function") return false;
-    const cfg = journalCol.getConfiguration();
-    if (!cfg || !Array.isArray(cfg.fields)) return false;
-    const existing = cfg.fields.find(
-      (f) => f && (f.id === TRACKER_FIELD_ID || f.label === TRACKER_FIELD_LABEL)
-    );
-    const isInPageFields = Array.isArray(cfg.page_field_ids) && cfg.page_field_ids.some((id) => id === TRACKER_FIELD_ID || id === existing?.id);
-    if (existing && existing.active !== false && !isInPageFields) {
-      return true;
-    }
-    const nextFields = existing ? cfg.fields.map((f) => f === existing ? { ...f, active: true, type: "text" } : f) : [
-      ...cfg.fields,
-      {
-        id: TRACKER_FIELD_ID,
-        label: TRACKER_FIELD_LABEL,
-        type: "text",
-        icon: "ti-checkbox",
-        active: true,
-        many: false,
-        read_only: false
-      }
-    ];
-    const nextPageFieldIds = Array.isArray(cfg.page_field_ids) ? cfg.page_field_ids.filter((id) => id !== TRACKER_FIELD_ID && id !== existing?.id) : [];
-    const nextCfg = {
-      ...cfg,
-      fields: nextFields,
-      page_field_ids: nextPageFieldIds
-    };
-    try {
-      if (typeof journalCol.saveConfiguration === "function") {
-        return Boolean(await journalCol.saveConfiguration(nextCfg));
-      }
-    } catch (err) {
-      console.error("[Habit Tracker] Failed to register tracker_data field on Journal:", err);
-    }
-    return false;
-  }
-  __name(ensureTrackerField, "ensureTrackerField");
-  function getTrackerProperty(record) {
-    if (!record || typeof record.prop !== "function") return null;
-    return record.prop(TRACKER_FIELD_ID) || record.prop(TRACKER_FIELD_LABEL) || null;
-  }
-  __name(getTrackerProperty, "getTrackerProperty");
-  function readDayEntry(record) {
-    const prop = getTrackerProperty(record);
-    const raw = prop?.text?.() || "";
-    return parseDailyEntry(raw);
-  }
-  __name(readDayEntry, "readDayEntry");
-  async function writeDayEntry(record, entry, journalCol = null) {
-    if (!record) return false;
-    let prop = getTrackerProperty(record);
-    if (!prop && journalCol) {
-      await ensureTrackerField(journalCol);
-      prop = getTrackerProperty(record);
-    }
-    if (!prop || typeof prop.set !== "function") return false;
-    const serialized = serializeDailyEntry(entry);
-    if ((prop.text?.() || "") === serialized) return true;
-    prop.set(serialized);
-    return true;
-  }
-  __name(writeDayEntry, "writeDayEntry");
-  function readCatalogFromJournal(journalCol) {
-    try {
-      const raw = journalCol?.getConfiguration?.()?.custom?.[JOURNAL_CATALOG_CUSTOM_KEY];
-      if (raw && typeof raw === "object" && Array.isArray(raw.habits)) {
-        return normalizeCatalog(raw);
-      }
-    } catch {
-    }
-    return null;
-  }
-  __name(readCatalogFromJournal, "readCatalogFromJournal");
-  async function writeCatalogToJournal(journalCol, catalog) {
-    if (!journalCol || typeof journalCol.getConfiguration !== "function" || typeof journalCol.saveConfiguration !== "function") {
-      return false;
-    }
-    const cfg = journalCol.getConfiguration();
-    if (!cfg) return false;
-    const nextCfg = {
-      ...cfg,
-      custom: {
-        ...cfg.custom || {},
-        [JOURNAL_CATALOG_CUSTOM_KEY]: normalizeCatalog(catalog)
-      }
-    };
-    try {
-      return Boolean(await journalCol.saveConfiguration(nextCfg));
-    } catch (err) {
-      console.error("[Habit Tracker] Failed to save catalog to Journal config:", err);
-      return false;
-    }
-  }
-  __name(writeCatalogToJournal, "writeCatalogToJournal");
-  function readLegacyCatalogCache(storage) {
-    if (!storage || typeof storage.getItem !== "function") return null;
-    try {
-      const raw = storage.getItem(CATALOG_CACHE_KEY);
-      if (!raw) return null;
-      const data = JSON.parse(raw);
-      if (!data || typeof data !== "object" || !Array.isArray(data.habits)) return null;
-      return {
-        data: normalizeCatalog(data),
-        savedAt: Number(storage.getItem(CATALOG_SAVED_AT_KEY) || 0) || 0
-      };
-    } catch {
-      return null;
-    }
-  }
-  __name(readLegacyCatalogCache, "readLegacyCatalogCache");
-  function createHabitCatalogStore(plugin, { ensureJournalCol, getJournalCol, onUpdate } = {}) {
-    const ws = plugin?.getWorkspaceGuid?.() || "default";
-    return createSyncedConfigStore({
-      cacheKey: `dreisss.habitTracker.catalog.v1_${ws}`,
-      guardMs: 4e3,
-      normalize: normalizeCatalog,
-      readLegacyLocal: readLegacyCatalogCache,
-      loadRemote: /* @__PURE__ */ __name(() => {
-        const fromJournal = readCatalogFromJournal(getJournalCol?.());
-        if (fromJournal) return fromJournal;
-        return plugin?.getConfiguration?.()?.custom?.tracker ?? null;
-      }, "loadRemote"),
-      saveRemote: /* @__PURE__ */ __name(async (snapshot) => {
-        const journalCol = getJournalCol?.() || await ensureJournalCol?.();
-        if (!journalCol) return false;
-        return writeCatalogToJournal(journalCol, snapshot);
-      }, "saveRemote"),
-      onUpdate
-    });
-  }
-  __name(createHabitCatalogStore, "createHabitCatalogStore");
-  function loadCollapsedGroups() {
-    try {
-      if (typeof localStorage === "undefined") return /* @__PURE__ */ new Set();
-      const raw = localStorage.getItem(COLLAPSED_GROUPS_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return new Set(Array.isArray(parsed) ? parsed : []);
-    } catch {
-      return /* @__PURE__ */ new Set();
-    }
-  }
-  __name(loadCollapsedGroups, "loadCollapsedGroups");
-  function saveCollapsedGroups(set) {
-    try {
-      if (typeof localStorage !== "undefined") {
-        localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...set]));
-      }
-    } catch {
-    }
-  }
-  __name(saveCollapsedGroups, "saveCollapsedGroups");
-
   // plugins/habit-tracker/src/analytics.js
-  init_schema();
   function toIsoDate(d) {
     return getLocalIsoDate(d);
   }
@@ -6493,6 +6190,482 @@ var plugins = (() => {
     );
   }
   __name(exportReportAsJson, "exportReportAsJson");
+
+  // plugins/habit-tracker/src/tracker-session.js
+  function createTrackerSession({
+    initialRecord,
+    initialDayIso,
+    getCatalog,
+    historyByDate = {},
+    streaksByHabitId = {},
+    readEntry,
+    writeEntry,
+    resolveRecordByIso,
+    todayIso = /* @__PURE__ */ __name(() => getLocalIsoDate(), "todayIso"),
+    onProgressChange = null,
+    onStreakChange = null,
+    onRerender = null
+  }) {
+    let activeRecord = initialRecord;
+    let activeDayIso = initialDayIso || todayIso();
+    let activeEntry = readEntry(activeRecord);
+    let pendingWrite = Promise.resolve();
+    const completionIndexes = /* @__PURE__ */ new Map();
+    const persistEntry = /* @__PURE__ */ __name((rec, entry) => {
+      const snapshot = {
+        ...entry,
+        values: { ...entry?.values || {} },
+        activities: { ...entry?.activities || {} },
+        extraHabits: Array.isArray(entry?.extraHabits) ? [...entry.extraHabits] : []
+      };
+      const p = Promise.resolve(writeEntry(rec, snapshot)).catch(() => {
+      });
+      pendingWrite = pendingWrite.then(() => p, () => p);
+      return p;
+    }, "persistEntry");
+    const flush = /* @__PURE__ */ __name(async () => {
+      await pendingWrite;
+    }, "flush");
+    const getCompletionIndex = /* @__PURE__ */ __name((habit) => {
+      let index = completionIndexes.get(habit.id);
+      if (index) return index;
+      const dates = /* @__PURE__ */ new Set();
+      for (const [iso, entry] of Object.entries(historyByDate)) {
+        if (isHabitCompleted(habit, entry?.values?.[habit.id])) dates.add(iso);
+      }
+      index = {
+        dates,
+        earliestIso: dates.size ? [...dates].sort()[0] : null
+      };
+      completionIndexes.set(habit.id, index);
+      return index;
+    }, "getCompletionIndex");
+    const syncCompletionIndex = /* @__PURE__ */ __name((habit, entry) => {
+      const index = getCompletionIndex(habit);
+      const completed = isHabitCompleted(habit, entry?.values?.[habit.id]);
+      if (completed) index.dates.add(activeDayIso);
+      else index.dates.delete(activeDayIso);
+      if (completed && (!index.earliestIso || activeDayIso < index.earliestIso)) {
+        index.earliestIso = activeDayIso;
+      } else if (!completed && index.earliestIso === activeDayIso) {
+        index.earliestIso = index.dates.size ? [...index.dates].sort()[0] : null;
+      }
+      return index;
+    }, "syncCompletionIndex");
+    const syncHistory = /* @__PURE__ */ __name((entry) => {
+      if (activeDayIso) {
+        historyByDate[activeDayIso] = entry;
+      }
+    }, "syncHistory");
+    const notifyProgress = /* @__PURE__ */ __name((entry) => {
+      const progress = computeDayProgress(getCatalog(), entry.values, activeDayIso, entry.extraHabits);
+      onProgressChange?.(activeRecord, activeDayIso, progress);
+      return progress;
+    }, "notifyProgress");
+    const getEntry = /* @__PURE__ */ __name(() => activeEntry, "getEntry");
+    const setHabitValue = /* @__PURE__ */ __name((habitId, nextVal) => {
+      const entry = activeEntry;
+      entry.values[habitId] = nextVal;
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      const catalog = getCatalog();
+      const habit = catalog.habits.find((h) => h.id === habitId);
+      let streak = streaksByHabitId[habitId] || 0;
+      if (habit && habit.active && habit.type !== "quit") {
+        const completionIndex = syncCompletionIndex(habit, entry);
+        streak = computeCurrentHabitStreak(habit, historyByDate, todayIso(), catalog, completionIndex);
+        streaksByHabitId[habitId] = streak;
+        onStreakChange?.(habitId, streak);
+      }
+      const progress = notifyProgress(entry);
+      return { entry, progress, streak };
+    }, "setHabitValue");
+    const addExtraHabit = /* @__PURE__ */ __name((habitId) => {
+      const entry = activeEntry;
+      if (entry.extraHabits.includes(habitId)) return { entry, changed: false };
+      entry.extraHabits = [...entry.extraHabits, habitId];
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      const progress = notifyProgress(entry);
+      onRerender?.();
+      return { entry, progress, changed: true };
+    }, "addExtraHabit");
+    const removeExtraHabit = /* @__PURE__ */ __name((habitId) => {
+      const entry = activeEntry;
+      if (!entry.extraHabits.includes(habitId)) return { entry, changed: false };
+      entry.extraHabits = entry.extraHabits.filter((id) => id !== habitId);
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      const progress = notifyProgress(entry);
+      onRerender?.();
+      return { entry, progress, changed: true };
+    }, "removeExtraHabit");
+    const setPeriodTags = /* @__PURE__ */ __name((periodId, tagIds) => {
+      const entry = activeEntry;
+      entry.activities[periodId] = tagIds;
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      return entry;
+    }, "setPeriodTags");
+    const setMemory = /* @__PURE__ */ __name((nextMemory) => {
+      const entry = activeEntry;
+      entry.memory = nextMemory;
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      return entry;
+    }, "setMemory");
+    const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
+      if (!nextIso || typeof resolveRecordByIso !== "function") return null;
+      await flush();
+      const nextRec = await resolveRecordByIso(nextIso);
+      if (!nextRec) return null;
+      activeRecord = nextRec;
+      activeDayIso = nextIso;
+      activeEntry = readEntry(activeRecord);
+      return { recordGuid: nextRec.guid, dayIso: nextIso };
+    }, "selectDate");
+    const getState = /* @__PURE__ */ __name(() => ({ record: activeRecord, dayIso: activeDayIso }), "getState");
+    return {
+      getState,
+      getEntry,
+      setHabitValue,
+      addExtraHabit,
+      removeExtraHabit,
+      setPeriodTags,
+      setMemory,
+      selectDate,
+      flush
+    };
+  }
+  __name(createTrackerSession, "createTrackerSession");
+
+  // plugins/habit-tracker/src/storage.js
+  var COLLAPSED_GROUPS_KEY = "dreisss.habitTracker.collapsedGroups.v1";
+  var CATALOG_CACHE_KEY = "dreisss.habitTracker.catalog.v1";
+  var CATALOG_SAVED_AT_KEY = "dreisss.habitTracker.catalogSavedAt.v1";
+  var JOURNAL_CATALOG_CUSTOM_KEY = "habitTrackerCatalog";
+  async function findJournalCollection(dataApi) {
+    if (!dataApi || typeof dataApi.getAllCollections !== "function") return null;
+    try {
+      const collections = await dataApi.getAllCollections();
+      return collections.find((col) => typeof col.isJournalPlugin === "function" && col.isJournalPlugin()) || null;
+    } catch {
+      return null;
+    }
+  }
+  __name(findJournalCollection, "findJournalCollection");
+  async function ensureTrackerField(journalCol) {
+    if (!journalCol || typeof journalCol.getConfiguration !== "function") return false;
+    const cfg = journalCol.getConfiguration();
+    if (!cfg || !Array.isArray(cfg.fields)) return false;
+    const existing = cfg.fields.find(
+      (f) => f && (f.id === TRACKER_FIELD_ID || f.label === TRACKER_FIELD_LABEL)
+    );
+    const isInPageFields = Array.isArray(cfg.page_field_ids) && cfg.page_field_ids.some((id) => id === TRACKER_FIELD_ID || id === existing?.id);
+    if (existing && existing.active !== false && !isInPageFields) {
+      return true;
+    }
+    const nextFields = existing ? cfg.fields.map((f) => f === existing ? { ...f, active: true, type: "text" } : f) : [
+      ...cfg.fields,
+      {
+        id: TRACKER_FIELD_ID,
+        label: TRACKER_FIELD_LABEL,
+        type: "text",
+        icon: "ti-checkbox",
+        active: true,
+        many: false,
+        read_only: false
+      }
+    ];
+    const nextPageFieldIds = Array.isArray(cfg.page_field_ids) ? cfg.page_field_ids.filter((id) => id !== TRACKER_FIELD_ID && id !== existing?.id) : [];
+    const nextCfg = {
+      ...cfg,
+      fields: nextFields,
+      page_field_ids: nextPageFieldIds
+    };
+    try {
+      if (typeof journalCol.saveConfiguration === "function") {
+        return Boolean(await journalCol.saveConfiguration(nextCfg));
+      }
+    } catch (err) {
+      console.error("[Habit Tracker] Failed to register tracker_data field on Journal:", err);
+    }
+    return false;
+  }
+  __name(ensureTrackerField, "ensureTrackerField");
+  function getTrackerProperty(record) {
+    if (!record || typeof record.prop !== "function") return null;
+    return record.prop(TRACKER_FIELD_ID) || record.prop(TRACKER_FIELD_LABEL) || null;
+  }
+  __name(getTrackerProperty, "getTrackerProperty");
+  function readDayEntry(record) {
+    const prop = getTrackerProperty(record);
+    const raw = prop?.text?.() || "";
+    return parseDailyEntry(raw);
+  }
+  __name(readDayEntry, "readDayEntry");
+  async function writeDayEntry(record, entry, journalCol = null) {
+    if (!record) return false;
+    let prop = getTrackerProperty(record);
+    if (!prop && journalCol) {
+      await ensureTrackerField(journalCol);
+      prop = getTrackerProperty(record);
+    }
+    if (!prop || typeof prop.set !== "function") return false;
+    const serialized = serializeDailyEntry(entry);
+    if ((prop.text?.() || "") === serialized) return true;
+    prop.set(serialized);
+    return true;
+  }
+  __name(writeDayEntry, "writeDayEntry");
+  function readCatalogFromJournal(journalCol) {
+    try {
+      const raw = journalCol?.getConfiguration?.()?.custom?.[JOURNAL_CATALOG_CUSTOM_KEY];
+      if (raw && typeof raw === "object" && Array.isArray(raw.habits)) {
+        return normalizeCatalog(raw);
+      }
+    } catch {
+    }
+    return null;
+  }
+  __name(readCatalogFromJournal, "readCatalogFromJournal");
+  async function writeCatalogToJournal(journalCol, catalog) {
+    if (!journalCol || typeof journalCol.getConfiguration !== "function" || typeof journalCol.saveConfiguration !== "function") {
+      return false;
+    }
+    const cfg = journalCol.getConfiguration();
+    if (!cfg) return false;
+    const nextCfg = {
+      ...cfg,
+      custom: {
+        ...cfg.custom || {},
+        [JOURNAL_CATALOG_CUSTOM_KEY]: normalizeCatalog(catalog)
+      }
+    };
+    try {
+      return Boolean(await journalCol.saveConfiguration(nextCfg));
+    } catch (err) {
+      console.error("[Habit Tracker] Failed to save catalog to Journal config:", err);
+      return false;
+    }
+  }
+  __name(writeCatalogToJournal, "writeCatalogToJournal");
+  function readLegacyCatalogCache(storage) {
+    if (!storage || typeof storage.getItem !== "function") return null;
+    try {
+      const raw = storage.getItem(CATALOG_CACHE_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== "object" || !Array.isArray(data.habits)) return null;
+      return {
+        data: normalizeCatalog(data),
+        savedAt: Number(storage.getItem(CATALOG_SAVED_AT_KEY) || 0) || 0
+      };
+    } catch {
+      return null;
+    }
+  }
+  __name(readLegacyCatalogCache, "readLegacyCatalogCache");
+  function createHabitCatalogStore(plugin, { ensureJournalCol, getJournalCol, onUpdate } = {}) {
+    const ws = plugin?.getWorkspaceGuid?.() || "default";
+    return createSyncedConfigStore({
+      cacheKey: `dreisss.habitTracker.catalog.v1_${ws}`,
+      guardMs: 4e3,
+      normalize: normalizeCatalog,
+      readLegacyLocal: readLegacyCatalogCache,
+      loadRemote: /* @__PURE__ */ __name(() => {
+        const fromJournal = readCatalogFromJournal(getJournalCol?.());
+        if (fromJournal) return fromJournal;
+        return plugin?.getConfiguration?.()?.custom?.tracker ?? null;
+      }, "loadRemote"),
+      saveRemote: /* @__PURE__ */ __name(async (snapshot) => {
+        const journalCol = getJournalCol?.() || await ensureJournalCol?.();
+        if (!journalCol) return false;
+        return writeCatalogToJournal(journalCol, snapshot);
+      }, "saveRemote"),
+      onUpdate
+    });
+  }
+  __name(createHabitCatalogStore, "createHabitCatalogStore");
+  function loadCollapsedGroups() {
+    try {
+      if (typeof localStorage === "undefined") return /* @__PURE__ */ new Set();
+      const raw = localStorage.getItem(COLLAPSED_GROUPS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return /* @__PURE__ */ new Set();
+    }
+  }
+  __name(loadCollapsedGroups, "loadCollapsedGroups");
+  function saveCollapsedGroups(set) {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...set]));
+      }
+    } catch {
+    }
+  }
+  __name(saveCollapsedGroups, "saveCollapsedGroups");
+  function createHabitWorkspaceStore({
+    plugin,
+    dataApi,
+    dateTimeApi = typeof DateTime !== "undefined" ? DateTime : null,
+    onCatalogChange = null,
+    onStreakChange = null,
+    onProgressChange = null
+  }) {
+    let journalCol = null;
+    let catalog = null;
+    let catalogVersion = 0;
+    let historyByDate = {};
+    let streaksByHabitId = {};
+    const catalogStore = createHabitCatalogStore(plugin, {
+      getJournalCol: /* @__PURE__ */ __name(() => journalCol, "getJournalCol"),
+      ensureJournalCol: /* @__PURE__ */ __name(async () => {
+        if (!journalCol) journalCol = await findJournalCollection(dataApi);
+        return journalCol;
+      }, "ensureJournalCol"),
+      onUpdate: /* @__PURE__ */ __name((nextCatalog) => {
+        catalog = nextCatalog;
+        catalogVersion++;
+        onCatalogChange?.(catalog, catalogVersion);
+      }, "onUpdate")
+    });
+    catalog = catalogStore.load();
+    const initJournal = /* @__PURE__ */ __name(async () => {
+      journalCol = await findJournalCollection(dataApi);
+      if (journalCol) {
+        await ensureTrackerField(journalCol);
+        const existingInJournal = readCatalogFromJournal(journalCol);
+        if (existingInJournal) {
+          if (!catalogStore.isDirty() && !catalogStore.isEditing()) {
+            catalog = catalogStore.handleReload();
+          }
+        } else if (catalog) {
+          await writeCatalogToJournal(journalCol, catalog);
+        }
+      }
+      return journalCol;
+    }, "initJournal");
+    const collectJournalHistory = /* @__PURE__ */ __name(async () => {
+      if (!journalCol) await initJournal();
+      const entriesByDate = {};
+      const recordsByDate = {};
+      if (!journalCol || typeof journalCol.getAllRecords !== "function") {
+        return { entriesByDate, recordsByDate };
+      }
+      try {
+        const records = await journalCol.getAllRecords();
+        for (const rec of records || []) {
+          const iso = extractIsoDateFromRecord(rec);
+          if (!iso) continue;
+          recordsByDate[iso] = rec;
+          const entry = readDayEntry(rec);
+          if (Object.keys(entry.values || {}).length > 0 || Object.keys(entry.activities || {}).length > 0 || entry.memory && entry.memory.trim()) {
+            entriesByDate[iso] = entry;
+          }
+        }
+      } catch (err) {
+        console.error("[Habit Tracker] Failed to read Journal history:", err);
+      }
+      return { entriesByDate, recordsByDate };
+    }, "collectJournalHistory");
+    const refreshStreaks = /* @__PURE__ */ __name(async () => {
+      const { entriesByDate } = await collectJournalHistory();
+      historyByDate = entriesByDate;
+      const todayIso = getLocalIsoDate();
+      const streaks = {};
+      for (const habit of catalog?.habits || []) {
+        if (!habit.active) continue;
+        streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, catalog).current;
+      }
+      streaksByHabitId = streaks;
+      return streaks;
+    }, "refreshStreaks");
+    const getRecordByIso = /* @__PURE__ */ __name(async (iso) => {
+      if (!iso) return null;
+      if (!journalCol) await initJournal();
+      if (!journalCol) return null;
+      try {
+        if (typeof journalCol.getJournalRecord === "function") {
+          const user = dataApi?.getActiveUsers?.()?.[0];
+          if (user && dateTimeApi && typeof dateTimeApi.parseDateTimeString === "function") {
+            const dt = dateTimeApi.parseDateTimeString(iso);
+            if (dt) {
+              const rec = await journalCol.getJournalRecord(user, dt);
+              if (rec) return rec;
+            }
+          }
+        }
+        const records = await journalCol.getAllRecords?.();
+        return (records || []).find((r) => extractIsoDateFromRecord(r) === iso) || null;
+      } catch (err) {
+        console.error("[Habit Tracker] Failed to resolve Journal record for date:", iso, err);
+        return null;
+      }
+    }, "getRecordByIso");
+    const addOption = /* @__PURE__ */ __name(async (habitId, label) => {
+      const { catalog: nextCatalog, option } = addOptionToHabit(catalog, habitId, label);
+      if (!option) return null;
+      catalogStore.stage(nextCatalog);
+      return option;
+    }, "addOption");
+    const addTag = /* @__PURE__ */ __name(async (label) => {
+      const { catalog: nextCatalog, tag } = addActivityTag(catalog, label);
+      if (!tag) return null;
+      catalogStore.stage(nextCatalog);
+      return tag;
+    }, "addTag");
+    const resetQuit = /* @__PURE__ */ __name(async (habitId, atIso) => {
+      await catalogStore.commit(resetQuitHabit(catalog, habitId, atIso));
+    }, "resetQuit");
+    const updateHabitTime = /* @__PURE__ */ __name(async (habitId, startTime, endTime) => {
+      await catalogStore.commit(updateHabit(catalog, habitId, { startTime, endTime }));
+    }, "updateHabitTime");
+    const createDaySession = /* @__PURE__ */ __name((initialRecord, initialDayIso, onRerender = null) => createTrackerSession({
+      initialRecord,
+      initialDayIso,
+      getCatalog: /* @__PURE__ */ __name(() => catalog, "getCatalog"),
+      historyByDate,
+      streaksByHabitId,
+      readEntry: /* @__PURE__ */ __name((rec) => readDayEntry(rec), "readEntry"),
+      writeEntry: /* @__PURE__ */ __name((rec, entry) => writeDayEntry(rec, entry, journalCol), "writeEntry"),
+      resolveRecordByIso: /* @__PURE__ */ __name((iso) => getRecordByIso(iso), "resolveRecordByIso"),
+      onProgressChange,
+      onStreakChange,
+      onRerender
+    }), "createDaySession");
+    return {
+      getCatalog: /* @__PURE__ */ __name(() => catalog, "getCatalog"),
+      getCatalogVersion: /* @__PURE__ */ __name(() => catalogVersion, "getCatalogVersion"),
+      getStreaks: /* @__PURE__ */ __name(() => streaksByHabitId, "getStreaks"),
+      getHistoryByDate: /* @__PURE__ */ __name(() => historyByDate, "getHistoryByDate"),
+      getJournalCol: /* @__PURE__ */ __name(() => journalCol, "getJournalCol"),
+      beginEdit: /* @__PURE__ */ __name(() => catalogStore.beginEdit(), "beginEdit"),
+      endEdit: /* @__PURE__ */ __name(() => catalogStore.endEdit(), "endEdit"),
+      isEditing: /* @__PURE__ */ __name(() => catalogStore.isEditing(), "isEditing"),
+      stage: /* @__PURE__ */ __name((next) => catalogStore.stage(next), "stage"),
+      commit: /* @__PURE__ */ __name((next) => catalogStore.commit(next), "commit"),
+      flush: /* @__PURE__ */ __name(() => catalogStore.flush(), "flush"),
+      handleReload: /* @__PURE__ */ __name(() => {
+        catalog = catalogStore.handleReload();
+        return catalog;
+      }, "handleReload"),
+      initJournal,
+      collectJournalHistory,
+      refreshStreaks,
+      getRecordByIso,
+      readEntry: /* @__PURE__ */ __name((rec) => readDayEntry(rec), "readEntry"),
+      writeEntry: /* @__PURE__ */ __name((rec, entry) => writeDayEntry(rec, entry, journalCol), "writeEntry"),
+      addOption,
+      addActivityTag: addTag,
+      resetQuit,
+      updateHabitTime,
+      createDaySession
+    };
+  }
+  __name(createHabitWorkspaceStore, "createHabitWorkspaceStore");
 
   // plugins/habit-tracker/src/styles.js
   function buildStyles() {
@@ -10548,7 +10721,6 @@ var plugins = (() => {
   __name(buildStyles, "buildStyles");
 
   // plugins/habit-tracker/src/dom-sync.js
-  init_schema();
   var JOURNAL_PROPERTIES_SELECTOR = ".page-props-pills, .page-props-inline-button, .page-props-view-trigger, .tht-journal-trigger";
   function containsJournalProperties(node) {
     return Boolean(
@@ -10707,157 +10879,7 @@ var plugins = (() => {
   }
   __name(createJournalTriggerController, "createJournalTriggerController");
 
-  // plugins/habit-tracker/src/tracker-session.js
-  init_schema();
-  function createTrackerSession({
-    initialRecord,
-    initialDayIso,
-    getCatalog,
-    historyByDate = {},
-    streaksByHabitId = {},
-    readEntry,
-    writeEntry,
-    resolveRecordByIso,
-    todayIso = /* @__PURE__ */ __name(() => getLocalIsoDate(), "todayIso"),
-    onProgressChange = null,
-    onStreakChange = null,
-    onRerender = null
-  }) {
-    let activeRecord = initialRecord;
-    let activeDayIso = initialDayIso || todayIso();
-    let activeEntry = readEntry(activeRecord);
-    let pendingWrite = Promise.resolve();
-    const completionIndexes = /* @__PURE__ */ new Map();
-    const persistEntry = /* @__PURE__ */ __name((rec, entry) => {
-      const snapshot = {
-        ...entry,
-        values: { ...entry?.values || {} },
-        activities: { ...entry?.activities || {} },
-        extraHabits: Array.isArray(entry?.extraHabits) ? [...entry.extraHabits] : []
-      };
-      const p = Promise.resolve(writeEntry(rec, snapshot)).catch(() => {
-      });
-      pendingWrite = pendingWrite.then(() => p, () => p);
-      return p;
-    }, "persistEntry");
-    const flush = /* @__PURE__ */ __name(async () => {
-      await pendingWrite;
-    }, "flush");
-    const getCompletionIndex = /* @__PURE__ */ __name((habit) => {
-      let index = completionIndexes.get(habit.id);
-      if (index) return index;
-      const dates = /* @__PURE__ */ new Set();
-      for (const [iso, entry] of Object.entries(historyByDate)) {
-        if (isHabitCompleted(habit, entry?.values?.[habit.id])) dates.add(iso);
-      }
-      index = {
-        dates,
-        earliestIso: dates.size ? [...dates].sort()[0] : null
-      };
-      completionIndexes.set(habit.id, index);
-      return index;
-    }, "getCompletionIndex");
-    const syncCompletionIndex = /* @__PURE__ */ __name((habit, entry) => {
-      const index = getCompletionIndex(habit);
-      const completed = isHabitCompleted(habit, entry?.values?.[habit.id]);
-      if (completed) index.dates.add(activeDayIso);
-      else index.dates.delete(activeDayIso);
-      if (completed && (!index.earliestIso || activeDayIso < index.earliestIso)) {
-        index.earliestIso = activeDayIso;
-      } else if (!completed && index.earliestIso === activeDayIso) {
-        index.earliestIso = index.dates.size ? [...index.dates].sort()[0] : null;
-      }
-      return index;
-    }, "syncCompletionIndex");
-    const syncHistory = /* @__PURE__ */ __name((entry) => {
-      if (activeDayIso) {
-        historyByDate[activeDayIso] = entry;
-      }
-    }, "syncHistory");
-    const notifyProgress = /* @__PURE__ */ __name((entry) => {
-      const progress = computeDayProgress(getCatalog(), entry.values, activeDayIso, entry.extraHabits);
-      onProgressChange?.(activeRecord, activeDayIso, progress);
-      return progress;
-    }, "notifyProgress");
-    const getEntry = /* @__PURE__ */ __name(() => activeEntry, "getEntry");
-    const setHabitValue = /* @__PURE__ */ __name((habitId, nextVal) => {
-      const entry = activeEntry;
-      entry.values[habitId] = nextVal;
-      persistEntry(activeRecord, entry);
-      syncHistory(entry);
-      const catalog = getCatalog();
-      const habit = catalog.habits.find((h) => h.id === habitId);
-      let streak = streaksByHabitId[habitId] || 0;
-      if (habit && habit.active && habit.type !== "quit") {
-        const completionIndex = syncCompletionIndex(habit, entry);
-        streak = computeCurrentHabitStreak(habit, historyByDate, todayIso(), catalog, completionIndex);
-        streaksByHabitId[habitId] = streak;
-        onStreakChange?.(habitId, streak);
-      }
-      const progress = notifyProgress(entry);
-      return { entry, progress, streak };
-    }, "setHabitValue");
-    const addExtraHabit = /* @__PURE__ */ __name((habitId) => {
-      const entry = activeEntry;
-      if (entry.extraHabits.includes(habitId)) return { entry, changed: false };
-      entry.extraHabits = [...entry.extraHabits, habitId];
-      persistEntry(activeRecord, entry);
-      syncHistory(entry);
-      const progress = notifyProgress(entry);
-      onRerender?.();
-      return { entry, progress, changed: true };
-    }, "addExtraHabit");
-    const removeExtraHabit = /* @__PURE__ */ __name((habitId) => {
-      const entry = activeEntry;
-      if (!entry.extraHabits.includes(habitId)) return { entry, changed: false };
-      entry.extraHabits = entry.extraHabits.filter((id) => id !== habitId);
-      persistEntry(activeRecord, entry);
-      syncHistory(entry);
-      const progress = notifyProgress(entry);
-      onRerender?.();
-      return { entry, progress, changed: true };
-    }, "removeExtraHabit");
-    const setPeriodTags = /* @__PURE__ */ __name((periodId, tagIds) => {
-      const entry = activeEntry;
-      entry.activities[periodId] = tagIds;
-      persistEntry(activeRecord, entry);
-      syncHistory(entry);
-      return entry;
-    }, "setPeriodTags");
-    const setMemory = /* @__PURE__ */ __name((nextMemory) => {
-      const entry = activeEntry;
-      entry.memory = nextMemory;
-      persistEntry(activeRecord, entry);
-      syncHistory(entry);
-      return entry;
-    }, "setMemory");
-    const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
-      if (!nextIso || typeof resolveRecordByIso !== "function") return null;
-      await flush();
-      const nextRec = await resolveRecordByIso(nextIso);
-      if (!nextRec) return null;
-      activeRecord = nextRec;
-      activeDayIso = nextIso;
-      activeEntry = readEntry(activeRecord);
-      return { recordGuid: nextRec.guid, dayIso: nextIso };
-    }, "selectDate");
-    const getState = /* @__PURE__ */ __name(() => ({ record: activeRecord, dayIso: activeDayIso }), "getState");
-    return {
-      getState,
-      getEntry,
-      setHabitValue,
-      addExtraHabit,
-      removeExtraHabit,
-      setPeriodTags,
-      setMemory,
-      selectDate,
-      flush
-    };
-  }
-  __name(createTrackerSession, "createTrackerSession");
-
   // plugins/habit-tracker/src/planner-layout.js
-  init_schema();
   var GRID_START_HOUR = 0;
   var GRID_END_HOUR = 23;
   var HOUR_HEIGHT = 64;
@@ -11314,12 +11336,6 @@ var plugins = (() => {
   }
   __name(createPlannerRepository, "createPlannerRepository");
 
-  // plugins/habit-tracker/src/day-modal.js
-  init_schema();
-
-  // plugins/habit-tracker/src/tracker-section.js
-  init_schema();
-
   // plugins/habit-tracker/src/pill-select.js
   function resolveOption(habit, optId) {
     const found = (habit.options || []).find((o) => o.id === optId);
@@ -11367,13 +11383,14 @@ var plugins = (() => {
     }
   }
   __name(renderSelectTriggerContent, "renderSelectTriggerContent");
-  function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption, onClose }) {
+  function openSelectDropdown({ triggerEl, habit, getOptions = null, getValue, onChangeValue, onAddOption, onClose }) {
     closeActivePopover();
     const isMulti = habit.type === "multiselect";
     const toSelectOpt = /* @__PURE__ */ __name((o) => ({ value: o.id, label: o.label, color: o.color, icon: o.icon }), "toSelectOpt");
+    const readOptions = /* @__PURE__ */ __name(() => typeof getOptions === "function" ? getOptions() : habit.options || [], "readOptions");
     openSelectPopover({
       triggerEl,
-      getOptions: /* @__PURE__ */ __name(() => (habit.options || []).map(toSelectOpt), "getOptions"),
+      getOptions: /* @__PURE__ */ __name(() => (readOptions() || []).map(toSelectOpt), "getOptions"),
       getValue,
       multiple: isMulti,
       sortSelectedFirst: true,
@@ -11384,12 +11401,7 @@ var plugins = (() => {
       onChange: /* @__PURE__ */ __name((next) => onChangeValue(next), "onChange"),
       onCreateOption: typeof onAddOption === "function" ? async (label) => {
         const created = await onAddOption(habit.id, label);
-        if (!created) return null;
-        if (!habit.options) habit.options = [];
-        if (!habit.options.some((o) => o.id === created.id)) {
-          habit.options.push(created);
-        }
-        return toSelectOpt(created);
+        return created ? toSelectOpt(created) : null;
       } : null,
       renderOption: /* @__PURE__ */ __name((opt, isSelected) => {
         const main = document.createElement("span");
@@ -11915,7 +11927,6 @@ var plugins = (() => {
         resetBtn.title = "Reset streak (log slip)";
         resetBtn.innerHTML = RESET_SVG;
         const resetDate = dayIso || getLocalIsoDate();
-        habit.quitStartedAt = resetDate;
         emitChange(habit.id, "slipped");
         syncQuitState(0);
         if (typeof onResetQuit === "function") onResetQuit(habit.id, resetDate);
@@ -12006,12 +12017,12 @@ var plugins = (() => {
   __name(buildHabitRow, "buildHabitRow");
 
   // plugins/habit-tracker/src/activities-section.js
-  init_schema();
   function createActivitiesSection(opts) {
     const {
       recordGuid,
       dayIso = null,
       catalog,
+      getCatalog = null,
       collapsed,
       onToggleSection,
       onPeriodChange,
@@ -12023,6 +12034,7 @@ var plugins = (() => {
     } = opts;
     let showAllDays = false;
     let currentMemory = typeof opts.memory === "string" ? opts.memory : "";
+    const readCatalog = /* @__PURE__ */ __name(() => typeof getCatalog === "function" ? getCatalog() : catalog, "readCatalog");
     const activitiesMap = {};
     for (const [k, v] of Object.entries(opts.activities || {})) {
       if (Array.isArray(v)) activitiesMap[k] = [...v];
@@ -12098,11 +12110,11 @@ var plugins = (() => {
     header.append(toggleBtn, actions);
     const body = document.createElement("div");
     body.className = "tht-body";
-    const allTags = catalog?.activities?.tags || [];
-    const getActiveTags = /* @__PURE__ */ __name(() => allTags.filter((t) => t.active !== false), "getActiveTags");
+    const getAllTags = /* @__PURE__ */ __name(() => readCatalog()?.activities?.tags || [], "getAllTags");
+    const getActiveTags = /* @__PURE__ */ __name(() => getAllTags().filter((t) => t.active !== false), "getActiveTags");
     const renderBody = /* @__PURE__ */ __name(() => {
       body.innerHTML = "";
-      const periods = getVisiblePeriodsForDay(catalog, activitiesMap, dayIso, showAllDays);
+      const periods = getVisiblePeriodsForDay(readCatalog(), activitiesMap, dayIso, showAllDays);
       if (periods.length === 0 && !catalog?.activities?.showMemory) {
         const empty = document.createElement("div");
         empty.className = "tht-empty-hint";
@@ -12146,43 +12158,30 @@ var plugins = (() => {
         const trigger = document.createElement("button");
         trigger.type = "button";
         trigger.className = "tht-select-trigger";
-        const displayDescriptor = { type: "multiselect", options: allTags };
         const removeTag = /* @__PURE__ */ __name((tagId) => {
           const cur = Array.isArray(activitiesMap[period.id]) ? activitiesMap[period.id] : [];
           const nextIds = cur.filter((id) => id !== tagId);
           activitiesMap[period.id] = nextIds;
           refreshBadge();
-          renderSelectTriggerContent(trigger, { type: "multiselect", options: allTags }, nextIds, removeTag);
+          renderSelectTriggerContent(trigger, { type: "multiselect", options: getAllTags() }, nextIds, removeTag);
           onPeriodChange(period.id, nextIds);
         }, "removeTag");
-        renderSelectTriggerContent(trigger, displayDescriptor, activitiesMap[period.id] || [], removeTag);
+        renderSelectTriggerContent(trigger, { type: "multiselect", options: getAllTags() }, activitiesMap[period.id] || [], removeTag);
         trigger.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          const dropdownDescriptor = {
-            id: period.id,
-            type: "multiselect",
-            options: getActiveTags()
-          };
           openSelectDropdown({
             triggerEl: trigger,
-            habit: dropdownDescriptor,
+            habit: { id: period.id, type: "multiselect", options: getActiveTags() },
+            getOptions: /* @__PURE__ */ __name(() => getActiveTags(), "getOptions"),
             getValue: /* @__PURE__ */ __name(() => activitiesMap[period.id] || [], "getValue"),
             onChangeValue: /* @__PURE__ */ __name((nextIds) => {
               activitiesMap[period.id] = nextIds;
               refreshBadge();
-              renderSelectTriggerContent(trigger, { type: "multiselect", options: allTags }, nextIds, removeTag);
+              renderSelectTriggerContent(trigger, { type: "multiselect", options: getAllTags() }, nextIds, removeTag);
               onPeriodChange(period.id, nextIds);
             }, "onChangeValue"),
-            onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => {
-              const created = await onAddActivityTag(labelText);
-              if (created) {
-                const idx = allTags.findIndex((t) => t.id === created.id);
-                if (idx >= 0) allTags[idx] = created;
-                else allTags.push(created);
-              }
-              return created;
-            }, "onAddOption"),
+            onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => onAddActivityTag(labelText), "onAddOption"),
             onClose: onDropdownClose
           });
         });
@@ -12478,7 +12477,6 @@ var plugins = (() => {
   __name(openDayTrackerModal, "openDayTrackerModal");
 
   // plugins/habit-tracker/src/manage-modal.js
-  init_schema();
   var RESTORE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5"/></svg>';
   function createInlineRenameInput({ getValue, onCommit, placeholder = "" }) {
     const input = document.createElement("input");
@@ -14373,7 +14371,6 @@ var plugins = (() => {
   __name(openManageHabitsModal, "openManageHabitsModal");
 
   // plugins/habit-tracker/src/reports-modal.js
-  init_schema();
   function openReportsModal({
     catalog,
     entriesByDate = {},
@@ -15415,7 +15412,6 @@ var plugins = (() => {
   __name(openReportsModal, "openReportsModal");
 
   // plugins/habit-tracker/src/planner-panel.js
-  init_schema();
   var MINUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   function mountPlannerPanel(panel, ctx) {
     const root = panel?.getElement?.();
@@ -16312,17 +16308,14 @@ var plugins = (() => {
             openSelectDropdown({
               triggerEl: trigger,
               habit: { id: period.id, type: "multiselect", options: allTags.filter((t) => t.active !== false) },
+              getOptions: /* @__PURE__ */ __name(() => (ctx.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false), "getOptions"),
               getValue: /* @__PURE__ */ __name(() => activeEntry.activities[period.id] || [], "getValue"),
               onChangeValue: /* @__PURE__ */ __name((nextIds) => {
                 if (activeSession) activeSession.setPeriodTags(period.id, nextIds);
                 else activeEntry.activities[period.id] = nextIds;
                 render();
               }, "onChangeValue"),
-              onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => {
-                const created = await ctx.onAddActivityTag(labelText);
-                if (created && !allTags.some((t) => t.id === created.id)) allTags.push(created);
-                return created;
-              }, "onAddOption"),
+              onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => ctx.onAddActivityTag(labelText), "onAddOption"),
               onClose: ctx.onFlushCatalog
             });
           });
@@ -16490,6 +16483,7 @@ var plugins = (() => {
             openSelectDropdown({
               triggerEl: trigger,
               habit: { id: p.id, type: "multiselect", options: allTags.filter((t) => t.active !== false) },
+              getOptions: /* @__PURE__ */ __name(() => (ctx.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false), "getOptions"),
               getValue: /* @__PURE__ */ __name(() => day.entry.activities?.[p.id] || [], "getValue"),
               onChangeValue: /* @__PURE__ */ __name(async (nextIds) => {
                 if (day.iso === currentIso && activeSession) {
@@ -16502,11 +16496,7 @@ var plugins = (() => {
                 }
                 render();
               }, "onChangeValue"),
-              onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => {
-                const created = await ctx.onAddActivityTag(labelText);
-                if (created && !allTags.some((t) => t.id === created.id)) allTags.push(created);
-                return created;
-              }, "onAddOption"),
+              onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => ctx.onAddActivityTag(labelText), "onAddOption"),
               onClose: ctx.onFlushCatalog
             });
           });
@@ -16685,37 +16675,36 @@ var plugins = (() => {
       this._unloaded = false;
       this._eventIds = [];
       this._uiHandles = [];
-      this._journalCol = null;
-      this._catalogVersion = 0;
-      this._streaksByHabitId = {};
-      this._historyByDate = {};
-      this._catalogStore = createHabitCatalogStore(this, {
-        getJournalCol: /* @__PURE__ */ __name(() => this._journalCol, "getJournalCol"),
-        ensureJournalCol: /* @__PURE__ */ __name(async () => {
-          if (!this._journalCol) this._journalCol = await findJournalCollection(this.data);
-          return this._journalCol;
-        }, "ensureJournalCol"),
-        onUpdate: /* @__PURE__ */ __name((nextCatalog) => {
-          this._catalog = nextCatalog;
-          this._catalogVersion++;
-        }, "onUpdate")
+      this._workspace = createHabitWorkspaceStore({
+        plugin: this,
+        dataApi: this.data,
+        onProgressChange: /* @__PURE__ */ __name((rec, dayIso) => this._triggerCtrl.updateProgress(rec, dayIso), "onProgressChange"),
+        onStreakChange: /* @__PURE__ */ __name((habitId, count) => {
+          if (typeof document !== "undefined") {
+            document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
+              el.style.display = count > 0 ? "" : "none";
+              el.title = `${count}-day streak`;
+              const num = el.querySelector("span");
+              if (num) num.textContent = String(count);
+            });
+          }
+        }, "onStreakChange")
       });
-      this._catalog = this._catalogStore.load();
       this._collapsedGroups = loadCollapsedGroups();
       this._activeDayModal = null;
       this._plannerHandle = null;
       this._plannerRefreshRaf = null;
-      this._plannerRepo = createPlannerRepository(this.data, () => this._catalog);
+      this._plannerRepo = createPlannerRepository(this.data, () => this._workspace.getCatalog());
       this._triggerCtrl = createJournalTriggerController({
         ui: this.ui,
-        getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
-        getCatalogVersion: /* @__PURE__ */ __name(() => this._catalogVersion, "getCatalogVersion"),
+        getCatalog: /* @__PURE__ */ __name(() => this._workspace.getCatalog(), "getCatalog"),
+        getCatalogVersion: /* @__PURE__ */ __name(() => this._workspace.getCatalogVersion(), "getCatalogVersion"),
         isJournalRecord: /* @__PURE__ */ __name((rec) => isJournalRecord(rec), "isJournalRecord"),
         onOpenTracker: /* @__PURE__ */ __name((rec) => this._openDayModal(rec), "onOpenTracker"),
         onOpenPlanner: /* @__PURE__ */ __name((dayIso) => this._openPlannerPanel(dayIso), "onOpenPlanner"),
         onSyncActiveModal: /* @__PURE__ */ __name(() => {
           if (this._activeDayModal && this._activeDayModal.recordGuid) {
-            this._activeDayModal.rerender(this._catalog);
+            this._activeDayModal.rerender(this._workspace.getCatalog());
           }
         }, "onSyncActiveModal")
       });
@@ -16725,9 +16714,9 @@ var plugins = (() => {
       this._registerCommands();
       this._registerEvents();
       this._triggerCtrl.startObserver();
-      this._initJournal().then(() => {
+      this._workspace.initJournal().then(() => {
         if (!this._unloaded) {
-          this._refreshStreaks().then(() => {
+          this._workspace.refreshStreaks().then(() => {
             if (!this._unloaded) this._triggerCtrl.syncAllPanels(true);
           });
         }
@@ -16759,44 +16748,6 @@ var plugins = (() => {
       }
       this._uiHandles = [];
     }
-    async _initJournal() {
-      this._journalCol = await findJournalCollection(this.data);
-      if (this._journalCol) {
-        await ensureTrackerField(this._journalCol);
-        const existingInJournal = readCatalogFromJournal(this._journalCol);
-        if (existingInJournal) {
-          if (!this._catalogStore.isDirty() && !this._catalogStore.isEditing()) {
-            this._catalog = this._catalogStore.handleReload();
-          }
-        } else if (this._catalog) {
-          await writeCatalogToJournal(this._journalCol, this._catalog);
-        }
-      }
-    }
-    _createDaySession(initialRecord, initialDayIso, onRerender = null) {
-      return createTrackerSession({
-        initialRecord,
-        initialDayIso,
-        getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
-        historyByDate: this._historyByDate,
-        streaksByHabitId: this._streaksByHabitId,
-        readEntry: /* @__PURE__ */ __name((rec) => readDayEntry(rec), "readEntry"),
-        writeEntry: /* @__PURE__ */ __name((rec, entry) => writeDayEntry(rec, entry, this._journalCol), "writeEntry"),
-        resolveRecordByIso: /* @__PURE__ */ __name((iso) => this._getJournalRecordByIso(iso), "resolveRecordByIso"),
-        onProgressChange: /* @__PURE__ */ __name((rec, dayIso) => this._triggerCtrl.updateProgress(rec, dayIso), "onProgressChange"),
-        onStreakChange: /* @__PURE__ */ __name((habitId, count) => {
-          if (typeof document !== "undefined") {
-            document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
-              el.style.display = count > 0 ? "" : "none";
-              el.title = `${count}-day streak`;
-              const num = el.querySelector("span");
-              if (num) num.textContent = String(count);
-            });
-          }
-        }, "onStreakChange"),
-        onRerender
-      });
-    }
     _registerPlannerPanel() {
       if (typeof this.ui?.registerCustomPanelType !== "function") return;
       this.ui.registerCustomPanelType("habit-planner", (panel) => {
@@ -16805,15 +16756,12 @@ var plugins = (() => {
         this._pendingPlannerIso = null;
         this._plannerHandle = mountPlannerPanel(panel, {
           initialIso,
-          getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
-          getStreaks: /* @__PURE__ */ __name(() => this._streaksByHabitId || {}, "getStreaks"),
-          getRecordByIso: /* @__PURE__ */ __name((iso) => this._getJournalRecordByIso(iso), "getRecordByIso"),
-          createSession: /* @__PURE__ */ __name((rec, iso) => this._createDaySession(rec, iso), "createSession"),
+          getCatalog: /* @__PURE__ */ __name(() => this._workspace.getCatalog(), "getCatalog"),
+          getStreaks: /* @__PURE__ */ __name(() => this._workspace.getStreaks(), "getStreaks"),
+          getRecordByIso: /* @__PURE__ */ __name((iso) => this._workspace.getRecordByIso(iso), "getRecordByIso"),
+          createSession: /* @__PURE__ */ __name((rec, iso) => this._workspace.createDaySession(rec, iso), "createSession"),
           plannerRepo: this._plannerRepo,
-          onUpdateHabitTime: /* @__PURE__ */ __name(async (habitId, startTime, endTime) => {
-            const { updateHabit: updateHabit2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
-            await this._catalogStore.commit(updateHabit2(this._catalog, habitId, { startTime, endTime }));
-          }, "onUpdateHabitTime"),
+          onUpdateHabitTime: /* @__PURE__ */ __name((habitId, startTime, endTime) => this._workspace.updateHabitTime(habitId, startTime, endTime), "onUpdateHabitTime"),
           onOpenRecord: /* @__PURE__ */ __name(async (rec) => {
             const guid = typeof rec === "string" ? rec : rec?.guid;
             if (!guid) return;
@@ -16827,22 +16775,12 @@ var plugins = (() => {
               });
             }
           }, "onOpenRecord"),
-          readEntry: /* @__PURE__ */ __name((rec) => readDayEntry(rec), "readEntry"),
-          writeEntry: /* @__PURE__ */ __name((rec, entry) => writeDayEntry(rec, entry, this._journalCol), "writeEntry"),
-          onAddOption: /* @__PURE__ */ __name(async (habitId, label) => {
-            const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
-            if (!option) return null;
-            this._catalogStore.stage(nextCatalog);
-            return option;
-          }, "onAddOption"),
-          onAddActivityTag: /* @__PURE__ */ __name(async (label) => {
-            const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
-            if (!tag) return null;
-            this._catalogStore.stage(nextCatalog);
-            return tag;
-          }, "onAddActivityTag"),
+          readEntry: /* @__PURE__ */ __name((rec) => this._workspace.readEntry(rec), "readEntry"),
+          writeEntry: /* @__PURE__ */ __name((rec, entry) => this._workspace.writeEntry(rec, entry), "writeEntry"),
+          onAddOption: /* @__PURE__ */ __name((habitId, label) => this._workspace.addOption(habitId, label), "onAddOption"),
+          onAddActivityTag: /* @__PURE__ */ __name((label) => this._workspace.addActivityTag(label), "onAddActivityTag"),
           onFlushCatalog: /* @__PURE__ */ __name(() => {
-            if (!this._unloaded) this._catalogStore.flush();
+            if (!this._unloaded) this._workspace.flush();
           }, "onFlushCatalog"),
           ui: this.ui,
           onOpenTracker: /* @__PURE__ */ __name((iso) => this._openTrackerForIso(iso || null), "onOpenTracker"),
@@ -16852,7 +16790,7 @@ var plugins = (() => {
       });
     }
     async _openPlannerPanel(targetIso = null) {
-      await this._catalogStore.flush();
+      await this._workspace.flush();
       this._pendingPlannerIso = targetIso || null;
       let panel = this.ui?.getActivePanel?.();
       if (!panel && typeof this.ui?.createPanel === "function") {
@@ -16901,9 +16839,9 @@ var plugins = (() => {
         this.events.on("panel.navigated", scheduleSync),
         this.events.on("panel.focused", scheduleSync),
         this.events.on("reload", () => {
-          const prevVer = this._catalogVersion;
-          this._catalog = this._catalogStore.handleReload();
-          if (this._catalogVersion !== prevVer) {
+          const prevVer = this._workspace.getCatalogVersion();
+          this._workspace.handleReload();
+          if (this._workspace.getCatalogVersion() !== prevVer) {
             scheduleSync();
           }
         }),
@@ -16919,74 +16857,16 @@ var plugins = (() => {
         this.events.on("lineitem.deleted", () => this._schedulePlannerRefresh())
       );
     }
-    async _collectJournalHistory() {
-      if (!this._journalCol) {
-        await this._initJournal();
-      }
-      const entriesByDate = {};
-      const recordsByDate = {};
-      if (!this._journalCol || typeof this._journalCol.getAllRecords !== "function") {
-        return { entriesByDate, recordsByDate };
-      }
-      try {
-        const records = await this._journalCol.getAllRecords();
-        for (const rec of records || []) {
-          const iso = extractIsoDateFromRecord(rec);
-          if (!iso) continue;
-          recordsByDate[iso] = rec;
-          const entry = readDayEntry(rec);
-          if (Object.keys(entry.values || {}).length > 0 || Object.keys(entry.activities || {}).length > 0 || entry.memory && entry.memory.trim()) {
-            entriesByDate[iso] = entry;
-          }
-        }
-      } catch (err) {
-        console.error("[Habit Tracker] Failed to read Journal history:", err);
-      }
-      return { entriesByDate, recordsByDate };
-    }
-    async _refreshStreaks() {
-      const { entriesByDate } = await this._collectJournalHistory();
-      this._historyByDate = entriesByDate;
-      const todayIso = getLocalIsoDate();
-      const streaks = {};
-      for (const habit of this._catalog.habits) {
-        if (!habit.active) continue;
-        streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, this._catalog).current;
-      }
-      this._streaksByHabitId = streaks;
-    }
-    async _getJournalRecordByIso(iso) {
-      if (!iso) return null;
-      if (!this._journalCol) await this._initJournal();
-      if (!this._journalCol) return null;
-      try {
-        if (typeof this._journalCol.getJournalRecord === "function") {
-          const user = this.data?.getActiveUsers?.()?.[0];
-          if (user && typeof DateTime !== "undefined" && typeof DateTime.parseDateTimeString === "function") {
-            const dt = DateTime.parseDateTimeString(iso);
-            if (dt) {
-              const rec = await this._journalCol.getJournalRecord(user, dt);
-              if (rec) return rec;
-            }
-          }
-        }
-        const records = await this._journalCol.getAllRecords?.();
-        return (records || []).find((r) => extractIsoDateFromRecord(r) === iso) || null;
-      } catch (err) {
-        console.error("[Habit Tracker] Failed to resolve Journal record for date:", iso, err);
-        return null;
-      }
-    }
     async _openTrackerForIso(targetIso = null) {
       let rec = null;
       if (targetIso) {
-        rec = await this._getJournalRecordByIso(targetIso);
+        rec = await this._workspace.getRecordByIso(targetIso);
       } else {
         const activeRec = this.ui.getActivePanel?.()?.getActiveRecord?.();
         if (activeRec && isJournalRecord(activeRec)) {
           rec = activeRec;
         } else {
-          rec = await this._getJournalRecordByIso(getLocalIsoDate());
+          rec = await this._workspace.getRecordByIso(getLocalIsoDate());
         }
       }
       if (rec && !this._unloaded) {
@@ -17003,52 +16883,40 @@ var plugins = (() => {
       this._closeAllModals();
       const initialDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
       const dayLabel = (typeof record.getName === "function" ? record.getName() : record.name) || initialDayIso || "Today";
-      const session = this._createDaySession(record, initialDayIso, () => this._activeDayModal?.rerender(this._catalog));
+      const session = this._workspace.createDaySession(record, initialDayIso, () => this._activeDayModal?.rerender(this._workspace.getCatalog()));
       this._activeDayModal = openDayTrackerModal({
         recordGuid: record.guid,
         dayIso: initialDayIso,
         dayLabel,
-        catalog: this._catalog,
-        getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
+        catalog: this._workspace.getCatalog(),
+        getCatalog: /* @__PURE__ */ __name(() => this._workspace.getCatalog(), "getCatalog"),
         getEntry: /* @__PURE__ */ __name(() => session.getEntry(), "getEntry"),
-        streaks: this._streaksByHabitId,
+        streaks: this._workspace.getStreaks(),
         collapsedGroups: this._collapsedGroups,
         ui: this.ui,
         actions: {
           selectDate: /* @__PURE__ */ __name((nextIso) => session.selectDate(nextIso), "selectDate"),
           toggleGroup: /* @__PURE__ */ __name((groupId) => this._toggleGroup(groupId), "toggleGroup"),
           setHabitValue: /* @__PURE__ */ __name((habitId, nextVal) => session.setHabitValue(habitId, nextVal), "setHabitValue"),
-          addOption: /* @__PURE__ */ __name(async (habitId, label) => {
-            const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
-            if (!option) return null;
-            this._catalogStore.stage(nextCatalog);
-            return option;
-          }, "addOption"),
+          addOption: /* @__PURE__ */ __name((habitId, label) => this._workspace.addOption(habitId, label), "addOption"),
           addExtraHabit: /* @__PURE__ */ __name((habitId) => session.addExtraHabit(habitId), "addExtraHabit"),
           removeExtraHabit: /* @__PURE__ */ __name((habitId) => session.removeExtraHabit(habitId), "removeExtraHabit"),
           setPeriodTags: /* @__PURE__ */ __name((periodId, tagIds) => session.setPeriodTags(periodId, tagIds), "setPeriodTags"),
           setMemory: /* @__PURE__ */ __name((nextMemory) => session.setMemory(nextMemory), "setMemory"),
-          addActivityTag: /* @__PURE__ */ __name(async (label) => {
-            const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
-            if (!tag) return null;
-            this._catalogStore.stage(nextCatalog);
-            return tag;
-          }, "addActivityTag"),
+          addActivityTag: /* @__PURE__ */ __name((label) => this._workspace.addActivityTag(label), "addActivityTag"),
           flushEntry: /* @__PURE__ */ __name(() => session.flush(), "flushEntry"),
           flushCatalog: /* @__PURE__ */ __name(() => {
-            if (!this._unloaded) this._catalogStore.flush();
+            if (!this._unloaded) this._workspace.flush();
           }, "flushCatalog"),
-          resetQuit: /* @__PURE__ */ __name(async (habitId, atIso) => {
-            await this._catalogStore.commit(resetQuitHabit(this._catalog, habitId, atIso));
-          }, "resetQuit"),
+          resetQuit: /* @__PURE__ */ __name((habitId, atIso) => this._workspace.resetQuit(habitId, atIso), "resetQuit"),
           openManage: /* @__PURE__ */ __name((tab = "active") => this._openManageModal(tab), "openManage"),
           openReports: /* @__PURE__ */ __name((tab = "overview") => this._openReportsModal(tab), "openReports"),
           openPlanner: /* @__PURE__ */ __name(() => this._openPlannerPanel(), "openPlanner"),
           onClose: /* @__PURE__ */ __name(async () => {
             this._activeDayModal = null;
             await session.flush();
-            if (!this._unloaded && !this._catalogStore.isEditing()) {
-              this._catalogStore.flush();
+            if (!this._unloaded && !this._workspace.isEditing()) {
+              this._workspace.flush();
             }
             const { record: activeRec, dayIso } = session.getState();
             this._triggerCtrl.updateProgress(activeRec, dayIso);
@@ -17066,36 +16934,36 @@ var plugins = (() => {
       saveCollapsedGroups(this._collapsedGroups);
     }
     async _openManageModal(initialTab = "active") {
-      this._catalogStore.beginEdit();
+      this._workspace.beginEdit();
       this._closeAllModals();
-      await this._catalogStore.flush();
+      await this._workspace.flush();
       const collections = await this._plannerRepo.getCollectionsMeta();
       if (this._unloaded) return;
       openManageHabitsModal({
-        catalog: this._catalog,
+        catalog: this._workspace.getCatalog(),
         collections,
         onCreateColorField: /* @__PURE__ */ __name((colGuid) => this._plannerRepo.createColorChoiceField(colGuid), "onCreateColorField"),
         initialTab,
         ui: this.ui,
         onChangeCatalog: /* @__PURE__ */ __name((nextCatalog) => {
-          this._catalogStore.stage(nextCatalog);
+          this._workspace.stage(nextCatalog);
           this._triggerCtrl.syncAllPanels(true);
         }, "onChangeCatalog"),
         onOpenTracker: /* @__PURE__ */ __name(async () => {
-          await this._catalogStore.flush();
+          await this._workspace.flush();
           if (!this._unloaded) this._openTrackerForIso();
         }, "onOpenTracker"),
         onOpenPlanner: /* @__PURE__ */ __name(async () => {
-          await this._catalogStore.flush();
+          await this._workspace.flush();
           if (!this._unloaded) this._openPlannerPanel();
         }, "onOpenPlanner"),
         onOpenReports: /* @__PURE__ */ __name(async () => {
-          await this._catalogStore.flush();
+          await this._workspace.flush();
           if (!this._unloaded) this._openReportsModal("overview");
         }, "onOpenReports"),
         onClose: /* @__PURE__ */ __name(async () => {
           if (!this._unloaded) {
-            await this._catalogStore.endEdit();
+            await this._workspace.endEdit();
             this._triggerCtrl.syncAllPanels(true);
             this._schedulePlannerRefresh();
           }
@@ -17104,11 +16972,11 @@ var plugins = (() => {
     }
     async _openReportsModal(initialTab = "overview") {
       this._closeAllModals();
-      await this._catalogStore.flush();
-      const { entriesByDate, recordsByDate } = await this._collectJournalHistory();
+      await this._workspace.flush();
+      const { entriesByDate, recordsByDate } = await this._workspace.collectJournalHistory();
       if (this._unloaded) return;
       openReportsModal({
-        catalog: this._catalog,
+        catalog: this._workspace.getCatalog(),
         entriesByDate,
         recordsByDate,
         initialTab,
