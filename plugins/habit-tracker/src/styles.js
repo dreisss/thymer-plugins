@@ -3821,7 +3821,7 @@ export function buildStyles() {
 			align-items: center;
 			justify-content: space-between;
 			gap: 8px;
-			padding: 6px 10px;
+			padding: 4px 10px;
 		}
 		.tht-sched-block.is-short-period .tht-sched-block-head {
 			flex: 0 1 auto;

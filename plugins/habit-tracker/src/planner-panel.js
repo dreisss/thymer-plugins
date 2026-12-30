@@ -835,11 +835,11 @@ export function mountPlannerPanel(panel, ctx) {
 			rail.appendChild(memSec);
 		}
 
+		const SINGLE_LINE_CENTER_MAX_PX = 46;
 		const createPlannerBlockCard = ({
 			color = 'blue',
 			topPx,
 			heightPx,
-			short = false,
 			className = '',
 			titleHtml,
 			timeLabel = '',
@@ -847,10 +847,9 @@ export function mountPlannerPanel(panel, ctx) {
 			onClick = null,
 			bodyEl = null
 		}) => {
-			const isTiny = heightPx < 36;
-			const isShort = !isTiny && (short || heightPx < 52);
+			const isSingleLine = heightPx <= SINGLE_LINE_CENTER_MAX_PX;
 			const block = document.createElement('div');
-			block.className = `tht-sched-block${isShort ? ' is-short-period' : ''}${isTiny ? ' is-tiny-slot' : ''}${className ? ` ${className}` : ''}`;
+			block.className = `tht-sched-block${isSingleLine ? ' is-short-period' : ''}${className ? ` ${className}` : ''}`;
 			block.dataset.color = color;
 			block.style.top = `${topPx}px`;
 			block.style.height = `${heightPx}px`;
@@ -942,14 +941,13 @@ export function mountPlannerPanel(panel, ctx) {
 			const durMin = Math.max(15, slot.endMin - slot.startMin);
 			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
 			const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
-			const isTiny = heightPx < 36;
-			const isShort = !isTiny && (durMin <= 45 || heightPx < 52);
+			const isSingleLine = heightPx <= SINGLE_LINE_CENTER_MAX_PX;
 			const block = document.createElement('div');
-			block.className = `tht-sched-block is-habit-slot${isShort ? ' is-short-period' : ''}${isTiny ? ' is-tiny-slot' : ''}`;
+			block.className = `tht-sched-block is-habit-slot${isSingleLine ? ' is-short-period' : ''}`;
 			block.dataset.color = h.color || 'blue';
 			block.style.top = `${topPx}px`;
 			block.style.height = `${heightPx}px`;
-			block.appendChild(renderTimedHabitRow(h, isShort || isTiny ? 30 : durMin));
+			block.appendChild(renderTimedHabitRow(h, isSingleLine || durMin <= 45 ? 30 : durMin));
 			dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
 		});
 
@@ -1259,6 +1257,38 @@ export function mountPlannerPanel(panel, ctx) {
 		return grid;
 	};
 
+	const syncCrampedPlannerCards = () => {
+		if (destroyed || viewMode !== 'day') return;
+		const blocks = container.querySelectorAll('.tht-sched-block');
+		for (const block of blocks) {
+			const ctrl = block.querySelector('.tht-sched-habit-ctrl, .tht-sched-act-trigger');
+			if (!ctrl) {
+				block.classList.remove('is-tiny-slot');
+				continue;
+			}
+			// Only hide controls at rest when a single-line card lacks space for both label and control
+			if (!block.classList.contains('is-short-period') && block.clientHeight >= 24) {
+				block.classList.remove('is-tiny-slot');
+				continue;
+			}
+			block.classList.remove('is-tiny-slot');
+			const nameEl = block.querySelector('.tht-habit-name, .tht-sched-block-title > span:last-child');
+			const headEl = block.querySelector('.tht-sched-block-head');
+			const isCramped =
+				block.clientHeight < 24 ||
+				block.scrollWidth > block.clientWidth + 1 ||
+				(headEl && headEl.scrollWidth > headEl.clientWidth + 1) ||
+				(nameEl && nameEl.scrollWidth > nameEl.clientWidth + 1);
+			if (isCramped) block.classList.add('is-tiny-slot');
+		}
+	};
+
+	const onWindowResize = () => {
+		if (destroyed || viewMode !== 'day') return;
+		requestAnimationFrame(syncCrampedPlannerCards);
+	};
+	window.addEventListener('resize', onWindowResize, { passive: true });
+
 	const render = async () => {
 		if (destroyed) return;
 		const seq = loadSeq;
@@ -1273,6 +1303,7 @@ export function mountPlannerPanel(panel, ctx) {
 			if (!destroyed && seq === loadSeq) container.appendChild(wk);
 		} else {
 			container.appendChild(renderDayView());
+			requestAnimationFrame(syncCrampedPlannerCards);
 		}
 		if (!didInitialScroll && viewMode !== 'month') {
 			didInitialScroll = true;
@@ -1294,6 +1325,7 @@ export function mountPlannerPanel(panel, ctx) {
 		refresh,
 		destroy: () => {
 			destroyed = true;
+			window.removeEventListener('resize', onWindowResize);
 			activeSession?.flush?.();
 			closeActivePopover({ all: true });
 		}
