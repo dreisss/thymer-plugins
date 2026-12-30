@@ -2724,9 +2724,9 @@ var plugins = (() => {
 		.tui-dt-inline {
 			display: flex;
 			flex-direction: column;
-			border-radius: var(--radius-normal, 7px);
+			border-radius: var(--radius-large, 8px);
 			border: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, transparent));
 			overflow: hidden;
 		}
 
@@ -2735,8 +2735,9 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: space-between;
 			gap: 4px;
-			padding: 6px 8px;
-			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			padding: 6px 10px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 3%, transparent));
 		}
 
 		.tui-dt-inline-step {
@@ -5118,7 +5119,7 @@ var plugins = (() => {
       else todayDotBtn.click();
     });
     body.append(head, weekdays, grid);
-    wrap.append(dayBar, body);
+    wrap.append(body, dayBar);
     render();
     return {
       el: wrap,
@@ -9524,11 +9525,47 @@ var plugins = (() => {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 6px;
 			font-size: 11px;
 			font-weight: 600;
 			letter-spacing: 0.04em;
 			text-transform: uppercase;
 			color: var(--text-muted);
+		}
+		.tht-sched-rail-toggle {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			padding: 2px 4px;
+			margin-left: -4px;
+			border: none;
+			border-radius: 4px;
+			background: transparent;
+			color: inherit;
+			font-family: inherit;
+			font-size: inherit;
+			font-weight: inherit;
+			letter-spacing: inherit;
+			text-transform: inherit;
+			cursor: pointer;
+		}
+		.tht-sched-rail-toggle:hover {
+			color: var(--text-default);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 7%, transparent));
+		}
+		.tht-sched-rail-toggle:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
+		.tht-sched-rail-count {
+			font-variant-numeric: tabular-nums;
+			opacity: 0.78;
+			margin-left: 2px;
+		}
+		.tht-sched-rail-body {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
 		}
 		.tht-sched-prog-track {
 			width: 100%;
@@ -9687,8 +9724,93 @@ var plugins = (() => {
 			word-break: break-word;
 		}
 		.tht-sched-task-search {
-			height: 30px;
+			width: 100%;
+			height: 28px;
+			padding: 0 8px;
 			font-size: 13px;
+			box-sizing: border-box;
+		}
+		.tht-sched-task-grip {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			color: var(--text-muted);
+			opacity: 0.35;
+			cursor: grab;
+			flex-shrink: 0;
+			margin-top: 2px;
+			transition: opacity 90ms ease, color 90ms ease;
+		}
+		.tht-sched-task:hover .tht-sched-task-grip,
+		.tht-sched-task:focus-within .tht-sched-task-grip {
+			opacity: 0.85;
+			color: var(--text-default);
+		}
+		.tht-sched-task-link {
+			display: inline;
+			padding: 1px 5px;
+			margin: 0 2px;
+			border: none;
+			border-radius: 4px;
+			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--button-primary-bg-color, var(--color-primary-500, var(--text-default)));
+			font-family: inherit;
+			font-size: 12px;
+			font-weight: 500;
+			cursor: pointer;
+			text-decoration: none;
+			vertical-align: baseline;
+		}
+		.tht-sched-task-link:hover {
+			background: color-mix(in srgb, var(--button-primary-bg-color, var(--color-primary-500)) 16%, transparent);
+			text-decoration: underline;
+		}
+		.tht-sched-task-edit-in {
+			width: 100%;
+			height: 24px;
+			padding: 0 6px;
+			font-size: 13px;
+			box-sizing: border-box;
+		}
+		.tht-sched-task-open-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 22px;
+			height: 22px;
+			padding: 0;
+			border: none;
+			border-radius: 4px;
+			background: transparent;
+			color: var(--text-muted);
+			cursor: pointer;
+			opacity: 0;
+			flex-shrink: 0;
+			font-size: 13px;
+			transition: opacity 90ms ease, background-color 90ms ease, color 90ms ease;
+		}
+		.tht-sched-task:hover .tht-sched-task-open-btn,
+		.tht-sched-task:focus-within .tht-sched-task-open-btn {
+			opacity: 1;
+		}
+		.tht-sched-task-open-btn:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent));
+			color: var(--text-default);
+		}
+		.tht-sched-task-open-btn:focus-visible,
+		.tht-sched-task-link:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
+		.tht-sched-task-time-pill {
+			display: inline-block;
+			margin-left: 6px;
+			padding: 1px 5px;
+			border-radius: 4px;
+			font-size: 11px;
+			font-variant-numeric: tabular-nums;
+			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--text-muted);
 		}
 		.tht-sched-task-chips {
 			display: flex;
@@ -10008,15 +10130,61 @@ var plugins = (() => {
 			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hab-fg, var(--divider-color)) 20%, transparent);
 		}
 		.tht-sched-block.is-habit-slot {
-			padding: 3px 6px;
-			justify-content: center;
+			padding: 6px 10px;
+			justify-content: flex-start;
+		}
+		.tht-sched-habit-card {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			width: 100%;
+			min-width: 0;
+		}
+		.tht-sched-habit-card.is-complete {
+			opacity: 0.65;
+		}
+		.tht-sched-habit-card .tht-habit-icon {
+			color: var(--hab-fg, var(--text-muted));
+		}
+		.tht-sched-habit-ctrl {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			min-width: 0;
+		}
+		.tht-sched-habit-card.is-short {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+		.tht-sched-habit-card.is-short .tht-sched-block-head {
+			flex: 0 1 auto;
+			min-width: 0;
+			gap: 6px;
+		}
+		.tht-sched-habit-card.is-short .tht-sched-block-time {
+			display: none;
+		}
+		.tht-sched-habit-card.is-short .tht-sched-habit-ctrl {
+			flex: 0 1 auto;
+			margin-left: auto;
+		}
+		.tht-sched-time-edit {
+			background: transparent;
+			padding: 0 3px;
+			border-radius: 4px;
+		}
+		.tht-sched-time-edit:hover {
+			color: var(--text-default);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
 		}
 		.tht-sched-block.is-short-period {
 			flex-direction: row;
 			align-items: center;
 			justify-content: space-between;
 			gap: 8px;
-			padding: 2px 8px;
+			padding: 3px 10px;
 		}
 		.tht-sched-block.is-short-period .tht-sched-block-head {
 			flex: 0 1 auto;
@@ -10034,9 +10202,9 @@ var plugins = (() => {
 		.tht-sched-event {
 			display: flex;
 			flex-direction: column;
-			align-items: flex-start;
+			align-items: stretch;
 			gap: 2px;
-			padding: 4px 8px;
+			padding: 5px 10px;
 			border-radius: var(--radius-normal, 6px);
 			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 42%, transparent);
 			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 82%, var(--panel-bg-color, transparent));
@@ -10055,16 +10223,17 @@ var plugins = (() => {
 			right: 6px;
 			width: auto;
 			z-index: 3;
-			padding: 4px 8px;
+			padding: 5px 10px;
+			justify-content: flex-start;
 		}
 		.tht-sched-event.is-compact {
-			padding: 2px 8px;
-			font-size: 12.5px;
+			padding: 3px 8px;
+			font-size: 13px;
 		}
 		.tht-sched-event.is-compact.is-timed {
 			left: 3px;
 			right: 3px;
-			padding: 4px 6px;
+			padding: 4px 8px;
 		}
 		.tht-sched-event:hover {
 			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 65%, transparent);
@@ -11939,12 +12108,26 @@ var plugins = (() => {
         return false;
       }
     }, "updateTaskTime");
+    const updateTaskTitle = /* @__PURE__ */ __name(async (pt, nextTitle) => {
+      const task = pt?.task;
+      const clean = String(nextTitle || "").trim();
+      if (!task || !clean || typeof task.setSegments !== "function") return false;
+      try {
+        const preserved = (Array.isArray(task.segments) ? task.segments : []).filter((seg) => seg && (seg.type === "ref" || seg.type === "datetime" || typeof seg.text === "object" && seg.text !== null)).map((seg) => seg.text && typeof seg.text === "object" ? { ...seg, text: { ...seg.text } } : { ...seg });
+        const nextSegs = [{ type: "text", text: preserved.length > 0 ? `${clean} ` : clean }, ...preserved];
+        await task.setSegments(nextSegs);
+        return true;
+      } catch {
+        return false;
+      }
+    }, "updateTaskTitle");
     return {
       getCollectionsMeta,
       getEventsForRange,
       updateEvent,
       getTasksForDay,
-      updateTaskTime
+      updateTaskTime,
+      updateTaskTitle
     };
   }
   __name(createPlannerRepository, "createPlannerRepository");
@@ -15398,8 +15581,49 @@ var plugins = (() => {
     let dayTaskMetas = [];
     let cachedEvents = [];
     let taskQuery = "";
-    let taskFilter = "all";
     let didInitialScroll = false;
+    const COLLAPSE_KEY = "tht_planner_collapsed_rail";
+    let collapsedRail = /* @__PURE__ */ new Set();
+    try {
+      const raw = localStorage.getItem(COLLAPSE_KEY);
+      if (raw) collapsedRail = new Set(JSON.parse(raw));
+    } catch {
+    }
+    const toggleRailCollapse = /* @__PURE__ */ __name((key) => {
+      if (collapsedRail.has(key)) collapsedRail.delete(key);
+      else collapsedRail.add(key);
+      try {
+        localStorage.setItem(COLLAPSE_KEY, JSON.stringify([...collapsedRail]));
+      } catch {
+      }
+    }, "toggleRailCollapse");
+    const createRailSection = /* @__PURE__ */ __name((key, title, badgeText = "", extraEl = null) => {
+      const sec = document.createElement("div");
+      sec.className = "tht-sched-rail-sec";
+      const head = document.createElement("div");
+      head.className = "tht-sched-rail-head";
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "tht-sched-rail-toggle";
+      const isCollapsed = collapsedRail.has(key);
+      toggleBtn.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+      toggleBtn.innerHTML = `<i class="ti ${isCollapsed ? "ti-chevron-right" : "ti-chevron-down"}" aria-hidden="true"></i><span>${escapeHtml(title)}</span>${badgeText !== "" ? `<span class="tht-sched-rail-count">${escapeHtml(String(badgeText))}</span>` : ""}`;
+      const body = document.createElement("div");
+      body.className = "tht-sched-rail-body";
+      if (isCollapsed) body.style.display = "none";
+      toggleBtn.addEventListener("click", () => {
+        toggleRailCollapse(key);
+        const nowCollapsed = collapsedRail.has(key);
+        toggleBtn.setAttribute("aria-expanded", nowCollapsed ? "false" : "true");
+        const ico = toggleBtn.querySelector("i");
+        if (ico) ico.className = `ti ${nowCollapsed ? "ti-chevron-right" : "ti-chevron-down"}`;
+        body.style.display = nowCollapsed ? "none" : "";
+      });
+      head.appendChild(toggleBtn);
+      if (extraEl) head.appendChild(extraEl);
+      sec.append(head, body);
+      return { sec, body };
+    }, "createRailSection");
     panel.setTitle?.("Habit Planner");
     root.innerHTML = "";
     const container = document.createElement("div");
@@ -15681,13 +15905,24 @@ var plugins = (() => {
       card.dataset.color = ev.color || "blue";
       const timeLabel = ev.startTime ? ev.endTime ? `${ev.startTime} \u2013 ${ev.endTime}` : ev.startTime : "All day";
       card.title = `${ev.title} (${timeLabel}) \u2014 Click to edit`;
-      card.innerHTML = `
-			<span class="tht-sched-event-title">
-				<i class="ti ti-calendar-event" aria-hidden="true"></i>
-				<span>${escapeHtml(ev.title)}</span>
-			</span>
-			${timed ? `<span class="tht-sched-event-time">${escapeHtml(timeLabel)}</span>` : ""}
-		`;
+      if (timed) {
+        card.innerHTML = `
+				<div class="tht-sched-block-head">
+					<span class="tht-sched-event-title">
+						<i class="ti ti-calendar-event" aria-hidden="true"></i>
+						<span>${escapeHtml(ev.title)}</span>
+					</span>
+					<span class="tht-sched-block-time">${escapeHtml(timeLabel)}</span>
+				</div>
+			`;
+      } else {
+        card.innerHTML = `
+				<span class="tht-sched-event-title">
+					<i class="ti ti-calendar-event" aria-hidden="true"></i>
+					<span>${escapeHtml(ev.title)}</span>
+				</span>
+			`;
+      }
       card.addEventListener("click", (clickEv) => {
         clickEv.stopPropagation();
         if (ctx.plannerRepo) openEventEditPopover(ev, card);
@@ -15695,23 +15930,26 @@ var plugins = (() => {
       });
       return card;
     }, "renderEventCard");
-    const renderTimedHabitRow = /* @__PURE__ */ __name((habit) => {
-      const row = document.createElement("div");
-      row.className = "tht-sched-habit";
-      row.dataset.color = habit.color || "blue";
+    const renderTimedHabitRow = /* @__PURE__ */ __name((habit, durMin = 60) => {
+      const wrap = document.createElement("div");
+      wrap.className = `tht-sched-habit-card${durMin <= 45 ? " is-short" : ""}`;
+      wrap.dataset.color = habit.color || "blue";
       const val = activeEntry.values[habit.id];
-      if (isHabitCompleted(habit, val)) row.classList.add("is-complete");
-      const left = document.createElement("div");
-      left.className = "tht-sched-habit-left";
+      if (isHabitCompleted(habit, val)) wrap.classList.add("is-complete");
       const resolvedSched = resolveScheduleForDate(habit, currentIso);
       const timeRange = formatHabitTimeRange(resolvedSched);
-      left.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span class="tht-sched-habit-name">${escapeHtml(habit.name)}</span>`;
+      const head = document.createElement("div");
+      head.className = "tht-sched-block-head";
+      const titleSpan = document.createElement("span");
+      titleSpan.className = "tht-sched-block-title";
+      titleSpan.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span>${escapeHtml(habit.name)}</span>`;
+      head.appendChild(titleSpan);
       if (timeRange) {
         const timeBtn = document.createElement("button");
         timeBtn.type = "button";
-        timeBtn.className = "tht-time-chip tht-sched-time-edit";
+        timeBtn.className = "tht-sched-block-time tht-sched-time-edit";
         timeBtn.title = "Edit planned time";
-        timeBtn.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeRange)}</span>`;
+        timeBtn.textContent = timeRange;
         timeBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           openTimeEditPopover(`Time \u2014 ${habit.name}`, resolvedSched.startTime, resolvedSched.endTime, timeBtn, async (s, e) => {
@@ -15719,10 +15957,10 @@ var plugins = (() => {
             render();
           });
         });
-        left.appendChild(timeBtn);
+        head.appendChild(timeBtn);
       }
-      const right = document.createElement("div");
-      right.className = "tht-sched-habit-right";
+      const ctrl = document.createElement("div");
+      ctrl.className = "tht-sched-habit-ctrl";
       const commitHabitVal = /* @__PURE__ */ __name((nextVal) => {
         if (activeSession) activeSession.setHabitValue(habit.id, nextVal);
         else activeEntry.values[habit.id] = nextVal;
@@ -15738,10 +15976,10 @@ var plugins = (() => {
           render();
         }, "toggle");
         box.addEventListener("click", toggle);
-        row.addEventListener("click", (ev) => {
-          if (ev.target !== box && !box.contains(ev.target)) toggle();
+        wrap.addEventListener("click", (ev) => {
+          if (ev.target !== box && !box.contains(ev.target) && !ev.target.closest("button")) toggle();
         });
-        right.appendChild(box);
+        ctrl.appendChild(box);
       } else if (habit.type === "number") {
         const cur = typeof val === "number" ? val : 0;
         const target = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
@@ -15757,11 +15995,11 @@ var plugins = (() => {
           commitHabitVal(cur + 1);
           render();
         });
-        right.append(lbl, plus);
+        ctrl.append(lbl, plus);
       } else if (habit.type === "select" || habit.type === "multiselect") {
         const trigger = document.createElement("button");
         trigger.type = "button";
-        trigger.className = "tht-select-trigger";
+        trigger.className = "tht-select-trigger tht-sched-act-trigger";
         renderSelectTriggerContent(trigger, habit, val);
         trigger.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -15777,7 +16015,7 @@ var plugins = (() => {
             onClose: ctx.onFlushCatalog
           });
         });
-        right.appendChild(trigger);
+        ctrl.appendChild(trigger);
       } else if (habit.type === "quit") {
         const lbl = document.createElement("span");
         lbl.className = "tht-sched-num-lbl";
@@ -15790,7 +16028,7 @@ var plugins = (() => {
           const diffDays = Math.max(1, Math.floor((fromIsoDate(currentIso) - fromIsoDate(startIso)) / 864e5) + 1);
           lbl.textContent = formatQuitDaysSummary(diffDays, habit.target || 0).label;
         }
-        right.appendChild(lbl);
+        ctrl.appendChild(lbl);
       } else {
         const inp = document.createElement("input");
         inp.type = "text";
@@ -15800,10 +16038,10 @@ var plugins = (() => {
         inp.addEventListener("blur", () => {
           if (inp.value !== (activeEntry.values[habit.id] || "")) commitHabitVal(inp.value);
         });
-        right.appendChild(inp);
+        ctrl.appendChild(inp);
       }
-      row.append(left, right);
-      return row;
+      wrap.append(head, ctrl);
+      return wrap;
     }, "renderTimedHabitRow");
     const renderHourGutter = /* @__PURE__ */ __name(() => {
       const gutter = document.createElement("div");
@@ -15880,32 +16118,66 @@ var plugins = (() => {
       const scheduledHabits = (catalog.habits || []).filter((h) => (isHabitActiveOnDate(h, currentIso) || hasRecordedValue(h, activeEntry.values?.[h.id])) && isHabitScheduledForDate(h, currentIso, catalog, activeEntry)).sort((a, b) => a.order - b.order);
       const anytimeHabits = scheduledHabits.filter((h) => !formatHabitTimeRange(resolveScheduleForDate(h, currentIso)));
       const timedHabits = scheduledHabits.filter((h) => Boolean(formatHabitTimeRange(resolveScheduleForDate(h, currentIso))));
-      if (anytimeHabits.length > 0) {
-        const habSec = document.createElement("div");
-        habSec.className = "tht-sched-rail-sec";
-        habSec.innerHTML = `<div class="tht-sched-rail-head"><span>Anytime Habits</span><span>${anytimeHabits.length}</span></div>`;
-        const habList = document.createElement("div");
-        habList.className = "tht-sched-anytime-list";
-        for (const h of anytimeHabits) {
-          habList.appendChild(
-            buildHabitRow(
-              h,
-              activeEntry.values,
-              (habitId, nextVal) => {
-                if (activeSession) activeSession.setHabitValue(habitId, nextVal);
-                else activeEntry.values[habitId] = nextVal;
-              },
-              ctx.onAddOption,
-              ctx.onFlushCatalog,
-              streaks[h.id] || 0,
-              null,
-              activeEntry.extraHabits.includes(h.id),
-              null,
-              currentIso
-            )
-          );
+      const unscheduled = getUnscheduledActiveHabitsForDay(catalog, activeEntry.values, currentIso, activeEntry.extraHabits);
+      if (anytimeHabits.length > 0 || unscheduled.length > 0) {
+        let extraTriggerBtn = null;
+        if (unscheduled.length > 0) {
+          extraTriggerBtn = document.createElement("button");
+          extraTriggerBtn.type = "button";
+          extraTriggerBtn.className = "tht-extra-btn";
+          extraTriggerBtn.innerHTML = `<i class="ti ti-plus" aria-hidden="true"></i><span>Extra</span>`;
+          extraTriggerBtn.title = "Add unscheduled habit for today";
+          extraTriggerBtn.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            const pop = document.createElement("div");
+            pop.className = "tui-popover tht-sched-edit-pop";
+            const chips = document.createElement("div");
+            chips.className = "tht-off-habits-wrap";
+            for (const h of unscheduled) {
+              const btn = document.createElement("button");
+              btn.type = "button";
+              btn.className = "tht-off-habit-chip";
+              btn.dataset.color = h.color || "blue";
+              btn.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span>${escapeHtml(h.name)}</span>`;
+              btn.addEventListener("click", () => {
+                if (activeSession) activeSession.addExtraHabit(h.id);
+                else if (!activeEntry.extraHabits.includes(h.id)) activeEntry.extraHabits = [...activeEntry.extraHabits, h.id];
+                closeActivePopover();
+                render();
+              });
+              chips.appendChild(btn);
+            }
+            pop.appendChild(chips);
+            mountPopover(pop, extraTriggerBtn, { minWidth: 220 });
+          });
         }
-        habSec.appendChild(habList);
+        const { sec: habSec, body: habBody } = createRailSection("anytime", "Anytime Habits", anytimeHabits.length, extraTriggerBtn);
+        if (anytimeHabits.length > 0) {
+          const habList = document.createElement("div");
+          habList.className = "tht-sched-anytime-list";
+          for (const h of anytimeHabits) {
+            habList.appendChild(
+              buildHabitRow(
+                h,
+                activeEntry.values,
+                (habitId, nextVal) => {
+                  if (activeSession) activeSession.setHabitValue(habitId, nextVal);
+                  else activeEntry.values[habitId] = nextVal;
+                },
+                ctx.onAddOption,
+                ctx.onFlushCatalog,
+                streaks[h.id] || 0,
+                null,
+                activeEntry.extraHabits.includes(h.id),
+                null,
+                currentIso
+              )
+            );
+          }
+          habBody.appendChild(habList);
+        } else {
+          habBody.appendChild(createEmptyHint("No anytime habits scheduled today."));
+        }
         rail.appendChild(habSec);
       }
       const main = document.createElement("div");
@@ -16004,57 +16276,59 @@ var plugins = (() => {
         document.addEventListener("pointerup", onUp, true);
         document.addEventListener("pointercancel", cleanup, true);
       }, "startTaskGridDrag");
-      const tagCounts = /* @__PURE__ */ new Map();
-      for (const pt of dayTaskMetas) {
-        for (const tag of pt.linkTags) {
-          if (tag) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
-        }
-      }
-      const topTaskTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t]) => t);
-      const tasksSec = document.createElement("div");
-      tasksSec.className = "tht-sched-rail-sec";
-      tasksSec.innerHTML = `<div class="tht-sched-rail-head"><span>Tasks</span><span>${dayTaskMetas.length}</span></div>`;
+      const { sec: upcomingSec, body: upcomingBody } = createRailSection("upcoming", "Upcoming", dayTaskMetas.length);
       if (dayTaskMetas.length === 0) {
-        tasksSec.appendChild(createEmptyHint("No due or overdue tasks."));
+        upcomingBody.appendChild(createEmptyHint("No due or overdue tasks."));
       } else {
         const searchIn = document.createElement("input");
         searchIn.type = "search";
         searchIn.className = "tui-input tht-sched-task-search";
-        searchIn.placeholder = "Filter tasks (e.g. Tapaj\xF3s)\u2026";
+        searchIn.placeholder = "Filter upcoming\u2026";
         searchIn.value = taskQuery;
-        const chipsBar = document.createElement("div");
-        chipsBar.className = "tht-sched-task-chips";
         const listEl = document.createElement("div");
         listEl.className = "tht-sched-task-list";
-        const drawTasksList = /* @__PURE__ */ __name(() => {
-          chipsBar.innerHTML = "";
-          for (const pr of [
-            { id: "all", label: "All" },
-            { id: "pending", label: "Pending" },
-            { id: "done", label: "Done" },
-            { id: "scheduled", label: "Timed" },
-            ...topTaskTags.map((t) => ({ id: `tag:${t}`, label: t }))
-          ]) {
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = `tht-filter-chip${taskFilter === pr.id ? " is-active" : ""}`;
-            b.textContent = pr.label;
-            b.addEventListener("click", () => {
-              taskFilter = pr.id;
-              drawTasksList();
-            });
-            chipsBar.appendChild(b);
+        const renderTaskContent = /* @__PURE__ */ __name((lblEl, pt) => {
+          lblEl.innerHTML = "";
+          const segs = Array.isArray(pt.task?.segments) ? pt.task.segments : [];
+          if (segs.length === 0) {
+            lblEl.appendChild(document.createTextNode(pt.label));
+          } else {
+            for (const seg of segs) {
+              if (!seg || seg.type === "datetime") continue;
+              if (typeof seg.text === "string") {
+                lblEl.appendChild(document.createTextNode(seg.text));
+              } else if (seg.text && typeof seg.text === "object" && seg.text.title) {
+                const linkBtn = document.createElement("button");
+                linkBtn.type = "button";
+                linkBtn.className = "tht-sched-task-link";
+                linkBtn.textContent = seg.text.title;
+                linkBtn.title = `Open ${seg.text.title}`;
+                linkBtn.addEventListener("click", (ev) => {
+                  ev.stopPropagation();
+                  if (seg.text.guid) ctx.onOpenLinkedRecord?.(seg.text.guid);
+                });
+                lblEl.appendChild(linkBtn);
+              }
+            }
+            if (!lblEl.textContent.trim()) lblEl.appendChild(document.createTextNode(pt.label));
           }
+          if (pt.isOverdue) {
+            const od = document.createElement("span");
+            od.className = "tht-sched-overdue-tag";
+            od.textContent = pt.taskIso.slice(5);
+            lblEl.appendChild(od);
+          }
+          if (pt.startTime) {
+            const tm = document.createElement("span");
+            tm.className = "tht-sched-task-time-pill";
+            tm.textContent = pt.endTime ? `${pt.startTime}\u2013${pt.endTime}` : pt.startTime;
+            lblEl.appendChild(tm);
+          }
+        }, "renderTaskContent");
+        const drawTasksList = /* @__PURE__ */ __name(() => {
           listEl.innerHTML = "";
           const q = taskQuery.trim().toLowerCase();
-          const filtered = dayTaskMetas.filter((pt) => {
-            if (q && !pt.label.toLowerCase().includes(q)) return false;
-            if (taskFilter === "pending" && pt.isDone) return false;
-            if (taskFilter === "done" && !pt.isDone) return false;
-            if (taskFilter === "scheduled" && !pt.startTime) return false;
-            if (taskFilter.startsWith("tag:") && !pt.linkTags.includes(taskFilter.slice(4))) return false;
-            return true;
-          });
+          const filtered = dayTaskMetas.filter((pt) => !q || pt.label.toLowerCase().includes(q));
           if (filtered.length === 0) {
             listEl.appendChild(createEmptyHint("No matching tasks."));
             return;
@@ -16062,7 +16336,12 @@ var plugins = (() => {
           for (const pt of filtered.slice(0, 20)) {
             const row = document.createElement("div");
             row.className = `tht-sched-task${pt.isDone ? " is-done" : ""}${pt.isOverdue ? " is-overdue" : ""}`;
-            row.title = "Drag onto Schedule to set time";
+            row.title = "Click text to edit \xB7 Drag onto Schedule to set time";
+            const grip = document.createElement("span");
+            grip.className = "tht-sched-task-grip";
+            grip.setAttribute("aria-hidden", "true");
+            grip.title = "Drag onto Schedule to set time";
+            grip.innerHTML = '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><circle cx="2.5" cy="3" r="1.1"/><circle cx="7.5" cy="3" r="1.1"/><circle cx="2.5" cy="7" r="1.1"/><circle cx="7.5" cy="7" r="1.1"/><circle cx="2.5" cy="11" r="1.1"/><circle cx="7.5" cy="11" r="1.1"/></svg>';
             const checkBtn = document.createElement("button");
             checkBtn.type = "button";
             checkBtn.className = `tht-check${pt.isDone ? " is-checked" : ""}`;
@@ -16070,25 +16349,16 @@ var plugins = (() => {
             checkBtn.innerHTML = '<svg viewBox="0 0 12 12" fill="none"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
             const lblEl = document.createElement("span");
             lblEl.className = "tht-sched-task-lbl";
-            lblEl.textContent = pt.label;
-            if (pt.isOverdue) {
-              const od = document.createElement("span");
-              od.className = "tht-sched-overdue-tag";
-              od.textContent = pt.taskIso.slice(5);
-              lblEl.appendChild(od);
-            }
-            const timeBtn = document.createElement("button");
-            timeBtn.type = "button";
-            timeBtn.className = `tht-sched-task-time-btn${pt.startTime ? " has-time" : ""}`;
-            timeBtn.title = pt.startTime ? `Scheduled ${pt.startTime}${pt.endTime ? `\u2013${pt.endTime}` : ""} (click to edit)` : "Schedule time on grid";
-            timeBtn.innerHTML = pt.startTime ? `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(pt.startTime)}</span>` : `<i class="ti ti-clock" aria-hidden="true"></i>`;
-            timeBtn.addEventListener("click", (ev) => {
+            renderTaskContent(lblEl, pt);
+            const openBtn = document.createElement("button");
+            openBtn.type = "button";
+            openBtn.className = "tht-sched-task-open-btn";
+            openBtn.title = "Open original task";
+            openBtn.setAttribute("aria-label", `Open ${pt.label}`);
+            openBtn.innerHTML = '<i class="ti ti-arrow-up-right" aria-hidden="true"></i>';
+            openBtn.addEventListener("click", (ev) => {
               ev.stopPropagation();
-              openTimeEditPopover("Schedule task", pt.startTime, pt.endTime, timeBtn, async (s, e) => {
-                await ctx.plannerRepo?.updateTaskTime(pt, s, e, currentIso);
-                await loadDayData(currentIso);
-                render();
-              });
+              ctx.onOpenTask?.(pt.task);
             });
             const toggleTask = /* @__PURE__ */ __name(async () => {
               try {
@@ -16102,12 +16372,51 @@ var plugins = (() => {
               ev.stopPropagation();
               toggleTask();
             });
-            lblEl.addEventListener("click", toggleTask);
+            let isEditingTitle = false;
+            lblEl.addEventListener("click", (ev) => {
+              if (ev.target.closest(".tht-sched-task-link") || isEditingTitle) return;
+              ev.stopPropagation();
+              isEditingTitle = true;
+              const rawTextParts = (Array.isArray(pt.task?.segments) ? pt.task.segments : []).filter((s) => typeof s?.text === "string").map((s) => s.text).join("").replace(/\s+/g, " ").trim() || pt.label;
+              const editIn = document.createElement("input");
+              editIn.type = "text";
+              editIn.className = "tui-input tht-sched-task-edit-in";
+              editIn.value = rawTextParts;
+              lblEl.innerHTML = "";
+              lblEl.appendChild(editIn);
+              editIn.focus();
+              editIn.select();
+              let committed = false;
+              const finishEdit = /* @__PURE__ */ __name(async (save) => {
+                if (committed) return;
+                committed = true;
+                isEditingTitle = false;
+                const nextVal = editIn.value.trim();
+                if (save && nextVal && nextVal !== rawTextParts && ctx.plannerRepo) {
+                  await ctx.plannerRepo.updateTaskTitle(pt, nextVal);
+                  await loadDayData(currentIso);
+                  render();
+                } else {
+                  renderTaskContent(lblEl, pt);
+                }
+              }, "finishEdit");
+              editIn.addEventListener("keydown", (kev) => {
+                if (kev.key === "Enter") {
+                  kev.preventDefault();
+                  finishEdit(true);
+                } else if (kev.key === "Escape") {
+                  kev.preventDefault();
+                  kev.stopPropagation();
+                  finishEdit(false);
+                }
+              });
+              editIn.addEventListener("blur", () => finishEdit(true));
+            });
             row.addEventListener("pointerdown", (ev) => {
-              if (checkBtn.contains(ev.target) || timeBtn.contains(ev.target)) return;
+              if (isEditingTitle || checkBtn.contains(ev.target) || openBtn.contains(ev.target) || ev.target.closest(".tht-sched-task-link, input")) return;
               startTaskGridDrag(pt, row, ev);
             });
-            row.append(checkBtn, lblEl, timeBtn);
+            row.append(grip, checkBtn, lblEl, openBtn);
             listEl.appendChild(row);
           }
           if (filtered.length > 20) {
@@ -16122,13 +16431,11 @@ var plugins = (() => {
           drawTasksList();
         });
         drawTasksList();
-        tasksSec.append(searchIn, chipsBar, listEl);
+        upcomingBody.append(searchIn, listEl);
       }
-      rail.appendChild(tasksSec);
+      rail.appendChild(upcomingSec);
       if (catalog.activities?.showMemory !== false) {
-        const memSec = document.createElement("div");
-        memSec.className = "tht-sched-rail-sec";
-        memSec.innerHTML = `<div class="tht-sched-rail-head"><span>Memory</span></div>`;
+        const { sec: memSec, body: memBody } = createRailSection("memory", "Memory");
         const ta = document.createElement("textarea");
         ta.className = "tht-text-input tht-memory-textarea";
         ta.rows = 1;
@@ -16155,32 +16462,9 @@ var plugins = (() => {
           memTimer = setTimeout(flushMem, 250);
         });
         ta.addEventListener("blur", flushMem);
-        memSec.appendChild(ta);
+        memBody.appendChild(ta);
         requestAnimationFrame(autoGrow);
         rail.appendChild(memSec);
-      }
-      const unscheduled = getUnscheduledActiveHabitsForDay(catalog, activeEntry.values, currentIso, activeEntry.extraHabits);
-      if (unscheduled.length > 0) {
-        const exSec = document.createElement("div");
-        exSec.className = "tht-sched-rail-sec";
-        exSec.innerHTML = `<div class="tht-sched-rail-head"><span>Add extra</span></div>`;
-        const chips = document.createElement("div");
-        chips.className = "tht-off-habits-wrap";
-        for (const h of unscheduled) {
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = "tht-off-habit-chip";
-          btn.dataset.color = h.color || "blue";
-          btn.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span>${escapeHtml(h.name)}</span>`;
-          btn.addEventListener("click", () => {
-            if (activeSession) activeSession.addExtraHabit(h.id);
-            else if (!activeEntry.extraHabits.includes(h.id)) activeEntry.extraHabits = [...activeEntry.extraHabits, h.id];
-            render();
-          });
-          chips.appendChild(btn);
-        }
-        exSec.appendChild(chips);
-        rail.appendChild(exSec);
       }
       const dayTimedItems = [];
       for (const pt of dayTaskMetas.filter((t) => Boolean(t.startTime))) {
@@ -16188,14 +16472,18 @@ var plugins = (() => {
         const tBlock = document.createElement("div");
         tBlock.className = `tht-sched-event is-timed tht-sched-task-slot${pt.isDone ? " is-done" : ""}`;
         tBlock.dataset.color = pt.isDone ? "green" : "purple";
-        tBlock.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
-        tBlock.style.height = `${snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT)}px`;
+        const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT) + 1;
+        const heightPx = Math.max(22, snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT) - 2);
+        tBlock.style.top = `${topPx}px`;
+        tBlock.style.height = `${heightPx}px`;
         tBlock.innerHTML = `
-				<span class="tht-sched-event-title">
-					<i class="ti ${pt.isDone ? "ti-check" : "ti-checkbox"}" aria-hidden="true"></i>
-					<span>${escapeHtml(pt.label)}</span>
-				</span>
-				<span class="tht-sched-event-time">${escapeHtml(slot.label)}</span>
+				<div class="tht-sched-block-head">
+					<span class="tht-sched-event-title">
+						<i class="ti ${pt.isDone ? "ti-check" : "ti-checkbox"}" aria-hidden="true"></i>
+						<span>${escapeHtml(pt.label)}</span>
+					</span>
+					<span class="tht-sched-block-time">${escapeHtml(slot.label)}</span>
+				</div>
 			`;
         tBlock.addEventListener("click", (ev) => {
           ev.stopPropagation();
@@ -16210,18 +16498,23 @@ var plugins = (() => {
       for (const ev of timedEvents) {
         const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
         const evCard = renderEventCard(ev, { timed: true });
-        evCard.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
-        evCard.style.height = `${snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT)}px`;
+        const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT) + 1;
+        const heightPx = Math.max(22, snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT) - 2);
+        evCard.style.top = `${topPx}px`;
+        evCard.style.height = `${heightPx}px`;
         dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
       }
       timedHabits.forEach((h, idx) => {
         const slot = parsePeriodSlot(h, idx, currentIso);
+        const durMin = Math.max(30, slot.endMin - slot.startMin);
         const block = document.createElement("div");
-        block.className = "tht-sched-block is-habit-slot";
+        block.className = `tht-sched-block is-habit-slot${durMin <= 45 ? " is-short-period" : ""}`;
         block.dataset.color = h.color || "blue";
-        block.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
-        block.style.height = `${snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT)}px`;
-        block.appendChild(renderTimedHabitRow(h));
+        const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT) + 1;
+        const heightPx = Math.max(22, snapSlotPx(durMin / 60 * HOUR_HEIGHT) - 2);
+        block.style.top = `${topPx}px`;
+        block.style.height = `${heightPx}px`;
+        block.appendChild(renderTimedHabitRow(h, durMin));
         dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
       });
       layoutTimedBlocks(dayCol, dayTimedItems, 5);
@@ -16236,8 +16529,10 @@ var plugins = (() => {
           const block = document.createElement("div");
           block.className = `tht-sched-block${durMin <= 45 ? " is-short-period" : ""}`;
           block.dataset.color = period.color || "blue";
-          block.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
-          block.style.height = `${snapSlotPx(durMin / 60 * HOUR_HEIGHT)}px`;
+          const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT) + 1;
+          const heightPx = Math.max(22, snapSlotPx(durMin / 60 * HOUR_HEIGHT) - 2);
+          block.style.top = `${topPx}px`;
+          block.style.height = `${heightPx}px`;
           const bHead = document.createElement("div");
           bHead.className = "tht-sched-block-head";
           bHead.innerHTML = `
@@ -16692,7 +16987,24 @@ var plugins = (() => {
           }, "onFlushCatalog"),
           onOpenTracker: /* @__PURE__ */ __name((iso) => this._openTrackerForIso(iso || null), "onOpenTracker"),
           onOpenSettings: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenSettings"),
-          onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports")
+          onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports"),
+          onOpenTask: /* @__PURE__ */ __name(async (task) => {
+            if (!task?.guid) return;
+            const activePanel = this.ui?.getActivePanel?.();
+            if (activePanel && typeof activePanel.navigateTo === "function") {
+              await activePanel.navigateTo({ itemGuid: task.guid, highlight: true });
+            }
+          }, "onOpenTask"),
+          onOpenLinkedRecord: /* @__PURE__ */ __name(async (guid) => {
+            if (!guid) return;
+            const rec = this.data?.getRecord?.(guid);
+            const activePanel = this.ui?.getActivePanel?.();
+            if (rec && activePanel && typeof activePanel.navigateToRecord === "function") {
+              activePanel.navigateToRecord(rec);
+            } else if (activePanel && typeof activePanel.navigateTo === "function") {
+              activePanel.navigateTo({ type: "edit_panel", rootId: guid, subId: null, workspaceGuid: null });
+            }
+          }, "onOpenLinkedRecord")
         });
       });
     }

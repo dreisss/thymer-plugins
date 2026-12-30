@@ -185,7 +185,24 @@ export class Plugin extends AppPlugin {
 				},
 				onOpenTracker: (iso) => this._openTrackerForIso(iso || null),
 				onOpenSettings: () => this._openManageModal('active'),
-				onOpenReports: () => this._openReportsModal('overview')
+				onOpenReports: () => this._openReportsModal('overview'),
+				onOpenTask: async (task) => {
+					if (!task?.guid) return;
+					const activePanel = this.ui?.getActivePanel?.();
+					if (activePanel && typeof activePanel.navigateTo === 'function') {
+						await activePanel.navigateTo({ itemGuid: task.guid, highlight: true });
+					}
+				},
+				onOpenLinkedRecord: async (guid) => {
+					if (!guid) return;
+					const rec = this.data?.getRecord?.(guid);
+					const activePanel = this.ui?.getActivePanel?.();
+					if (rec && activePanel && typeof activePanel.navigateToRecord === 'function') {
+						activePanel.navigateToRecord(rec);
+					} else if (activePanel && typeof activePanel.navigateTo === 'function') {
+						activePanel.navigateTo({ type: 'edit_panel', rootId: guid, subId: null, workspaceGuid: null });
+					}
+				}
 			});
 		});
 	}

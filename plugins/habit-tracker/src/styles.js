@@ -3041,11 +3041,47 @@ export function buildStyles() {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 6px;
 			font-size: 11px;
 			font-weight: 600;
 			letter-spacing: 0.04em;
 			text-transform: uppercase;
 			color: var(--text-muted);
+		}
+		.tht-sched-rail-toggle {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			padding: 2px 4px;
+			margin-left: -4px;
+			border: none;
+			border-radius: 4px;
+			background: transparent;
+			color: inherit;
+			font-family: inherit;
+			font-size: inherit;
+			font-weight: inherit;
+			letter-spacing: inherit;
+			text-transform: inherit;
+			cursor: pointer;
+		}
+		.tht-sched-rail-toggle:hover {
+			color: var(--text-default);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 7%, transparent));
+		}
+		.tht-sched-rail-toggle:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
+		.tht-sched-rail-count {
+			font-variant-numeric: tabular-nums;
+			opacity: 0.78;
+			margin-left: 2px;
+		}
+		.tht-sched-rail-body {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
 		}
 		.tht-sched-prog-track {
 			width: 100%;
@@ -3204,8 +3240,93 @@ export function buildStyles() {
 			word-break: break-word;
 		}
 		.tht-sched-task-search {
-			height: 30px;
+			width: 100%;
+			height: 28px;
+			padding: 0 8px;
 			font-size: 13px;
+			box-sizing: border-box;
+		}
+		.tht-sched-task-grip {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			color: var(--text-muted);
+			opacity: 0.35;
+			cursor: grab;
+			flex-shrink: 0;
+			margin-top: 2px;
+			transition: opacity 90ms ease, color 90ms ease;
+		}
+		.tht-sched-task:hover .tht-sched-task-grip,
+		.tht-sched-task:focus-within .tht-sched-task-grip {
+			opacity: 0.85;
+			color: var(--text-default);
+		}
+		.tht-sched-task-link {
+			display: inline;
+			padding: 1px 5px;
+			margin: 0 2px;
+			border: none;
+			border-radius: 4px;
+			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--button-primary-bg-color, var(--color-primary-500, var(--text-default)));
+			font-family: inherit;
+			font-size: 12px;
+			font-weight: 500;
+			cursor: pointer;
+			text-decoration: none;
+			vertical-align: baseline;
+		}
+		.tht-sched-task-link:hover {
+			background: color-mix(in srgb, var(--button-primary-bg-color, var(--color-primary-500)) 16%, transparent);
+			text-decoration: underline;
+		}
+		.tht-sched-task-edit-in {
+			width: 100%;
+			height: 24px;
+			padding: 0 6px;
+			font-size: 13px;
+			box-sizing: border-box;
+		}
+		.tht-sched-task-open-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 22px;
+			height: 22px;
+			padding: 0;
+			border: none;
+			border-radius: 4px;
+			background: transparent;
+			color: var(--text-muted);
+			cursor: pointer;
+			opacity: 0;
+			flex-shrink: 0;
+			font-size: 13px;
+			transition: opacity 90ms ease, background-color 90ms ease, color 90ms ease;
+		}
+		.tht-sched-task:hover .tht-sched-task-open-btn,
+		.tht-sched-task:focus-within .tht-sched-task-open-btn {
+			opacity: 1;
+		}
+		.tht-sched-task-open-btn:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent));
+			color: var(--text-default);
+		}
+		.tht-sched-task-open-btn:focus-visible,
+		.tht-sched-task-link:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
+		.tht-sched-task-time-pill {
+			display: inline-block;
+			margin-left: 6px;
+			padding: 1px 5px;
+			border-radius: 4px;
+			font-size: 11px;
+			font-variant-numeric: tabular-nums;
+			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--text-muted);
 		}
 		.tht-sched-task-chips {
 			display: flex;
@@ -3525,15 +3646,61 @@ export function buildStyles() {
 			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hab-fg, var(--divider-color)) 20%, transparent);
 		}
 		.tht-sched-block.is-habit-slot {
-			padding: 3px 6px;
-			justify-content: center;
+			padding: 6px 10px;
+			justify-content: flex-start;
+		}
+		.tht-sched-habit-card {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			width: 100%;
+			min-width: 0;
+		}
+		.tht-sched-habit-card.is-complete {
+			opacity: 0.65;
+		}
+		.tht-sched-habit-card .tht-habit-icon {
+			color: var(--hab-fg, var(--text-muted));
+		}
+		.tht-sched-habit-ctrl {
+			display: flex;
+			align-items: center;
+			gap: 6px;
+			min-width: 0;
+		}
+		.tht-sched-habit-card.is-short {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+		.tht-sched-habit-card.is-short .tht-sched-block-head {
+			flex: 0 1 auto;
+			min-width: 0;
+			gap: 6px;
+		}
+		.tht-sched-habit-card.is-short .tht-sched-block-time {
+			display: none;
+		}
+		.tht-sched-habit-card.is-short .tht-sched-habit-ctrl {
+			flex: 0 1 auto;
+			margin-left: auto;
+		}
+		.tht-sched-time-edit {
+			background: transparent;
+			padding: 0 3px;
+			border-radius: 4px;
+		}
+		.tht-sched-time-edit:hover {
+			color: var(--text-default);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
 		}
 		.tht-sched-block.is-short-period {
 			flex-direction: row;
 			align-items: center;
 			justify-content: space-between;
 			gap: 8px;
-			padding: 2px 8px;
+			padding: 3px 10px;
 		}
 		.tht-sched-block.is-short-period .tht-sched-block-head {
 			flex: 0 1 auto;
@@ -3551,9 +3718,9 @@ export function buildStyles() {
 		.tht-sched-event {
 			display: flex;
 			flex-direction: column;
-			align-items: flex-start;
+			align-items: stretch;
 			gap: 2px;
-			padding: 4px 8px;
+			padding: 5px 10px;
 			border-radius: var(--radius-normal, 6px);
 			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 42%, transparent);
 			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 82%, var(--panel-bg-color, transparent));
@@ -3572,16 +3739,17 @@ export function buildStyles() {
 			right: 6px;
 			width: auto;
 			z-index: 3;
-			padding: 4px 8px;
+			padding: 5px 10px;
+			justify-content: flex-start;
 		}
 		.tht-sched-event.is-compact {
-			padding: 2px 8px;
-			font-size: 12.5px;
+			padding: 3px 8px;
+			font-size: 13px;
 		}
 		.tht-sched-event.is-compact.is-timed {
 			left: 3px;
 			right: 3px;
-			padding: 4px 6px;
+			padding: 4px 8px;
 		}
 		.tht-sched-event:hover {
 			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 65%, transparent);

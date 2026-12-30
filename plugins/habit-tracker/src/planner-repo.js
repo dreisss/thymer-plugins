@@ -290,11 +290,28 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		}
 	};
 
+	const updateTaskTitle = async (pt, nextTitle) => {
+		const task = pt?.task;
+		const clean = String(nextTitle || '').trim();
+		if (!task || !clean || typeof task.setSegments !== 'function') return false;
+		try {
+			const preserved = (Array.isArray(task.segments) ? task.segments : [])
+				.filter((seg) => seg && (seg.type === 'ref' || seg.type === 'datetime' || (typeof seg.text === 'object' && seg.text !== null)))
+				.map((seg) => (seg.text && typeof seg.text === 'object' ? { ...seg, text: { ...seg.text } } : { ...seg }));
+			const nextSegs = [{ type: 'text', text: preserved.length > 0 ? `${clean} ` : clean }, ...preserved];
+			await task.setSegments(nextSegs);
+			return true;
+		} catch {
+			return false;
+		}
+	};
+
 	return {
 		getCollectionsMeta,
 		getEventsForRange,
 		updateEvent,
 		getTasksForDay,
-		updateTaskTime
+		updateTaskTime,
+		updateTaskTitle
 	};
 }
