@@ -856,6 +856,47 @@ var plugins = (() => {
 		}
 
 		/* ====== Keyboard Focus-Visible Rings ====== */
+		.tui-check {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 15px;
+			height: 15px;
+			padding: 0;
+			box-sizing: border-box;
+			border-radius: 2px;
+			border: 2px solid var(--ed-check-div-border, var(--text-muted));
+			background: transparent;
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, #ffffff));
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 110ms ease, border-color 110ms ease;
+		}
+
+		.tui-check:hover {
+			border-color: var(--ed-check-div-hover-border, var(--text-default));
+			background: color-mix(in srgb, var(--ed-check-div-border, var(--text-muted)) 14%, transparent);
+		}
+
+		.tui-check.is-checked {
+			background: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+			border-color: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+		}
+
+		.tui-check svg {
+			width: 10px;
+			height: 10px;
+			opacity: 0;
+			transform: scale(0.75);
+			transition: opacity 100ms ease, transform 100ms ease;
+		}
+
+		.tui-check.is-checked svg {
+			opacity: 1;
+			transform: scale(1);
+		}
+
+		.tui-check:focus-visible,
 		.tui-btn:focus-visible,
 		.tui-nav-btn:focus-visible,
 		.tui-close-btn:focus-visible,
@@ -866,7 +907,13 @@ var plugins = (() => {
 		.tui-color-dot:focus-visible,
 		.tui-switch:focus-visible,
 		.tui-option-card:focus-visible,
-		.tui-dt-day:focus-visible {
+		.tui-dt-day:focus-visible,
+		.tui-dt-tab:focus-visible,
+		.tui-dt-month:focus-visible,
+		.tui-dt-year:focus-visible,
+		.tui-dt-nav-dot:focus-visible,
+		.tui-dt-summary:focus-visible,
+		.tui-time-clear:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
 			outline-offset: 2px;
 		}
@@ -1812,32 +1859,20 @@ var plugins = (() => {
 		.tui-dt-inline {
 			display: flex;
 			flex-direction: column;
-			border-radius: var(--radius-normal, 7px);
-			border: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
-			overflow: hidden;
+			background: transparent;
 		}
 
-		.tui-dt-inline-daybar {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 4px;
-			padding: 6px 8px;
-			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		.tui-dt-inline .tui-dt-body {
+			padding: 2px 0;
 		}
 
-		.tui-dt-inline-step {
-			width: 26px;
-			height: 26px;
-			padding: 0;
-		}
-
-		.tui-dt-inline-today {
-			flex: 1;
-			height: 26px;
-			font-size: 12px;
-			font-weight: 600;
+		.tui-dt-head .tui-dt-month:not(:hover),
+		.tui-dt-head .tui-dt-nav-dot:not(:hover),
+		button.tui-dt-month:not(:hover),
+		button.tui-dt-nav-dot:not(:hover) {
+			background: transparent;
+			border: none;
+			box-shadow: none;
 		}
 
 		.tui-dt-head {
@@ -2000,7 +2035,7 @@ var plugins = (() => {
 			height: 18px;
 			border-radius: 999px;
 			background: var(--enum-red-fg, #e5484d);
-			color: #ffffff;
+			color: var(--button-primary-fg-color, #ffffff);
 			font-size: 13px;
 			font-weight: 700;
 			line-height: 18px;
@@ -2104,7 +2139,7 @@ var plugins = (() => {
 			font-size: 11.5px;
 			font-weight: 600;
 			border-radius: var(--radius-normal, 4px);
-			border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
+			border: 1px solid var(--divider-color, color-mix(in srgb, var(--text-default) 14%, transparent));
 			background: color-mix(in srgb, var(--text-default) 8%, transparent);
 			color: var(--text-default);
 			flex-shrink: 0;
@@ -2463,6 +2498,7 @@ var plugins = (() => {
   __name(ensureThymerUIStyles, "ensureThymerUIStyles");
 
   // shared/thymer-ui/components.js
+  var GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
   function escapeHtml(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
@@ -3178,7 +3214,6 @@ var plugins = (() => {
     };
   }
   __name(createSelect, "createSelect");
-  var GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
   function createSearchableIconList({ getSelected, fallback, onPick }) {
     const searchInput = document.createElement("input");
     searchInput.type = "text";
