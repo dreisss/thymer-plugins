@@ -32,7 +32,8 @@ import {
 	getIsoWeekNumber,
 	getWeekStartIso,
 	parsePeriodSlot,
-	computeOverlapColumns
+	computeOverlapColumns,
+	packMonthWeekSpans
 } from './planner-layout.js';
 import {
 	createDateNavigator,
@@ -1261,52 +1262,108 @@ export function mountPlannerPanel(panel, ctx) {
 		grid.appendChild(dowHead);
 
 		const cellsGrid = document.createElement('div');
-		cellsGrid.className = 'tht-sched-month-grid';
+		cellsGrid.className = 'tht-sched-month-weeks';
 
-		for (let i = 0; i < 42; i++) {
-			const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i, 12, 0, 0);
-			const iso = getLocalIsoDate(cellDate);
-			const { entry } = ctrl.getDayData(iso);
-			const prog = computeDayProgress(catalog, entry.values, iso, entry.extraHabits);
-			const events = ctrl.getEventsForDay(iso);
-			const offs = ctrl.getOffPeriodsForDay(iso);
+		for (let w = 0; w < 6; w++) {
+			const weekDays = [];
+			const weekEvents = [];
+			for (let d = 0; d < 7; d++) {
+				const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + w * 7 + d, 12, 0, 0);
+				const iso = getLocalIsoDate(cellDate);
+				const evs = ctrl.getEventsForDay(iso);
+				weekDays.push({ cellDate, iso, events: evs });
+				weekEvents.push(...evs);
+			}
 
-			const cell = document.createElement('div');
-			cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? ' is-out' : ''}${iso === todayIso ? ' is-today' : ''}`;
-			cell.tabIndex = 0;
-			cell.setAttribute('role', 'button');
-			cell.setAttribute('aria-label', `Open ${iso} in Day view`);
-			const openMonthCellDay = () => { switchDate(iso, 'day'); };
-			cell.addEventListener('click', openMonthCellDay);
-			cell.addEventListener('keydown', (ev) => {
-				if (ev.key === 'Enter' || ev.key === ' ') {
-					ev.preventDefault();
-					openMonthCellDay();
+			const { spans, laneCount, spannedEvents } = packMonthWeekSpans(
+				weekDays.map((wd) => wd.iso),
+				weekEvents
+			);
+
+			const weekRow = document.createElement('div');
+			weekRow.className = 'tht-sched-month-week';
+
+			const weekCells = document.createElement('div');
+			weekCells.className = 'tht-sched-month-week-cells';
+
+			for (const { cellDate, iso, events } of weekDays) {
+				const { entry } = ctrl.getDayData(iso);
+				const prog = computeDayProgress(catalog, entry.values, iso, entry.extraHabits);
+				const offs = ctrl.getOffPeriodsForDay(iso);
+
+				const cell = document.createElement('div');
+				cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? ' is-out' : ''}${iso === todayIso ? ' is-today' : ''}`;
+				cell.tabIndex = 0;
+				cell.setAttribute('role', 'button');
+				cell.setAttribute('aria-label', `Open ${iso} in Day view`);
+				const openMonthCellDay = () => { switchDate(iso, 'day'); };
+				cell.addEventListener('click', openMonthCellDay);
+				cell.addEventListener('keydown', (ev) => {
+					if (ev.key === 'Enter' || ev.key === ' ') {
+						ev.preventDefault();
+						openMonthCellDay();
+					}
+				});
+
+				const top = document.createElement('div');
+				top.className = 'tht-sched-month-cell-top';
+				top.innerHTML = `<span class="tht-sched-month-num">${cellDate.getDate()}</span>${prog.total > 0 ? `<span class="tht-sched-week-prog${prog.done === prog.total ? ' is-complete' : ''}">${prog.done}/${prog.total}</span>` : ''}`;
+				cell.appendChild(top);
+
+				const body = document.createElement('div');
+				body.className = 'tht-sched-month-cell-body';
+				if (laneCount > 0) {
+					const spacer = document.createElement('div');
+					spacer.className = 'tht-sched-month-span-spacer';
+					spacer.style.height = `${laneCount * 24}px`;
+					body.appendChild(spacer);
 				}
-			});
-
-			const top = document.createElement('div');
-			top.className = 'tht-sched-month-cell-top';
-			top.innerHTML = `<span class="tht-sched-month-num">${cellDate.getDate()}</span>${prog.total > 0 ? `<span class="tht-sched-week-prog${prog.done === prog.total ? ' is-complete' : ''}">${prog.done}/${prog.total}</span>` : ''}`;
-			cell.appendChild(top);
-
-			const body = document.createElement('div');
-			body.className = 'tht-sched-month-cell-body';
-			for (const op of offs.slice(0, 1)) {
-				const opEl = document.createElement('span');
-				opEl.className = 'tht-sched-off-pill';
-				opEl.textContent = op.name;
-				body.appendChild(opEl);
+				for (const op of offs.slice(0, 1)) {
+					const opEl = document.createElement('span');
+					opEl.className = 'tht-sched-off-pill';
+					opEl.textContent = op.name;
+					body.appendChild(opEl);
+				}
+				const singleDayEvents = events.filter((ev) => !spannedEvents.has(ev));
+				const maxSingle = Math.max(1, 3 - Math.min(2, laneCount));
+				for (const ev of singleDayEvents.slice(0, maxSingle)) {
+					body.appendChild(renderEventCard(ev, { compact: true }));
+				}
+				if (singleDayEvents.length > maxSingle) {
+					const more = document.createElement('span');
+					more.className = 'tht-sched-month-more';
+					more.textContent = `+${singleDayEvents.length - maxSingle} more`;
+					body.appendChild(more);
+				}
+				cell.appendChild(body);
+				weekCells.appendChild(cell);
 			}
-			for (const ev of events.slice(0, 3)) body.appendChild(renderEventCard(ev, { compact: true }));
-			if (events.length > 3) {
-				const more = document.createElement('span');
-				more.className = 'tht-sched-month-more';
-				more.textContent = `+${events.length - 3} more`;
-				body.appendChild(more);
+			weekRow.appendChild(weekCells);
+
+			if (spans.length > 0) {
+				const spansLayer = document.createElement('div');
+				spansLayer.className = 'tht-sched-month-spans';
+				for (const span of spans) {
+					const ev = span.event;
+					const bar = document.createElement('button');
+					bar.type = 'button';
+					bar.className = `tht-sched-month-span${span.contLeft ? ' is-cont-left' : ''}${span.contRight ? ' is-cont-right' : ''}`;
+					bar.dataset.color = ev.color || 'blue';
+					bar.style.gridColumn = `${span.startCol + 1} / ${span.endCol + 2}`;
+					bar.style.gridRow = String(span.lane + 1);
+					bar.title = ev.title;
+					bar.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`;
+					bar.addEventListener('click', (clickEv) => {
+						clickEv.stopPropagation();
+						if (plannerRepo) openEventEditPopover(ev, bar);
+						else ctx.onOpenRecord?.(ev.record);
+					});
+					spansLayer.appendChild(bar);
+				}
+				weekRow.appendChild(spansLayer);
 			}
-			cell.appendChild(body);
-			cellsGrid.appendChild(cell);
+
+			cellsGrid.appendChild(weekRow);
 		}
 		grid.appendChild(cellsGrid);
 		return grid;

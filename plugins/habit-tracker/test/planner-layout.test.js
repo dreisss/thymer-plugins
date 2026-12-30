@@ -8,7 +8,8 @@ import {
 	snapSlotPx,
 	parsePeriodSlot,
 	computeOverlapColumns,
-	parseTaskMeta
+	parseTaskMeta,
+	packMonthWeekSpans
 } from '../src/planner-layout.js';
 import { createPlannerController } from '../src/planner-controller.js';
 
@@ -134,4 +135,27 @@ test('createPlannerController preloads multi-day range and routes all day edits 
 	await ctrl.setHabitValue('2026-12-31', 'walk', true);
 	assert.deepEqual(sessionCalls, [{ iso: '2026-12-31', habitId: 'walk', val: true }]);
 	assert.equal(ctrl.getDayData('2026-12-31').entry.values.walk, true);
+});
+
+test('packMonthWeekSpans packs multi-day events into non-overlapping week lanes with continuation flags', () => {
+	const weekIsos = [
+		'2026-12-28', '2026-12-29', '2026-12-30',
+		'2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'
+	];
+	const trip = { title: 'Trip', startIso: '2026-12-26', endIso: '2026-12-30' };
+	const conf = { title: 'Conf', startIso: '2026-12-29', endIso: '2027-01-05' };
+	const sprint = { title: 'Sprint', startIso: '2026-12-31', endIso: '2027-01-02' };
+	const single = { title: '1-day', startIso: '2026-12-30', endIso: '2026-12-30' };
+
+	const res = packMonthWeekSpans(weekIsos, [trip, conf, sprint, single]);
+	assert.equal(res.laneCount, 2);
+	assert.equal(res.spannedEvents.has(single), false);
+	assert.equal(res.spans.length, 3);
+	assert.deepEqual(res.spans.map((s) => ({
+		title: s.event.title, startCol: s.startCol, endCol: s.endCol, lane: s.lane, contLeft: s.contLeft, contRight: s.contRight
+	})), [
+		{ title: 'Trip', startCol: 0, endCol: 2, lane: 0, contLeft: true, contRight: false },
+		{ title: 'Conf', startCol: 1, endCol: 6, lane: 1, contLeft: false, contRight: true },
+		{ title: 'Sprint', startCol: 3, endCol: 5, lane: 0, contLeft: false, contRight: false }
+	]);
 });

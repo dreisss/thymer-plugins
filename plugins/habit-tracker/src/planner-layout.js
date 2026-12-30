@@ -192,3 +192,52 @@ export function parseTaskMeta(task, currentIso) {
 	}
 	return { task, isDone, isOverdue, taskIso, label, linkTags, startTime, endTime };
 }
+
+/**
+ * Pack multi-day events (`endIso > startIso`) for a 7-day Month view week row
+ * into horizontal grid lanes (`startCol..endCol`, `0..6`) with continuation flags.
+ *
+ * @param {string[]} weekIsos 7 ISO dates (Mon..Sun)
+ * @param {Array<{startIso: string, endIso: string}>} events
+ */
+export function packMonthWeekSpans(weekIsos, events = []) {
+	if (!Array.isArray(weekIsos) || weekIsos.length !== 7) {
+		return { spans: [], laneCount: 0, spannedEvents: new Set() };
+	}
+	const weekStart = weekIsos[0];
+	const weekEnd = weekIsos[6];
+	const seen = new Set();
+	const multi = [];
+	for (const ev of events || []) {
+		if (!ev || seen.has(ev)) continue;
+		if (!ev.startIso || !ev.endIso || ev.endIso <= ev.startIso) continue;
+		if (ev.startIso > weekEnd || ev.endIso < weekStart) continue;
+		seen.add(ev);
+		const startCol = ev.startIso <= weekStart ? 0 : weekIsos.indexOf(ev.startIso);
+		const endCol = ev.endIso >= weekEnd ? 6 : weekIsos.indexOf(ev.endIso);
+		if (startCol < 0 || endCol < 0 || endCol < startCol) continue;
+		multi.push({
+			event: ev,
+			startCol,
+			endCol,
+			contLeft: ev.startIso < weekStart,
+			contRight: ev.endIso > weekEnd
+		});
+	}
+
+	multi.sort((a, b) => (a.startCol - b.startCol) || ((b.endCol - b.startCol) - (a.endCol - a.startCol)));
+
+	const laneEndCol = [];
+	const spans = [];
+	for (const item of multi) {
+		let lane = laneEndCol.findIndex((lastCol) => lastCol < item.startCol);
+		if (lane < 0) {
+			lane = laneEndCol.length;
+			laneEndCol.push(item.endCol);
+		} else {
+			laneEndCol[lane] = item.endCol;
+		}
+		spans.push({ ...item, lane });
+	}
+	return { spans, laneCount: laneEndCol.length, spannedEvents: seen };
+}
