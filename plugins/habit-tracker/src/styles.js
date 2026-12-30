@@ -3796,15 +3796,17 @@ export function buildStyles() {
 			border-left: none;
 		}
 		.tht-sched-month-cell {
-			min-height: 92px;
+			min-height: 108px;
 			padding: 6px;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
 			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, transparent);
 			display: flex;
 			flex-direction: column;
 			gap: 4px;
 			cursor: pointer;
 			box-sizing: border-box;
+			transition: background-color 90ms ease;
 		}
 		.tht-sched-month-cell:nth-child(7n+1) {
 			border-left: none;
@@ -3813,7 +3815,8 @@ export function buildStyles() {
 			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 4%, transparent));
 		}
 		.tht-sched-month-cell.is-out {
-			opacity: 0.42;
+			opacity: 0.45;
+			background: color-mix(in srgb, var(--text-default) 2%, transparent);
 		}
 		.tht-sched-month-cell.is-today {
 			background: color-mix(in srgb, var(--button-primary-bg-color, var(--color-primary-500, #5b8cff)) 6%, transparent);
@@ -3853,7 +3856,6 @@ export function buildStyles() {
 		.tht-sched-block.is-compact {
 			left: 3px;
 			right: 3px;
-			padding: 6px 10px;
 		}
 		.tht-sched-block-head {
 			display: flex;
@@ -3913,6 +3915,10 @@ export function buildStyles() {
 			grid-template-columns: 52px repeat(var(--tht-wk-cols, 7), minmax(120px, 1fr));
 		}
 		.tht-sched-week-head {
+			position: sticky;
+			top: 0;
+			z-index: 6;
+			background: var(--panel-bg-color, var(--bg-color, transparent));
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
 			padding-bottom: 6px;
 			margin-bottom: 4px;
