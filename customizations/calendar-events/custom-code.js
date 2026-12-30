@@ -314,7 +314,13 @@ class Plugin extends CollectionPlugin {
 			.tcal-pop-item:focus-visible,
 			.tcal-cal-nav:focus-visible,
 			.tcal-cal-day:focus-visible,
-			.tcal-cal-quick button:focus-visible {
+			.tcal-cal-quick button:focus-visible,
+			.tcal-dt-tab:focus-visible,
+			.tcal-cal-month:focus-visible,
+			.tcal-dt-year:focus-visible,
+			.tcal-switch:focus-visible,
+			.tcal-dt-link-btn:focus-visible,
+			.tcal-dt-ok:focus-visible {
 				outline: 2px solid var(--color-primary-500, #5b8cff);
 				outline-offset: 2px;
 			}
@@ -670,7 +676,7 @@ class Plugin extends CollectionPlugin {
 				height: 18px;
 				border-radius: 999px;
 				background: var(--enum-red-fg, #e5484d);
-				color: #ffffff;
+				color: var(--button-primary-fg-color, #ffffff);
 				font-size: 13px;
 				font-weight: 700;
 				line-height: 18px;
@@ -795,7 +801,7 @@ class Plugin extends CollectionPlugin {
 				height: 22px;
 				padding: 0 8px;
 				border-radius: var(--radius-normal, 4px);
-				border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
+				border: 1px solid var(--divider-color, color-mix(in srgb, var(--text-default) 14%, transparent));
 				background: color-mix(in srgb, var(--text-default) 8%, transparent);
 				color: var(--text-default);
 				font-family: inherit;
