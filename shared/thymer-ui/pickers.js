@@ -525,6 +525,219 @@ export function createIconButton({ icon = '', iconHtml = '', label = '', variant
  * }} opts
  * @returns {{el: HTMLButtonElement, getValue: () => string, setValue: (v: string) => void}}
  */
+export function openSelectPopover({
+	triggerEl,
+	getOptions,
+	getValue,
+	multiple = false,
+	sortSelectedFirst = false,
+	onChange,
+	onCreateOption = null,
+	header = '',
+	emptyText = 'No matches',
+	emptyAllText = '',
+	minWidth = 180,
+	renderOption = null,
+	onClose = null
+}) {
+	const pop = document.createElement('div');
+	pop.className = 'tui-popover tui-select-popover';
+	pop.setAttribute('role', 'listbox');
+
+	const searchInput = document.createElement('input');
+	searchInput.type = 'text';
+	searchInput.className = 'tui-select-search';
+	searchInput.placeholder = header || 'Search…';
+	searchInput.autocomplete = 'off';
+	pop.appendChild(searchInput);
+
+	const menu = document.createElement('div');
+	menu.className = 'tui-select-menu tui-scroll';
+	pop.appendChild(menu);
+
+	let filtered = [];
+	let hiIndex = -1;
+	let adding = false;
+
+	const getSelectedSet = () => {
+		const v = typeof getValue === 'function' ? getValue() : undefined;
+		if (multiple) return new Set(Array.isArray(v) ? v : []);
+		return new Set(typeof v === 'string' && v ? [v] : (v != null && v !== '' ? [v] : []));
+	};
+
+	const choose = (opt) => {
+		if (!opt) return;
+		const selectedSet = getSelectedSet();
+		if (multiple) {
+			const next = new Set(selectedSet);
+			if (next.has(opt.value)) next.delete(opt.value);
+			else next.add(opt.value);
+			if (typeof onChange === 'function') onChange([...next]);
+			renderMenu();
+		} else {
+			const next = multiple ? [] : (selectedSet.has(opt.value) && emptyAllText ? '' : opt.value);
+			closeActivePopover();
+			if (typeof onChange === 'function') onChange(next);
+		}
+	};
+
+	const createAndChoose = async (rawLabel) => {
+		if (adding || typeof onCreateOption !== 'function') return;
+		const clean = String(rawLabel || '').trim();
+		if (!clean) return;
+		adding = true;
+		try {
+			const created = await onCreateOption(clean);
+			searchInput.value = '';
+			if (!created) return;
+			const opt = typeof created === 'object' ? created : { value: String(created), label: clean };
+			const list = typeof getOptions === 'function' ? getOptions() : [];
+			if (Array.isArray(list) && !list.some((o) => o.value === opt.value)) {
+				list.push(opt);
+			}
+			if (multiple) {
+				const cur = Array.isArray(getValue?.()) ? getValue() : [];
+				if (!cur.includes(opt.value) && typeof onChange === 'function') onChange([...cur, opt.value]);
+				renderMenu();
+			} else {
+				choose(opt);
+			}
+		} finally {
+			adding = false;
+		}
+	};
+
+	const renderMenu = () => {
+		menu.innerHTML = '';
+		const options = (typeof getOptions === 'function' ? getOptions() : []) || [];
+		const selectedSet = getSelectedSet();
+		const rawQ = searchInput.value.trim();
+		const q = rawQ.toLowerCase();
+		const matching = q
+			? options.filter((o) => String(o.label || '').toLowerCase().includes(q))
+			: [...options];
+		filtered = sortSelectedFirst
+			? [...matching.filter((o) => selectedSet.has(o.value)), ...matching.filter((o) => !selectedSet.has(o.value))]
+			: matching;
+
+		if (hiIndex < 0 && !q) hiIndex = Math.max(0, filtered.findIndex((o) => selectedSet.has(o.value)));
+		if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
+
+		const hasExact = q && options.some((o) => String(o.label || '').trim().toLowerCase() === q);
+		const canCreate = Boolean(q && !hasExact && typeof onCreateOption === 'function');
+
+		if (filtered.length === 0 && !canCreate) {
+			const empty = document.createElement('div');
+			empty.className = 'tui-select-empty';
+			empty.textContent = options.length === 0 && emptyAllText ? emptyAllText : emptyText;
+			menu.appendChild(empty);
+			return;
+		}
+
+		filtered.forEach((opt, idx) => {
+			const item = document.createElement('button');
+			item.type = 'button';
+			const isCur = selectedSet.has(opt.value);
+			const isHi = idx === hiIndex;
+			item.className = `tui-popover-item${isCur ? ' is-selected' : ''}${isHi ? ' is-highlighted' : ''}`;
+			item.setAttribute('role', 'option');
+			item.setAttribute('aria-selected', String(isCur));
+			if (typeof renderOption === 'function') {
+				const customNode = renderOption(opt, isCur);
+				if (customNode) item.appendChild(customNode);
+			} else {
+				item.innerHTML = `
+					<span class="tui-popover-item-main">
+						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ''}
+						<span>${escapeHtml(opt.label)}</span>
+					</span>
+				`;
+			}
+			item.addEventListener('click', (clickEv) => {
+				clickEv.preventDefault();
+				clickEv.stopPropagation();
+				choose(opt);
+			});
+			menu.appendChild(item);
+		});
+
+		if (canCreate) {
+			const createItem = document.createElement('button');
+			createItem.type = 'button';
+			const isCreateHi = hiIndex === filtered.length || filtered.length === 0;
+			createItem.className = `tui-popover-item${isCreateHi ? ' is-highlighted' : ''}`;
+			createItem.innerHTML = `
+				<span class="tui-popover-item-main">
+					<span class="tui-select-opt-icon">${renderIconHtml('ti-plus')}</span>
+					<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span>
+				</span>
+			`;
+			createItem.addEventListener('click', (clickEv) => {
+				clickEv.preventDefault();
+				clickEv.stopPropagation();
+				createAndChoose(rawQ);
+			});
+			menu.appendChild(createItem);
+		}
+	};
+
+	const moveHighlight = (delta) => {
+		const options = (typeof getOptions === 'function' ? getOptions() : []) || [];
+		const q = searchInput.value.trim().toLowerCase();
+		const hasExact = q && options.some((o) => String(o.label || '').trim().toLowerCase() === q);
+		const canCreate = Boolean(q && !hasExact && typeof onCreateOption === 'function');
+		const totalItems = filtered.length + (canCreate ? 1 : 0);
+		if (totalItems <= 0) return;
+		hiIndex = (hiIndex + delta + totalItems) % totalItems;
+		renderMenu();
+		menu.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
+	};
+
+	searchInput.addEventListener('input', () => {
+		hiIndex = 0;
+		renderMenu();
+	});
+	searchInput.addEventListener('keydown', (keyEv) => {
+		const options = (typeof getOptions === 'function' ? getOptions() : []) || [];
+		const q = searchInput.value.trim().toLowerCase();
+		const hasExact = q && options.some((o) => String(o.label || '').trim().toLowerCase() === q);
+		const canCreate = Boolean(q && !hasExact && typeof onCreateOption === 'function');
+
+		if (keyEv.key === 'ArrowDown') {
+			keyEv.preventDefault();
+			keyEv.stopPropagation();
+			moveHighlight(1);
+		} else if (keyEv.key === 'ArrowUp') {
+			keyEv.preventDefault();
+			keyEv.stopPropagation();
+			moveHighlight(-1);
+		} else if (keyEv.key === 'Enter') {
+			keyEv.preventDefault();
+			keyEv.stopPropagation();
+			if (filtered[hiIndex]) choose(filtered[hiIndex]);
+			else if (canCreate) createAndChoose(searchInput.value.trim());
+		}
+	});
+
+	renderMenu();
+	mountPopover(pop, triggerEl, {
+		minWidth: Math.max(minWidth, 180),
+		onClose,
+		onKeyDown: (ev) => {
+			if (ev.key === 'ArrowDown') { ev.preventDefault(); ev.stopPropagation(); moveHighlight(1); return true; }
+			if (ev.key === 'ArrowUp') { ev.preventDefault(); ev.stopPropagation(); moveHighlight(-1); return true; }
+			if (ev.key === 'Enter' && ev.target !== searchInput && filtered[hiIndex]) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				choose(filtered[hiIndex]);
+				return true;
+			}
+			return false;
+		}
+	});
+	if (!isCoarsePointer()) requestAnimationFrame(() => searchInput.focus());
+}
+
 export function createSelect({ value, options = [], onChange, onCreateOption = null, disabled = false, title = '', header = '', minWidth = 160 }) {
 	let current = value;
 
@@ -560,147 +773,20 @@ export function createSelect({ value, options = [], onChange, onCreateOption = n
 		if (disabled) return;
 		ev.preventDefault();
 		ev.stopPropagation();
-
-		const pop = document.createElement('div');
-		pop.className = 'tui-popover tui-select-popover';
-		pop.setAttribute('role', 'listbox');
-
-		const searchInput = document.createElement('input');
-		searchInput.type = 'text';
-		searchInput.className = 'tui-select-search';
-		searchInput.placeholder = header || (title ? `Select ${title.toLowerCase()}` : 'Select…');
-		pop.appendChild(searchInput);
-
-		const menu = document.createElement('div');
-		menu.className = 'tui-select-menu tui-scroll';
-		pop.appendChild(menu);
-
-		let filtered = [...options];
-		let hiIndex = Math.max(0, filtered.findIndex((o) => o.value === current));
-
-		const choose = (opt) => {
-			if (!opt) return;
-			const changed = opt.value !== current;
-			current = opt.value;
-			renderTrigger();
-			closeActivePopover();
-			if (changed && typeof onChange === 'function') onChange(current);
-		};
-
-		const createAndChoose = async (rawLabel) => {
-			if (typeof onCreateOption !== 'function') return;
-			const clean = String(rawLabel || '').trim();
-			if (!clean) return;
-			const created = await onCreateOption(clean);
-			if (!created) return;
-			const opt = typeof created === 'object' ? created : { value: String(created), label: clean };
-			if (!options.some((o) => o.value === opt.value)) {
-				options.push(opt);
-			}
-			choose(opt);
-		};
-
-		const renderMenu = () => {
-			menu.innerHTML = '';
-			const rawQ = searchInput.value.trim();
-			const q = rawQ.toLowerCase();
-			filtered = q
-				? options.filter((o) => String(o.label || '').toLowerCase().includes(q))
-				: [...options];
-			if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
-
-			const hasExact = q && options.some((o) => String(o.label || '').trim().toLowerCase() === q);
-			const canCreate = Boolean(q && !hasExact && typeof onCreateOption === 'function');
-
-			if (filtered.length === 0 && !canCreate) {
-				const empty = document.createElement('div');
-				empty.className = 'tui-select-empty';
-				empty.textContent = 'No matches';
-				menu.appendChild(empty);
-				return;
-			}
-
-			filtered.forEach((opt, idx) => {
-				const item = document.createElement('button');
-				item.type = 'button';
-				const isCur = opt.value === current;
-				const isHi = idx === hiIndex;
-				item.className = `tui-popover-item${isCur ? ' is-selected' : ''}${isHi ? ' is-highlighted' : ''}`;
-				item.setAttribute('role', 'option');
-				item.setAttribute('aria-selected', String(isCur));
-				item.innerHTML = `
-					<span class="tui-popover-item-main">
-						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ''}
-						<span>${escapeHtml(opt.label)}</span>
-					</span>
-				`;
-				item.addEventListener('click', (clickEv) => {
-					clickEv.preventDefault();
-					clickEv.stopPropagation();
-					choose(opt);
-				});
-				menu.appendChild(item);
-			});
-
-			if (canCreate) {
-				const createItem = document.createElement('button');
-				createItem.type = 'button';
-				const isCreateHi = hiIndex === filtered.length || filtered.length === 0;
-				createItem.className = `tui-popover-item${isCreateHi ? ' is-highlighted' : ''}`;
-				createItem.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon">${renderIconHtml('ti-plus')}</span>
-						<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span>
-					</span>
-				`;
-				createItem.addEventListener('click', (clickEv) => {
-					clickEv.preventDefault();
-					clickEv.stopPropagation();
-					createAndChoose(rawQ);
-				});
-				menu.appendChild(createItem);
-			}
-		};
-
-		searchInput.addEventListener('input', () => {
-			hiIndex = 0;
-			renderMenu();
+		openSelectPopover({
+			triggerEl: trigger,
+			getOptions: () => options,
+			getValue: () => current,
+			onChange: (next) => {
+				const changed = next !== current;
+				current = next;
+				renderTrigger();
+				if (changed && typeof onChange === 'function') onChange(current);
+			},
+			onCreateOption,
+			header: header || (title ? `Select ${title.toLowerCase()}` : 'Select…'),
+			minWidth
 		});
-		searchInput.addEventListener('keydown', (keyEv) => {
-			const q = searchInput.value.trim().toLowerCase();
-			const hasExact = q && options.some((o) => String(o.label || '').trim().toLowerCase() === q);
-			const canCreate = Boolean(q && !hasExact && typeof onCreateOption === 'function');
-			const totalItems = filtered.length + (canCreate ? 1 : 0);
-
-			if (keyEv.key === 'ArrowDown') {
-				keyEv.preventDefault();
-				keyEv.stopPropagation();
-				if (totalItems > 0) {
-					hiIndex = (hiIndex + 1) % totalItems;
-					renderMenu();
-					menu.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
-				}
-			} else if (keyEv.key === 'ArrowUp') {
-				keyEv.preventDefault();
-				keyEv.stopPropagation();
-				if (totalItems > 0) {
-					hiIndex = (hiIndex - 1 + totalItems) % totalItems;
-					renderMenu();
-					menu.children[hiIndex]?.scrollIntoView?.({ block: 'nearest' });
-				}
-			} else if (keyEv.key === 'Enter') {
-				keyEv.preventDefault();
-				keyEv.stopPropagation();
-				if (filtered[hiIndex]) choose(filtered[hiIndex]);
-				else if (canCreate) {
-					createAndChoose(searchInput.value.trim());
-				}
-			}
-		});
-
-		renderMenu();
-		mountPopover(pop, trigger, { minWidth: Math.max(minWidth, 180) });
-		if (!isCoarsePointer()) searchInput.focus();
 	});
 
 	return {
@@ -1207,6 +1293,167 @@ export function createIconPicker({ value = '', onChange, title = 'Choose icon', 
  * }} opts
  * @returns {{el: HTMLButtonElement, getValue: () => string, getRange: () => { start: string, end: string|null, includeTime: boolean }, setValue: (v: string|Date, endV?: string|Date|null) => void}}
  */
+function createCalendarGrid({
+	initialYear,
+	initialMonth,
+	stopPropagation = false,
+	getDayState,
+	onDayClick,
+	onDayHover = null,
+	onGridLeave = null,
+	onJumpToday
+}) {
+	let viewYear = initialYear;
+	let viewMonth = initialMonth;
+	let viewMode = 'days';
+
+	const head = document.createElement('div');
+	head.className = 'tui-dt-head';
+
+	const monthLabel = document.createElement('button');
+	monthLabel.type = 'button';
+	monthLabel.className = 'tui-dt-month';
+	monthLabel.title = 'Select year';
+
+	const navBtns = document.createElement('div');
+	navBtns.className = 'tui-dt-nav-btns';
+
+	const prevBtn = document.createElement('button');
+	prevBtn.type = 'button';
+	prevBtn.className = 'tui-dt-nav-dot';
+	prevBtn.title = 'Previous month';
+	prevBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
+
+	const todayDotBtn = document.createElement('button');
+	todayDotBtn.type = 'button';
+	todayDotBtn.className = 'tui-dt-nav-dot';
+	todayDotBtn.title = 'Jump to today';
+	todayDotBtn.innerHTML = '<i class="ti ti-circle" aria-hidden="true"></i>';
+
+	const nextBtn = document.createElement('button');
+	nextBtn.type = 'button';
+	nextBtn.className = 'tui-dt-nav-dot';
+	nextBtn.title = 'Next month';
+	nextBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
+
+	navBtns.append(prevBtn, todayDotBtn, nextBtn);
+	head.append(monthLabel, navBtns);
+
+	const weekdays = document.createElement('div');
+	weekdays.className = 'tui-dt-weekdays';
+	for (const wd of ['M', 'T', 'W', 'T', 'F', 'S', 'S']) {
+		const w = document.createElement('span');
+		w.className = 'tui-dt-weekday';
+		w.textContent = wd;
+		weekdays.appendChild(w);
+	}
+
+	const grid = document.createElement('div');
+	grid.className = 'tui-dt-grid';
+
+	const stop = (e) => {
+		if (stopPropagation) {
+			e.preventDefault();
+			e.stopPropagation();
+		}
+	};
+
+	const render = () => {
+		const firstOfMonth = new Date(viewYear, viewMonth, 1);
+		monthLabel.textContent = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
+		grid.innerHTML = '';
+
+		if (viewMode === 'years') {
+			weekdays.style.display = 'none';
+			grid.className = 'tui-dt-year-grid';
+			const startYear = Math.floor((viewYear - 1) / 30) * 30 + 1;
+			for (let y = startYear; y < startYear + 30; y++) {
+				const yBtn = document.createElement('button');
+				yBtn.type = 'button';
+				yBtn.className = `tui-dt-year${y === viewYear ? ' is-selected' : ''}`;
+				yBtn.textContent = String(y);
+				yBtn.addEventListener('click', (e) => {
+					stop(e);
+					viewYear = y;
+					viewMode = 'days';
+					render();
+				});
+				grid.appendChild(yBtn);
+			}
+			return;
+		}
+
+		weekdays.style.display = 'grid';
+		grid.className = 'tui-dt-grid';
+		const today = new Date();
+		const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
+		const startCell = new Date(viewYear, viewMonth, 1 - mondayOffset);
+
+		for (let i = 0; i < 42; i++) {
+			const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
+			const state = getDayState(cellDate, { viewYear, viewMonth, today }) || {};
+			const btn = document.createElement('button');
+			btn.type = 'button';
+			btn.className = `tui-dt-day${state.outside ? ' is-outside' : ''}${state.today ? ' is-today' : ''}${state.inRange ? ' is-in-range' : ''}${state.selected ? ' is-selected' : ''}${state.disabled ? ' is-disabled' : ''}`;
+			if (state.key) btn.dataset.dayKey = state.key;
+			btn.textContent = String(cellDate.getDate());
+			if (typeof onDayHover === 'function' && state.key) {
+				btn.addEventListener('mouseenter', () => onDayHover(state.key));
+			}
+			btn.addEventListener('click', (e) => {
+				stop(e);
+				if (state.disabled) return;
+				onDayClick(cellDate, state);
+			});
+			grid.appendChild(btn);
+		}
+	};
+
+	if (typeof onGridLeave === 'function') {
+		grid.addEventListener('mouseleave', () => onGridLeave());
+	}
+
+	monthLabel.addEventListener('click', (e) => {
+		stop(e);
+		viewMode = viewMode === 'years' ? 'days' : 'years';
+		render();
+	});
+	prevBtn.addEventListener('click', (e) => {
+		stop(e);
+		if (viewMode === 'years') viewYear -= 30;
+		else { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } }
+		render();
+	});
+	nextBtn.addEventListener('click', (e) => {
+		stop(e);
+		if (viewMode === 'years') viewYear += 30;
+		else { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } }
+		render();
+	});
+	todayDotBtn.addEventListener('click', (e) => {
+		stop(e);
+		viewMode = 'days';
+		const now = new Date();
+		viewYear = now.getFullYear();
+		viewMonth = now.getMonth();
+		if (typeof onJumpToday === 'function') onJumpToday(now);
+		else render();
+	});
+
+	return {
+		head,
+		weekdays,
+		grid,
+		render,
+		setView: (year, month, mode = 'days') => {
+			viewYear = year;
+			viewMonth = month;
+			if (mode) viewMode = mode;
+		},
+		getViewMode: () => viewMode
+	};
+}
+
 export function createDateTimePicker({
 	value = '',
 	endValue = null,
@@ -1382,10 +1629,7 @@ export function createDateTimePicker({
 		ev.stopPropagation();
 
 		let activeTab = 'start';
-		let viewMode = 'days';
 		const getTargetDate = () => (activeTab === 'end' && hasEnd && endDate ? endDate : startDate);
-		let viewYear = getTargetDate().getFullYear();
-		let viewMonth = getTargetDate().getMonth();
 
 		const pop = document.createElement('div');
 		pop.className = 'tui-popover tui-dt-popover';
@@ -1426,49 +1670,66 @@ export function createDateTimePicker({
 		const body = document.createElement('div');
 		body.className = 'tui-dt-body';
 
-		const head = document.createElement('div');
-		head.className = 'tui-dt-head';
+		const updateRangePreview = (hoverKey) => {
+			if (!allowRange || !hasEnd || cal.getViewMode() !== 'days') return;
+			const sKey = dayKey(startDate);
+			const eKey = endDate ? dayKey(endDate) : sKey;
+			let lo = sKey;
+			let hi = eKey;
+			if (hoverKey) {
+				if (activeTab === 'end') {
+					if (hoverKey < sKey) {
+						lo = sKey;
+						hi = eKey;
+					} else {
+						lo = sKey;
+						hi = hoverKey;
+					}
+				} else {
+					lo = hoverKey > eKey ? eKey : hoverKey;
+					hi = hoverKey > eKey ? hoverKey : eKey;
+				}
+			}
+			for (const cellBtn of cal.grid.children) {
+				const k = cellBtn.dataset.dayKey || '';
+				cellBtn.classList.toggle('is-in-range', Boolean(k && k > lo && k < hi));
+			}
+		};
 
-		const monthLabel = document.createElement('button');
-		monthLabel.type = 'button';
-		monthLabel.className = 'tui-dt-month';
-		monthLabel.title = 'Select year';
-
-		const navBtns = document.createElement('div');
-		navBtns.className = 'tui-dt-nav-btns';
-
-		const prevBtn = document.createElement('button');
-		prevBtn.type = 'button';
-		prevBtn.className = 'tui-dt-nav-dot';
-		prevBtn.title = 'Previous month';
-		prevBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
-
-		const todayDotBtn = document.createElement('button');
-		todayDotBtn.type = 'button';
-		todayDotBtn.className = 'tui-dt-nav-dot';
-		todayDotBtn.title = 'Jump to today';
-		todayDotBtn.innerHTML = '<i class="ti ti-circle" aria-hidden="true"></i>';
-
-		const nextBtn = document.createElement('button');
-		nextBtn.type = 'button';
-		nextBtn.className = 'tui-dt-nav-dot';
-		nextBtn.title = 'Next month';
-		nextBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
-
-		navBtns.append(prevBtn, todayDotBtn, nextBtn);
-		head.append(monthLabel, navBtns);
-
-		const weekdays = document.createElement('div');
-		weekdays.className = 'tui-dt-weekdays';
-		for (const wd of ['M', 'T', 'W', 'T', 'F', 'S', 'S']) {
-			const w = document.createElement('span');
-			w.className = 'tui-dt-weekday';
-			w.textContent = wd;
-			weekdays.appendChild(w);
-		}
-
-		const grid = document.createElement('div');
-		grid.className = 'tui-dt-grid';
+		const cal = createCalendarGrid({
+			initialYear: getTargetDate().getFullYear(),
+			initialMonth: getTargetDate().getMonth(),
+			stopPropagation: true,
+			getDayState: (cellDate, { viewMonth, today }) => {
+				const cKey = dayKey(cellDate);
+				const sKey = dayKey(startDate);
+				const eKey = hasEnd && endDate ? dayKey(endDate) : sKey;
+				const isStart = cKey === sKey;
+				const isEnd = hasEnd && endDate && cKey === eKey;
+				return {
+					key: cKey,
+					outside: cellDate.getMonth() !== viewMonth,
+					today: sameDay(cellDate, today),
+					selected: isStart || isEnd,
+					inRange: Boolean(hasEnd && endDate && cKey > sKey && cKey < eKey),
+					disabled: Boolean(allowRange && hasEnd && activeTab === 'end' && cKey < sKey)
+				};
+			},
+			onDayHover: (cKey) => updateRangePreview(cKey),
+			onGridLeave: () => updateRangePreview(null),
+			onDayClick: (cellDate) => {
+				applyPickedDate(cellDate);
+				if (!timeEnabled && !allowRange && !allowTimeToggle) {
+					closeActivePopover({ restoreFocus: true });
+				} else {
+					renderAll();
+				}
+			},
+			onJumpToday: (now) => {
+				applyPickedDate(now, true, showFooter);
+				renderAll();
+			}
+		});
 
 		const controls = document.createElement('div');
 		controls.className = 'tui-dt-controls';
@@ -1573,35 +1834,8 @@ export function createDateTimePicker({
 					endDate = new Date(startDate.getTime());
 				}
 			}
-			viewYear = cellDate.getFullYear();
-			viewMonth = cellDate.getMonth();
+			cal.setView(cellDate.getFullYear(), cellDate.getMonth());
 			if (commit) emitChange();
-		};
-
-		const updateRangePreview = (hoverKey) => {
-			if (!allowRange || !hasEnd || viewMode !== 'days') return;
-			const sKey = dayKey(startDate);
-			const eKey = endDate ? dayKey(endDate) : sKey;
-			let lo = sKey;
-			let hi = eKey;
-			if (hoverKey) {
-				if (activeTab === 'end') {
-					if (hoverKey < sKey) {
-						lo = sKey;
-						hi = eKey;
-					} else {
-						lo = sKey;
-						hi = hoverKey;
-					}
-				} else {
-					lo = hoverKey > eKey ? eKey : hoverKey;
-					hi = hoverKey > eKey ? hoverKey : eKey;
-				}
-			}
-			for (const cellBtn of grid.children) {
-				const k = cellBtn.dataset.dayKey || '';
-				cellBtn.classList.toggle('is-in-range', Boolean(k && k > lo && k < hi));
-			}
 		};
 
 		const renderAll = () => {
@@ -1622,82 +1856,17 @@ export function createDateTimePicker({
 			controls.style.display = (allowTimeToggle || (allowRange && !hasEnd)) ? 'flex' : 'none';
 			summary.style.display = showFooter ? 'flex' : 'none';
 
-			const firstOfMonth = new Date(viewYear, viewMonth, 1);
-			monthLabel.textContent = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-			grid.innerHTML = '';
-
-			if (viewMode === 'years') {
-				weekdays.style.display = 'none';
-				grid.className = 'tui-dt-year-grid';
-				const startYear = Math.floor((viewYear - 1) / 30) * 30 + 1;
-				for (let y = startYear; y < startYear + 30; y++) {
-					const yBtn = document.createElement('button');
-					yBtn.type = 'button';
-					yBtn.className = `tui-dt-year${y === viewYear ? ' is-selected' : ''}`;
-					yBtn.textContent = String(y);
-					yBtn.addEventListener('click', (clickEv) => {
-						clickEv.preventDefault();
-						clickEv.stopPropagation();
-						viewYear = y;
-						viewMode = 'days';
-						renderAll();
-					});
-					grid.appendChild(yBtn);
-				}
-			} else {
-				weekdays.style.display = 'grid';
-				grid.className = 'tui-dt-grid';
-
-				const today = new Date();
-				const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
-				const startCell = new Date(viewYear, viewMonth, 1 - mondayOffset);
-				const sKey = dayKey(startDate);
-				const eKey = hasEnd && endDate ? dayKey(endDate) : sKey;
-
-				for (let i = 0; i < 42; i++) {
-					const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
-					const cKey = dayKey(cellDate);
-					const isOutside = cellDate.getMonth() !== viewMonth;
-					const isStart = cKey === sKey;
-					const isEnd = hasEnd && endDate && cKey === eKey;
-					const isSelected = isStart || isEnd;
-					const isInRange = hasEnd && endDate && cKey > sKey && cKey < eKey;
-					const isToday = sameDay(cellDate, today);
-					const isDisabled = allowRange && hasEnd && activeTab === 'end' && cKey < sKey;
-
-					const btn = document.createElement('button');
-					btn.type = 'button';
-					btn.className = `tui-dt-day${isOutside ? ' is-outside' : ''}${isToday ? ' is-today' : ''}${isInRange ? ' is-in-range' : ''}${isSelected ? ' is-selected' : ''}${isDisabled ? ' is-disabled' : ''}`;
-					btn.dataset.dayKey = cKey;
-					btn.textContent = String(cellDate.getDate());
-					btn.addEventListener('mouseenter', () => updateRangePreview(cKey));
-					btn.addEventListener('click', (clickEv) => {
-						clickEv.preventDefault();
-						clickEv.stopPropagation();
-						if (isDisabled) return;
-						applyPickedDate(cellDate);
-						if (!timeEnabled && !allowRange && !allowTimeToggle) {
-							closeActivePopover({ restoreFocus: true });
-						} else {
-							renderAll();
-						}
-					});
-					grid.appendChild(btn);
-				}
-			}
+			cal.render();
 
 			const txt = formatDisplay(startDate, hasEnd ? endDate : null, timeEnabled);
 			summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(txt)}</span>`;
 		};
 
-		grid.addEventListener('mouseleave', () => updateRangePreview(null));
-
 		startTab.addEventListener('click', (e) => {
 			e.preventDefault();
 			e.stopPropagation();
 			activeTab = 'start';
-			viewYear = startDate.getFullYear();
-			viewMonth = startDate.getMonth();
+			cal.setView(startDate.getFullYear(), startDate.getMonth());
 			renderAll();
 		});
 		endTabClose.addEventListener('click', (e) => {
@@ -1706,8 +1875,7 @@ export function createDateTimePicker({
 			hasEnd = false;
 			endDate = null;
 			activeTab = 'start';
-			viewYear = startDate.getFullYear();
-			viewMonth = startDate.getMonth();
+			cal.setView(startDate.getFullYear(), startDate.getMonth());
 			emitChange();
 			renderAll();
 		});
@@ -1717,46 +1885,7 @@ export function createDateTimePicker({
 			if (!hasEnd) return;
 			activeTab = 'end';
 			const target = endDate || startDate;
-			viewYear = target.getFullYear();
-			viewMonth = target.getMonth();
-			renderAll();
-		});
-
-		monthLabel.addEventListener('click', (e) => {
-			e.preventDefault();
-			e.stopPropagation();
-			viewMode = viewMode === 'years' ? 'days' : 'years';
-			renderAll();
-		});
-
-		prevBtn.addEventListener('click', (e) => {
-			e.preventDefault();
-			e.stopPropagation();
-			if (viewMode === 'years') {
-				viewYear -= 30;
-			} else {
-				viewMonth--;
-				if (viewMonth < 0) { viewMonth = 11; viewYear--; }
-			}
-			renderAll();
-		});
-		nextBtn.addEventListener('click', (e) => {
-			e.preventDefault();
-			e.stopPropagation();
-			if (viewMode === 'years') {
-				viewYear += 30;
-			} else {
-				viewMonth++;
-				if (viewMonth > 11) { viewMonth = 0; viewYear++; }
-			}
-			renderAll();
-		});
-		todayDotBtn.addEventListener('click', (e) => {
-			e.preventDefault();
-			e.stopPropagation();
-			viewMode = 'days';
-			const now = new Date();
-			applyPickedDate(now, true, showFooter);
+			cal.setView(target.getFullYear(), target.getMonth());
 			renderAll();
 		});
 
@@ -1842,7 +1971,7 @@ export function createDateTimePicker({
 			closeActivePopover({ restoreFocus: true });
 		});
 
-		body.append(head, weekdays, grid, controls);
+		body.append(cal.head, cal.weekdays, cal.grid, controls);
 		pop.append(quickInput, tabsBar, body, summary);
 		renderAll();
 		mountPopover(pop, trigger, { minWidth: 296 });
@@ -1895,9 +2024,6 @@ export function createInlineCalendar({
 	const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 	let selected = parseLocal(value);
-	let viewYear = selected.getFullYear();
-	let viewMonth = selected.getMonth();
-	let viewMode = 'days';
 
 	const wrap = document.createElement('div');
 	wrap.className = 'tui-dt-inline';
@@ -1905,132 +2031,38 @@ export function createInlineCalendar({
 	const body = document.createElement('div');
 	body.className = 'tui-dt-body';
 
-	const head = document.createElement('div');
-	head.className = 'tui-dt-head';
-
-	const monthLabel = document.createElement('button');
-	monthLabel.type = 'button';
-	monthLabel.className = 'tui-dt-month';
-	monthLabel.title = 'Select year';
-
-	const navBtns = document.createElement('div');
-	navBtns.className = 'tui-dt-nav-btns';
-
-	const prevBtn = document.createElement('button');
-	prevBtn.type = 'button';
-	prevBtn.className = 'tui-dt-nav-dot';
-	prevBtn.title = 'Previous month';
-	prevBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
-
-	const todayDotBtn = document.createElement('button');
-	todayDotBtn.type = 'button';
-	todayDotBtn.className = 'tui-dt-nav-dot';
-	todayDotBtn.title = 'Jump to today';
-	todayDotBtn.innerHTML = '<i class="ti ti-circle" aria-hidden="true"></i>';
-
-	const nextBtn = document.createElement('button');
-	nextBtn.type = 'button';
-	nextBtn.className = 'tui-dt-nav-dot';
-	nextBtn.title = 'Next month';
-	nextBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
-
-	navBtns.append(prevBtn, todayDotBtn, nextBtn);
-	head.append(monthLabel, navBtns);
-
-	const weekdays = document.createElement('div');
-	weekdays.className = 'tui-dt-weekdays';
-	for (const wd of ['M', 'T', 'W', 'T', 'F', 'S', 'S']) {
-		const w = document.createElement('span');
-		w.className = 'tui-dt-weekday';
-		w.textContent = wd;
-		weekdays.appendChild(w);
-	}
-
-	const grid = document.createElement('div');
-	grid.className = 'tui-dt-grid';
-
-	const render = () => {
-		const today = new Date();
-
-		const firstOfMonth = new Date(viewYear, viewMonth, 1);
-		monthLabel.textContent = firstOfMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
-		grid.innerHTML = '';
-
-		if (viewMode === 'years') {
-			weekdays.style.display = 'none';
-			grid.className = 'tui-dt-year-grid';
-			const startYear = Math.floor((viewYear - 1) / 30) * 30 + 1;
-			for (let y = startYear; y < startYear + 30; y++) {
-				const yBtn = document.createElement('button');
-				yBtn.type = 'button';
-				yBtn.className = `tui-dt-year${y === viewYear ? ' is-selected' : ''}`;
-				yBtn.textContent = String(y);
-				yBtn.addEventListener('click', () => {
-					viewYear = y;
-					viewMode = 'days';
-					render();
-				});
-				grid.appendChild(yBtn);
-			}
-		} else {
-			weekdays.style.display = 'grid';
-			grid.className = 'tui-dt-grid';
-			const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
-			const startCell = new Date(viewYear, viewMonth, 1 - mondayOffset);
-			for (let i = 0; i < 42; i++) {
-				const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
-				const btn = document.createElement('button');
-				btn.type = 'button';
-				btn.className = `tui-dt-day${cellDate.getMonth() !== viewMonth ? ' is-outside' : ''}${sameDay(cellDate, today) ? ' is-today' : ''}${sameDay(cellDate, selected) ? ' is-selected' : ''}`;
-				btn.textContent = String(cellDate.getDate());
-				btn.addEventListener('click', () => {
-					selected = new Date(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate(), 12, 0, 0, 0);
-					viewYear = selected.getFullYear();
-					viewMonth = selected.getMonth();
-					render();
-					onSelectDate?.(toIso(selected));
-				});
-				grid.appendChild(btn);
-			}
+	const cal = createCalendarGrid({
+		initialYear: selected.getFullYear(),
+		initialMonth: selected.getMonth(),
+		getDayState: (cellDate, { viewMonth, today }) => ({
+			outside: cellDate.getMonth() !== viewMonth,
+			today: sameDay(cellDate, today),
+			selected: sameDay(cellDate, selected)
+		}),
+		onDayClick: (cellDate) => {
+			selected = new Date(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate(), 12, 0, 0, 0);
+			cal.setView(selected.getFullYear(), selected.getMonth(), 'days');
+			cal.render();
+			onSelectDate?.(toIso(selected));
+		},
+		onJumpToday: (now) => {
+			selected = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
+			cal.setView(selected.getFullYear(), selected.getMonth(), 'days');
+			cal.render();
+			onToday ? onToday() : onSelectDate?.(toIso(selected));
 		}
-	};
-
-	monthLabel.addEventListener('click', () => {
-		viewMode = viewMode === 'years' ? 'days' : 'years';
-		render();
-	});
-	prevBtn.addEventListener('click', () => {
-		if (viewMode === 'years') viewYear -= 30;
-		else { viewMonth--; if (viewMonth < 0) { viewMonth = 11; viewYear--; } }
-		render();
-	});
-	nextBtn.addEventListener('click', () => {
-		if (viewMode === 'years') viewYear += 30;
-		else { viewMonth++; if (viewMonth > 11) { viewMonth = 0; viewYear++; } }
-		render();
-	});
-	todayDotBtn.addEventListener('click', () => {
-		const now = new Date();
-		selected = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
-		viewYear = selected.getFullYear();
-		viewMonth = selected.getMonth();
-		viewMode = 'days';
-		render();
-		onToday ? onToday() : onSelectDate?.(toIso(selected));
 	});
 
-	body.append(head, weekdays, grid);
+	body.append(cal.head, cal.weekdays, cal.grid);
 	wrap.append(body);
-	render();
+	cal.render();
 
 	return {
 		el: wrap,
 		setValue: (v) => {
 			selected = parseLocal(v);
-			viewYear = selected.getFullYear();
-			viewMonth = selected.getMonth();
-			viewMode = 'days';
-			render();
+			cal.setView(selected.getFullYear(), selected.getMonth(), 'days');
+			cal.render();
 		}
 	};
 }

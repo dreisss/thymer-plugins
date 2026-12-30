@@ -3888,6 +3888,209 @@ var plugins = (() => {
     return btn;
   }
   __name(createIconButton, "createIconButton");
+  function openSelectPopover({
+    triggerEl,
+    getOptions,
+    getValue,
+    multiple = false,
+    sortSelectedFirst = false,
+    onChange,
+    onCreateOption = null,
+    header = "",
+    emptyText = "No matches",
+    emptyAllText = "",
+    minWidth = 180,
+    renderOption = null,
+    onClose = null
+  }) {
+    const pop = document.createElement("div");
+    pop.className = "tui-popover tui-select-popover";
+    pop.setAttribute("role", "listbox");
+    const searchInput = document.createElement("input");
+    searchInput.type = "text";
+    searchInput.className = "tui-select-search";
+    searchInput.placeholder = header || "Search\u2026";
+    searchInput.autocomplete = "off";
+    pop.appendChild(searchInput);
+    const menu = document.createElement("div");
+    menu.className = "tui-select-menu tui-scroll";
+    pop.appendChild(menu);
+    let filtered = [];
+    let hiIndex = -1;
+    let adding = false;
+    const getSelectedSet = /* @__PURE__ */ __name(() => {
+      const v = typeof getValue === "function" ? getValue() : void 0;
+      if (multiple) return new Set(Array.isArray(v) ? v : []);
+      return new Set(typeof v === "string" && v ? [v] : v != null && v !== "" ? [v] : []);
+    }, "getSelectedSet");
+    const choose = /* @__PURE__ */ __name((opt) => {
+      if (!opt) return;
+      const selectedSet = getSelectedSet();
+      if (multiple) {
+        const next = new Set(selectedSet);
+        if (next.has(opt.value)) next.delete(opt.value);
+        else next.add(opt.value);
+        if (typeof onChange === "function") onChange([...next]);
+        renderMenu();
+      } else {
+        const next = multiple ? [] : selectedSet.has(opt.value) && emptyAllText ? "" : opt.value;
+        closeActivePopover();
+        if (typeof onChange === "function") onChange(next);
+      }
+    }, "choose");
+    const createAndChoose = /* @__PURE__ */ __name(async (rawLabel) => {
+      if (adding || typeof onCreateOption !== "function") return;
+      const clean = String(rawLabel || "").trim();
+      if (!clean) return;
+      adding = true;
+      try {
+        const created = await onCreateOption(clean);
+        searchInput.value = "";
+        if (!created) return;
+        const opt = typeof created === "object" ? created : { value: String(created), label: clean };
+        const list = typeof getOptions === "function" ? getOptions() : [];
+        if (Array.isArray(list) && !list.some((o) => o.value === opt.value)) {
+          list.push(opt);
+        }
+        if (multiple) {
+          const cur = Array.isArray(getValue?.()) ? getValue() : [];
+          if (!cur.includes(opt.value) && typeof onChange === "function") onChange([...cur, opt.value]);
+          renderMenu();
+        } else {
+          choose(opt);
+        }
+      } finally {
+        adding = false;
+      }
+    }, "createAndChoose");
+    const renderMenu = /* @__PURE__ */ __name(() => {
+      menu.innerHTML = "";
+      const options = (typeof getOptions === "function" ? getOptions() : []) || [];
+      const selectedSet = getSelectedSet();
+      const rawQ = searchInput.value.trim();
+      const q = rawQ.toLowerCase();
+      const matching = q ? options.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...options];
+      filtered = sortSelectedFirst ? [...matching.filter((o) => selectedSet.has(o.value)), ...matching.filter((o) => !selectedSet.has(o.value))] : matching;
+      if (hiIndex < 0 && !q) hiIndex = Math.max(0, filtered.findIndex((o) => selectedSet.has(o.value)));
+      if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
+      const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
+      const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
+      if (filtered.length === 0 && !canCreate) {
+        const empty = document.createElement("div");
+        empty.className = "tui-select-empty";
+        empty.textContent = options.length === 0 && emptyAllText ? emptyAllText : emptyText;
+        menu.appendChild(empty);
+        return;
+      }
+      filtered.forEach((opt, idx) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        const isCur = selectedSet.has(opt.value);
+        const isHi = idx === hiIndex;
+        item.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", String(isCur));
+        if (typeof renderOption === "function") {
+          const customNode = renderOption(opt, isCur);
+          if (customNode) item.appendChild(customNode);
+        } else {
+          item.innerHTML = `
+					<span class="tui-popover-item-main">
+						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
+						<span>${escapeHtml(opt.label)}</span>
+					</span>
+				`;
+        }
+        item.addEventListener("click", (clickEv) => {
+          clickEv.preventDefault();
+          clickEv.stopPropagation();
+          choose(opt);
+        });
+        menu.appendChild(item);
+      });
+      if (canCreate) {
+        const createItem = document.createElement("button");
+        createItem.type = "button";
+        const isCreateHi = hiIndex === filtered.length || filtered.length === 0;
+        createItem.className = `tui-popover-item${isCreateHi ? " is-highlighted" : ""}`;
+        createItem.innerHTML = `
+				<span class="tui-popover-item-main">
+					<span class="tui-select-opt-icon">${renderIconHtml("ti-plus")}</span>
+					<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span>
+				</span>
+			`;
+        createItem.addEventListener("click", (clickEv) => {
+          clickEv.preventDefault();
+          clickEv.stopPropagation();
+          createAndChoose(rawQ);
+        });
+        menu.appendChild(createItem);
+      }
+    }, "renderMenu");
+    const moveHighlight = /* @__PURE__ */ __name((delta) => {
+      const options = (typeof getOptions === "function" ? getOptions() : []) || [];
+      const q = searchInput.value.trim().toLowerCase();
+      const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
+      const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
+      const totalItems = filtered.length + (canCreate ? 1 : 0);
+      if (totalItems <= 0) return;
+      hiIndex = (hiIndex + delta + totalItems) % totalItems;
+      renderMenu();
+      menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
+    }, "moveHighlight");
+    searchInput.addEventListener("input", () => {
+      hiIndex = 0;
+      renderMenu();
+    });
+    searchInput.addEventListener("keydown", (keyEv) => {
+      const options = (typeof getOptions === "function" ? getOptions() : []) || [];
+      const q = searchInput.value.trim().toLowerCase();
+      const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
+      const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
+      if (keyEv.key === "ArrowDown") {
+        keyEv.preventDefault();
+        keyEv.stopPropagation();
+        moveHighlight(1);
+      } else if (keyEv.key === "ArrowUp") {
+        keyEv.preventDefault();
+        keyEv.stopPropagation();
+        moveHighlight(-1);
+      } else if (keyEv.key === "Enter") {
+        keyEv.preventDefault();
+        keyEv.stopPropagation();
+        if (filtered[hiIndex]) choose(filtered[hiIndex]);
+        else if (canCreate) createAndChoose(searchInput.value.trim());
+      }
+    });
+    renderMenu();
+    mountPopover(pop, triggerEl, {
+      minWidth: Math.max(minWidth, 180),
+      onClose,
+      onKeyDown: /* @__PURE__ */ __name((ev) => {
+        if (ev.key === "ArrowDown") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          moveHighlight(1);
+          return true;
+        }
+        if (ev.key === "ArrowUp") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          moveHighlight(-1);
+          return true;
+        }
+        if (ev.key === "Enter" && ev.target !== searchInput && filtered[hiIndex]) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          choose(filtered[hiIndex]);
+          return true;
+        }
+        return false;
+      }, "onKeyDown")
+    });
+    if (!isCoarsePointer()) requestAnimationFrame(() => searchInput.focus());
+  }
+  __name(openSelectPopover, "openSelectPopover");
   function createSelect({ value, options = [], onChange, onCreateOption = null, disabled = false, title = "", header = "", minWidth = 160 }) {
     let current = value;
     const trigger = document.createElement("button");
@@ -3915,131 +4118,20 @@ var plugins = (() => {
       if (disabled) return;
       ev.preventDefault();
       ev.stopPropagation();
-      const pop = document.createElement("div");
-      pop.className = "tui-popover tui-select-popover";
-      pop.setAttribute("role", "listbox");
-      const searchInput = document.createElement("input");
-      searchInput.type = "text";
-      searchInput.className = "tui-select-search";
-      searchInput.placeholder = header || (title ? `Select ${title.toLowerCase()}` : "Select\u2026");
-      pop.appendChild(searchInput);
-      const menu = document.createElement("div");
-      menu.className = "tui-select-menu tui-scroll";
-      pop.appendChild(menu);
-      let filtered = [...options];
-      let hiIndex = Math.max(0, filtered.findIndex((o) => o.value === current));
-      const choose = /* @__PURE__ */ __name((opt) => {
-        if (!opt) return;
-        const changed = opt.value !== current;
-        current = opt.value;
-        renderTrigger();
-        closeActivePopover();
-        if (changed && typeof onChange === "function") onChange(current);
-      }, "choose");
-      const createAndChoose = /* @__PURE__ */ __name(async (rawLabel) => {
-        if (typeof onCreateOption !== "function") return;
-        const clean = String(rawLabel || "").trim();
-        if (!clean) return;
-        const created = await onCreateOption(clean);
-        if (!created) return;
-        const opt = typeof created === "object" ? created : { value: String(created), label: clean };
-        if (!options.some((o) => o.value === opt.value)) {
-          options.push(opt);
-        }
-        choose(opt);
-      }, "createAndChoose");
-      const renderMenu = /* @__PURE__ */ __name(() => {
-        menu.innerHTML = "";
-        const rawQ = searchInput.value.trim();
-        const q = rawQ.toLowerCase();
-        filtered = q ? options.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...options];
-        if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
-        const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
-        const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
-        if (filtered.length === 0 && !canCreate) {
-          const empty = document.createElement("div");
-          empty.className = "tui-select-empty";
-          empty.textContent = "No matches";
-          menu.appendChild(empty);
-          return;
-        }
-        filtered.forEach((opt, idx) => {
-          const item = document.createElement("button");
-          item.type = "button";
-          const isCur = opt.value === current;
-          const isHi = idx === hiIndex;
-          item.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
-          item.setAttribute("role", "option");
-          item.setAttribute("aria-selected", String(isCur));
-          item.innerHTML = `
-					<span class="tui-popover-item-main">
-						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
-						<span>${escapeHtml(opt.label)}</span>
-					</span>
-				`;
-          item.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            choose(opt);
-          });
-          menu.appendChild(item);
-        });
-        if (canCreate) {
-          const createItem = document.createElement("button");
-          createItem.type = "button";
-          const isCreateHi = hiIndex === filtered.length || filtered.length === 0;
-          createItem.className = `tui-popover-item${isCreateHi ? " is-highlighted" : ""}`;
-          createItem.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon">${renderIconHtml("ti-plus")}</span>
-						<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span>
-					</span>
-				`;
-          createItem.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            createAndChoose(rawQ);
-          });
-          menu.appendChild(createItem);
-        }
-      }, "renderMenu");
-      searchInput.addEventListener("input", () => {
-        hiIndex = 0;
-        renderMenu();
+      openSelectPopover({
+        triggerEl: trigger,
+        getOptions: /* @__PURE__ */ __name(() => options, "getOptions"),
+        getValue: /* @__PURE__ */ __name(() => current, "getValue"),
+        onChange: /* @__PURE__ */ __name((next) => {
+          const changed = next !== current;
+          current = next;
+          renderTrigger();
+          if (changed && typeof onChange === "function") onChange(current);
+        }, "onChange"),
+        onCreateOption,
+        header: header || (title ? `Select ${title.toLowerCase()}` : "Select\u2026"),
+        minWidth
       });
-      searchInput.addEventListener("keydown", (keyEv) => {
-        const q = searchInput.value.trim().toLowerCase();
-        const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
-        const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
-        const totalItems = filtered.length + (canCreate ? 1 : 0);
-        if (keyEv.key === "ArrowDown") {
-          keyEv.preventDefault();
-          keyEv.stopPropagation();
-          if (totalItems > 0) {
-            hiIndex = (hiIndex + 1) % totalItems;
-            renderMenu();
-            menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
-          }
-        } else if (keyEv.key === "ArrowUp") {
-          keyEv.preventDefault();
-          keyEv.stopPropagation();
-          if (totalItems > 0) {
-            hiIndex = (hiIndex - 1 + totalItems) % totalItems;
-            renderMenu();
-            menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
-          }
-        } else if (keyEv.key === "Enter") {
-          keyEv.preventDefault();
-          keyEv.stopPropagation();
-          if (filtered[hiIndex]) choose(filtered[hiIndex]);
-          else if (canCreate) {
-            createAndChoose(searchInput.value.trim());
-          }
-        }
-      });
-      renderMenu();
-      mountPopover(pop, trigger, { minWidth: Math.max(minWidth, 180) });
-      if (!isCoarsePointer()) searchInput.focus();
     });
     return {
       el: trigger,
@@ -4361,6 +4453,162 @@ var plugins = (() => {
     };
   }
   __name(createColorPicker, "createColorPicker");
+  function createCalendarGrid({
+    initialYear,
+    initialMonth,
+    stopPropagation = false,
+    getDayState,
+    onDayClick,
+    onDayHover = null,
+    onGridLeave = null,
+    onJumpToday
+  }) {
+    let viewYear = initialYear;
+    let viewMonth = initialMonth;
+    let viewMode = "days";
+    const head = document.createElement("div");
+    head.className = "tui-dt-head";
+    const monthLabel = document.createElement("button");
+    monthLabel.type = "button";
+    monthLabel.className = "tui-dt-month";
+    monthLabel.title = "Select year";
+    const navBtns = document.createElement("div");
+    navBtns.className = "tui-dt-nav-btns";
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "tui-dt-nav-dot";
+    prevBtn.title = "Previous month";
+    prevBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
+    const todayDotBtn = document.createElement("button");
+    todayDotBtn.type = "button";
+    todayDotBtn.className = "tui-dt-nav-dot";
+    todayDotBtn.title = "Jump to today";
+    todayDotBtn.innerHTML = '<i class="ti ti-circle" aria-hidden="true"></i>';
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "tui-dt-nav-dot";
+    nextBtn.title = "Next month";
+    nextBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
+    navBtns.append(prevBtn, todayDotBtn, nextBtn);
+    head.append(monthLabel, navBtns);
+    const weekdays = document.createElement("div");
+    weekdays.className = "tui-dt-weekdays";
+    for (const wd of ["M", "T", "W", "T", "F", "S", "S"]) {
+      const w = document.createElement("span");
+      w.className = "tui-dt-weekday";
+      w.textContent = wd;
+      weekdays.appendChild(w);
+    }
+    const grid = document.createElement("div");
+    grid.className = "tui-dt-grid";
+    const stop = /* @__PURE__ */ __name((e) => {
+      if (stopPropagation) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, "stop");
+    const render = /* @__PURE__ */ __name(() => {
+      const firstOfMonth = new Date(viewYear, viewMonth, 1);
+      monthLabel.textContent = firstOfMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+      grid.innerHTML = "";
+      if (viewMode === "years") {
+        weekdays.style.display = "none";
+        grid.className = "tui-dt-year-grid";
+        const startYear = Math.floor((viewYear - 1) / 30) * 30 + 1;
+        for (let y = startYear; y < startYear + 30; y++) {
+          const yBtn = document.createElement("button");
+          yBtn.type = "button";
+          yBtn.className = `tui-dt-year${y === viewYear ? " is-selected" : ""}`;
+          yBtn.textContent = String(y);
+          yBtn.addEventListener("click", (e) => {
+            stop(e);
+            viewYear = y;
+            viewMode = "days";
+            render();
+          });
+          grid.appendChild(yBtn);
+        }
+        return;
+      }
+      weekdays.style.display = "grid";
+      grid.className = "tui-dt-grid";
+      const today = /* @__PURE__ */ new Date();
+      const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
+      const startCell = new Date(viewYear, viewMonth, 1 - mondayOffset);
+      for (let i = 0; i < 42; i++) {
+        const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
+        const state = getDayState(cellDate, { viewYear, viewMonth, today }) || {};
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `tui-dt-day${state.outside ? " is-outside" : ""}${state.today ? " is-today" : ""}${state.inRange ? " is-in-range" : ""}${state.selected ? " is-selected" : ""}${state.disabled ? " is-disabled" : ""}`;
+        if (state.key) btn.dataset.dayKey = state.key;
+        btn.textContent = String(cellDate.getDate());
+        if (typeof onDayHover === "function" && state.key) {
+          btn.addEventListener("mouseenter", () => onDayHover(state.key));
+        }
+        btn.addEventListener("click", (e) => {
+          stop(e);
+          if (state.disabled) return;
+          onDayClick(cellDate, state);
+        });
+        grid.appendChild(btn);
+      }
+    }, "render");
+    if (typeof onGridLeave === "function") {
+      grid.addEventListener("mouseleave", () => onGridLeave());
+    }
+    monthLabel.addEventListener("click", (e) => {
+      stop(e);
+      viewMode = viewMode === "years" ? "days" : "years";
+      render();
+    });
+    prevBtn.addEventListener("click", (e) => {
+      stop(e);
+      if (viewMode === "years") viewYear -= 30;
+      else {
+        viewMonth--;
+        if (viewMonth < 0) {
+          viewMonth = 11;
+          viewYear--;
+        }
+      }
+      render();
+    });
+    nextBtn.addEventListener("click", (e) => {
+      stop(e);
+      if (viewMode === "years") viewYear += 30;
+      else {
+        viewMonth++;
+        if (viewMonth > 11) {
+          viewMonth = 0;
+          viewYear++;
+        }
+      }
+      render();
+    });
+    todayDotBtn.addEventListener("click", (e) => {
+      stop(e);
+      viewMode = "days";
+      const now = /* @__PURE__ */ new Date();
+      viewYear = now.getFullYear();
+      viewMonth = now.getMonth();
+      if (typeof onJumpToday === "function") onJumpToday(now);
+      else render();
+    });
+    return {
+      head,
+      weekdays,
+      grid,
+      render,
+      setView: /* @__PURE__ */ __name((year, month, mode = "days") => {
+        viewYear = year;
+        viewMonth = month;
+        if (mode) viewMode = mode;
+      }, "setView"),
+      getViewMode: /* @__PURE__ */ __name(() => viewMode, "getViewMode")
+    };
+  }
+  __name(createCalendarGrid, "createCalendarGrid");
   function createDateTimePicker({
     value = "",
     endValue = null,
@@ -4518,10 +4766,7 @@ var plugins = (() => {
       ev.preventDefault();
       ev.stopPropagation();
       let activeTab = "start";
-      let viewMode = "days";
       const getTargetDate = /* @__PURE__ */ __name(() => activeTab === "end" && hasEnd && endDate ? endDate : startDate, "getTargetDate");
-      let viewYear = getTargetDate().getFullYear();
-      let viewMonth = getTargetDate().getMonth();
       const pop = document.createElement("div");
       pop.className = "tui-popover tui-dt-popover";
       pop.setAttribute("role", "dialog");
@@ -4551,41 +4796,65 @@ var plugins = (() => {
       tabsBar.append(startTab, endTab);
       const body = document.createElement("div");
       body.className = "tui-dt-body";
-      const head = document.createElement("div");
-      head.className = "tui-dt-head";
-      const monthLabel = document.createElement("button");
-      monthLabel.type = "button";
-      monthLabel.className = "tui-dt-month";
-      monthLabel.title = "Select year";
-      const navBtns = document.createElement("div");
-      navBtns.className = "tui-dt-nav-btns";
-      const prevBtn = document.createElement("button");
-      prevBtn.type = "button";
-      prevBtn.className = "tui-dt-nav-dot";
-      prevBtn.title = "Previous month";
-      prevBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
-      const todayDotBtn = document.createElement("button");
-      todayDotBtn.type = "button";
-      todayDotBtn.className = "tui-dt-nav-dot";
-      todayDotBtn.title = "Jump to today";
-      todayDotBtn.innerHTML = '<i class="ti ti-circle" aria-hidden="true"></i>';
-      const nextBtn = document.createElement("button");
-      nextBtn.type = "button";
-      nextBtn.className = "tui-dt-nav-dot";
-      nextBtn.title = "Next month";
-      nextBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
-      navBtns.append(prevBtn, todayDotBtn, nextBtn);
-      head.append(monthLabel, navBtns);
-      const weekdays = document.createElement("div");
-      weekdays.className = "tui-dt-weekdays";
-      for (const wd of ["M", "T", "W", "T", "F", "S", "S"]) {
-        const w = document.createElement("span");
-        w.className = "tui-dt-weekday";
-        w.textContent = wd;
-        weekdays.appendChild(w);
-      }
-      const grid = document.createElement("div");
-      grid.className = "tui-dt-grid";
+      const updateRangePreview = /* @__PURE__ */ __name((hoverKey) => {
+        if (!allowRange || !hasEnd || cal.getViewMode() !== "days") return;
+        const sKey = dayKey(startDate);
+        const eKey = endDate ? dayKey(endDate) : sKey;
+        let lo = sKey;
+        let hi = eKey;
+        if (hoverKey) {
+          if (activeTab === "end") {
+            if (hoverKey < sKey) {
+              lo = sKey;
+              hi = eKey;
+            } else {
+              lo = sKey;
+              hi = hoverKey;
+            }
+          } else {
+            lo = hoverKey > eKey ? eKey : hoverKey;
+            hi = hoverKey > eKey ? hoverKey : eKey;
+          }
+        }
+        for (const cellBtn of cal.grid.children) {
+          const k = cellBtn.dataset.dayKey || "";
+          cellBtn.classList.toggle("is-in-range", Boolean(k && k > lo && k < hi));
+        }
+      }, "updateRangePreview");
+      const cal = createCalendarGrid({
+        initialYear: getTargetDate().getFullYear(),
+        initialMonth: getTargetDate().getMonth(),
+        stopPropagation: true,
+        getDayState: /* @__PURE__ */ __name((cellDate, { viewMonth, today }) => {
+          const cKey = dayKey(cellDate);
+          const sKey = dayKey(startDate);
+          const eKey = hasEnd && endDate ? dayKey(endDate) : sKey;
+          const isStart = cKey === sKey;
+          const isEnd = hasEnd && endDate && cKey === eKey;
+          return {
+            key: cKey,
+            outside: cellDate.getMonth() !== viewMonth,
+            today: sameDay(cellDate, today),
+            selected: isStart || isEnd,
+            inRange: Boolean(hasEnd && endDate && cKey > sKey && cKey < eKey),
+            disabled: Boolean(allowRange && hasEnd && activeTab === "end" && cKey < sKey)
+          };
+        }, "getDayState"),
+        onDayHover: /* @__PURE__ */ __name((cKey) => updateRangePreview(cKey), "onDayHover"),
+        onGridLeave: /* @__PURE__ */ __name(() => updateRangePreview(null), "onGridLeave"),
+        onDayClick: /* @__PURE__ */ __name((cellDate) => {
+          applyPickedDate(cellDate);
+          if (!timeEnabled && !allowRange && !allowTimeToggle) {
+            closeActivePopover({ restoreFocus: true });
+          } else {
+            renderAll();
+          }
+        }, "onDayClick"),
+        onJumpToday: /* @__PURE__ */ __name((now) => {
+          applyPickedDate(now, true, showFooter);
+          renderAll();
+        }, "onJumpToday")
+      });
       const controls = document.createElement("div");
       controls.className = "tui-dt-controls";
       const timeToggleWrap = document.createElement("div");
@@ -4673,35 +4942,9 @@ var plugins = (() => {
             endDate = new Date(startDate.getTime());
           }
         }
-        viewYear = cellDate.getFullYear();
-        viewMonth = cellDate.getMonth();
+        cal.setView(cellDate.getFullYear(), cellDate.getMonth());
         if (commit) emitChange();
       }, "applyPickedDate");
-      const updateRangePreview = /* @__PURE__ */ __name((hoverKey) => {
-        if (!allowRange || !hasEnd || viewMode !== "days") return;
-        const sKey = dayKey(startDate);
-        const eKey = endDate ? dayKey(endDate) : sKey;
-        let lo = sKey;
-        let hi = eKey;
-        if (hoverKey) {
-          if (activeTab === "end") {
-            if (hoverKey < sKey) {
-              lo = sKey;
-              hi = eKey;
-            } else {
-              lo = sKey;
-              hi = hoverKey;
-            }
-          } else {
-            lo = hoverKey > eKey ? eKey : hoverKey;
-            hi = hoverKey > eKey ? hoverKey : eKey;
-          }
-        }
-        for (const cellBtn of grid.children) {
-          const k = cellBtn.dataset.dayKey || "";
-          cellBtn.classList.toggle("is-in-range", Boolean(k && k > lo && k < hi));
-        }
-      }, "updateRangePreview");
       const renderAll = /* @__PURE__ */ __name(() => {
         tabsBar.style.display = allowRange && hasEnd ? "flex" : "none";
         startTab.classList.toggle("is-active", activeTab === "start");
@@ -4717,75 +4960,15 @@ var plugins = (() => {
         rangeBtn.textContent = "+ End date";
         controls.style.display = allowTimeToggle || allowRange && !hasEnd ? "flex" : "none";
         summary.style.display = showFooter ? "flex" : "none";
-        const firstOfMonth = new Date(viewYear, viewMonth, 1);
-        monthLabel.textContent = firstOfMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-        grid.innerHTML = "";
-        if (viewMode === "years") {
-          weekdays.style.display = "none";
-          grid.className = "tui-dt-year-grid";
-          const startYear = Math.floor((viewYear - 1) / 30) * 30 + 1;
-          for (let y = startYear; y < startYear + 30; y++) {
-            const yBtn = document.createElement("button");
-            yBtn.type = "button";
-            yBtn.className = `tui-dt-year${y === viewYear ? " is-selected" : ""}`;
-            yBtn.textContent = String(y);
-            yBtn.addEventListener("click", (clickEv) => {
-              clickEv.preventDefault();
-              clickEv.stopPropagation();
-              viewYear = y;
-              viewMode = "days";
-              renderAll();
-            });
-            grid.appendChild(yBtn);
-          }
-        } else {
-          weekdays.style.display = "grid";
-          grid.className = "tui-dt-grid";
-          const today = /* @__PURE__ */ new Date();
-          const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
-          const startCell = new Date(viewYear, viewMonth, 1 - mondayOffset);
-          const sKey = dayKey(startDate);
-          const eKey = hasEnd && endDate ? dayKey(endDate) : sKey;
-          for (let i = 0; i < 42; i++) {
-            const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
-            const cKey = dayKey(cellDate);
-            const isOutside = cellDate.getMonth() !== viewMonth;
-            const isStart = cKey === sKey;
-            const isEnd = hasEnd && endDate && cKey === eKey;
-            const isSelected = isStart || isEnd;
-            const isInRange = hasEnd && endDate && cKey > sKey && cKey < eKey;
-            const isToday = sameDay(cellDate, today);
-            const isDisabled = allowRange && hasEnd && activeTab === "end" && cKey < sKey;
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = `tui-dt-day${isOutside ? " is-outside" : ""}${isToday ? " is-today" : ""}${isInRange ? " is-in-range" : ""}${isSelected ? " is-selected" : ""}${isDisabled ? " is-disabled" : ""}`;
-            btn.dataset.dayKey = cKey;
-            btn.textContent = String(cellDate.getDate());
-            btn.addEventListener("mouseenter", () => updateRangePreview(cKey));
-            btn.addEventListener("click", (clickEv) => {
-              clickEv.preventDefault();
-              clickEv.stopPropagation();
-              if (isDisabled) return;
-              applyPickedDate(cellDate);
-              if (!timeEnabled && !allowRange && !allowTimeToggle) {
-                closeActivePopover({ restoreFocus: true });
-              } else {
-                renderAll();
-              }
-            });
-            grid.appendChild(btn);
-          }
-        }
+        cal.render();
         const txt = formatDisplay(startDate, hasEnd ? endDate : null, timeEnabled);
         summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(txt)}</span>`;
       }, "renderAll");
-      grid.addEventListener("mouseleave", () => updateRangePreview(null));
       startTab.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
         activeTab = "start";
-        viewYear = startDate.getFullYear();
-        viewMonth = startDate.getMonth();
+        cal.setView(startDate.getFullYear(), startDate.getMonth());
         renderAll();
       });
       endTabClose.addEventListener("click", (e) => {
@@ -4794,8 +4977,7 @@ var plugins = (() => {
         hasEnd = false;
         endDate = null;
         activeTab = "start";
-        viewYear = startDate.getFullYear();
-        viewMonth = startDate.getMonth();
+        cal.setView(startDate.getFullYear(), startDate.getMonth());
         emitChange();
         renderAll();
       });
@@ -4805,50 +4987,7 @@ var plugins = (() => {
         if (!hasEnd) return;
         activeTab = "end";
         const target = endDate || startDate;
-        viewYear = target.getFullYear();
-        viewMonth = target.getMonth();
-        renderAll();
-      });
-      monthLabel.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        viewMode = viewMode === "years" ? "days" : "years";
-        renderAll();
-      });
-      prevBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (viewMode === "years") {
-          viewYear -= 30;
-        } else {
-          viewMonth--;
-          if (viewMonth < 0) {
-            viewMonth = 11;
-            viewYear--;
-          }
-        }
-        renderAll();
-      });
-      nextBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        if (viewMode === "years") {
-          viewYear += 30;
-        } else {
-          viewMonth++;
-          if (viewMonth > 11) {
-            viewMonth = 0;
-            viewYear++;
-          }
-        }
-        renderAll();
-      });
-      todayDotBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        viewMode = "days";
-        const now = /* @__PURE__ */ new Date();
-        applyPickedDate(now, true, showFooter);
+        cal.setView(target.getFullYear(), target.getMonth());
         renderAll();
       });
       timeSwitch.addEventListener("click", (e) => {
@@ -4927,7 +5066,7 @@ var plugins = (() => {
         if (timeEnabled) syncTimeFromInputs();
         closeActivePopover({ restoreFocus: true });
       });
-      body.append(head, weekdays, grid, controls);
+      body.append(cal.head, cal.weekdays, cal.grid, controls);
       pop.append(quickInput, tabsBar, body, summary);
       renderAll();
       mountPopover(pop, trigger, { minWidth: 296 });
@@ -4966,137 +5105,40 @@ var plugins = (() => {
     const toIso = /* @__PURE__ */ __name((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, "toIso");
     const sameDay = /* @__PURE__ */ __name((a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(), "sameDay");
     let selected = parseLocal(value);
-    let viewYear = selected.getFullYear();
-    let viewMonth = selected.getMonth();
-    let viewMode = "days";
     const wrap = document.createElement("div");
     wrap.className = "tui-dt-inline";
     const body = document.createElement("div");
     body.className = "tui-dt-body";
-    const head = document.createElement("div");
-    head.className = "tui-dt-head";
-    const monthLabel = document.createElement("button");
-    monthLabel.type = "button";
-    monthLabel.className = "tui-dt-month";
-    monthLabel.title = "Select year";
-    const navBtns = document.createElement("div");
-    navBtns.className = "tui-dt-nav-btns";
-    const prevBtn = document.createElement("button");
-    prevBtn.type = "button";
-    prevBtn.className = "tui-dt-nav-dot";
-    prevBtn.title = "Previous month";
-    prevBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
-    const todayDotBtn = document.createElement("button");
-    todayDotBtn.type = "button";
-    todayDotBtn.className = "tui-dt-nav-dot";
-    todayDotBtn.title = "Jump to today";
-    todayDotBtn.innerHTML = '<i class="ti ti-circle" aria-hidden="true"></i>';
-    const nextBtn = document.createElement("button");
-    nextBtn.type = "button";
-    nextBtn.className = "tui-dt-nav-dot";
-    nextBtn.title = "Next month";
-    nextBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
-    navBtns.append(prevBtn, todayDotBtn, nextBtn);
-    head.append(monthLabel, navBtns);
-    const weekdays = document.createElement("div");
-    weekdays.className = "tui-dt-weekdays";
-    for (const wd of ["M", "T", "W", "T", "F", "S", "S"]) {
-      const w = document.createElement("span");
-      w.className = "tui-dt-weekday";
-      w.textContent = wd;
-      weekdays.appendChild(w);
-    }
-    const grid = document.createElement("div");
-    grid.className = "tui-dt-grid";
-    const render = /* @__PURE__ */ __name(() => {
-      const today = /* @__PURE__ */ new Date();
-      const firstOfMonth = new Date(viewYear, viewMonth, 1);
-      monthLabel.textContent = firstOfMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-      grid.innerHTML = "";
-      if (viewMode === "years") {
-        weekdays.style.display = "none";
-        grid.className = "tui-dt-year-grid";
-        const startYear = Math.floor((viewYear - 1) / 30) * 30 + 1;
-        for (let y = startYear; y < startYear + 30; y++) {
-          const yBtn = document.createElement("button");
-          yBtn.type = "button";
-          yBtn.className = `tui-dt-year${y === viewYear ? " is-selected" : ""}`;
-          yBtn.textContent = String(y);
-          yBtn.addEventListener("click", () => {
-            viewYear = y;
-            viewMode = "days";
-            render();
-          });
-          grid.appendChild(yBtn);
-        }
-      } else {
-        weekdays.style.display = "grid";
-        grid.className = "tui-dt-grid";
-        const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
-        const startCell = new Date(viewYear, viewMonth, 1 - mondayOffset);
-        for (let i = 0; i < 42; i++) {
-          const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = `tui-dt-day${cellDate.getMonth() !== viewMonth ? " is-outside" : ""}${sameDay(cellDate, today) ? " is-today" : ""}${sameDay(cellDate, selected) ? " is-selected" : ""}`;
-          btn.textContent = String(cellDate.getDate());
-          btn.addEventListener("click", () => {
-            selected = new Date(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate(), 12, 0, 0, 0);
-            viewYear = selected.getFullYear();
-            viewMonth = selected.getMonth();
-            render();
-            onSelectDate?.(toIso(selected));
-          });
-          grid.appendChild(btn);
-        }
-      }
-    }, "render");
-    monthLabel.addEventListener("click", () => {
-      viewMode = viewMode === "years" ? "days" : "years";
-      render();
+    const cal = createCalendarGrid({
+      initialYear: selected.getFullYear(),
+      initialMonth: selected.getMonth(),
+      getDayState: /* @__PURE__ */ __name((cellDate, { viewMonth, today }) => ({
+        outside: cellDate.getMonth() !== viewMonth,
+        today: sameDay(cellDate, today),
+        selected: sameDay(cellDate, selected)
+      }), "getDayState"),
+      onDayClick: /* @__PURE__ */ __name((cellDate) => {
+        selected = new Date(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate(), 12, 0, 0, 0);
+        cal.setView(selected.getFullYear(), selected.getMonth(), "days");
+        cal.render();
+        onSelectDate?.(toIso(selected));
+      }, "onDayClick"),
+      onJumpToday: /* @__PURE__ */ __name((now) => {
+        selected = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
+        cal.setView(selected.getFullYear(), selected.getMonth(), "days");
+        cal.render();
+        onToday ? onToday() : onSelectDate?.(toIso(selected));
+      }, "onJumpToday")
     });
-    prevBtn.addEventListener("click", () => {
-      if (viewMode === "years") viewYear -= 30;
-      else {
-        viewMonth--;
-        if (viewMonth < 0) {
-          viewMonth = 11;
-          viewYear--;
-        }
-      }
-      render();
-    });
-    nextBtn.addEventListener("click", () => {
-      if (viewMode === "years") viewYear += 30;
-      else {
-        viewMonth++;
-        if (viewMonth > 11) {
-          viewMonth = 0;
-          viewYear++;
-        }
-      }
-      render();
-    });
-    todayDotBtn.addEventListener("click", () => {
-      const now = /* @__PURE__ */ new Date();
-      selected = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
-      viewYear = selected.getFullYear();
-      viewMonth = selected.getMonth();
-      viewMode = "days";
-      render();
-      onToday ? onToday() : onSelectDate?.(toIso(selected));
-    });
-    body.append(head, weekdays, grid);
+    body.append(cal.head, cal.weekdays, cal.grid);
     wrap.append(body);
-    render();
+    cal.render();
     return {
       el: wrap,
       setValue: /* @__PURE__ */ __name((v) => {
         selected = parseLocal(v);
-        viewYear = selected.getFullYear();
-        viewMonth = selected.getMonth();
-        viewMode = "days";
-        render();
+        cal.setView(selected.getFullYear(), selected.getMonth(), "days");
+        cal.render();
       }, "setValue")
     };
   }
@@ -11327,114 +11369,40 @@ var plugins = (() => {
   __name(renderSelectTriggerContent, "renderSelectTriggerContent");
   function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption, onClose }) {
     closeActivePopover();
-    const menu = document.createElement("div");
-    menu.className = "tht-dropdown";
-    menu.setAttribute("role", "listbox");
-    const addRow = document.createElement("div");
-    addRow.className = "tht-dropdown-add";
-    const addInput = document.createElement("input");
-    addInput.type = "text";
-    addInput.className = "tht-dropdown-input";
-    addInput.placeholder = "Search option\u2026";
-    addInput.autocomplete = "off";
-    const list = document.createElement("div");
-    list.className = "tht-dropdown-list tui-scroll";
-    let hiIndex = -1;
-    let filteredOptions = [];
-    let optionButtons = [];
-    const toggleOption = /* @__PURE__ */ __name((opt) => {
-      const currentVal = getValue();
-      const selectedSet = new Set(
-        habit.type === "multiselect" ? Array.isArray(currentVal) ? currentVal : [] : typeof currentVal === "string" && currentVal ? [currentVal] : []
-      );
-      if (habit.type === "multiselect") {
-        const next = new Set(selectedSet);
-        if (next.has(opt.id)) next.delete(opt.id);
-        else next.add(opt.id);
-        onChangeValue([...next]);
-        renderOptions();
-      } else {
-        const next = selectedSet.has(opt.id) ? "" : opt.id;
-        onChangeValue(next);
-        closeActivePopover();
-      }
-    }, "toggleOption");
-    const syncHighlight = /* @__PURE__ */ __name(() => {
-      optionButtons.forEach((b, idx) => {
-        b.classList.toggle("is-highlighted", idx === hiIndex);
-      });
-      if (hiIndex >= 0 && optionButtons[hiIndex]) {
-        optionButtons[hiIndex].scrollIntoView?.({ block: "nearest" });
-      }
-    }, "syncHighlight");
-    let adding = false;
-    const commitAdd = /* @__PURE__ */ __name(async (explicitLabel = null) => {
-      if (adding) return;
-      const label = (explicitLabel !== null ? String(explicitLabel) : addInput.value).trim();
-      if (!label) return;
-      adding = true;
-      try {
+    const isMulti = habit.type === "multiselect";
+    const toSelectOpt = /* @__PURE__ */ __name((o) => ({ value: o.id, label: o.label, color: o.color, icon: o.icon }), "toSelectOpt");
+    openSelectPopover({
+      triggerEl,
+      getOptions: /* @__PURE__ */ __name(() => (habit.options || []).map(toSelectOpt), "getOptions"),
+      getValue,
+      multiple: isMulti,
+      sortSelectedFirst: true,
+      header: "Search option\u2026",
+      emptyText: "No matching options.",
+      emptyAllText: "No options yet. Type to create one.",
+      minWidth: 210,
+      onChange: /* @__PURE__ */ __name((next) => onChangeValue(next), "onChange"),
+      onCreateOption: typeof onAddOption === "function" ? async (label) => {
         const created = await onAddOption(habit.id, label);
-        addInput.value = "";
-        if (!created) return;
+        if (!created) return null;
         if (!habit.options) habit.options = [];
         if (!habit.options.some((o) => o.id === created.id)) {
           habit.options.push(created);
         }
-        if (habit.type === "multiselect") {
-          const cur = Array.isArray(getValue()) ? getValue() : [];
-          if (!cur.includes(created.id)) onChangeValue([...cur, created.id]);
-          renderOptions();
-        } else {
-          onChangeValue(created.id);
-          closeActivePopover();
-        }
-      } finally {
-        adding = false;
-      }
-    }, "commitAdd");
-    const renderOptions = /* @__PURE__ */ __name(() => {
-      list.innerHTML = "";
-      optionButtons = [];
-      const currentVal = getValue();
-      const selectedSet = new Set(
-        habit.type === "multiselect" ? Array.isArray(currentVal) ? currentVal : [] : typeof currentVal === "string" && currentVal ? [currentVal] : []
-      );
-      const allOptions = habit.options || [];
-      const rawQ = addInput.value.trim();
-      const q = rawQ.toLowerCase();
-      const matching = q ? allOptions.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...allOptions];
-      filteredOptions = [
-        ...matching.filter((o) => selectedSet.has(o.id)),
-        ...matching.filter((o) => !selectedSet.has(o.id))
-      ];
-      if (hiIndex >= filteredOptions.length) hiIndex = filteredOptions.length - 1;
-      if (q && filteredOptions.length > 0 && hiIndex < 0) hiIndex = 0;
-      const hasExact = q && allOptions.some((o) => String(o.label || "").trim().toLowerCase() === q);
-      const canCreate = Boolean(q && !hasExact && typeof onAddOption === "function");
-      if (filteredOptions.length === 0 && !canCreate) {
-        const empty = document.createElement("div");
-        empty.className = "tht-empty-hint";
-        empty.style.padding = "6px 8px";
-        empty.textContent = allOptions.length === 0 ? "No options yet. Type to create one." : "No matching options.";
-        list.appendChild(empty);
-      }
-      filteredOptions.forEach((opt, idx) => {
-        const isSel = selectedSet.has(opt.id);
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "tht-dropdown-item";
-        if (isSel) btn.classList.add("is-selected");
-        if (idx === hiIndex) btn.classList.add("is-highlighted");
-        if (isSel) {
+        return toSelectOpt(created);
+      } : null,
+      renderOption: /* @__PURE__ */ __name((opt, isSelected) => {
+        const main = document.createElement("span");
+        main.className = "tui-popover-item-main";
+        if (isSelected) {
           const dotCheck = document.createElement("span");
           dotCheck.className = "tht-dropdown-dot-check";
           dotCheck.innerHTML = CHECK_SVG;
-          btn.appendChild(dotCheck);
+          main.appendChild(dotCheck);
         }
         const pill = document.createElement("span");
         pill.className = "tht-pill";
-        pill.dataset.color = opt.color;
+        pill.dataset.color = opt.color || "blue";
         if (opt.icon) {
           const ic = document.createElement("span");
           ic.className = "tht-pill-icon";
@@ -11444,93 +11412,11 @@ var plugins = (() => {
         const lbl = document.createElement("span");
         lbl.textContent = opt.label;
         pill.appendChild(lbl);
-        btn.appendChild(pill);
-        btn.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          toggleOption(opt);
-        });
-        list.appendChild(btn);
-        optionButtons.push(btn);
-      });
-      if (canCreate) {
-        const createBtn = document.createElement("button");
-        createBtn.type = "button";
-        createBtn.className = `tht-dropdown-item${filteredOptions.length === 0 ? " is-highlighted" : ""}`;
-        createBtn.innerHTML = `<span class="tht-dropdown-create">${PLUS_SVG}<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span></span>`;
-        createBtn.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          commitAdd(rawQ);
-        });
-        list.appendChild(createBtn);
-      }
-    }, "renderOptions");
-    addInput.addEventListener("input", () => {
-      hiIndex = 0;
-      renderOptions();
+        main.appendChild(pill);
+        return main;
+      }, "renderOption"),
+      onClose
     });
-    addInput.addEventListener("keydown", (ev) => {
-      ev.stopPropagation();
-      if (ev.key === "ArrowDown" && filteredOptions.length > 0) {
-        ev.preventDefault();
-        hiIndex = (hiIndex + 1) % filteredOptions.length;
-        syncHighlight();
-      } else if (ev.key === "ArrowUp" && filteredOptions.length > 0) {
-        ev.preventDefault();
-        hiIndex = hiIndex <= 0 ? filteredOptions.length - 1 : hiIndex - 1;
-        syncHighlight();
-      } else if (ev.key === "Enter") {
-        ev.preventDefault();
-        if (filteredOptions[hiIndex]) {
-          toggleOption(filteredOptions[hiIndex]);
-        } else if (addInput.value.trim()) {
-          commitAdd();
-        }
-      } else if (ev.key === "Escape") {
-        ev.preventDefault();
-        closeActivePopover();
-        try {
-          triggerEl.focus?.();
-        } catch {
-        }
-      }
-    });
-    addRow.appendChild(addInput);
-    menu.append(addRow, list);
-    renderOptions();
-    const onMenuKeyDown = /* @__PURE__ */ __name((ev) => {
-      if (ev.key === "ArrowDown" && filteredOptions.length > 0) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        hiIndex = (hiIndex + 1) % filteredOptions.length;
-        syncHighlight();
-        return true;
-      }
-      if (ev.key === "ArrowUp" && filteredOptions.length > 0) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        hiIndex = hiIndex <= 0 ? filteredOptions.length - 1 : hiIndex - 1;
-        syncHighlight();
-        return true;
-      }
-      if (ev.key === "Enter" && ev.target !== addInput && filteredOptions[hiIndex]) {
-        ev.preventDefault();
-        ev.stopPropagation();
-        toggleOption(filteredOptions[hiIndex]);
-        return true;
-      }
-      return false;
-    }, "onMenuKeyDown");
-    mountPopover(menu, triggerEl, {
-      onClose,
-      closeOnScroll: true,
-      onKeyDown: onMenuKeyDown
-    });
-    const isCoarse = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches || window.innerWidth <= 640);
-    if (!isCoarse) {
-      requestAnimationFrame(() => addInput.focus());
-    }
   }
   __name(openSelectDropdown, "openSelectDropdown");
 

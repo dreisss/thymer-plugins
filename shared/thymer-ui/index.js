@@ -31,6 +31,7 @@ export {
 	renderIconHtml,
 	setIconContent,
 	createIconButton,
+	openSelectPopover,
 	createSelect,
 	createColorPicker,
 	createIconPicker,

@@ -2993,6 +2993,209 @@ var plugins = (() => {
     return btn;
   }
   __name(createIconButton, "createIconButton");
+  function openSelectPopover({
+    triggerEl,
+    getOptions,
+    getValue,
+    multiple = false,
+    sortSelectedFirst = false,
+    onChange,
+    onCreateOption = null,
+    header = "",
+    emptyText = "No matches",
+    emptyAllText = "",
+    minWidth = 180,
+    renderOption = null,
+    onClose = null
+  }) {
+    const pop = document.createElement("div");
+    pop.className = "tui-popover tui-select-popover";
+    pop.setAttribute("role", "listbox");
+    const searchInput = document.createElement("input");
+    searchInput.type = "text";
+    searchInput.className = "tui-select-search";
+    searchInput.placeholder = header || "Search\u2026";
+    searchInput.autocomplete = "off";
+    pop.appendChild(searchInput);
+    const menu = document.createElement("div");
+    menu.className = "tui-select-menu tui-scroll";
+    pop.appendChild(menu);
+    let filtered = [];
+    let hiIndex = -1;
+    let adding = false;
+    const getSelectedSet = /* @__PURE__ */ __name(() => {
+      const v = typeof getValue === "function" ? getValue() : void 0;
+      if (multiple) return new Set(Array.isArray(v) ? v : []);
+      return new Set(typeof v === "string" && v ? [v] : v != null && v !== "" ? [v] : []);
+    }, "getSelectedSet");
+    const choose = /* @__PURE__ */ __name((opt) => {
+      if (!opt) return;
+      const selectedSet = getSelectedSet();
+      if (multiple) {
+        const next = new Set(selectedSet);
+        if (next.has(opt.value)) next.delete(opt.value);
+        else next.add(opt.value);
+        if (typeof onChange === "function") onChange([...next]);
+        renderMenu();
+      } else {
+        const next = multiple ? [] : selectedSet.has(opt.value) && emptyAllText ? "" : opt.value;
+        closeActivePopover();
+        if (typeof onChange === "function") onChange(next);
+      }
+    }, "choose");
+    const createAndChoose = /* @__PURE__ */ __name(async (rawLabel) => {
+      if (adding || typeof onCreateOption !== "function") return;
+      const clean = String(rawLabel || "").trim();
+      if (!clean) return;
+      adding = true;
+      try {
+        const created = await onCreateOption(clean);
+        searchInput.value = "";
+        if (!created) return;
+        const opt = typeof created === "object" ? created : { value: String(created), label: clean };
+        const list = typeof getOptions === "function" ? getOptions() : [];
+        if (Array.isArray(list) && !list.some((o) => o.value === opt.value)) {
+          list.push(opt);
+        }
+        if (multiple) {
+          const cur = Array.isArray(getValue?.()) ? getValue() : [];
+          if (!cur.includes(opt.value) && typeof onChange === "function") onChange([...cur, opt.value]);
+          renderMenu();
+        } else {
+          choose(opt);
+        }
+      } finally {
+        adding = false;
+      }
+    }, "createAndChoose");
+    const renderMenu = /* @__PURE__ */ __name(() => {
+      menu.innerHTML = "";
+      const options = (typeof getOptions === "function" ? getOptions() : []) || [];
+      const selectedSet = getSelectedSet();
+      const rawQ = searchInput.value.trim();
+      const q = rawQ.toLowerCase();
+      const matching = q ? options.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...options];
+      filtered = sortSelectedFirst ? [...matching.filter((o) => selectedSet.has(o.value)), ...matching.filter((o) => !selectedSet.has(o.value))] : matching;
+      if (hiIndex < 0 && !q) hiIndex = Math.max(0, filtered.findIndex((o) => selectedSet.has(o.value)));
+      if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
+      const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
+      const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
+      if (filtered.length === 0 && !canCreate) {
+        const empty = document.createElement("div");
+        empty.className = "tui-select-empty";
+        empty.textContent = options.length === 0 && emptyAllText ? emptyAllText : emptyText;
+        menu.appendChild(empty);
+        return;
+      }
+      filtered.forEach((opt, idx) => {
+        const item = document.createElement("button");
+        item.type = "button";
+        const isCur = selectedSet.has(opt.value);
+        const isHi = idx === hiIndex;
+        item.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
+        item.setAttribute("role", "option");
+        item.setAttribute("aria-selected", String(isCur));
+        if (typeof renderOption === "function") {
+          const customNode = renderOption(opt, isCur);
+          if (customNode) item.appendChild(customNode);
+        } else {
+          item.innerHTML = `
+					<span class="tui-popover-item-main">
+						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
+						<span>${escapeHtml(opt.label)}</span>
+					</span>
+				`;
+        }
+        item.addEventListener("click", (clickEv) => {
+          clickEv.preventDefault();
+          clickEv.stopPropagation();
+          choose(opt);
+        });
+        menu.appendChild(item);
+      });
+      if (canCreate) {
+        const createItem = document.createElement("button");
+        createItem.type = "button";
+        const isCreateHi = hiIndex === filtered.length || filtered.length === 0;
+        createItem.className = `tui-popover-item${isCreateHi ? " is-highlighted" : ""}`;
+        createItem.innerHTML = `
+				<span class="tui-popover-item-main">
+					<span class="tui-select-opt-icon">${renderIconHtml("ti-plus")}</span>
+					<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span>
+				</span>
+			`;
+        createItem.addEventListener("click", (clickEv) => {
+          clickEv.preventDefault();
+          clickEv.stopPropagation();
+          createAndChoose(rawQ);
+        });
+        menu.appendChild(createItem);
+      }
+    }, "renderMenu");
+    const moveHighlight = /* @__PURE__ */ __name((delta) => {
+      const options = (typeof getOptions === "function" ? getOptions() : []) || [];
+      const q = searchInput.value.trim().toLowerCase();
+      const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
+      const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
+      const totalItems = filtered.length + (canCreate ? 1 : 0);
+      if (totalItems <= 0) return;
+      hiIndex = (hiIndex + delta + totalItems) % totalItems;
+      renderMenu();
+      menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
+    }, "moveHighlight");
+    searchInput.addEventListener("input", () => {
+      hiIndex = 0;
+      renderMenu();
+    });
+    searchInput.addEventListener("keydown", (keyEv) => {
+      const options = (typeof getOptions === "function" ? getOptions() : []) || [];
+      const q = searchInput.value.trim().toLowerCase();
+      const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
+      const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
+      if (keyEv.key === "ArrowDown") {
+        keyEv.preventDefault();
+        keyEv.stopPropagation();
+        moveHighlight(1);
+      } else if (keyEv.key === "ArrowUp") {
+        keyEv.preventDefault();
+        keyEv.stopPropagation();
+        moveHighlight(-1);
+      } else if (keyEv.key === "Enter") {
+        keyEv.preventDefault();
+        keyEv.stopPropagation();
+        if (filtered[hiIndex]) choose(filtered[hiIndex]);
+        else if (canCreate) createAndChoose(searchInput.value.trim());
+      }
+    });
+    renderMenu();
+    mountPopover(pop, triggerEl, {
+      minWidth: Math.max(minWidth, 180),
+      onClose,
+      onKeyDown: /* @__PURE__ */ __name((ev) => {
+        if (ev.key === "ArrowDown") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          moveHighlight(1);
+          return true;
+        }
+        if (ev.key === "ArrowUp") {
+          ev.preventDefault();
+          ev.stopPropagation();
+          moveHighlight(-1);
+          return true;
+        }
+        if (ev.key === "Enter" && ev.target !== searchInput && filtered[hiIndex]) {
+          ev.preventDefault();
+          ev.stopPropagation();
+          choose(filtered[hiIndex]);
+          return true;
+        }
+        return false;
+      }, "onKeyDown")
+    });
+    if (!isCoarsePointer()) requestAnimationFrame(() => searchInput.focus());
+  }
+  __name(openSelectPopover, "openSelectPopover");
   function createSelect({ value, options = [], onChange, onCreateOption = null, disabled = false, title = "", header = "", minWidth = 160 }) {
     let current = value;
     const trigger = document.createElement("button");
@@ -3020,131 +3223,20 @@ var plugins = (() => {
       if (disabled) return;
       ev.preventDefault();
       ev.stopPropagation();
-      const pop = document.createElement("div");
-      pop.className = "tui-popover tui-select-popover";
-      pop.setAttribute("role", "listbox");
-      const searchInput = document.createElement("input");
-      searchInput.type = "text";
-      searchInput.className = "tui-select-search";
-      searchInput.placeholder = header || (title ? `Select ${title.toLowerCase()}` : "Select\u2026");
-      pop.appendChild(searchInput);
-      const menu = document.createElement("div");
-      menu.className = "tui-select-menu tui-scroll";
-      pop.appendChild(menu);
-      let filtered = [...options];
-      let hiIndex = Math.max(0, filtered.findIndex((o) => o.value === current));
-      const choose = /* @__PURE__ */ __name((opt) => {
-        if (!opt) return;
-        const changed = opt.value !== current;
-        current = opt.value;
-        renderTrigger();
-        closeActivePopover();
-        if (changed && typeof onChange === "function") onChange(current);
-      }, "choose");
-      const createAndChoose = /* @__PURE__ */ __name(async (rawLabel) => {
-        if (typeof onCreateOption !== "function") return;
-        const clean = String(rawLabel || "").trim();
-        if (!clean) return;
-        const created = await onCreateOption(clean);
-        if (!created) return;
-        const opt = typeof created === "object" ? created : { value: String(created), label: clean };
-        if (!options.some((o) => o.value === opt.value)) {
-          options.push(opt);
-        }
-        choose(opt);
-      }, "createAndChoose");
-      const renderMenu = /* @__PURE__ */ __name(() => {
-        menu.innerHTML = "";
-        const rawQ = searchInput.value.trim();
-        const q = rawQ.toLowerCase();
-        filtered = q ? options.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...options];
-        if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
-        const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
-        const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
-        if (filtered.length === 0 && !canCreate) {
-          const empty = document.createElement("div");
-          empty.className = "tui-select-empty";
-          empty.textContent = "No matches";
-          menu.appendChild(empty);
-          return;
-        }
-        filtered.forEach((opt, idx) => {
-          const item = document.createElement("button");
-          item.type = "button";
-          const isCur = opt.value === current;
-          const isHi = idx === hiIndex;
-          item.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
-          item.setAttribute("role", "option");
-          item.setAttribute("aria-selected", String(isCur));
-          item.innerHTML = `
-					<span class="tui-popover-item-main">
-						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
-						<span>${escapeHtml(opt.label)}</span>
-					</span>
-				`;
-          item.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            choose(opt);
-          });
-          menu.appendChild(item);
-        });
-        if (canCreate) {
-          const createItem = document.createElement("button");
-          createItem.type = "button";
-          const isCreateHi = hiIndex === filtered.length || filtered.length === 0;
-          createItem.className = `tui-popover-item${isCreateHi ? " is-highlighted" : ""}`;
-          createItem.innerHTML = `
-					<span class="tui-popover-item-main">
-						<span class="tui-select-opt-icon">${renderIconHtml("ti-plus")}</span>
-						<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span>
-					</span>
-				`;
-          createItem.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            createAndChoose(rawQ);
-          });
-          menu.appendChild(createItem);
-        }
-      }, "renderMenu");
-      searchInput.addEventListener("input", () => {
-        hiIndex = 0;
-        renderMenu();
+      openSelectPopover({
+        triggerEl: trigger,
+        getOptions: /* @__PURE__ */ __name(() => options, "getOptions"),
+        getValue: /* @__PURE__ */ __name(() => current, "getValue"),
+        onChange: /* @__PURE__ */ __name((next) => {
+          const changed = next !== current;
+          current = next;
+          renderTrigger();
+          if (changed && typeof onChange === "function") onChange(current);
+        }, "onChange"),
+        onCreateOption,
+        header: header || (title ? `Select ${title.toLowerCase()}` : "Select\u2026"),
+        minWidth
       });
-      searchInput.addEventListener("keydown", (keyEv) => {
-        const q = searchInput.value.trim().toLowerCase();
-        const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
-        const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
-        const totalItems = filtered.length + (canCreate ? 1 : 0);
-        if (keyEv.key === "ArrowDown") {
-          keyEv.preventDefault();
-          keyEv.stopPropagation();
-          if (totalItems > 0) {
-            hiIndex = (hiIndex + 1) % totalItems;
-            renderMenu();
-            menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
-          }
-        } else if (keyEv.key === "ArrowUp") {
-          keyEv.preventDefault();
-          keyEv.stopPropagation();
-          if (totalItems > 0) {
-            hiIndex = (hiIndex - 1 + totalItems) % totalItems;
-            renderMenu();
-            menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
-          }
-        } else if (keyEv.key === "Enter") {
-          keyEv.preventDefault();
-          keyEv.stopPropagation();
-          if (filtered[hiIndex]) choose(filtered[hiIndex]);
-          else if (canCreate) {
-            createAndChoose(searchInput.value.trim());
-          }
-        }
-      });
-      renderMenu();
-      mountPopover(pop, trigger, { minWidth: Math.max(minWidth, 180) });
-      if (!isCoarsePointer()) searchInput.focus();
     });
     return {
       el: trigger,
