@@ -238,6 +238,7 @@ export function openManageHabitsModal({
 	collections = [],
 	initialTab = 'active',
 	ui = null,
+	onCreateColorField = null,
 	onChangeCatalog,
 	onSaveCatalog,
 	onOpenTracker,
@@ -2084,7 +2085,29 @@ export function openManageHabitsModal({
 					saveSources(sources, false);
 				}
 			});
-			colorRow.append(colorLbl, colorSel.el);
+			const colorRight = document.createElement('div');
+			colorRight.className = 'tui-row';
+			colorRight.appendChild(colorSel.el);
+			const hasColorChoice = choiceFields.some((f) => f.label?.toLowerCase() === 'color');
+			if (resolvedCol && typeof onCreateColorField === 'function' && !hasColorChoice) {
+				colorRight.appendChild(
+					createButton({
+						label: 'Create Color',
+						icon: 'ti-plus',
+						variant: 'ghost',
+						title: `Add a Color choice property to ${resolvedCol.name}`,
+						onClick: async () => {
+							const created = await onCreateColorField(resolvedCol.guid);
+							if (created) {
+								resolvedCol.choiceFields = [...(resolvedCol.choiceFields || []), created];
+								sources[idx] = { ...src, colorFieldId: created.id };
+								await saveSources(sources, true);
+							}
+						}
+					})
+				);
+			}
+			colorRow.append(colorLbl, colorRight);
 			card.appendChild(colorRow);
 
 			const defColorRow = document.createElement('div');

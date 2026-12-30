@@ -168,13 +168,13 @@ export class Plugin extends AppPlugin {
 				onOpenRecord: async (rec) => {
 					const guid = typeof rec === 'string' ? rec : rec?.guid;
 					if (!guid) return;
-					const panelTarget = this.ui?.getActivePanel?.();
+					const panelTarget = this.ui?.getActivePanel?.() || panel;
 					if (panelTarget && typeof panelTarget.navigateTo === 'function') {
 						await panelTarget.navigateTo({
 							type: 'edit_panel',
 							rootId: guid,
 							subId: null,
-							workspaceGuid: rec?.workspaceGuid || null
+							workspaceGuid: this.getWorkspaceGuid?.() || null
 						});
 					}
 				},
@@ -461,6 +461,7 @@ export class Plugin extends AppPlugin {
 		openManageHabitsModal({
 			catalog: this._catalog,
 			collections,
+			onCreateColorField: (colGuid) => this._plannerRepo.createColorChoiceField(colGuid),
 			initialTab,
 			ui: this.ui,
 			onChangeCatalog: (nextCatalog) => {

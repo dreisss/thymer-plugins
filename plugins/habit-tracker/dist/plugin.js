@@ -2997,10 +2997,13 @@ var plugins = (() => {
 			gap: 3px;
 		}
 
-		.tui-dt-time-input {
-			width: 30px;
+		.tui-dt-time-input,
+		.tui-popover .tui-input.tui-dt-time-input {
+			width: 34px;
+			min-width: 34px;
 			height: 24px;
-			flex: 0 0 30px;
+			min-height: 24px;
+			flex: 0 0 34px;
 			text-align: center;
 			padding: 0 2px;
 			font-size: 12.5px;
@@ -4666,6 +4669,9 @@ var plugins = (() => {
       timeSwitch.className = "tui-switch";
       timeSwitch.setAttribute("role", "switch");
       timeSwitch.setAttribute("aria-label", "Set time");
+      const timeSwitchThumb = document.createElement("span");
+      timeSwitchThumb.className = "tui-switch-thumb";
+      timeSwitch.appendChild(timeSwitchThumb);
       const timeLbl = document.createElement("span");
       timeLbl.textContent = "Set time";
       const timeFields = document.createElement("div");
@@ -12228,6 +12234,41 @@ var plugins = (() => {
         return [];
       }
     }, "searchTasksByQuery");
+    const createColorChoiceField = /* @__PURE__ */ __name(async (collectionGuid) => {
+      if (!collectionGuid || !dataApi || typeof dataApi.getAllCollections !== "function") return null;
+      try {
+        const cols = await dataApi.getAllCollections();
+        const col = (cols || []).find((c) => c?.guid === collectionGuid);
+        if (!col || typeof col.getConfiguration !== "function" || typeof col.saveConfiguration !== "function") return null;
+        const cfg = col.getConfiguration();
+        if (!cfg || !Array.isArray(cfg.fields)) return null;
+        const existing = cfg.fields.find((f) => f && f.active !== false && f.type === "choice" && f.label?.toLowerCase() === "color");
+        if (existing) return { id: existing.id, label: existing.label, icon: existing.icon || "ti-palette", choices: existing.choices || [] };
+        const usedIds = new Set(cfg.fields.map((f) => f?.id).filter(Boolean));
+        let id = "color";
+        let n = 2;
+        while (usedIds.has(id)) {
+          id = `color_${n++}`;
+        }
+        const choices = COLOR_PALETTE.map((c) => ({
+          id: c,
+          label: c.charAt(0).toUpperCase() + c.slice(1),
+          color: c,
+          active: true
+        }));
+        const newField = { id, label: "Color", type: "choice", icon: "ti-palette", choices, active: true };
+        const pageFieldIds = Array.isArray(cfg.page_field_ids) ? [...cfg.page_field_ids, id] : void 0;
+        await col.saveConfiguration({
+          ...cfg,
+          fields: [...cfg.fields, newField],
+          ...pageFieldIds ? { page_field_ids: pageFieldIds } : {}
+        });
+        return { id, label: newField.label, icon: newField.icon, choices };
+      } catch (err) {
+        console.error("[Habit Tracker] Failed to create Color field:", err);
+        return null;
+      }
+    }, "createColorChoiceField");
     return {
       getCollectionsMeta,
       getEventsForRange,
@@ -12235,7 +12276,8 @@ var plugins = (() => {
       getTasksForDay,
       searchTasksByQuery,
       updateTaskTime,
-      updateTaskTitle
+      updateTaskTitle,
+      createColorChoiceField
     };
   }
   __name(createPlannerRepository, "createPlannerRepository");
@@ -12870,6 +12912,7 @@ var plugins = (() => {
     collections = [],
     initialTab = "active",
     ui = null,
+    onCreateColorField = null,
     onChangeCatalog,
     onSaveCatalog,
     onOpenTracker,
@@ -14502,7 +14545,29 @@ var plugins = (() => {
             saveSources(sources, false);
           }, "onChange")
         });
-        colorRow.append(colorLbl, colorSel.el);
+        const colorRight = document.createElement("div");
+        colorRight.className = "tui-row";
+        colorRight.appendChild(colorSel.el);
+        const hasColorChoice = choiceFields.some((f) => f.label?.toLowerCase() === "color");
+        if (resolvedCol && typeof onCreateColorField === "function" && !hasColorChoice) {
+          colorRight.appendChild(
+            createButton({
+              label: "Create Color",
+              icon: "ti-plus",
+              variant: "ghost",
+              title: `Add a Color choice property to ${resolvedCol.name}`,
+              onClick: /* @__PURE__ */ __name(async () => {
+                const created = await onCreateColorField(resolvedCol.guid);
+                if (created) {
+                  resolvedCol.choiceFields = [...resolvedCol.choiceFields || [], created];
+                  sources[idx] = { ...src, colorFieldId: created.id };
+                  await saveSources(sources, true);
+                }
+              }, "onClick")
+            })
+          );
+        }
+        colorRow.append(colorLbl, colorRight);
         card.appendChild(colorRow);
         const defColorRow = document.createElement("div");
         defColorRow.className = "tui-row-wrap";
@@ -16924,13 +16989,13 @@ var plugins = (() => {
           onOpenRecord: /* @__PURE__ */ __name(async (rec) => {
             const guid = typeof rec === "string" ? rec : rec?.guid;
             if (!guid) return;
-            const panelTarget = this.ui?.getActivePanel?.();
+            const panelTarget = this.ui?.getActivePanel?.() || panel;
             if (panelTarget && typeof panelTarget.navigateTo === "function") {
               await panelTarget.navigateTo({
                 type: "edit_panel",
                 rootId: guid,
                 subId: null,
-                workspaceGuid: rec?.workspaceGuid || null
+                workspaceGuid: this.getWorkspaceGuid?.() || null
               });
             }
           }, "onOpenRecord"),
@@ -17198,6 +17263,7 @@ var plugins = (() => {
       openManageHabitsModal({
         catalog: this._catalog,
         collections,
+        onCreateColorField: /* @__PURE__ */ __name((colGuid) => this._plannerRepo.createColorChoiceField(colGuid), "onCreateColorField"),
         initialTab,
         ui: this.ui,
         onChangeCatalog: /* @__PURE__ */ __name((nextCatalog) => {

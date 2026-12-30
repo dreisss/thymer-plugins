@@ -326,6 +326,40 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		}
 	};
 
+	const createColorChoiceField = async (collectionGuid) => {
+		if (!collectionGuid || !dataApi || typeof dataApi.getAllCollections !== 'function') return null;
+		try {
+			const cols = await dataApi.getAllCollections();
+			const col = (cols || []).find((c) => c?.guid === collectionGuid);
+			if (!col || typeof col.getConfiguration !== 'function' || typeof col.saveConfiguration !== 'function') return null;
+			const cfg = col.getConfiguration();
+			if (!cfg || !Array.isArray(cfg.fields)) return null;
+			const existing = cfg.fields.find((f) => f && f.active !== false && f.type === 'choice' && f.label?.toLowerCase() === 'color');
+			if (existing) return { id: existing.id, label: existing.label, icon: existing.icon || 'ti-palette', choices: existing.choices || [] };
+			const usedIds = new Set(cfg.fields.map((f) => f?.id).filter(Boolean));
+			let id = 'color';
+			let n = 2;
+			while (usedIds.has(id)) { id = `color_${n++}`; }
+			const choices = COLOR_PALETTE.map((c) => ({
+				id: c,
+				label: c.charAt(0).toUpperCase() + c.slice(1),
+				color: c,
+				active: true
+			}));
+			const newField = { id, label: 'Color', type: 'choice', icon: 'ti-palette', choices, active: true };
+			const pageFieldIds = Array.isArray(cfg.page_field_ids) ? [...cfg.page_field_ids, id] : undefined;
+			await col.saveConfiguration({
+				...cfg,
+				fields: [...cfg.fields, newField],
+				...(pageFieldIds ? { page_field_ids: pageFieldIds } : {})
+			});
+			return { id, label: newField.label, icon: newField.icon, choices };
+		} catch (err) {
+			console.error('[Habit Tracker] Failed to create Color field:', err);
+			return null;
+		}
+	};
+
 	return {
 		getCollectionsMeta,
 		getEventsForRange,
@@ -333,6 +367,7 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		getTasksForDay,
 		searchTasksByQuery,
 		updateTaskTime,
-		updateTaskTitle
+		updateTaskTitle,
+		createColorChoiceField
 	};
 }
