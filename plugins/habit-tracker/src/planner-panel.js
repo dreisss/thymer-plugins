@@ -247,11 +247,11 @@ export function mountPlannerPanel(panel, ctx) {
 		const heading = document.createElement('div');
 		heading.className = 'tht-sched-heading';
 		heading.innerHTML = `<span class="tht-sched-heading-main">${escapeHtml(mainTitle)}</span><span class="tht-sched-heading-year">${escapeHtml(yearStr)}</span>`;
-		if (viewMode === 'day' && ctrl.getActiveRec()) {
+		if (viewMode === 'day' && ctrl.getActiveRecord?.()) {
 			heading.appendChild(
 				createOpenNoteButton({
 					title: 'Open day journal note',
-					onOpen: () => ctx.onOpenRecord?.(ctrl.getActiveRec())
+					onOpen: () => ctx.onOpenRecord?.(ctrl.getActiveRecord())
 				})
 			);
 		}

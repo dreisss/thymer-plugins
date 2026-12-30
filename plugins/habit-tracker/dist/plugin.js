@@ -15758,11 +15758,11 @@ var plugins = (() => {
       const heading = document.createElement("div");
       heading.className = "tht-sched-heading";
       heading.innerHTML = `<span class="tht-sched-heading-main">${escapeHtml(mainTitle)}</span><span class="tht-sched-heading-year">${escapeHtml(yearStr)}</span>`;
-      if (viewMode === "day" && ctrl.getActiveRec()) {
+      if (viewMode === "day" && ctrl.getActiveRecord?.()) {
         heading.appendChild(
           createOpenNoteButton({
             title: "Open day journal note",
-            onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(ctrl.getActiveRec()), "onOpen")
+            onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(ctrl.getActiveRecord()), "onOpen")
           })
         );
       }
