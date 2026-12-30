@@ -11,7 +11,7 @@ export function attachScrollLock(backdropEl) {
 		document.body?.classList?.add('tui-modal-open');
 	} catch {}
 
-	const scrollableSelector = '.tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap';
+	const scrollableSelector = '.tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover';
 
 	const findScrollableAncestor = (startEl, axis) => {
 		let cur = startEl && typeof startEl.closest === 'function' ? startEl.closest(scrollableSelector) : null;

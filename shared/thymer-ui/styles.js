@@ -1019,8 +1019,8 @@ export function buildThymerUICSS() {
 			width: 24px;
 			height: 24px;
 			border-radius: var(--radius-normal, 5px);
-			border: 1.5px dashed var(--divider-color, var(--text-muted));
-			opacity: 0.55;
+			border: 1.5px dashed var(--text-muted, var(--divider-color));
+			opacity: 0.72;
 			flex-shrink: 0;
 			box-sizing: border-box;
 		}
@@ -1291,14 +1291,136 @@ export function buildThymerUICSS() {
 			}
 		}
 
-		/* ====== Theme-Native Date & Time Picker Popover ====== */
+		/* ====== Theme-Native Date & Time Picker Popover (matches Thymer native) ====== */
 		.tui-dt-popover {
-			width: 268px;
-			padding: 10px;
+			width: 278px;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			border-radius: var(--modal-radius, 8px);
+			box-shadow: 0 14px 38px color-mix(in srgb, #000 44%, transparent);
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-quick {
+			width: 100%;
+			padding: 10px 12px;
+			border: none;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-dt-quick::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-dt-tabs {
+			display: flex;
+			align-items: center;
+			gap: 14px;
+			padding: 6px 12px 0;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-tab {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			padding: 4px 2px 7px;
+			border: none;
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			cursor: pointer;
+		}
+
+		.tui-dt-tab-x {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 14px;
+			height: 14px;
+			border-radius: 3px;
+			font-size: 11px;
+			line-height: 1;
+			opacity: 0.7;
+		}
+
+		.tui-dt-tab-x:hover {
+			opacity: 1;
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent));
+		}
+
+		.tui-dt-tab:hover {
+			color: var(--text-default);
+		}
+
+		.tui-dt-tab.is-active {
+			color: var(--text-default);
+			font-weight: 600;
+		}
+
+		.tui-dt-tab.is-active::after {
+			content: '';
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: -1px;
+			height: 2px;
+			background: var(--text-default);
+			border-radius: 1px;
+		}
+
+		.tui-dt-body {
+			padding: 10px 12px 8px;
 			display: flex;
 			flex-direction: column;
 			gap: 8px;
-			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-inline {
+			display: flex;
+			flex-direction: column;
+			border-radius: var(--radius-normal, 7px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			overflow: hidden;
+		}
+
+		.tui-dt-inline-daybar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 4px;
+			padding: 6px 8px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-inline-step {
+			width: 26px;
+			height: 26px;
+			padding: 0;
+		}
+
+		.tui-dt-inline-today {
+			flex: 1;
+			height: 26px;
+			font-size: 12px;
+			font-weight: 600;
 		}
 
 		.tui-dt-head {
@@ -1312,8 +1434,77 @@ export function buildThymerUICSS() {
 			font-size: 13px;
 			font-weight: 600;
 			color: var(--text-default);
-			text-align: center;
-			flex: 1;
+			text-align: left;
+			border: none;
+			background: transparent;
+			font-family: inherit;
+			padding: 2px 6px;
+			margin-left: -6px;
+			border-radius: var(--radius-normal, 5px);
+			cursor: pointer;
+			transition: background-color 75ms ease;
+		}
+
+		.tui-dt-month:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+		}
+
+		.tui-dt-year-grid {
+			display: grid;
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			gap: 4px;
+			padding: 2px 0;
+		}
+
+		.tui-dt-year {
+			height: 30px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-variant-numeric: tabular-nums;
+			cursor: pointer;
+			transition: background-color 75ms ease, color 75ms ease;
+		}
+
+		.tui-dt-year:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 14%, transparent)));
+		}
+
+		.tui-dt-year.is-selected,
+		.tui-dt-year.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+			font-weight: 600;
+		}
+
+		.tui-dt-nav-btns {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+		}
+
+		.tui-dt-nav-dot {
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			cursor: pointer;
+			font-size: 12px;
+		}
+
+		.tui-dt-nav-dot:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--text-default);
 		}
 
 		.tui-dt-weekdays,
@@ -1333,6 +1524,7 @@ export function buildThymerUICSS() {
 		}
 
 		.tui-dt-day {
+			position: relative;
 			height: 28px;
 			padding: 0;
 			border: none;
@@ -1347,16 +1539,21 @@ export function buildThymerUICSS() {
 		}
 
 		.tui-dt-day:hover {
-			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 14%, transparent)));
 		}
 
 		.tui-dt-day.is-outside {
 			color: var(--text-muted);
-			opacity: 0.48;
+			opacity: 0.45;
 		}
 
 		.tui-dt-day.is-today {
-			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
+			box-shadow: inset 0 0 0 1.5px var(--cmdpal-selected-bg-color, var(--color-primary-500));
+		}
+
+		.tui-dt-day.is-in-range {
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 18%, transparent);
+			border-radius: 3px;
 		}
 
 		.tui-dt-day.is-selected,
@@ -1366,41 +1563,234 @@ export function buildThymerUICSS() {
 			font-weight: 600;
 		}
 
-		.tui-dt-time {
+		.tui-dt-day.is-disabled {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+
+		.tui-dt-day.is-disabled:hover {
+			background: transparent;
+			opacity: 1;
+			color: transparent;
+		}
+
+		.tui-dt-day.is-disabled:hover::after {
+			content: '×';
+			position: absolute;
+			inset: 0;
+			margin: auto;
+			width: 18px;
+			height: 18px;
+			border-radius: 999px;
+			background: var(--enum-red-fg, #e5484d);
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			line-height: 18px;
+			text-align: center;
+		}
+
+		.tui-dt-controls {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 8px;
+			flex-wrap: wrap;
+			gap: 6px 8px;
 			padding-top: 8px;
+			margin-top: 2px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
-		.tui-dt-time-label {
-			font-size: 12px;
+		.tui-dt-controls .tui-btn {
+			white-space: nowrap;
+			flex-shrink: 0;
+		}
+
+		.tui-dt-time-toggle {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 12.5px;
 			color: var(--text-muted);
+			white-space: nowrap;
+		}
+
+		.tui-dt-time-toggle.is-on {
+			color: var(--text-default);
 		}
 
 		.tui-dt-time-fields {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
+			gap: 3px;
 		}
 
 		.tui-dt-time-input {
-			width: 46px;
-			flex: 0 0 46px;
+			width: 30px;
+			height: 24px;
+			flex: 0 0 30px;
 			text-align: center;
-			padding: 0 4px;
+			padding: 0 2px;
+			font-size: 12.5px;
 			font-variant-numeric: tabular-nums;
 		}
 
-		.tui-dt-foot {
+		.tui-dt-summary {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 8px;
+			width: calc(100% - 20px);
+			margin: 2px 10px 10px;
+			padding: 5px 6px 5px 10px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 26%, transparent);
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 15%, transparent);
+			font-family: inherit;
+			text-align: left;
+			cursor: pointer;
+			box-sizing: border-box;
+			transition: background-color 90ms ease, border-color 90ms ease;
+		}
+
+		.tui-dt-summary:hover {
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 22%, transparent);
+			border-color: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 40%, transparent);
+		}
+
+		.tui-dt-summary-label {
+			display: inline-flex;
+			align-items: center;
 			gap: 6px;
-			padding-top: 6px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			min-width: 0;
+			flex: 1;
+			font-size: 12.5px;
+			font-weight: 500;
+			color: var(--text-default);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.tui-dt-summary-label i {
+			color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			font-size: 14px;
+			flex-shrink: 0;
+		}
+
+		.tui-dt-ok-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			height: 22px;
+			padding: 0 8px;
+			font-size: 11.5px;
+			font-weight: 600;
+			border-radius: var(--radius-normal, 4px);
+			border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
+			background: color-mix(in srgb, var(--text-default) 8%, transparent);
+			color: var(--text-default);
+			flex-shrink: 0;
+		}
+
+		.tui-dt-summary:hover .tui-dt-ok-btn {
+			background: color-mix(in srgb, var(--text-default) 14%, transparent);
+		}
+
+		/* ====== Interactive Numeric Time Range Input (Start → End) ====== */
+		.tui-time-range {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+
+		.tui-time-box {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			height: 30px;
+			padding: 0 7px;
+			border-radius: var(--radius-normal, 5px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			box-sizing: border-box;
+			transition: border-color 100ms ease, box-shadow 100ms ease, opacity 100ms ease;
+		}
+
+		.tui-time-box:focus-within {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+
+		.tui-time-box.is-disabled {
+			opacity: 0.45;
+			cursor: not-allowed;
+		}
+
+		.tui-time-ic {
+			font-size: 14px;
+			color: var(--text-muted);
+			margin-right: 3px;
+			flex-shrink: 0;
+		}
+
+		.tui-time-seg {
+			width: 24px;
+			height: 22px;
+			padding: 0;
+			border: none;
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			font-variant-numeric: tabular-nums;
+			text-align: center;
+			outline: none;
+		}
+
+		.tui-time-seg::placeholder {
+			color: var(--text-muted);
+			opacity: 0.7;
+		}
+
+		.tui-time-seg:disabled {
+			cursor: not-allowed;
+		}
+
+		.tui-time-colon,
+		.tui-time-sep {
+			font-size: 12.5px;
+			color: var(--text-muted);
+			user-select: none;
+		}
+
+		.tui-time-clear {
+			display: none;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			padding: 0;
+			margin-left: 2px;
+			border: none;
+			border-radius: 50%;
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 13px;
+			line-height: 1;
+			cursor: pointer;
+		}
+
+		.tui-time-box.is-filled:not(.is-disabled) .tui-time-clear {
+			display: inline-flex;
+		}
+
+		.tui-time-clear:hover {
+			background: color-mix(in srgb, var(--text-default) 12%, transparent);
+			color: var(--text-default);
 		}
 
 		/* ====== Standardized Date / Period Navigator (< Today > 📅) ====== */
@@ -1549,13 +1939,15 @@ export function buildThymerUICSS() {
 				font-size: 13.5px;
 			}
 			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl {
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-sched-util-right .tui-btn-has-icon .tui-btn-lbl {
 				display: none;
 			}
 			.tui-settings-foot .tui-btn-has-icon,
-			.tht-day-foot .tui-btn-has-icon {
-				min-width: 36px;
-				padding: 0 10px;
+			.tht-day-foot .tui-btn-has-icon,
+			.tht-sched-util-right .tui-btn-has-icon {
+				min-width: 34px;
+				padding: 0 9px;
 				justify-content: center;
 			}
 			.tui-icon-btn {

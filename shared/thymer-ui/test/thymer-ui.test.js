@@ -46,6 +46,27 @@ function installMinimalDom() {
 				if (v === '') children.length = 0;
 			},
 			setAttribute() {},
+			classList: {
+				contains(cls) {
+					return el.className.split(/\s+/).filter(Boolean).includes(cls);
+				},
+				add(...classes) {
+					const set = new Set(el.className.split(/\s+/).filter(Boolean));
+					for (const cls of classes) if (cls) set.add(cls);
+					el.className = [...set].join(' ');
+				},
+				remove(...classes) {
+					const drop = new Set(classes);
+					el.className = el.className.split(/\s+/).filter((c) => c && !drop.has(c)).join(' ');
+				},
+				toggle(cls, force) {
+					const has = this.contains(cls);
+					const next = force === undefined ? !has : Boolean(force);
+					if (next) this.add(cls);
+					else this.remove(cls);
+					return next;
+				}
+			},
 			appendChild(c) {
 				if (c && c.isFragment) {
 					for (const fc of c.children) this.appendChild(fc);
