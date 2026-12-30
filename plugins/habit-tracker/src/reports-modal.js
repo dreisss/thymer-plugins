@@ -30,13 +30,8 @@ import {
 	createEmptyHint,
 	createDateNavigator,
 	renderIconHtml,
-	escapeHtml,
-	closeModalGroup
+	escapeHtml
 } from '../../../shared/thymer-ui/index.js';
-
-export function closeActiveReportsModal() {
-	closeModalGroup('habit-tracker');
-}
 
 /**
  * Open the Habit Tracker Overview & Reports modal.

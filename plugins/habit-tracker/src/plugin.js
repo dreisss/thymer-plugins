@@ -18,7 +18,6 @@ import {
 } from './analytics.js';
 import { buildStyles } from './styles.js';
 import { createJournalTriggerController } from './dom-sync.js';
-import { stopQuitTimers } from './tracker-section.js';
 import { createTrackerSession } from './tracker-session.js';
 import { createPlannerRepository } from './planner-repo.js';
 import { openDayTrackerModal } from './day-modal.js';
@@ -95,7 +94,6 @@ export class Plugin extends AppPlugin {
 		this._triggerCtrl?.dispose();
 		closeActivePopover();
 		closeModalGroup('habit-tracker');
-		stopQuitTimers();
 
 		for (const id of this._eventIds || []) {
 			try { this.events.off(id); } catch {}
@@ -364,7 +362,7 @@ export class Plugin extends AppPlugin {
 			rec = await this._getJournalRecordByIso(targetIso);
 		} else {
 			const activeRec = this.ui.getActivePanel?.()?.getActiveRecord?.();
-			if (activeRec && this._isJournalRecord(activeRec)) {
+			if (activeRec && isJournalRecord(activeRec)) {
 				rec = activeRec;
 			} else {
 				rec = await this._getJournalRecordByIso(getLocalIsoDate());

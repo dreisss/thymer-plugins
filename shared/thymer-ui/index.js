@@ -11,7 +11,6 @@ export {
 	createCheckbox,
 	escapeHtml,
 	createPageHeader,
-	createRadioGroup,
 	createToggleRow,
 	createEmptyHint,
 	createButton,

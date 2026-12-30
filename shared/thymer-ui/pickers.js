@@ -7,7 +7,7 @@
  * - createIconPicker (themed `[icon ↕]` button + searchable Thymer-native Tabler icon popover)
  */
 
-import { escapeHtml, GRIP_SVG } from './components.js';
+import { escapeHtml, GRIP_SVG, getButtonVariantClass } from './components.js';
 
 const TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
 
@@ -500,14 +500,8 @@ export function mountPopover(popover, triggerEl, {
 export function createIconButton({ icon = '', iconHtml = '', label = '', variant = 'ghost', title = '', disabled = false, onClick }) {
 	const btn = document.createElement('button');
 	btn.type = 'button';
-	const variantCls = variant === 'primary'
-		? ' tui-btn-primary'
-		: variant === 'ghost'
-			? ' tui-btn-ghost'
-			: variant === 'danger'
-				? ' tui-btn-danger'
-				: '';
-	btn.className = `tui-btn tui-icon-btn${label ? ' tui-icon-btn-labeled' : ''}${variantCls}`;
+	const variantCls = getButtonVariantClass(variant);
+	btn.className = `tui-btn tui-icon-btn${label ? ' tui-icon-btn-labeled' : ''}${variantCls ? ` ${variantCls}` : ''}`;
 	const glyph = iconHtml || renderIconHtml(icon);
 	btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml(label)}</span>` : ''}`;
 	if (title) {
@@ -1882,8 +1876,6 @@ export function createDateTimePicker({
  * @param {{
  *   value?: string|Date,
  *   onSelectDate?: (isoDate: string) => void,
- *   onPrevDay?: () => void,
- *   onNextDay?: () => void,
  *   onToday?: () => void
  * }} [opts]
  * @returns {{ el: HTMLDivElement, setValue: (v: string|Date) => void }}
@@ -1891,8 +1883,6 @@ export function createDateTimePicker({
 export function createInlineCalendar({
 	value = '',
 	onSelectDate,
-	onPrevDay,
-	onNextDay,
 	onToday
 } = {}) {
 	const parseLocal = (v) => {

@@ -3,6 +3,8 @@
  * macro/environment/counter/preamble compiler, and floating editor syntax highlighter.
  */
 
+import { escapeHtml } from '../../../shared/thymer-ui/index.js';
+
 export const DEFAULT_SETTINGS = {
 	showAutocompleteDocs: true,
 	showInputHints: true,
@@ -651,21 +653,20 @@ export function buildAutocompleteList(compiled) {
 
 export function highlightLatex(src) {
 	if (!src) return '';
-	const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 	const re = /(%[^\n]*)|(\\[a-zA-Z]+|\\[^a-zA-Z\s])|([{}[\]()])|([\^_&])|(\d+(?:\.\d+)?)/g;
 	let out = '';
 	let last = 0;
 	let m;
 	while ((m = re.exec(src)) !== null) {
-		if (m.index > last) out += esc(src.slice(last, m.index));
-		if (m[1]) out += `<span class="teq-hl-comment">${esc(m[1])}</span>`;
-		else if (m[2]) out += `<span class="teq-hl-cmd">${esc(m[2])}</span>`;
-		else if (m[3]) out += `<span class="teq-hl-brace">${esc(m[3])}</span>`;
-		else if (m[4]) out += `<span class="teq-hl-op">${esc(m[4])}</span>`;
-		else if (m[5]) out += `<span class="teq-hl-num">${esc(m[5])}</span>`;
+		if (m.index > last) out += escapeHtml(src.slice(last, m.index));
+		if (m[1]) out += `<span class="teq-hl-comment">${escapeHtml(m[1])}</span>`;
+		else if (m[2]) out += `<span class="teq-hl-cmd">${escapeHtml(m[2])}</span>`;
+		else if (m[3]) out += `<span class="teq-hl-brace">${escapeHtml(m[3])}</span>`;
+		else if (m[4]) out += `<span class="teq-hl-op">${escapeHtml(m[4])}</span>`;
+		else if (m[5]) out += `<span class="teq-hl-num">${escapeHtml(m[5])}</span>`;
 		last = re.lastIndex;
 	}
-	if (last < src.length) out += esc(src.slice(last));
+	if (last < src.length) out += escapeHtml(src.slice(last));
 	if (src.endsWith('\n')) out += ' ';
 	return out;
 }

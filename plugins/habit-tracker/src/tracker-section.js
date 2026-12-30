@@ -21,50 +21,6 @@ import { renderSelectTriggerContent, openSelectDropdown } from './pill-select.js
 const BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>';
 const RESET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>';
 
-const quitTickers = new Set();
-let quitIntervalId = null;
-
-function registerQuitTicker(el, fn) {
-	const entry = { el, fn };
-	quitTickers.add(entry);
-	if (!quitIntervalId && typeof setInterval === 'function') {
-		quitIntervalId = setInterval(() => {
-			for (const item of [...quitTickers]) {
-				if (!item.el?.isConnected) {
-					quitTickers.delete(item);
-				} else {
-					item.fn();
-				}
-			}
-			if (quitTickers.size === 0) {
-				clearInterval(quitIntervalId);
-				quitIntervalId = null;
-			}
-		}, 1000);
-	}
-}
-
-export function stopQuitTimers() {
-	quitTickers.clear();
-	if (quitIntervalId) {
-		clearInterval(quitIntervalId);
-		quitIntervalId = null;
-	}
-}
-
-function buildProgressRingSvg(pct) {
-	const clamped = Math.max(0, Math.min(100, pct));
-	const perimeter = 92; // rounded rect perimeter for 26x26 rx=6 inside 28x28 viewBox
-	const offset = perimeter - (perimeter * clamped) / 100;
-	return `<svg class="tht-ring-svg" viewBox="0 0 28 28" aria-hidden="true">
-		<rect class="tht-ring-track" x="1.5" y="1.5" width="25" height="25" rx="6" fill="none" stroke-width="2"/>
-		<rect class="tht-ring-bar" x="1.5" y="1.5" width="25" height="25" rx="6" fill="none" stroke-width="2" stroke-dasharray="${perimeter}" stroke-dashoffset="${offset.toFixed(1)}"/>
-	</svg>`;
-}
-
-export const closeActiveTrackerDropdown = closeActivePopover;
-export { renderSelectTriggerContent, openSelectDropdown };
-
 function openExtraHabitDropdown(triggerEl, habits, onSelectHabit) {
 	const menu = document.createElement('div');
 	menu.className = 'tht-dropdown';

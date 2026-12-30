@@ -5,7 +5,6 @@
 
 import { escapeHtml, createButton } from './components.js';
 import { createModalShell } from './modal-shell.js';
-export { attachScrollLock } from './scroll-lock.js';
 
 /**
  * Open a 2-column Thymer-native Settings modal.

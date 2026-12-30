@@ -226,7 +226,7 @@ var plugins = (() => {
         if (BUILTIN_FIELD_IDS.has(f.id)) continue;
         if (!SUPPORTED_TYPE_SET.has(f.type)) continue;
         const labelKey = `${String(f.label || "").trim().toLowerCase()}::${f.type}`;
-        const key = idToKey.get(f.id) || (groupsByKey.has(labelKey) ? labelKey : labelKey);
+        const key = idToKey.get(f.id) || labelKey;
         idToKey.set(f.id, key);
         if (!groupsByKey.has(key)) {
           groupsByKey.set(key, {
@@ -768,65 +768,8 @@ var plugins = (() => {
 			margin-bottom: 10px;
 		}
 
-		/* ====== Radio / Option Cards ====== */
-		.tui-option-grid {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 8px;
-		}
-
-		.tui-option-card {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-			padding: 10px 12px;
-			border-radius: var(--radius-normal, 6px);
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			background: var(--cards-bg, transparent);
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 13px;
-			text-align: left;
-			cursor: pointer;
-			transition: border-color 90ms ease, background-color 90ms ease;
-		}
-
-		.tui-option-card:hover {
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
-		}
-
-		.tui-option-card.tui-option-active {
-			border-color: var(--color-primary-500);
-			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-500) 40%, transparent);
-		}
-
-		.tui-radio-dot {
-			width: 14px;
-			height: 14px;
-			border-radius: 50%;
-			border: 1.5px solid var(--text-muted);
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			flex-shrink: 0;
-			box-sizing: border-box;
-		}
-
-		.tui-option-card.tui-option-active .tui-radio-dot {
-			border-color: var(--color-primary-500);
-		}
-
-		.tui-option-card.tui-option-active .tui-radio-dot::after {
-			content: '';
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: var(--color-primary-500);
-		}
-
 		/* ====== Inputs & Buttons ====== */
-		.tui-input,
-		.tui-select {
+		.tui-input {
 			flex: 1 1 auto;
 			min-width: 0;
 			height: 30px;
@@ -844,16 +787,6 @@ var plugins = (() => {
 			box-sizing: border-box;
 			user-select: text;
 			-webkit-user-select: text;
-		}
-
-		.tui-select option {
-			background: var(--cmdpal-bg-color, var(--panel-bg-color));
-			color: var(--text-default, inherit);
-		}
-
-		.tui-select option:checked {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 		}
 
 		/* ====== Keyboard Focus-Visible Rings ====== */
@@ -907,7 +840,6 @@ var plugins = (() => {
 		.tui-color-swatch-btn:focus-visible,
 		.tui-color-dot:focus-visible,
 		.tui-switch:focus-visible,
-		.tui-option-card:focus-visible,
 		.tui-dt-day:focus-visible,
 		.tui-dt-tab:focus-visible,
 		.tui-dt-month:focus-visible,
@@ -930,8 +862,7 @@ var plugins = (() => {
 			font-size: 12.5px;
 		}
 
-		.tui-input:focus,
-		.tui-select:focus {
+		.tui-input:focus {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
 			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
 		}
@@ -1021,8 +952,7 @@ var plugins = (() => {
 			color: var(--text-muted);
 		}
 
-		.tui-input:disabled,
-		.tui-select:disabled {
+		.tui-input:disabled {
 			opacity: 0.55;
 			cursor: not-allowed;
 		}
@@ -1216,10 +1146,6 @@ var plugins = (() => {
 			height: 16px;
 			font-size: 15px;
 			line-height: 1;
-		}
-
-		.tui-icon-empty {
-			opacity: 0.55;
 		}
 
 		.tui-color-swatch-btn {
@@ -1569,16 +1495,6 @@ var plugins = (() => {
 
 		.tui-drag-handle:active {
 			cursor: grabbing;
-		}
-
-		.tui-popover-check {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			font-size: 13px;
-			line-height: 1;
-			opacity: 0.9;
-			flex-shrink: 0;
 		}
 
 		.tui-color-popover {
@@ -2383,14 +2299,10 @@ var plugins = (() => {
 				overscroll-behavior: contain;
 				touch-action: pan-y;
 			}
-			.tui-option-grid {
-				grid-template-columns: 1fr;
-			}
 			.tui-row {
 				flex-wrap: wrap;
 			}
-			.tui-input,
-			.tui-select {
+			.tui-input {
 				height: 36px;
 				font-size: 16px;
 			}
@@ -2461,7 +2373,6 @@ var plugins = (() => {
 				animation: none !important;
 			}
 			.tui-nav-btn,
-			.tui-option-card,
 			.tui-input,
 			.tui-switch,
 			.tui-switch-thumb,
@@ -2564,10 +2475,18 @@ var plugins = (() => {
     return el;
   }
   __name(createEmptyHint, "createEmptyHint");
+  function getButtonVariantClass(variant = "default") {
+    if (variant === "primary") return "tui-btn-primary";
+    if (variant === "ghost") return "tui-btn-ghost";
+    if (variant === "danger") return "tui-btn-danger";
+    return "";
+  }
+  __name(getButtonVariantClass, "getButtonVariantClass");
   function createButton({ label, icon = "", variant = "default", onClick, title, disabled = false }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    const baseClass = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
+    const variantCls = getButtonVariantClass(variant);
+    const baseClass = variantCls ? `tui-btn ${variantCls}` : "tui-btn";
     btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
     if (icon) {
       btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
@@ -3061,8 +2980,8 @@ var plugins = (() => {
   function createIconButton({ icon = "", iconHtml = "", label = "", variant = "ghost", title = "", disabled = false, onClick }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    const variantCls = variant === "primary" ? " tui-btn-primary" : variant === "ghost" ? " tui-btn-ghost" : variant === "danger" ? " tui-btn-danger" : "";
-    btn.className = `tui-btn tui-icon-btn${label ? " tui-icon-btn-labeled" : ""}${variantCls}`;
+    const variantCls = getButtonVariantClass(variant);
+    btn.className = `tui-btn tui-icon-btn${label ? " tui-icon-btn-labeled" : ""}${variantCls ? ` ${variantCls}` : ""}`;
     const glyph = iconHtml || renderIconHtml(icon);
     btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml(label)}</span>` : ""}`;
     if (title) {
@@ -4923,8 +4842,7 @@ var plugins = (() => {
 
 		@media (prefers-reduced-motion: reduce) {
 			.tgp-col-chip,
-			.tgp-tpl-pill-rm,
-			.tgp-sync-box {
+			.tgp-tpl-pill-rm {
 				transition: none !important;
 			}
 		}
@@ -5127,8 +5045,7 @@ var plugins = (() => {
     for (const rem of anchored) {
       rebuilt.push(rem.field);
     }
-    const nextConfig = JSON.parse(JSON.stringify(collectionConfig));
-    nextConfig.fields = JSON.parse(JSON.stringify(rebuilt));
+    const nextConfig = { ...collectionConfig, fields: JSON.parse(JSON.stringify(rebuilt)) };
     return { changed: true, config: nextConfig };
   }
   __name(reorderCollectionFields, "reorderCollectionFields");

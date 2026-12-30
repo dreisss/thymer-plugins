@@ -1,11 +1,19 @@
+import { escapeHtml } from '../../../shared/thymer-ui/index.js';
 import { highlightLatex } from './latex-catalog.js';
 import { EQ_NEW_TOKEN, EQ_SELECTOR } from './constants.js';
 import {
-	escapeHtml,
 	getEquationHref,
 	encodeEquationUrl,
 	decodeEquationUrl
 } from './segments.js';
+
+const isMobileViewport = () => {
+	try {
+		return Boolean(typeof window !== 'undefined' && window.matchMedia?.('(hover: none), (max-width: 640px)')?.matches);
+	} catch {
+		return false;
+	}
+};
 
 const popoverImpl = {
 	// =========================================================================
@@ -194,14 +202,6 @@ const popoverImpl = {
 
 		document.body.classList.add('teq-editing-active');
 		this.clearTallCaret();
-
-		const isMobileViewport = () => {
-			try {
-				return Boolean(window.matchMedia?.('(hover: none), (max-width: 640px)')?.matches);
-			} catch {
-				return false;
-			}
-		};
 
 		const resize = () => {
 			textarea.style.height = 'auto';
@@ -583,10 +583,7 @@ const popoverImpl = {
 		const vpLeft = vv ? vv.offsetLeft : 0;
 		const vpWidth = vv ? vv.width : window.innerWidth;
 		const vpHeight = vv ? vv.height : window.innerHeight;
-		const isMobile = Boolean(
-			typeof window !== 'undefined' &&
-			window.matchMedia?.('(hover: none), (max-width: 640px)')?.matches
-		);
+		const isMobile = isMobileViewport();
 
 		let top;
 		if (isMobile) {
@@ -1177,20 +1174,30 @@ export function createEquationPopoverController(adapter) {
 		}
 	});
 	const invoke = (method, args) => popoverImpl[method].apply(ctx, args);
-	ctx.openEquationByElement = (...args) => invoke('openEquationByElement', args);
-	ctx.openPopover = (...args) => invoke('openPopover', args);
-	ctx.positionPopover = (...args) => invoke('positionPopover', args);
-	ctx.closePopover = (...args) => invoke('closePopover', args);
-
-	return {
-		openEquationByElement: (...args) => invoke('openEquationByElement', args),
-		openPopover: (...args) => invoke('openPopover', args),
-		positionPopover: (...args) => invoke('positionPopover', args),
-		closePopover: (...args) => invoke('closePopover', args),
+	const boundMethods = [
+		'openEquationByElement',
+		'openPopover',
+		'positionPopover',
+		'closePopover',
+		'dispatchSingleSyntheticClick',
+		'placeThymerCaretAtPoint',
+		'getNextSiblingStartRect',
+		'getPrevSiblingEndRect',
+		'restoreThymerEditorFocus',
+		'placeThymerCaretAround',
+		'findNeighborEquation'
+	];
+	const controller = {
 		getActiveSession: () => state.activeSession,
 		getLastClosedEquation: () => state.lastClosedEq,
 		setLastClosedEquation: (value) => { state.lastClosedEq = value; },
 		getLastThymerFocus: () => state.lastThymerFocusEl,
 		setLastThymerFocus: (value) => { state.lastThymerFocusEl = value; }
 	};
+	for (const method of boundMethods) {
+		const fn = (...args) => invoke(method, args);
+		ctx[method] = fn;
+		controller[method] = fn;
+	}
+	return controller;
 }

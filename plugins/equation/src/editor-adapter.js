@@ -36,9 +36,7 @@ export function createEquationEditorAdapter(plugin) {
 		promoteFullWidthEquationToOwnLine: (w, s) => plugin.promoteFullWidthEquationToOwnLine(w, s),
 		hydrateAll: () => plugin.hydrateAll(),
 		clearTallCaret: () => plugin.clearTallCaret(),
-		getVisibleCaret: (panelEl) => plugin.getVisibleCaret(panelEl),
-		placeThymerCaretAtPoint: (x, y, fallback) => plugin.placeThymerCaretAtPoint(x, y, fallback),
-		placeThymerCaretAround: (w, side, prevFocus) => plugin.placeThymerCaretAround(w, side, prevFocus),
-		restoreThymerEditorFocus: (panelEl, prevFocus) => plugin.restoreThymerEditorFocus(panelEl, prevFocus)
+		syncCaretScale: () => plugin.syncCaretScale(),
+		getVisibleCaret: (panelEl) => plugin.getVisibleCaret(panelEl)
 	};
 }

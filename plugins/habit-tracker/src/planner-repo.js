@@ -290,42 +290,6 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		}
 	};
 
-	const updateTaskTitle = async (pt, nextTitle) => {
-		const task = pt?.task;
-		const clean = String(nextTitle || '').trim();
-		if (!task || !clean || typeof task.setSegments !== 'function') return false;
-		try {
-			const preserved = (Array.isArray(task.segments) ? task.segments : [])
-				.filter((seg) => seg && (seg.type === 'ref' || seg.type === 'datetime' || (typeof seg.text === 'object' && seg.text !== null)))
-				.map((seg) => (seg.text && typeof seg.text === 'object' ? { ...seg, text: { ...seg.text } } : { ...seg }));
-			const nextSegs = [{ type: 'text', text: preserved.length > 0 ? `${clean} ` : clean }, ...preserved];
-			await task.setSegments(nextSegs);
-			return true;
-		} catch {
-			return false;
-		}
-	};
-
-	const searchTasksByQuery = async (query, currentIso) => {
-		const clean = String(query || '').trim();
-		if (!clean || !dataApi || typeof dataApi.searchByQuery !== 'function') return [];
-		try {
-			const res = await dataApi.searchByQuery(clean, 50);
-			const seen = new Set();
-			const out = [];
-			for (const item of res?.lines || []) {
-				if (!item || item.type !== 'task') continue;
-				const id = item.guid || `q:${out.length}`;
-				if (seen.has(id)) continue;
-				seen.add(id);
-				out.push(parseTaskMeta(item, currentIso));
-			}
-			return out;
-		} catch {
-			return [];
-		}
-	};
-
 	const createColorChoiceField = async (collectionGuid) => {
 		if (!collectionGuid || !dataApi || typeof dataApi.getAllCollections !== 'function') return null;
 		try {
@@ -365,9 +329,7 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		getEventsForRange,
 		updateEvent,
 		getTasksForDay,
-		searchTasksByQuery,
 		updateTaskTime,
-		updateTaskTitle,
 		createColorChoiceField
 	};
 }

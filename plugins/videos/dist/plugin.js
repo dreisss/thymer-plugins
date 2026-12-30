@@ -551,68 +551,12 @@ var plugins = (() => {
 			margin-bottom: 10px;
 		}
 
-		/* ====== Radio / Option Cards ====== */
-		.tui-option-grid {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 8px;
-		}
-
-		.tui-option-card {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-			padding: 10px 12px;
-			border-radius: var(--radius-normal, 6px);
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			background: var(--cards-bg, transparent);
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 13px;
-			text-align: left;
-			cursor: pointer;
-			transition: border-color 90ms ease, background-color 90ms ease;
-		}
-
-		.tui-option-card:hover {
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
-		}
-
-		.tui-option-card.tui-option-active {
-			border-color: var(--color-primary-500);
-			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-500) 40%, transparent);
-		}
-
-		.tui-radio-dot {
-			width: 14px;
-			height: 14px;
-			border-radius: 50%;
-			border: 1.5px solid var(--text-muted);
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			flex-shrink: 0;
-			box-sizing: border-box;
-		}
-
-		.tui-option-card.tui-option-active .tui-radio-dot {
-			border-color: var(--color-primary-500);
-		}
-
-		.tui-option-card.tui-option-active .tui-radio-dot::after {
-			content: '';
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: var(--color-primary-500);
-		}
-
 		/* ====== Inputs & Buttons ====== */
-		.tui-input,
-		.tui-select {
-			flex: 1;
+		.tui-input {
+			flex: 1 1 auto;
 			min-width: 0;
 			height: 30px;
+			min-height: 30px;
 			padding: 0 10px;
 			border-radius: var(--radius-normal, 3px);
 			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
@@ -628,17 +572,48 @@ var plugins = (() => {
 			-webkit-user-select: text;
 		}
 
-		.tui-select option {
-			background: var(--cmdpal-bg-color, var(--panel-bg-color));
-			color: var(--text-default, inherit);
-		}
-
-		.tui-select option:checked {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
-		}
-
 		/* ====== Keyboard Focus-Visible Rings ====== */
+		.tui-check {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 15px;
+			height: 15px;
+			padding: 0;
+			box-sizing: border-box;
+			border-radius: 2px;
+			border: 2px solid var(--ed-check-div-border, var(--text-muted));
+			background: transparent;
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, #ffffff));
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 110ms ease, border-color 110ms ease;
+		}
+
+		.tui-check:hover {
+			border-color: var(--ed-check-div-hover-border, var(--text-default));
+			background: color-mix(in srgb, var(--ed-check-div-border, var(--text-muted)) 14%, transparent);
+		}
+
+		.tui-check.is-checked {
+			background: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+			border-color: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+		}
+
+		.tui-check svg {
+			width: 10px;
+			height: 10px;
+			opacity: 0;
+			transform: scale(0.75);
+			transition: opacity 100ms ease, transform 100ms ease;
+		}
+
+		.tui-check.is-checked svg {
+			opacity: 1;
+			transform: scale(1);
+		}
+
+		.tui-check:focus-visible,
 		.tui-btn:focus-visible,
 		.tui-nav-btn:focus-visible,
 		.tui-close-btn:focus-visible,
@@ -648,10 +623,21 @@ var plugins = (() => {
 		.tui-color-swatch-btn:focus-visible,
 		.tui-color-dot:focus-visible,
 		.tui-switch:focus-visible,
-		.tui-option-card:focus-visible,
-		.tui-dt-day:focus-visible {
+		.tui-dt-day:focus-visible,
+		.tui-dt-tab:focus-visible,
+		.tui-dt-month:focus-visible,
+		.tui-dt-year:focus-visible,
+		.tui-dt-nav-dot:focus-visible,
+		.tui-dt-summary:focus-visible,
+		.tui-time-clear:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
 			outline-offset: 2px;
+		}
+
+		.tui-popover .tui-input {
+			flex: 0 0 auto;
+			width: 100%;
+			box-sizing: border-box;
 		}
 
 		.tui-input.tui-mono {
@@ -659,8 +645,7 @@ var plugins = (() => {
 			font-size: 12.5px;
 		}
 
-		.tui-input:focus,
-		.tui-select:focus {
+		.tui-input:focus {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
 			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
 		}
@@ -750,8 +735,7 @@ var plugins = (() => {
 			color: var(--text-muted);
 		}
 
-		.tui-input:disabled,
-		.tui-select:disabled {
+		.tui-input:disabled {
 			opacity: 0.55;
 			cursor: not-allowed;
 		}
@@ -945,10 +929,6 @@ var plugins = (() => {
 			height: 16px;
 			font-size: 15px;
 			line-height: 1;
-		}
-
-		.tui-icon-empty {
-			opacity: 0.55;
 		}
 
 		.tui-color-swatch-btn {
@@ -1300,16 +1280,6 @@ var plugins = (() => {
 			cursor: grabbing;
 		}
 
-		.tui-popover-check {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			font-size: 13px;
-			line-height: 1;
-			opacity: 0.9;
-			flex-shrink: 0;
-		}
-
 		.tui-color-popover {
 			padding: 10px;
 		}
@@ -1595,32 +1565,20 @@ var plugins = (() => {
 		.tui-dt-inline {
 			display: flex;
 			flex-direction: column;
-			border-radius: var(--radius-normal, 7px);
-			border: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
-			overflow: hidden;
+			background: transparent;
 		}
 
-		.tui-dt-inline-daybar {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 4px;
-			padding: 6px 8px;
-			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		.tui-dt-inline .tui-dt-body {
+			padding: 2px 0;
 		}
 
-		.tui-dt-inline-step {
-			width: 26px;
-			height: 26px;
-			padding: 0;
-		}
-
-		.tui-dt-inline-today {
-			flex: 1;
-			height: 26px;
-			font-size: 12px;
-			font-weight: 600;
+		.tui-dt-head .tui-dt-month:not(:hover),
+		.tui-dt-head .tui-dt-nav-dot:not(:hover),
+		button.tui-dt-month:not(:hover),
+		button.tui-dt-nav-dot:not(:hover) {
+			background: transparent;
+			border: none;
+			box-shadow: none;
 		}
 
 		.tui-dt-head {
@@ -1783,7 +1741,7 @@ var plugins = (() => {
 			height: 18px;
 			border-radius: 999px;
 			background: var(--enum-red-fg, #e5484d);
-			color: #ffffff;
+			color: var(--button-primary-fg-color, #ffffff);
 			font-size: 13px;
 			font-weight: 700;
 			line-height: 18px;
@@ -1825,10 +1783,13 @@ var plugins = (() => {
 			gap: 3px;
 		}
 
-		.tui-dt-time-input {
-			width: 30px;
+		.tui-dt-time-input,
+		.tui-popover .tui-input.tui-dt-time-input {
+			width: 34px;
+			min-width: 34px;
 			height: 24px;
-			flex: 0 0 30px;
+			min-height: 24px;
+			flex: 0 0 34px;
 			text-align: center;
 			padding: 0 2px;
 			font-size: 12.5px;
@@ -1887,7 +1848,7 @@ var plugins = (() => {
 			font-size: 11.5px;
 			font-weight: 600;
 			border-radius: var(--radius-normal, 4px);
-			border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
+			border: 1px solid var(--divider-color, color-mix(in srgb, var(--text-default) 14%, transparent));
 			background: color-mix(in srgb, var(--text-default) 8%, transparent);
 			color: var(--text-default);
 			flex-shrink: 0;
@@ -2121,14 +2082,10 @@ var plugins = (() => {
 				overscroll-behavior: contain;
 				touch-action: pan-y;
 			}
-			.tui-option-grid {
-				grid-template-columns: 1fr;
-			}
 			.tui-row {
 				flex-wrap: wrap;
 			}
-			.tui-input,
-			.tui-select {
+			.tui-input {
 				height: 36px;
 				font-size: 16px;
 			}
@@ -2138,14 +2095,10 @@ var plugins = (() => {
 				min-height: 36px;
 				font-size: 13.5px;
 			}
-			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-sched-util-right .tui-btn-has-icon .tui-btn-lbl {
+			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl {
 				display: none;
 			}
-			.tui-settings-foot .tui-btn-has-icon,
-			.tht-day-foot .tui-btn-has-icon,
-			.tht-sched-util-right .tui-btn-has-icon {
+			.tui-settings-foot .tui-btn-has-icon {
 				min-width: 34px;
 				padding: 0 9px;
 				justify-content: center;
@@ -2203,7 +2156,6 @@ var plugins = (() => {
 				animation: none !important;
 			}
 			.tui-nav-btn,
-			.tui-option-card,
 			.tui-input,
 			.tui-switch,
 			.tui-switch-thumb,
@@ -2250,10 +2202,18 @@ var plugins = (() => {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
   __name(escapeHtml, "escapeHtml");
+  function getButtonVariantClass(variant = "default") {
+    if (variant === "primary") return "tui-btn-primary";
+    if (variant === "ghost") return "tui-btn-ghost";
+    if (variant === "danger") return "tui-btn-danger";
+    return "";
+  }
+  __name(getButtonVariantClass, "getButtonVariantClass");
   function createButton({ label, icon = "", variant = "default", onClick, title, disabled = false }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    const baseClass = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
+    const variantCls = getButtonVariantClass(variant);
+    const baseClass = variantCls ? `tui-btn ${variantCls}` : "tui-btn";
     btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
     if (icon) {
       btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
@@ -2327,21 +2287,24 @@ var plugins = (() => {
   __name(attachScrollLock, "attachScrollLock");
 
   // shared/thymer-ui/pickers.js
-  var activePopoverCleanup = null;
-  var activePopoverTrigger = null;
+  var popoverStack = [];
   function hasActivePopover() {
-    return typeof activePopoverCleanup === "function";
+    return popoverStack.length > 0;
   }
   __name(hasActivePopover, "hasActivePopover");
-  function closeActivePopover({ restoreFocus = false } = {}) {
-    if (typeof activePopoverCleanup === "function") {
-      const trigger = activePopoverTrigger;
-      const cleanup = activePopoverCleanup;
-      activePopoverCleanup = null;
-      activePopoverTrigger = null;
-      cleanup();
-      if (restoreFocus && trigger && typeof trigger.focus === "function") {
-        trigger.focus();
+  function closeActivePopover({ restoreFocus = false, all = false } = {}) {
+    if (all) {
+      while (popoverStack.length > 0) {
+        const top2 = popoverStack.pop();
+        top2.cleanup();
+      }
+      return;
+    }
+    const top = popoverStack.pop();
+    if (top) {
+      top.cleanup();
+      if (restoreFocus && top.trigger && typeof top.trigger.focus === "function") {
+        top.trigger.focus();
       }
     }
   }
@@ -2496,6 +2459,7 @@ var plugins = (() => {
       let resolved = false;
       let inputEl = null;
       let errorEl = null;
+      let handle = null;
       const finish = /* @__PURE__ */ __name((value) => {
         if (resolved) return;
         resolved = true;
@@ -2515,7 +2479,7 @@ var plugins = (() => {
         }
         finish(val);
       }, "submit");
-      const handle = openDialog({
+      handle = openDialog({
         title: "Add Video from URL",
         iconClass: "ti-player-play",
         width: 520,
@@ -2928,9 +2892,7 @@ var plugins = (() => {
     if (linkProp && linkProp.text?.() !== parsed.normalizedUrl) {
       linkProp.set?.(parsed.normalizedUrl);
     }
-    if (statusProp && !statusProp.choice?.() && config.defaultStatus) {
-      statusProp.setChoice?.(config.defaultStatus);
-    }
+    applyDefaultStatus(record, config);
     const metadata = prefetchedMetadata || await fetchVideoMetadata(parsed);
     if (updateTitle && metadata.title) {
       const titleProp = findProperty(record, "Title") || record.prop?.("title");
@@ -3088,7 +3050,6 @@ var plugins = (() => {
       this._lastProcessedUrl = /* @__PURE__ */ new Map();
       this._handledNewVideoGuids = /* @__PURE__ */ new Set();
       this._isAutoPromptOpen = false;
-      this._skipAutoPrompt = false;
       this._autoPromptTimers = /* @__PURE__ */ new Set();
       this._lastCursorSnapshot = null;
       this._cursorDebounceTimer = null;
@@ -3189,7 +3150,6 @@ var plugins = (() => {
           const record = ev.getRecord();
           if (!record) return;
           applyDefaultStatus(record, this._config);
-          if (this._skipAutoPrompt) return;
           this._handleAutoOpenNewVideo(record);
         })
       );
@@ -3228,7 +3188,7 @@ var plugins = (() => {
         }, 120);
         this._autoPromptTimers?.add(tid);
       });
-      if (this._unloaded || this._handledNewVideoGuids === null) return;
+      if (this._unloaded) return;
       if (this._processingRecords.has(record.guid)) return;
       const linkProp = findProperty(record, this._config.fields.link);
       if (!linkProp || linkProp.text?.()) return;

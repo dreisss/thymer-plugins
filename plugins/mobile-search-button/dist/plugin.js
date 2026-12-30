@@ -270,17 +270,23 @@ var plugins = (() => {
         if (relevant) this._schedulePosition();
       });
       this._observer.observe(document.body, { childList: true, subtree: true });
-      this._themeObserver = new MutationObserver(() => this._schedulePosition());
+      this._themeObserver = new MutationObserver(() => {
+        if (this._isMobileViewport()) this._schedulePosition();
+      });
       this._themeObserver.observe(document.documentElement, {
         attributes: true,
         attributeFilter: ["class", "style", "data-theme"]
       });
-      this._bodyAttrObserver = new MutationObserver(() => this._schedulePosition());
+      this._bodyAttrObserver = new MutationObserver(() => {
+        if (this._isMobileViewport()) this._schedulePosition();
+      });
       this._bodyAttrObserver.observe(document.body, {
         attributes: true,
         attributeFilter: ["class"]
       });
-      this._navStateObserver = new MutationObserver(() => this._schedulePosition());
+      this._navStateObserver = new MutationObserver(() => {
+        if (this._isMobileViewport()) this._schedulePosition();
+      });
       this._navStateObserver.observe(document.body, {
         attributes: true,
         subtree: true,

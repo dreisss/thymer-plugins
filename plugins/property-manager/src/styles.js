@@ -508,8 +508,7 @@ export function buildGlobalPropertiesCSS() {
 
 		@media (prefers-reduced-motion: reduce) {
 			.tgp-col-chip,
-			.tgp-tpl-pill-rm,
-			.tgp-sync-box {
+			.tgp-tpl-pill-rm {
 				transition: none !important;
 			}
 		}

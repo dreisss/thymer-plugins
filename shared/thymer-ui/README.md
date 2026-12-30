@@ -15,7 +15,6 @@ Shared UI helpers used across plugins in this repository so settings screens and
 
 ### Components
 - `createPageHeader(title, description)` — standard heading and description block.
-- `createRadioGroup({ title, description, value, options, onChange })` — 2-column radio card selector.
 - `createToggleRow({ title, description, checked, onChange })` — native Thymer toggle switch row.
 - `createEmptyHint(text)` — dashed empty-state box.
 - `createButton({ label, variant, onClick, title, disabled })` — `default`, `primary`, `ghost`, or `danger` button.

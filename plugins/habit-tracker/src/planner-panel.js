@@ -46,9 +46,7 @@ import {
 	escapeHtml,
 	closeActivePopover,
 	ensureThymerUIStyles,
-	CHECK_SVG,
 	PLUS_SVG,
-	GRIP_SVG,
 	createCheckbox
 } from '../../../shared/thymer-ui/index.js';
 
@@ -1208,7 +1206,7 @@ export function mountPlannerPanel(panel, ctx) {
 
 		for (let i = 0; i < 42; i++) {
 			const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i, 12, 0, 0);
-			const iso = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, '0')}-${String(cellDate.getDate()).padStart(2, '0')}`;
+			const iso = getLocalIsoDate(cellDate);
 			const rec = iso === currentIso ? activeRecord : await ctx.getRecordByIso(iso);
 			if (destroyed) return grid;
 			const entry = rec ? ctx.readEntry(rec) : { values: {}, activities: {}, extraHabits: [] };

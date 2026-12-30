@@ -219,10 +219,6 @@ const TYPE_META = {
 	quit: { label: 'Quit / Limit', icon: 'ti-circle-minus' }
 };
 
-export function closeActiveManageModal() {
-	closeModalGroup('habit-tracker');
-}
-
 /**
  * Open the 2-column Habit Tracker Settings modal.
  * @param {{
@@ -230,7 +226,6 @@ export function closeActiveManageModal() {
  *   initialTab?: string,
  *   ui?: any,
  *   onChangeCatalog?: (nextCatalog: any) => Promise<void> | void,
- *   onSaveCatalog?: (nextCatalog: any) => Promise<void> | void,
  *   onClose?: (finalCatalog: any) => Promise<void> | void
  * }} opts
  */
@@ -241,19 +236,17 @@ export function openManageHabitsModal({
 	ui = null,
 	onCreateColorField = null,
 	onChangeCatalog,
-	onSaveCatalog,
 	onOpenTracker,
 	onOpenPlanner,
 	onOpenReports,
 	onClose
 }) {
-	const notifyChange = onChangeCatalog || onSaveCatalog;
+	const notifyChange = onChangeCatalog;
 	let catalog = initialCatalog;
 	let editingHabitId = null;
 	let editingPeriodId = null;
 	let editingOffId = null;
 	let editingSnapshot = null;
-	let focusEditName = false;
 	let pendingDeleteKey = null;
 
 	const startEditSnapshot = () => {
@@ -375,9 +368,7 @@ export function openManageHabitsModal({
 			)
 		);
 
-		// Top creator card is always for adding new habits; existing habits are edited inline below each row
-		const editing = null;
-
+		// Top creator card for adding new habits; existing habits are edited inline below each row
 		const form = document.createElement('div');
 		form.className = 'tui-section-card';
 
@@ -385,8 +376,8 @@ export function openManageHabitsModal({
 		row1.className = 'tui-row-wrap tht-hab-row1';
 
 		const colorIconPicker = createColorIconPicker({
-			color: editing?.color || OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
-			icon: editing ? editing.icon : 'ti-circle',
+			color: OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
+			icon: 'ti-circle',
 			colors: OPTION_COLORS,
 			fallbackIcon: 'ti-circle',
 			title: 'Habit color & icon'
@@ -395,11 +386,11 @@ export function openManageHabitsModal({
 		const nameInput = document.createElement('input');
 		nameInput.type = 'text';
 		nameInput.className = 'tui-input tht-hab-name-input';
-		nameInput.placeholder = editing ? 'Habit name' : 'New habit name…';
-		nameInput.value = editing ? editing.name : '';
+		nameInput.placeholder = 'New habit name…';
+		nameInput.value = '';
 
 		const groupSelect = createSelect({
-			value: editing ? editing.groupId : catalog.groups[0]?.id,
+			value: catalog.groups[0]?.id,
 			options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
 			title: 'Group',
 			header: 'Select or create group',
@@ -414,12 +405,9 @@ export function openManageHabitsModal({
 		groupSelect.el.classList.add('tht-hab-select');
 
 		const typeSelect = createSelect({
-			value: editing ? editing.type : 'checkbox',
+			value: 'checkbox',
 			options: HABIT_TYPES.map((t) => ({ value: t, label: TYPE_META[t].label, icon: TYPE_META[t].icon })),
-			disabled: Boolean(editing),
-			title: editing
-				? 'Type cannot be changed after creation.'
-				: 'Habit type',
+			title: 'Habit type',
 			header: 'Select type',
 			minWidth: 140,
 			onChange: () => syncTypeFields()
@@ -439,8 +427,8 @@ export function openManageHabitsModal({
 		timeLbl.textContent = 'Planned time (optional)';
 
 		const timeRangeInput = createTimeRangeInput({
-			startTime: editing?.startTime || '',
-			endTime: editing?.endTime || ''
+			startTime: '',
+			endTime: ''
 		});
 
 		timeCol.append(timeLbl, timeRangeInput.el);
@@ -455,13 +443,13 @@ export function openManageHabitsModal({
 		targetInput.step = '1';
 		targetInput.className = 'tui-input';
 		targetInput.placeholder = 'Daily goal (optional)';
-		targetInput.value = editing?.target ? String(editing.target) : '';
+		targetInput.value = '';
 
 		const unitInput = document.createElement('input');
 		unitInput.type = 'text';
 		unitInput.className = 'tui-input';
 		unitInput.placeholder = 'Unit (e.g. pages, min)';
-		unitInput.value = editing?.unit || '';
+		unitInput.value = '';
 
 		numGoalRow.append(targetInput, unitInput);
 
@@ -474,7 +462,7 @@ export function openManageHabitsModal({
 		quitStartLbl.textContent = 'Started:';
 
 		const quitStartPicker = createDateTimePicker({
-			value: editing?.quitStartedAt || getLocalIsoDate(),
+			value: getLocalIsoDate(),
 			includeTime: false,
 			allowTimeToggle: false,
 			title: 'Start date'
@@ -486,59 +474,27 @@ export function openManageHabitsModal({
 		quitGoalInput.step = '1';
 		quitGoalInput.className = 'tui-input';
 		quitGoalInput.placeholder = 'Milestone (e.g. 30 days, optional)';
-		quitGoalInput.value = editing?.type === 'quit' && editing?.target ? String(editing.target) : '';
+		quitGoalInput.value = '';
 
 		quitRow.append(quitStartLbl, quitStartPicker.el, quitGoalInput);
 
 		// Active days of the week selector (rest days don't break streaks)
-		const selectedDays = new Set(normalizeDaysOfWeek(editing?.daysOfWeek));
+		const selectedDays = new Set(normalizeDaysOfWeek());
 		const daysRow = document.createElement('div');
 		daysRow.className = 'tht-sched-col';
 
 		const daysLbl = document.createElement('span');
 		daysLbl.className = 'tht-options-label';
 		daysLbl.textContent = 'Active days';
-		daysRow.appendChild(daysLbl);
-
-		const dayBtnsWrap = document.createElement('div');
-		dayBtnsWrap.className = 'tht-days-pills';
-		const WEEKDAY_ITEMS = [
-			{ d: 1, label: 'M', title: 'Monday' },
-			{ d: 2, label: 'T', title: 'Tuesday' },
-			{ d: 3, label: 'W', title: 'Wednesday' },
-			{ d: 4, label: 'T', title: 'Thursday' },
-			{ d: 5, label: 'F', title: 'Friday' },
-			{ d: 6, label: 'S', title: 'Saturday' },
-			{ d: 0, label: 'S', title: 'Sunday' }
-		];
-
-		for (const item of WEEKDAY_ITEMS) {
-			const dBtn = document.createElement('button');
-			dBtn.type = 'button';
-			dBtn.className = `tht-day-pill${selectedDays.has(item.d) ? ' is-active' : ''}`;
-			dBtn.textContent = item.label;
-			dBtn.title = item.title;
-			dBtn.addEventListener('click', () => {
-				if (selectedDays.has(item.d)) {
-					if (selectedDays.size <= 1) return; // Require at least 1 active day
-					selectedDays.delete(item.d);
-				} else {
-					selectedDays.add(item.d);
-				}
-				dBtn.classList.toggle('is-active', selectedDays.has(item.d));
-			});
-			dayBtnsWrap.appendChild(dBtn);
-		}
-		daysRow.appendChild(dayBtnsWrap);
+		daysRow.append(daysLbl, createWeekdayPills(selectedDays, (nextDays) => {
+			selectedDays.clear();
+			for (const d of nextDays) selectedDays.add(d);
+		}));
 		schedSplitRow.append(daysRow, timeCol);
 
 		// Per-option editor with native square color swatch in front of each option
-		const draftOptions = editing && Array.isArray(editing.options)
-			? editing.options.map((o) => ({ id: o.id, label: o.label, color: o.color, icon: o.icon || '' }))
-			: [];
-		const draftPreferred = new Set(
-			editing && Array.isArray(editing.preferredOptionIds) ? editing.preferredOptionIds : []
-		);
+		const draftOptions = [];
+		const draftPreferred = new Set();
 
 		const optionsEditor = document.createElement('div');
 		optionsEditor.className = 'tht-options-editor';
@@ -674,7 +630,7 @@ export function openManageHabitsModal({
 		renderOptionRows();
 
 		const syncTypeFields = () => {
-			const curType = editing ? editing.type : typeSelect.getValue();
+			const curType = typeSelect.getValue();
 			const needsOpts = curType === 'select' || curType === 'multiselect';
 			optionsEditor.style.display = needsOpts ? '' : 'none';
 			numGoalRow.style.display = curType === 'number' ? '' : 'none';
@@ -695,7 +651,7 @@ export function openManageHabitsModal({
 				.map((o) => ({ id: o.id, label: String(o.label || '').trim(), color: o.color, icon: o.icon || '' }))
 				.filter((o) => o.label.length > 0);
 
-			const resolvedType = editing ? editing.type : typeSelect.getValue();
+			const resolvedType = typeSelect.getValue();
 			const payload = {
 				name: cleanName,
 				icon: colorIconPicker.getIcon() || 'ti-circle',
@@ -719,19 +675,14 @@ export function openManageHabitsModal({
 				payload.target = Number.isFinite(parsedGoalDays) && parsedGoalDays > 0 ? parsedGoalDays : 0;
 			}
 
-			if (editing) {
-				editingHabitId = null;
-				commitCatalog(updateHabit(catalog, editing.id, payload));
-			} else {
-				commitCatalog(addHabit(catalog, payload));
-			}
+			commitCatalog(addHabit(catalog, payload));
 		};
 
 		const saveBtn = createIconButton({
-			icon: editing ? 'ti-check' : 'ti-plus',
-			label: editing ? 'Save' : 'Add Habit',
+			icon: 'ti-plus',
+			label: 'Add Habit',
 			variant: 'primary',
-			title: editing ? 'Save changes' : 'Add habit',
+			title: 'Add habit',
 			onClick: submitHabit
 		});
 		nameInput.addEventListener('keydown', (ev) => {
@@ -743,33 +694,11 @@ export function openManageHabitsModal({
 
 		const formActions = document.createElement('div');
 		formActions.className = 'tht-hab-form-actions';
-
-		if (editing) {
-			formActions.appendChild(
-				createButton({
-					label: 'Cancel',
-					variant: 'ghost',
-					onClick: () => {
-						editingHabitId = null;
-						handle?.rerender();
-					}
-				})
-			);
-		}
 		formActions.appendChild(saveBtn);
 		formFoot.append(formActions);
 
 		form.append(row1, schedSplitRow, numGoalRow, quitRow, optionsEditor, formFoot);
 		pane.appendChild(form);
-
-		if (focusEditName && editing) {
-			focusEditName = false;
-			pane.scrollTop = 0;
-			requestAnimationFrame(() => {
-				nameInput.focus();
-				nameInput.select();
-			});
-		}
 
 		const list = document.createElement('div');
 		list.className = 'tui-list';

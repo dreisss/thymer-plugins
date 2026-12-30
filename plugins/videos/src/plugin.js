@@ -138,7 +138,6 @@ export class Plugin extends CollectionPlugin {
 		this._lastProcessedUrl = new Map();
 		this._handledNewVideoGuids = new Set();
 		this._isAutoPromptOpen = false;
-		this._skipAutoPrompt = false;
 		this._autoPromptTimers = new Set();
 		this._lastCursorSnapshot = null;
 		this._cursorDebounceTimer = null;
@@ -246,7 +245,6 @@ export class Plugin extends CollectionPlugin {
 				const record = ev.getRecord();
 				if (!record) return;
 				applyDefaultStatus(record, this._config);
-				if (this._skipAutoPrompt) return;
 				this._handleAutoOpenNewVideo(record);
 			})
 		);
@@ -290,7 +288,7 @@ export class Plugin extends CollectionPlugin {
 			}, 120);
 			this._autoPromptTimers?.add(tid);
 		});
-		if (this._unloaded || this._handledNewVideoGuids === null) return;
+		if (this._unloaded) return;
 		if (this._processingRecords.has(record.guid)) return;
 
 		// Ensure this record actually belongs to Videos (has the Link/URL property)

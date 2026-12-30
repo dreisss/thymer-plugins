@@ -73,7 +73,6 @@ var plugins = (() => {
     normalizeScheduleHistory: () => normalizeScheduleHistory,
     parseDailyEntry: () => parseDailyEntry,
     parseTimeRangeParts: () => parseTimeRangeParts,
-    reorderActivityPeriod: () => reorderActivityPeriod,
     reorderGroup: () => reorderGroup,
     reorderHabitInGroup: () => reorderHabitInGroup,
     resetQuitHabit: () => resetQuitHabit,
@@ -98,25 +97,21 @@ var plugins = (() => {
     }
     return set.size > 0 ? [...set].sort((a, b) => a - b) : [...ALL_DAYS_OF_WEEK];
   }
-  function isHabitInOffPeriod(habit, isoDate, catalog = null) {
-    if (!isoDate || typeof isoDate !== "string" || !Array.isArray(catalog?.offPeriods)) return false;
-    for (const period of catalog.offPeriods) {
-      if (!period?.startDate || !period?.endDate) continue;
-      if (isoDate < period.startDate || isoDate > period.endDate) continue;
-      if (period.scope === "all") return true;
-      if (Array.isArray(period.habitIds) && habit?.id && period.habitIds.includes(habit.id)) return true;
-    }
-    return false;
-  }
-  function isPeriodInOffPeriod(period, isoDate, catalog = null) {
+  function isItemInOffPeriod(item, isoDate, catalog, idKey) {
     if (!isoDate || typeof isoDate !== "string" || !Array.isArray(catalog?.offPeriods)) return false;
     for (const off of catalog.offPeriods) {
       if (!off?.startDate || !off?.endDate) continue;
       if (isoDate < off.startDate || isoDate > off.endDate) continue;
       if (off.scope === "all") return true;
-      if (Array.isArray(off.periodIds) && period?.id && off.periodIds.includes(period.id)) return true;
+      if (Array.isArray(off[idKey]) && item?.id && off[idKey].includes(item.id)) return true;
     }
     return false;
+  }
+  function isHabitInOffPeriod(habit, isoDate, catalog = null) {
+    return isItemInOffPeriod(habit, isoDate, catalog, "habitIds");
+  }
+  function isPeriodInOffPeriod(period, isoDate, catalog = null) {
+    return isItemInOffPeriod(period, isoDate, catalog, "periodIds");
   }
   function normalizeScheduleHistory(rawHistory, fallback = {}) {
     if (!Array.isArray(rawHistory) || rawHistory.length === 0) return [];
@@ -153,29 +148,23 @@ var plugins = (() => {
       endTime: chosen.startTime ? chosen.endTime || "" : ""
     };
   }
-  function isHabitActiveOnDate(habit, isoDate = null) {
-    if (!habit) return false;
-    if (!isoDate || typeof isoDate !== "string") return habit.active !== false;
-    if (habit.createdAt && ISO_DATE_RE.test(habit.createdAt) && isoDate < habit.createdAt) return false;
-    if (habit.active === false) {
-      if (habit.archivedAt && ISO_DATE_RE.test(habit.archivedAt)) {
-        return isoDate < habit.archivedAt;
+  function isItemActiveOnDate(item, isoDate = null) {
+    if (!item) return false;
+    if (!isoDate || typeof isoDate !== "string") return item.active !== false;
+    if (item.createdAt && ISO_DATE_RE.test(item.createdAt) && isoDate < item.createdAt) return false;
+    if (item.active === false) {
+      if (item.archivedAt && ISO_DATE_RE.test(item.archivedAt)) {
+        return isoDate < item.archivedAt;
       }
       return false;
     }
     return true;
   }
+  function isHabitActiveOnDate(habit, isoDate = null) {
+    return isItemActiveOnDate(habit, isoDate);
+  }
   function isPeriodActiveOnDate(period, isoDate = null) {
-    if (!period) return false;
-    if (!isoDate || typeof isoDate !== "string") return period.active !== false;
-    if (period.createdAt && ISO_DATE_RE.test(period.createdAt) && isoDate < period.createdAt) return false;
-    if (period.active === false) {
-      if (period.archivedAt && ISO_DATE_RE.test(period.archivedAt)) {
-        return isoDate < period.archivedAt;
-      }
-      return false;
-    }
-    return true;
+    return isItemActiveOnDate(period, isoDate);
   }
   function applyScheduleSnapshot(item, nextSchedule, effectiveFrom = null) {
     const prevDays = normalizeDaysOfWeek(item.daysOfWeek);
@@ -778,6 +767,33 @@ var plugins = (() => {
     next.habits.push(habit);
     return next;
   }
+  function patchItemSchedule(item, patch) {
+    if (patch.removeScheduleFrom && Array.isArray(item.scheduleHistory)) {
+      item.scheduleHistory = item.scheduleHistory.filter((s) => s.effectiveFrom !== patch.removeScheduleFrom);
+      if (item.scheduleHistory.length > 0) {
+        const latest = item.scheduleHistory[item.scheduleHistory.length - 1];
+        item.daysOfWeek = [...latest.daysOfWeek];
+        item.startTime = latest.startTime;
+        item.endTime = latest.endTime;
+      }
+    }
+    const hasSchedulePatch = Array.isArray(patch.daysOfWeek) || patch.startTime !== void 0 || patch.endTime !== void 0 || patch.time !== void 0;
+    if (hasSchedulePatch) {
+      let nextStart = patch.startTime !== void 0 ? typeof patch.startTime === "string" ? patch.startTime.trim() : "" : item.startTime;
+      let nextEnd = patch.endTime !== void 0 ? typeof patch.endTime === "string" ? patch.endTime.trim() : "" : item.endTime;
+      if (patch.time !== void 0 && patch.startTime === void 0 && patch.endTime === void 0) {
+        const parsed = parseTimeRangeParts(patch);
+        nextStart = parsed.startTime;
+        nextEnd = parsed.endTime;
+      }
+      if (!nextStart) nextEnd = "";
+      applyScheduleSnapshot(item, {
+        daysOfWeek: Array.isArray(patch.daysOfWeek) ? patch.daysOfWeek : item.daysOfWeek,
+        startTime: nextStart,
+        endTime: nextEnd
+      }, patch.effectiveFrom || null);
+    }
+  }
   function updateHabit(catalog, habitId, patch) {
     const next = normalizeCatalog(catalog);
     const habit = next.habits.find((h) => h.id === habitId);
@@ -788,31 +804,7 @@ var plugins = (() => {
     if (typeof patch.groupId === "string" && next.groups.some((g) => g.id === patch.groupId)) {
       habit.groupId = patch.groupId;
     }
-    if (patch.removeScheduleFrom && Array.isArray(habit.scheduleHistory)) {
-      habit.scheduleHistory = habit.scheduleHistory.filter((s) => s.effectiveFrom !== patch.removeScheduleFrom);
-      if (habit.scheduleHistory.length > 0) {
-        const latest = habit.scheduleHistory[habit.scheduleHistory.length - 1];
-        habit.daysOfWeek = [...latest.daysOfWeek];
-        habit.startTime = latest.startTime;
-        habit.endTime = latest.endTime;
-      }
-    }
-    const hasSchedulePatch = Array.isArray(patch.daysOfWeek) || patch.startTime !== void 0 || patch.endTime !== void 0 || patch.time !== void 0;
-    if (hasSchedulePatch) {
-      let nextStart = patch.startTime !== void 0 ? typeof patch.startTime === "string" ? patch.startTime.trim() : "" : habit.startTime;
-      let nextEnd = patch.endTime !== void 0 ? typeof patch.endTime === "string" ? patch.endTime.trim() : "" : habit.endTime;
-      if (patch.time !== void 0 && patch.startTime === void 0 && patch.endTime === void 0) {
-        const parsed = parseTimeRangeParts(patch);
-        nextStart = parsed.startTime;
-        nextEnd = parsed.endTime;
-      }
-      if (!nextStart) nextEnd = "";
-      applyScheduleSnapshot(habit, {
-        daysOfWeek: Array.isArray(patch.daysOfWeek) ? patch.daysOfWeek : habit.daysOfWeek,
-        startTime: nextStart,
-        endTime: nextEnd
-      }, patch.effectiveFrom || null);
-    }
+    patchItemSchedule(habit, patch);
     if (habit.type === "number" || patch.type === "number") {
       if (patch.target !== void 0) {
         const tNum = Number(patch.target);
@@ -1038,31 +1030,7 @@ var plugins = (() => {
     if (typeof patch.name === "string" && patch.name.trim()) period.name = patch.name.trim();
     if (typeof patch.icon === "string" && patch.icon.trim()) period.icon = patch.icon.trim();
     if (typeof patch.color === "string" && OPTION_COLORS.includes(patch.color)) period.color = patch.color;
-    if (patch.removeScheduleFrom && Array.isArray(period.scheduleHistory)) {
-      period.scheduleHistory = period.scheduleHistory.filter((s) => s.effectiveFrom !== patch.removeScheduleFrom);
-      if (period.scheduleHistory.length > 0) {
-        const latest = period.scheduleHistory[period.scheduleHistory.length - 1];
-        period.daysOfWeek = [...latest.daysOfWeek];
-        period.startTime = latest.startTime;
-        period.endTime = latest.endTime;
-      }
-    }
-    const hasSchedulePatch = Array.isArray(patch.daysOfWeek) || patch.startTime !== void 0 || patch.endTime !== void 0 || patch.time !== void 0;
-    if (hasSchedulePatch) {
-      let nextStart = patch.startTime !== void 0 ? typeof patch.startTime === "string" ? patch.startTime.trim() : "" : period.startTime;
-      let nextEnd = patch.endTime !== void 0 ? typeof patch.endTime === "string" ? patch.endTime.trim() : "" : period.endTime;
-      if (patch.time !== void 0 && patch.startTime === void 0 && patch.endTime === void 0) {
-        const parsed = parseTimeRangeParts(patch);
-        nextStart = parsed.startTime;
-        nextEnd = parsed.endTime;
-      }
-      if (!nextStart) nextEnd = "";
-      applyScheduleSnapshot(period, {
-        daysOfWeek: Array.isArray(patch.daysOfWeek) ? patch.daysOfWeek : period.daysOfWeek,
-        startTime: nextStart,
-        endTime: nextEnd
-      }, patch.effectiveFrom || null);
-    }
+    patchItemSchedule(period, patch);
     period.time = formatHabitTimeRange(period);
     return next;
   }
@@ -1079,20 +1047,6 @@ var plugins = (() => {
     next.activities.periods = next.activities.periods.filter((p) => p.id !== periodId);
     next.activities.periods.forEach((p, idx) => {
       p.order = idx;
-    });
-    return next;
-  }
-  function reorderActivityPeriod(catalog, periodId, delta) {
-    const next = normalizeCatalog(catalog);
-    const activeList = next.activities.periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
-    const idx = activeList.findIndex((p) => p.id === periodId);
-    const swapIdx = idx + delta;
-    if (idx === -1 || swapIdx < 0 || swapIdx >= activeList.length) return next;
-    const tmp = activeList[idx];
-    activeList[idx] = activeList[swapIdx];
-    activeList[swapIdx] = tmp;
-    activeList.forEach((p, i) => {
-      p.order = i;
     });
     return next;
   }
@@ -1189,11 +1143,13 @@ var plugins = (() => {
       OPTION_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
       ALL_DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6];
       __name(normalizeDaysOfWeek, "normalizeDaysOfWeek");
+      __name(isItemInOffPeriod, "isItemInOffPeriod");
       __name(isHabitInOffPeriod, "isHabitInOffPeriod");
       __name(isPeriodInOffPeriod, "isPeriodInOffPeriod");
       ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
       __name(normalizeScheduleHistory, "normalizeScheduleHistory");
       __name(resolveScheduleForDate, "resolveScheduleForDate");
+      __name(isItemActiveOnDate, "isItemActiveOnDate");
       __name(isHabitActiveOnDate, "isHabitActiveOnDate");
       __name(isPeriodActiveOnDate, "isPeriodActiveOnDate");
       __name(applyScheduleSnapshot, "applyScheduleSnapshot");
@@ -1297,6 +1253,7 @@ var plugins = (() => {
       __name(getUnscheduledActiveHabitsForDay, "getUnscheduledActiveHabitsForDay");
       __name(computeDayProgress, "computeDayProgress");
       __name(addHabit, "addHabit");
+      __name(patchItemSchedule, "patchItemSchedule");
       __name(updateHabit, "updateHabit");
       __name(setHabitActive, "setHabitActive");
       __name(deleteHabit, "deleteHabit");
@@ -1315,7 +1272,6 @@ var plugins = (() => {
       __name(updateActivityPeriod, "updateActivityPeriod");
       __name(setActivityPeriodActive, "setActivityPeriodActive");
       __name(deleteActivityPeriod, "deleteActivityPeriod");
-      __name(reorderActivityPeriod, "reorderActivityPeriod");
       __name(moveActivityPeriod, "moveActivityPeriod");
       __name(addActivityTag, "addActivityTag");
       __name(updateActivityTag, "updateActivityTag");
@@ -1681,65 +1637,8 @@ var plugins = (() => {
 			margin-bottom: 10px;
 		}
 
-		/* ====== Radio / Option Cards ====== */
-		.tui-option-grid {
-			display: grid;
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			gap: 8px;
-		}
-
-		.tui-option-card {
-			display: flex;
-			align-items: center;
-			gap: 10px;
-			padding: 10px 12px;
-			border-radius: var(--radius-normal, 6px);
-			border: 1px solid var(--divider-color, var(--cards-border-color));
-			background: var(--cards-bg, transparent);
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 13px;
-			text-align: left;
-			cursor: pointer;
-			transition: border-color 90ms ease, background-color 90ms ease;
-		}
-
-		.tui-option-card:hover {
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
-		}
-
-		.tui-option-card.tui-option-active {
-			border-color: var(--color-primary-500);
-			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-primary-500) 40%, transparent);
-		}
-
-		.tui-radio-dot {
-			width: 14px;
-			height: 14px;
-			border-radius: 50%;
-			border: 1.5px solid var(--text-muted);
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			flex-shrink: 0;
-			box-sizing: border-box;
-		}
-
-		.tui-option-card.tui-option-active .tui-radio-dot {
-			border-color: var(--color-primary-500);
-		}
-
-		.tui-option-card.tui-option-active .tui-radio-dot::after {
-			content: '';
-			width: 7px;
-			height: 7px;
-			border-radius: 50%;
-			background: var(--color-primary-500);
-		}
-
 		/* ====== Inputs & Buttons ====== */
-		.tui-input,
-		.tui-select {
+		.tui-input {
 			flex: 1 1 auto;
 			min-width: 0;
 			height: 30px;
@@ -1757,16 +1656,6 @@ var plugins = (() => {
 			box-sizing: border-box;
 			user-select: text;
 			-webkit-user-select: text;
-		}
-
-		.tui-select option {
-			background: var(--cmdpal-bg-color, var(--panel-bg-color));
-			color: var(--text-default, inherit);
-		}
-
-		.tui-select option:checked {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-600));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 		}
 
 		/* ====== Keyboard Focus-Visible Rings ====== */
@@ -1820,7 +1709,6 @@ var plugins = (() => {
 		.tui-color-swatch-btn:focus-visible,
 		.tui-color-dot:focus-visible,
 		.tui-switch:focus-visible,
-		.tui-option-card:focus-visible,
 		.tui-dt-day:focus-visible,
 		.tui-dt-tab:focus-visible,
 		.tui-dt-month:focus-visible,
@@ -1843,8 +1731,7 @@ var plugins = (() => {
 			font-size: 12.5px;
 		}
 
-		.tui-input:focus,
-		.tui-select:focus {
+		.tui-input:focus {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
 			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
 		}
@@ -1934,8 +1821,7 @@ var plugins = (() => {
 			color: var(--text-muted);
 		}
 
-		.tui-input:disabled,
-		.tui-select:disabled {
+		.tui-input:disabled {
 			opacity: 0.55;
 			cursor: not-allowed;
 		}
@@ -2129,10 +2015,6 @@ var plugins = (() => {
 			height: 16px;
 			font-size: 15px;
 			line-height: 1;
-		}
-
-		.tui-icon-empty {
-			opacity: 0.55;
 		}
 
 		.tui-color-swatch-btn {
@@ -2482,16 +2364,6 @@ var plugins = (() => {
 
 		.tui-drag-handle:active {
 			cursor: grabbing;
-		}
-
-		.tui-popover-check {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			font-size: 13px;
-			line-height: 1;
-			opacity: 0.9;
-			flex-shrink: 0;
 		}
 
 		.tui-color-popover {
@@ -3296,14 +3168,10 @@ var plugins = (() => {
 				overscroll-behavior: contain;
 				touch-action: pan-y;
 			}
-			.tui-option-grid {
-				grid-template-columns: 1fr;
-			}
 			.tui-row {
 				flex-wrap: wrap;
 			}
-			.tui-input,
-			.tui-select {
+			.tui-input {
 				height: 36px;
 				font-size: 16px;
 			}
@@ -3374,7 +3242,6 @@ var plugins = (() => {
 				animation: none !important;
 			}
 			.tui-nav-btn,
-			.tui-option-card,
 			.tui-input,
 			.tui-switch,
 			.tui-switch-thumb,
@@ -3503,10 +3370,18 @@ var plugins = (() => {
     return el;
   }
   __name(createEmptyHint, "createEmptyHint");
+  function getButtonVariantClass(variant = "default") {
+    if (variant === "primary") return "tui-btn-primary";
+    if (variant === "ghost") return "tui-btn-ghost";
+    if (variant === "danger") return "tui-btn-danger";
+    return "";
+  }
+  __name(getButtonVariantClass, "getButtonVariantClass");
   function createButton({ label, icon = "", variant = "default", onClick, title, disabled = false }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    const baseClass = variant === "primary" ? "tui-btn tui-btn-primary" : variant === "ghost" ? "tui-btn tui-btn-ghost" : variant === "danger" ? "tui-btn tui-btn-danger" : "tui-btn";
+    const variantCls = getButtonVariantClass(variant);
+    const baseClass = variantCls ? `tui-btn ${variantCls}` : "tui-btn";
     btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
     if (icon) {
       btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
@@ -4000,8 +3875,8 @@ var plugins = (() => {
   function createIconButton({ icon = "", iconHtml = "", label = "", variant = "ghost", title = "", disabled = false, onClick }) {
     const btn = document.createElement("button");
     btn.type = "button";
-    const variantCls = variant === "primary" ? " tui-btn-primary" : variant === "ghost" ? " tui-btn-ghost" : variant === "danger" ? " tui-btn-danger" : "";
-    btn.className = `tui-btn tui-icon-btn${label ? " tui-icon-btn-labeled" : ""}${variantCls}`;
+    const variantCls = getButtonVariantClass(variant);
+    btn.className = `tui-btn tui-icon-btn${label ? " tui-icon-btn-labeled" : ""}${variantCls ? ` ${variantCls}` : ""}`;
     const glyph = iconHtml || renderIconHtml(icon);
     btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml(label)}</span>` : ""}`;
     if (title) {
@@ -5080,8 +4955,6 @@ var plugins = (() => {
   function createInlineCalendar({
     value = "",
     onSelectDate,
-    onPrevDay,
-    onNextDay,
     onToday
   } = {}) {
     const parseLocal = /* @__PURE__ */ __name((v) => {
@@ -6953,11 +6826,6 @@ var plugins = (() => {
 			color: var(--text-default, currentColor);
 		}
 
-		.tht-quit-line2 {
-			font-size: 11px;
-			color: var(--text-muted, currentColor);
-		}
-
 		.tht-card-reset-btn {
 			display: inline-flex;
 			align-items: center;
@@ -7206,11 +7074,6 @@ var plugins = (() => {
 			margin-left: 0;
 		}
 
-		.tht-sched-apply-wrap {
-			display: flex;
-			flex-direction: column;
-			gap: 6px;
-		}
 		.tht-sched-history-list {
 			display: flex;
 			flex-wrap: wrap;
@@ -7337,12 +7200,6 @@ var plugins = (() => {
 			padding-top: 8px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
-		.tht-edit-footer-row .tht-sched-apply-wrap {
-			flex: 1 1 260px;
-		}
-		.tht-edit-footer-row .tht-sched-apply-wrap .tui-row-wrap {
-			margin-top: 0 !important;
-		}
 		.tht-edit-footer-actions {
 			display: inline-flex;
 			align-items: center;
@@ -7384,9 +7241,6 @@ var plugins = (() => {
 			.tht-hab-edit-box {
 				margin: 4px 0 10px 0;
 				padding: 10px;
-			}
-			.tht-edit-sched-row .tht-sched-apply-wrap .tui-row-wrap {
-				justify-content: flex-start;
 			}
 			.tht-hab-form-foot {
 				flex-direction: column;
@@ -7532,84 +7386,11 @@ var plugins = (() => {
 			min-width: 0;
 		}
 
-		/* ====== Type 1: Checkbox (exact match to Thymer's .line-check-div) ====== */
-		.tht-check {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 14px;
-			height: 14px;
-			padding: 0;
-			box-sizing: border-box;
-			border-radius: 2px;
-			border: 2px solid var(--ed-check-div-border, var(--color-primary-500, rgba(128, 128, 128, 0.6)));
-			background: transparent;
-			color: var(--ed-check-done-fg, var(--button-primary-fg-color, #ffffff));
-			cursor: pointer;
-			transition: background-color 110ms ease, border-color 110ms ease, box-shadow 110ms ease;
-		}
-
-		.tht-check:hover {
-			border-color: var(--ed-check-div-hover-border, var(--color-primary-400, var(--text-default, currentColor)));
-			background: color-mix(in srgb, var(--ed-check-div-border, var(--color-primary-500)) 14%, transparent);
-		}
-
-		.tht-check.is-checked {
-			background: var(--ed-check-done-bg, var(--color-primary-500, #5b8cff));
-			border-color: var(--ed-check-done-bg, var(--color-primary-500, #5b8cff));
-		}
-
-		.tht-check svg {
-			width: 9px;
-			height: 9px;
-			opacity: 0;
-			transform: scale(0.7);
-			transition: opacity 100ms ease, transform 100ms ease;
-		}
-
-		.tht-check.is-checked svg {
-			opacity: 1;
-			transform: scale(1);
-		}
-
 		/* ====== Type 2: Number (matches Thymer's native inline input) ====== */
 		.tht-num-wrap {
 			display: inline-flex;
 			align-items: center;
 			gap: 2px;
-		}
-
-		.tht-num-input {
-			width: 58px;
-			height: 24px;
-			padding: 0 6px;
-			border: 1px solid transparent;
-			border-radius: var(--radius-normal, 3px);
-			background: transparent;
-			color: var(--input-fg-color, var(--text-default, inherit));
-			font-family: inherit;
-			font-size: inherit;
-			font-variant-numeric: tabular-nums;
-			outline: none;
-			transition: background-color 90ms ease, border-color 90ms ease, box-shadow 90ms ease;
-			-moz-appearance: textfield;
-		}
-
-		.tht-num-input::-webkit-inner-spin-button,
-		.tht-num-input::-webkit-outer-spin-button {
-			-webkit-appearance: none;
-			margin: 0;
-		}
-
-		.tht-num-input:hover {
-			background: var(--cards-hover-bg, var(--sidebar-bg-hover, rgba(128, 128, 128, 0.1)));
-			border-color: var(--divider-color, rgba(128, 128, 128, 0.2));
-		}
-
-		.tht-num-input:focus {
-			background: var(--input-bg-color, var(--panel-bg-color));
-			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-			box-shadow: var(--input-border-shadow, none);
 		}
 
 		.tht-num-step {
@@ -7882,10 +7663,6 @@ var plugins = (() => {
 			box-sizing: border-box;
 		}
 
-		.tht-dropdown-item.is-none {
-			color: var(--text-muted, inherit);
-		}
-
 		.tht-dropdown-item:hover,
 		.tht-dropdown-item.is-highlighted {
 			background: var(--cmdpal-hover-bg-color, var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14)));
@@ -7896,18 +7673,6 @@ var plugins = (() => {
 		.tht-dropdown-item.is-selected:hover {
 			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 16%, transparent);
 			color: var(--text-default, inherit);
-		}
-
-		.tht-dropdown-check {
-			margin-left: auto;
-			font-size: 12px;
-			font-weight: 600;
-			color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-			opacity: 0;
-		}
-
-		.tht-dropdown-item.is-selected .tht-dropdown-check {
-			opacity: 1;
 		}
 
 		.tht-dropdown-dot-check {
@@ -7963,33 +7728,6 @@ var plugins = (() => {
 
 		.tht-dropdown-input::placeholder {
 			color: var(--text-muted, inherit);
-		}
-
-		.tht-dropdown-add-btn {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 26px;
-			height: 26px;
-			padding: 0;
-			flex-shrink: 0;
-			border-radius: var(--radius-normal, 3px);
-			border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.24));
-			background: var(--cards-bg, transparent);
-			color: var(--text-muted, currentColor);
-			cursor: pointer;
-			transition: background-color 90ms ease, color 90ms ease, border-color 90ms ease;
-		}
-
-		.tht-dropdown-add-btn svg {
-			width: 13px;
-			height: 13px;
-		}
-
-		.tht-dropdown-add-btn:hover {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-			border-color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 		}
 
 		.tht-empty-hint {
@@ -8469,61 +8207,6 @@ var plugins = (() => {
 		.tht-rep-heat-cell.is-today {
 			outline: 1.5px solid var(--text-default);
 			outline-offset: -1px;
-		}
-
-		.tht-rep-bars {
-			display: flex;
-			align-items: flex-end;
-			gap: 3px;
-			height: 76px;
-			padding-top: 4px;
-		}
-
-		.tht-rep-bar-col {
-			flex: 1;
-			min-width: 0;
-			height: 100%;
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			gap: 3px;
-			padding: 0;
-			border: none;
-			background: transparent;
-			cursor: pointer;
-		}
-
-		.tht-rep-bar-col.is-future {
-			opacity: 0.35;
-		}
-
-		.tht-rep-bar-track {
-			flex: 1;
-			width: 100%;
-			max-width: 14px;
-			border-radius: 3px;
-			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14));
-			display: flex;
-			align-items: flex-end;
-			overflow: hidden;
-		}
-
-		.tht-rep-bar-fill {
-			width: 100%;
-			border-radius: 3px;
-			background: var(--rep-fg);
-		}
-
-		.tht-rep-bar-lbl {
-			font-size: 9.5px;
-			color: var(--text-muted);
-			font-variant-numeric: tabular-nums;
-			line-height: 1;
-		}
-
-		.tht-rep-bar-col.is-today .tht-rep-bar-lbl {
-			color: var(--text-default);
-			font-weight: 700;
 		}
 
 		.tht-rep-line-wrap {
@@ -9461,10 +9144,6 @@ var plugins = (() => {
 		}
 		.tht-off-row .tui-input {
 			flex: 1 1 180px;
-		}
-		.tht-off-sep {
-			color: var(--text-muted, #888);
-			font-size: var(--text-size-small, 14px);
 		}
 		.tht-off-habits-wrap {
 			display: flex;
@@ -10951,6 +10630,616 @@ var plugins = (() => {
   }
   __name(createJournalTriggerController, "createJournalTriggerController");
 
+  // plugins/habit-tracker/src/tracker-session.js
+  init_schema();
+  function createTrackerSession({
+    initialRecord,
+    initialDayIso,
+    getCatalog,
+    historyByDate = {},
+    streaksByHabitId = {},
+    readEntry,
+    writeEntry,
+    resolveRecordByIso,
+    todayIso = /* @__PURE__ */ __name(() => getLocalIsoDate(), "todayIso"),
+    onProgressChange = null,
+    onStreakChange = null,
+    onRerender = null
+  }) {
+    let activeRecord = initialRecord;
+    let activeDayIso = initialDayIso || todayIso();
+    let activeEntry = readEntry(activeRecord);
+    let pendingWrite = Promise.resolve();
+    const completionIndexes = /* @__PURE__ */ new Map();
+    const persistEntry = /* @__PURE__ */ __name((rec, entry) => {
+      const snapshot = {
+        ...entry,
+        values: { ...entry?.values || {} },
+        activities: { ...entry?.activities || {} },
+        extraHabits: Array.isArray(entry?.extraHabits) ? [...entry.extraHabits] : []
+      };
+      const p = Promise.resolve(writeEntry(rec, snapshot)).catch(() => {
+      });
+      pendingWrite = pendingWrite.then(() => p, () => p);
+      return p;
+    }, "persistEntry");
+    const flush = /* @__PURE__ */ __name(async () => {
+      await pendingWrite;
+    }, "flush");
+    const getCompletionIndex = /* @__PURE__ */ __name((habit) => {
+      let index = completionIndexes.get(habit.id);
+      if (index) return index;
+      const dates = /* @__PURE__ */ new Set();
+      for (const [iso, entry] of Object.entries(historyByDate)) {
+        if (isHabitCompleted(habit, entry?.values?.[habit.id])) dates.add(iso);
+      }
+      index = {
+        dates,
+        earliestIso: dates.size ? [...dates].sort()[0] : null
+      };
+      completionIndexes.set(habit.id, index);
+      return index;
+    }, "getCompletionIndex");
+    const syncCompletionIndex = /* @__PURE__ */ __name((habit, entry) => {
+      const index = getCompletionIndex(habit);
+      const completed = isHabitCompleted(habit, entry?.values?.[habit.id]);
+      if (completed) index.dates.add(activeDayIso);
+      else index.dates.delete(activeDayIso);
+      if (completed && (!index.earliestIso || activeDayIso < index.earliestIso)) {
+        index.earliestIso = activeDayIso;
+      } else if (!completed && index.earliestIso === activeDayIso) {
+        index.earliestIso = index.dates.size ? [...index.dates].sort()[0] : null;
+      }
+      return index;
+    }, "syncCompletionIndex");
+    const syncHistory = /* @__PURE__ */ __name((entry) => {
+      if (activeDayIso) {
+        historyByDate[activeDayIso] = entry;
+      }
+    }, "syncHistory");
+    const notifyProgress = /* @__PURE__ */ __name((entry) => {
+      const progress = computeDayProgress(getCatalog(), entry.values, activeDayIso, entry.extraHabits);
+      onProgressChange?.(activeRecord, activeDayIso, progress);
+      return progress;
+    }, "notifyProgress");
+    const getEntry = /* @__PURE__ */ __name(() => activeEntry, "getEntry");
+    const setHabitValue = /* @__PURE__ */ __name((habitId, nextVal) => {
+      const entry = activeEntry;
+      entry.values[habitId] = nextVal;
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      const catalog = getCatalog();
+      const habit = catalog.habits.find((h) => h.id === habitId);
+      let streak = streaksByHabitId[habitId] || 0;
+      if (habit && habit.active && habit.type !== "quit") {
+        const completionIndex = syncCompletionIndex(habit, entry);
+        streak = computeCurrentHabitStreak(habit, historyByDate, todayIso(), catalog, completionIndex);
+        streaksByHabitId[habitId] = streak;
+        onStreakChange?.(habitId, streak);
+      }
+      const progress = notifyProgress(entry);
+      return { entry, progress, streak };
+    }, "setHabitValue");
+    const addExtraHabit = /* @__PURE__ */ __name((habitId) => {
+      const entry = activeEntry;
+      if (entry.extraHabits.includes(habitId)) return { entry, changed: false };
+      entry.extraHabits = [...entry.extraHabits, habitId];
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      const progress = notifyProgress(entry);
+      onRerender?.();
+      return { entry, progress, changed: true };
+    }, "addExtraHabit");
+    const removeExtraHabit = /* @__PURE__ */ __name((habitId) => {
+      const entry = activeEntry;
+      if (!entry.extraHabits.includes(habitId)) return { entry, changed: false };
+      entry.extraHabits = entry.extraHabits.filter((id) => id !== habitId);
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      const progress = notifyProgress(entry);
+      onRerender?.();
+      return { entry, progress, changed: true };
+    }, "removeExtraHabit");
+    const setPeriodTags = /* @__PURE__ */ __name((periodId, tagIds) => {
+      const entry = activeEntry;
+      entry.activities[periodId] = tagIds;
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      return entry;
+    }, "setPeriodTags");
+    const setMemory = /* @__PURE__ */ __name((nextMemory) => {
+      const entry = activeEntry;
+      entry.memory = nextMemory;
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      return entry;
+    }, "setMemory");
+    const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
+      if (!nextIso || typeof resolveRecordByIso !== "function") return null;
+      await flush();
+      const nextRec = await resolveRecordByIso(nextIso);
+      if (!nextRec) return null;
+      activeRecord = nextRec;
+      activeDayIso = nextIso;
+      activeEntry = readEntry(activeRecord);
+      return { recordGuid: nextRec.guid, dayIso: nextIso };
+    }, "selectDate");
+    const getState = /* @__PURE__ */ __name(() => ({ record: activeRecord, dayIso: activeDayIso }), "getState");
+    return {
+      getState,
+      getEntry,
+      setHabitValue,
+      addExtraHabit,
+      removeExtraHabit,
+      setPeriodTags,
+      setMemory,
+      selectDate,
+      flush
+    };
+  }
+  __name(createTrackerSession, "createTrackerSession");
+
+  // plugins/habit-tracker/src/planner-layout.js
+  init_schema();
+  var GRID_START_HOUR = 0;
+  var GRID_END_HOUR = 23;
+  var HOUR_HEIGHT = 64;
+  var BASE_UNIT_PX = 16;
+  var MIN_CARD_HEIGHT_PX = 28;
+  var PLANNER_ZOOM_LEVELS = [
+    { id: "2h", label: "2h", slotMin: 120, hourHeight: 36 },
+    { id: "1h", label: "1h", slotMin: 60, hourHeight: 64 },
+    { id: "30m", label: "30m", slotMin: 30, hourHeight: 96 },
+    { id: "15m", label: "15m", slotMin: 15, hourHeight: 176 }
+  ];
+  var DEFAULT_ZOOM_INDEX = 1;
+  function getMinVisualDurationMin(hourHeight = HOUR_HEIGHT, minHeightPx = MIN_CARD_HEIGHT_PX) {
+    const hh = Math.max(16, Number(hourHeight) || HOUR_HEIGHT);
+    return Math.max(15, Math.ceil(minHeightPx / hh * 60));
+  }
+  __name(getMinVisualDurationMin, "getMinVisualDurationMin");
+  function snapTopPx(px) {
+    return Math.max(0, Math.round(px / BASE_UNIT_PX) * BASE_UNIT_PX);
+  }
+  __name(snapTopPx, "snapTopPx");
+  function snapSlotPx(px) {
+    return Math.max(BASE_UNIT_PX * 2, Math.round(px / BASE_UNIT_PX) * BASE_UNIT_PX);
+  }
+  __name(snapSlotPx, "snapSlotPx");
+  function getIsoWeekNumber(d) {
+    const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    return Math.ceil(((tmp - yearStart) / 864e5 + 1) / 7);
+  }
+  __name(getIsoWeekNumber, "getIsoWeekNumber");
+  function getWeekStartIso(iso) {
+    const d = fromIsoDate(iso);
+    const dow = d.getDay();
+    const diffToMon = dow === 0 ? -6 : 1 - dow;
+    return addDaysIso(iso, diffToMon);
+  }
+  __name(getWeekStartIso, "getWeekStartIso");
+  function parsePeriodSlot(period, idx = 0, isoDate = null) {
+    const resolved = isoDate ? resolveScheduleForDate(period, isoDate) : period;
+    const raw = formatHabitTimeRange(resolved) || String(period?.time || "").trim();
+    const rangeMatch = raw.match(/(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})/);
+    if (rangeMatch) {
+      const sMin2 = Math.min(23, Number(rangeMatch[1])) * 60 + Math.min(59, Number(rangeMatch[2]));
+      const eMin2 = Math.min(24, Number(rangeMatch[3])) * 60 + Math.min(59, Number(rangeMatch[4]));
+      const safeEnd = Math.max(sMin2 + 30, eMin2);
+      return {
+        startMin: sMin2,
+        endMin: safeEnd,
+        label: `${String(Math.floor(sMin2 / 60)).padStart(2, "0")}:${String(sMin2 % 60).padStart(2, "0")} \u2013 ${String(Math.floor(safeEnd / 60)).padStart(2, "0")}:${String(safeEnd % 60).padStart(2, "0")}`
+      };
+    }
+    const singleMatch = raw.match(/(\d{1,2}):(\d{2})/);
+    if (singleMatch) {
+      const sMin2 = Math.min(23, Number(singleMatch[1])) * 60 + Math.min(59, Number(singleMatch[2]));
+      const eMin2 = Math.min(24 * 60, sMin2 + 30);
+      return {
+        startMin: sMin2,
+        endMin: eMin2,
+        label: `${String(Math.floor(sMin2 / 60)).padStart(2, "0")}:${String(sMin2 % 60).padStart(2, "0")}`
+      };
+    }
+    const id = String(period?.id || "").toLowerCase();
+    let defaultHour = 8 + idx * 2;
+    if (id.includes("morning")) defaultHour = 8;
+    else if (id.includes("lunch") || id.includes("afternoon")) defaultHour = 13;
+    else if (id.includes("evening") || id.includes("before_night")) defaultHour = 17;
+    else if (id.includes("night")) defaultHour = 20;
+    defaultHour = Math.max(GRID_START_HOUR, Math.min(GRID_END_HOUR - 1, defaultHour));
+    const sMin = defaultHour * 60;
+    const eMin = sMin + 60;
+    return {
+      startMin: sMin,
+      endMin: eMin,
+      label: `${String(defaultHour).padStart(2, "0")}:00 \u2013 ${String(defaultHour + 1).padStart(2, "0")}:00`
+    };
+  }
+  __name(parsePeriodSlot, "parsePeriodSlot");
+  function computeOverlapColumns(items, minDurationMin = 30) {
+    if (!Array.isArray(items) || items.length === 0) return [];
+    const minDur = Math.max(15, Number(minDurationMin) || 30);
+    const normalized = items.map((it) => ({
+      ...it,
+      startMin: Number(it.startMin) || 0,
+      endMin: Math.max((Number(it.startMin) || 0) + minDur, Number(it.endMin) || 0)
+    })).sort((a, b) => a.startMin - b.startMin || b.endMin - b.startMin - (a.endMin - a.startMin));
+    const clusters = [];
+    let curCluster = [];
+    let clusterEnd = -Infinity;
+    for (const item of normalized) {
+      if (curCluster.length === 0 || item.startMin < clusterEnd) {
+        curCluster.push(item);
+        if (item.endMin > clusterEnd) clusterEnd = item.endMin;
+      } else {
+        clusters.push(curCluster);
+        curCluster = [item];
+        clusterEnd = item.endMin;
+      }
+    }
+    if (curCluster.length > 0) clusters.push(curCluster);
+    const out = [];
+    for (const cluster of clusters) {
+      const colEnds = [];
+      for (const item of cluster) {
+        let placed = -1;
+        for (let c = 0; c < colEnds.length; c++) {
+          if (colEnds[c] <= item.startMin) {
+            placed = c;
+            colEnds[c] = item.endMin;
+            break;
+          }
+        }
+        if (placed === -1) {
+          placed = colEnds.length;
+          colEnds.push(item.endMin);
+        }
+        item.col = placed;
+      }
+      const totalCols = Math.max(1, colEnds.length);
+      for (const item of cluster) {
+        item.totalCols = totalCols;
+        out.push(item);
+      }
+    }
+    return out;
+  }
+  __name(computeOverlapColumns, "computeOverlapColumns");
+  function parseTaskMeta(task, currentIso) {
+    const isDone = task?.isTaskCompleted?.() === true || task?.props?.done === "done" || task?.status === "done";
+    const textParts = [];
+    const linkTags = [];
+    for (const s of task?.segments || []) {
+      if (typeof s.text === "string") {
+        textParts.push(s.text);
+      } else if (s.text?.title) {
+        textParts.push(s.text.title);
+        linkTags.push(String(s.text.title).trim());
+      }
+    }
+    const label = textParts.join(" ").replace(/\s+/g, " ").trim() || "Untitled task";
+    const dtSeg = (task?.segments || []).find((s) => s.type === "datetime");
+    const rawD = String(dtSeg?.text?.d || "").trim();
+    const taskIso = /^\d{8}$/.test(rawD) ? `${rawD.slice(0, 4)}-${rawD.slice(4, 6)}-${rawD.slice(6, 8)}` : /^\d{4}-\d{2}-\d{2}$/.test(rawD) ? rawD : "";
+    const isOverdue = Boolean(taskIso && currentIso && taskIso < currentIso && !isDone);
+    const rawStart = dtSeg?.text?.t?.t || (typeof task?.props?.time === "string" ? task.props.time : "");
+    const rawEnd = dtSeg?.text?.r?.t?.t || "";
+    const normTime = /* @__PURE__ */ __name((raw) => {
+      const s = String(raw || "").trim();
+      if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
+      const m = s.match(/^(\d{1,2}):(\d{2})$/);
+      return m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
+    }, "normTime");
+    let startTime = "";
+    let endTime = normTime(rawEnd);
+    const mRange = String(rawStart || "").match(/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/);
+    if (mRange) {
+      startTime = mRange[1].padStart(5, "0");
+      endTime = mRange[2].padStart(5, "0");
+    } else {
+      startTime = normTime(rawStart);
+    }
+    return { task, isDone, isOverdue, taskIso, label, linkTags, startTime, endTime };
+  }
+  __name(parseTaskMeta, "parseTaskMeta");
+
+  // plugins/habit-tracker/src/planner-repo.js
+  var COLOR_PALETTE = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
+  function compactToIso(dStr) {
+    const s = String(dStr || "").trim();
+    if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    return "";
+  }
+  __name(compactToIso, "compactToIso");
+  function compactToTime(tObj) {
+    const t = typeof tObj === "string" ? tObj : tObj?.t || "";
+    const s = String(t || "").trim();
+    if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
+    if (/^\d{1,2}:\d{2}$/.test(s)) return s.padStart(5, "0");
+    return "";
+  }
+  __name(compactToTime, "compactToTime");
+  function createPlannerRepository(dataApi, getCatalog) {
+    const getCollectionsMeta = /* @__PURE__ */ __name(async () => {
+      if (!dataApi || typeof dataApi.getAllCollections !== "function") return [];
+      try {
+        const cols = await dataApi.getAllCollections();
+        return (cols || []).map((col) => {
+          const cfg = col.getConfiguration?.() || {};
+          const fields = Array.isArray(cfg.fields) ? cfg.fields.filter((f) => f && f.active !== false) : [];
+          const views = Array.isArray(cfg.views) ? cfg.views : [];
+          const dateFields = fields.filter((f) => f.type === "datetime" && f.id !== "created_at" && f.id !== "updated_at").map((f) => ({ id: f.id, label: f.label || f.id, icon: f.icon || "ti-calendar-event" }));
+          const choiceFields = fields.filter((f) => f.type === "choice" && f.id !== "collection").map((f) => ({ id: f.id, label: f.label || f.id, icon: f.icon || "ti-tag", choices: f.choices || [] }));
+          return {
+            guid: col.guid,
+            name: col.getName?.() || cfg.name || "Collection",
+            icon: cfg.icon || "ti-folder",
+            isJournal: typeof col.isJournalPlugin === "function" && col.isJournalPlugin(),
+            hasCalendarView: views.some((v) => v?.type === "calendar"),
+            dateFields,
+            choiceFields,
+            _col: col
+          };
+        });
+      } catch {
+        return [];
+      }
+    }, "getCollectionsMeta");
+    const getEventsForRange = /* @__PURE__ */ __name(async (startIso, endIso) => {
+      const integ = getCatalog()?.calendarIntegration;
+      if (integ?.enabled === false) return [];
+      const cols = await getCollectionsMeta();
+      const eligible = cols.filter((c) => !c.isJournal);
+      const sources = Array.isArray(integ?.sources) && integ.sources.length > 0 ? integ.sources.filter((s) => s && s.enabled !== false) : [{
+        collectionGuid: integ?.collectionGuid || "",
+        dateFieldId: integ?.dateFieldId || "",
+        colorFieldId: integ?.colorFieldId || "",
+        enabled: true
+      }];
+      const events = [];
+      const seenEventKeys = /* @__PURE__ */ new Set();
+      for (const src of sources) {
+        const targetColMeta = src.collectionGuid && eligible.find((c) => c.guid === src.collectionGuid) || !src.collectionGuid && (eligible.find((c) => c.name.toLowerCase() === "calendar") || eligible.find((c) => c.hasCalendarView) || eligible.find((c) => c.dateFields.length > 0)) || null;
+        if (!targetColMeta || !targetColMeta._col) continue;
+        const dateField = src.dateFieldId && targetColMeta.dateFields.find((f) => f.id === src.dateFieldId) || targetColMeta.dateFields[0] || null;
+        if (!dateField) continue;
+        const colorField = src.colorFieldId && targetColMeta.choiceFields.find((f) => f.id === src.colorFieldId) || targetColMeta.choiceFields[0] || null;
+        const choiceColorMap = /* @__PURE__ */ new Map();
+        if (colorField && Array.isArray(colorField.choices)) {
+          colorField.choices.forEach((ch, idx) => {
+            if (!ch?.id) return;
+            const rawC = String(ch.color || "").toLowerCase();
+            const mapped = COLOR_PALETTE.includes(rawC) ? rawC : COLOR_PALETTE[(Number.isFinite(Number(ch.color)) ? Math.abs(Number(ch.color)) : idx) % COLOR_PALETTE.length];
+            choiceColorMap.set(ch.id, mapped);
+          });
+        }
+        try {
+          const records = await targetColMeta._col.getAllRecords?.();
+          for (const rec of records || []) {
+            const prop = rec?.prop?.(dateField.id) || rec?.prop?.(dateField.label);
+            if (!prop) continue;
+            const dtList = [];
+            if (typeof prop.datetimes === "function") {
+              for (const dt of prop.datetimes() || []) {
+                const v = typeof dt?.value === "function" ? dt.value() : dt;
+                if (v && typeof v === "object") dtList.push(v);
+              }
+            }
+            if (dtList.length === 0 && typeof prop.datetime === "function") {
+              const dt = prop.datetime();
+              const v = typeof dt?.value === "function" ? dt.value() : dt;
+              if (v && typeof v === "object") dtList.push(v);
+            }
+            if (dtList.length === 0 && typeof prop.val === "function") {
+              const rawVal = prop.val();
+              if (Array.isArray(rawVal)) {
+                for (const item of rawVal) {
+                  if (item && typeof item === "object" && item.d) dtList.push(item);
+                }
+              } else if (rawVal && typeof rawVal === "object" && rawVal.d) {
+                dtList.push(rawVal);
+              }
+            }
+            if (dtList.length === 0) continue;
+            let color = COLOR_PALETTE.includes(src.defaultColor) ? src.defaultColor : "blue";
+            if (colorField) {
+              const cProp = rec.prop?.(colorField.id) || rec.prop?.(colorField.label);
+              const cid = (typeof cProp?.choice === "function" ? cProp.choice() : null) || (typeof cProp?.selectedChoices === "function" ? cProp.selectedChoices()[0] : null) || (typeof cProp?.val === "function" ? Array.isArray(cProp.val()) ? cProp.val()[0] : cProp.val() : null);
+              if (cid && choiceColorMap.has(cid)) color = choiceColorMap.get(cid);
+            }
+            const title = (typeof rec.getName === "function" ? rec.getName() : rec.name) || "Event";
+            dtList.forEach((dtObj, dtIdx) => {
+              if (!dtObj || !dtObj.d) return;
+              const evStart = compactToIso(dtObj.d);
+              if (!evStart) return;
+              const evEnd = dtObj.r?.d ? compactToIso(dtObj.r.d) || evStart : evStart;
+              if (evEnd < startIso || evStart > endIso) return;
+              const dedupKey = `${rec.guid}|${dateField.id}|${dtIdx}`;
+              if (seenEventKeys.has(dedupKey)) return;
+              seenEventKeys.add(dedupKey);
+              events.push({
+                guid: rec.guid,
+                title,
+                collectionName: targetColMeta.name,
+                dateFieldId: dateField.id,
+                startIso: evStart,
+                endIso: evEnd,
+                startTime: compactToTime(dtObj.t),
+                endTime: compactToTime(dtObj.r?.t),
+                color,
+                record: rec
+              });
+            });
+          }
+        } catch (err) {
+          console.error("[Habit Tracker] Failed to load events for Planner:", err);
+        }
+      }
+      return events;
+    }, "getEventsForRange");
+    const updateEvent = /* @__PURE__ */ __name(async (ev, patch) => {
+      const rec = ev?.record;
+      if (!rec || !patch) return false;
+      try {
+        if (typeof patch.title === "string" && patch.title.trim() && patch.title.trim() !== ev.title) {
+          const cleanTitle = patch.title.trim();
+          if (typeof rec.setName === "function") {
+            await rec.setName(cleanTitle);
+          } else {
+            const tProp = rec.prop?.("title");
+            if (typeof tProp?.set === "function") await tProp.set(cleanTitle);
+          }
+        }
+        if (patch.startIso) {
+          const prop = rec.prop?.(ev.dateFieldId || "when") || rec.prop?.("When") || rec.prop?.("Date");
+          if (prop && typeof prop.set === "function") {
+            const toCompact = /* @__PURE__ */ __name((iso) => String(iso).replace(/-/g, ""), "toCompact");
+            const toTimeCompact = /* @__PURE__ */ __name((hhmm) => hhmm ? String(hhmm).replace(":", "") : "", "toTimeCompact");
+            const nextVal = { d: toCompact(patch.startIso) };
+            if (patch.startTime) nextVal.t = { t: toTimeCompact(patch.startTime) };
+            if (patch.endIso && patch.endIso !== patch.startIso || patch.endTime) {
+              nextVal.r = { d: toCompact(patch.endIso || patch.startIso) };
+              if (patch.endTime) nextVal.r.t = { t: toTimeCompact(patch.endTime) };
+            }
+            await prop.set(nextVal);
+          }
+        }
+        return true;
+      } catch (err) {
+        console.error("[Habit Tracker] Failed to update event:", err);
+        return false;
+      }
+    }, "updateEvent");
+    const getTasksForDay = /* @__PURE__ */ __name(async (iso, dayRecord = null) => {
+      const seen = /* @__PURE__ */ new Set();
+      const metas = [];
+      const addTask = /* @__PURE__ */ __name((item, sourceKind = "journal") => {
+        if (!item || item.type !== "task") return null;
+        const id = item.guid || `${sourceKind}:${metas.length}`;
+        if (seen.has(id)) return null;
+        seen.add(id);
+        const meta = parseTaskMeta(item, iso);
+        metas.push(meta);
+        return meta;
+      }, "addTask");
+      if (dayRecord && typeof dayRecord.getLineItems === "function") {
+        try {
+          const items = await dayRecord.getLineItems(false);
+          for (const it of items || []) addTask(it, "journal");
+        } catch {
+        }
+      }
+      if (dataApi && typeof dataApi.searchByQuery === "function") {
+        try {
+          const res = await dataApi.searchByQuery("@task", 250);
+          for (const item of res?.lines || []) {
+            if (!item || item.type !== "task") continue;
+            const meta = parseTaskMeta(item, iso);
+            if (!meta.taskIso) continue;
+            if (meta.taskIso === iso || meta.isOverdue) {
+              addTask(item, "upcoming");
+            }
+          }
+        } catch {
+        }
+      }
+      return metas.sort((a, b) => {
+        if (a.isDone !== b.isDone) return a.isDone ? 1 : -1;
+        if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+        return 0;
+      });
+    }, "getTasksForDay");
+    const updateTaskTime = /* @__PURE__ */ __name(async (pt, startTime, endTime, fallbackIso) => {
+      const task = pt?.task;
+      if (!task) return false;
+      const nextVal = startTime ? endTime ? `${startTime}-${endTime}` : startTime : "";
+      try {
+        await task.setMetaProperty?.("time", nextVal || null);
+        if (Array.isArray(task.segments) && typeof task.setSegments === "function") {
+          const segs = task.segments.map((seg) => seg && typeof seg.text === "object" && seg.text !== null ? { ...seg, text: { ...seg.text } } : { ...seg });
+          const dtIdx = segs.findIndex((seg) => seg?.type === "datetime");
+          const compactDate = (pt.taskIso || fallbackIso).replace(/-/g, "");
+          const toT = /* @__PURE__ */ __name((hhmm) => hhmm ? { t: `${hhmm.replace(":", "")}00` } : null, "toT");
+          if (dtIdx !== -1) {
+            const curDt = { ...segs[dtIdx].text || {}, d: segs[dtIdx].text?.d || compactDate };
+            if (startTime) {
+              curDt.t = toT(startTime);
+              if (endTime) curDt.r = { d: curDt.r?.d || curDt.d, t: toT(endTime) };
+              else if (curDt.r && !curDt.r.d) delete curDt.r;
+              else if (curDt.r) delete curDt.r.t;
+            } else {
+              delete curDt.t;
+              if (curDt.r) delete curDt.r.t;
+            }
+            segs[dtIdx].text = curDt;
+            await task.setSegments(segs);
+          } else if (startTime) {
+            const newDt = { d: compactDate, t: toT(startTime) };
+            if (endTime) newDt.r = { d: compactDate, t: toT(endTime) };
+            segs.push({ type: "datetime", text: newDt });
+            await task.setSegments(segs);
+          }
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }, "updateTaskTime");
+    const createColorChoiceField = /* @__PURE__ */ __name(async (collectionGuid) => {
+      if (!collectionGuid || !dataApi || typeof dataApi.getAllCollections !== "function") return null;
+      try {
+        const cols = await dataApi.getAllCollections();
+        const col = (cols || []).find((c) => c?.guid === collectionGuid);
+        if (!col || typeof col.getConfiguration !== "function" || typeof col.saveConfiguration !== "function") return null;
+        const cfg = col.getConfiguration();
+        if (!cfg || !Array.isArray(cfg.fields)) return null;
+        const existing = cfg.fields.find((f) => f && f.active !== false && f.type === "choice" && f.label?.toLowerCase() === "color");
+        if (existing) return { id: existing.id, label: existing.label, icon: existing.icon || "ti-palette", choices: existing.choices || [] };
+        const usedIds = new Set(cfg.fields.map((f) => f?.id).filter(Boolean));
+        let id = "color";
+        let n = 2;
+        while (usedIds.has(id)) {
+          id = `color_${n++}`;
+        }
+        const choices = COLOR_PALETTE.map((c) => ({
+          id: c,
+          label: c.charAt(0).toUpperCase() + c.slice(1),
+          color: c,
+          active: true
+        }));
+        const newField = { id, label: "Color", type: "choice", icon: "ti-palette", choices, active: true };
+        const pageFieldIds = Array.isArray(cfg.page_field_ids) ? [...cfg.page_field_ids, id] : void 0;
+        await col.saveConfiguration({
+          ...cfg,
+          fields: [...cfg.fields, newField],
+          ...pageFieldIds ? { page_field_ids: pageFieldIds } : {}
+        });
+        return { id, label: newField.label, icon: newField.icon, choices };
+      } catch (err) {
+        console.error("[Habit Tracker] Failed to create Color field:", err);
+        return null;
+      }
+    }, "createColorChoiceField");
+    return {
+      getCollectionsMeta,
+      getEventsForRange,
+      updateEvent,
+      getTasksForDay,
+      updateTaskTime,
+      createColorChoiceField
+    };
+  }
+  __name(createPlannerRepository, "createPlannerRepository");
+
+  // plugins/habit-tracker/src/day-modal.js
+  init_schema();
+
   // plugins/habit-tracker/src/tracker-section.js
   init_schema();
 
@@ -11213,16 +11502,6 @@ var plugins = (() => {
   // plugins/habit-tracker/src/tracker-section.js
   var BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>';
   var RESET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>';
-  var quitTickers = /* @__PURE__ */ new Set();
-  var quitIntervalId = null;
-  function stopQuitTimers() {
-    quitTickers.clear();
-    if (quitIntervalId) {
-      clearInterval(quitIntervalId);
-      quitIntervalId = null;
-    }
-  }
-  __name(stopQuitTimers, "stopQuitTimers");
   function openExtraHabitDropdown(triggerEl, habits, onSelectHabit) {
     const menu = document.createElement("div");
     menu.className = "tht-dropdown";
@@ -11805,650 +12084,6 @@ var plugins = (() => {
   }
   __name(buildHabitRow, "buildHabitRow");
 
-  // plugins/habit-tracker/src/tracker-session.js
-  init_schema();
-  function createTrackerSession({
-    initialRecord,
-    initialDayIso,
-    getCatalog,
-    historyByDate = {},
-    streaksByHabitId = {},
-    readEntry,
-    writeEntry,
-    resolveRecordByIso,
-    todayIso = /* @__PURE__ */ __name(() => getLocalIsoDate(), "todayIso"),
-    onProgressChange = null,
-    onStreakChange = null,
-    onRerender = null
-  }) {
-    let activeRecord = initialRecord;
-    let activeDayIso = initialDayIso || todayIso();
-    let activeEntry = readEntry(activeRecord);
-    let pendingWrite = Promise.resolve();
-    const completionIndexes = /* @__PURE__ */ new Map();
-    const persistEntry = /* @__PURE__ */ __name((rec, entry) => {
-      const snapshot = {
-        ...entry,
-        values: { ...entry?.values || {} },
-        activities: { ...entry?.activities || {} },
-        extraHabits: Array.isArray(entry?.extraHabits) ? [...entry.extraHabits] : []
-      };
-      const p = Promise.resolve(writeEntry(rec, snapshot)).catch(() => {
-      });
-      pendingWrite = pendingWrite.then(() => p, () => p);
-      return p;
-    }, "persistEntry");
-    const flush = /* @__PURE__ */ __name(async () => {
-      await pendingWrite;
-    }, "flush");
-    const getCompletionIndex = /* @__PURE__ */ __name((habit) => {
-      let index = completionIndexes.get(habit.id);
-      if (index) return index;
-      const dates = /* @__PURE__ */ new Set();
-      for (const [iso, entry] of Object.entries(historyByDate)) {
-        if (isHabitCompleted(habit, entry?.values?.[habit.id])) dates.add(iso);
-      }
-      index = {
-        dates,
-        earliestIso: dates.size ? [...dates].sort()[0] : null
-      };
-      completionIndexes.set(habit.id, index);
-      return index;
-    }, "getCompletionIndex");
-    const syncCompletionIndex = /* @__PURE__ */ __name((habit, entry) => {
-      const index = getCompletionIndex(habit);
-      const completed = isHabitCompleted(habit, entry?.values?.[habit.id]);
-      if (completed) index.dates.add(activeDayIso);
-      else index.dates.delete(activeDayIso);
-      if (completed && (!index.earliestIso || activeDayIso < index.earliestIso)) {
-        index.earliestIso = activeDayIso;
-      } else if (!completed && index.earliestIso === activeDayIso) {
-        index.earliestIso = index.dates.size ? [...index.dates].sort()[0] : null;
-      }
-      return index;
-    }, "syncCompletionIndex");
-    const syncHistory = /* @__PURE__ */ __name((entry) => {
-      if (activeDayIso) {
-        historyByDate[activeDayIso] = entry;
-      }
-    }, "syncHistory");
-    const notifyProgress = /* @__PURE__ */ __name((entry) => {
-      const progress = computeDayProgress(getCatalog(), entry.values, activeDayIso, entry.extraHabits);
-      onProgressChange?.(activeRecord, activeDayIso, progress);
-      return progress;
-    }, "notifyProgress");
-    const getEntry = /* @__PURE__ */ __name(() => activeEntry, "getEntry");
-    const setHabitValue = /* @__PURE__ */ __name((habitId, nextVal) => {
-      const entry = activeEntry;
-      entry.values[habitId] = nextVal;
-      persistEntry(activeRecord, entry);
-      syncHistory(entry);
-      const catalog = getCatalog();
-      const habit = catalog.habits.find((h) => h.id === habitId);
-      let streak = streaksByHabitId[habitId] || 0;
-      if (habit && habit.active && habit.type !== "quit") {
-        const completionIndex = syncCompletionIndex(habit, entry);
-        streak = computeCurrentHabitStreak(habit, historyByDate, todayIso(), catalog, completionIndex);
-        streaksByHabitId[habitId] = streak;
-        onStreakChange?.(habitId, streak);
-      }
-      const progress = notifyProgress(entry);
-      return { entry, progress, streak };
-    }, "setHabitValue");
-    const addExtraHabit = /* @__PURE__ */ __name((habitId) => {
-      const entry = activeEntry;
-      if (entry.extraHabits.includes(habitId)) return { entry, changed: false };
-      entry.extraHabits = [...entry.extraHabits, habitId];
-      persistEntry(activeRecord, entry);
-      syncHistory(entry);
-      const progress = notifyProgress(entry);
-      onRerender?.();
-      return { entry, progress, changed: true };
-    }, "addExtraHabit");
-    const removeExtraHabit = /* @__PURE__ */ __name((habitId) => {
-      const entry = activeEntry;
-      if (!entry.extraHabits.includes(habitId)) return { entry, changed: false };
-      entry.extraHabits = entry.extraHabits.filter((id) => id !== habitId);
-      persistEntry(activeRecord, entry);
-      syncHistory(entry);
-      const progress = notifyProgress(entry);
-      onRerender?.();
-      return { entry, progress, changed: true };
-    }, "removeExtraHabit");
-    const setPeriodTags = /* @__PURE__ */ __name((periodId, tagIds) => {
-      const entry = activeEntry;
-      entry.activities[periodId] = tagIds;
-      persistEntry(activeRecord, entry);
-      syncHistory(entry);
-      return entry;
-    }, "setPeriodTags");
-    const setMemory = /* @__PURE__ */ __name((nextMemory) => {
-      const entry = activeEntry;
-      entry.memory = nextMemory;
-      persistEntry(activeRecord, entry);
-      syncHistory(entry);
-      return entry;
-    }, "setMemory");
-    const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
-      if (!nextIso || typeof resolveRecordByIso !== "function") return null;
-      await flush();
-      const nextRec = await resolveRecordByIso(nextIso);
-      if (!nextRec) return null;
-      activeRecord = nextRec;
-      activeDayIso = nextIso;
-      activeEntry = readEntry(activeRecord);
-      return { recordGuid: nextRec.guid, dayIso: nextIso };
-    }, "selectDate");
-    const getState = /* @__PURE__ */ __name(() => ({ record: activeRecord, dayIso: activeDayIso }), "getState");
-    return {
-      getState,
-      getEntry,
-      setHabitValue,
-      addExtraHabit,
-      removeExtraHabit,
-      setPeriodTags,
-      setMemory,
-      selectDate,
-      flush
-    };
-  }
-  __name(createTrackerSession, "createTrackerSession");
-
-  // plugins/habit-tracker/src/planner-layout.js
-  init_schema();
-  var GRID_START_HOUR = 0;
-  var GRID_END_HOUR = 23;
-  var HOUR_HEIGHT = 64;
-  var BASE_UNIT_PX = 16;
-  var MIN_CARD_HEIGHT_PX = 28;
-  var PLANNER_ZOOM_LEVELS = [
-    { id: "2h", label: "2h", slotMin: 120, hourHeight: 36 },
-    { id: "1h", label: "1h", slotMin: 60, hourHeight: 64 },
-    { id: "30m", label: "30m", slotMin: 30, hourHeight: 96 },
-    { id: "15m", label: "15m", slotMin: 15, hourHeight: 176 }
-  ];
-  var DEFAULT_ZOOM_INDEX = 1;
-  function getMinVisualDurationMin(hourHeight = HOUR_HEIGHT, minHeightPx = MIN_CARD_HEIGHT_PX) {
-    const hh = Math.max(16, Number(hourHeight) || HOUR_HEIGHT);
-    return Math.max(15, Math.ceil(minHeightPx / hh * 60));
-  }
-  __name(getMinVisualDurationMin, "getMinVisualDurationMin");
-  function snapTopPx(px) {
-    return Math.max(0, Math.round(px / BASE_UNIT_PX) * BASE_UNIT_PX);
-  }
-  __name(snapTopPx, "snapTopPx");
-  function snapSlotPx(px) {
-    return Math.max(BASE_UNIT_PX * 2, Math.round(px / BASE_UNIT_PX) * BASE_UNIT_PX);
-  }
-  __name(snapSlotPx, "snapSlotPx");
-  function getIsoWeekNumber(d) {
-    const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
-    const dayNum = tmp.getUTCDay() || 7;
-    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
-    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
-    return Math.ceil(((tmp - yearStart) / 864e5 + 1) / 7);
-  }
-  __name(getIsoWeekNumber, "getIsoWeekNumber");
-  function getWeekStartIso(iso) {
-    const d = fromIsoDate(iso);
-    const dow = d.getDay();
-    const diffToMon = dow === 0 ? -6 : 1 - dow;
-    return addDaysIso(iso, diffToMon);
-  }
-  __name(getWeekStartIso, "getWeekStartIso");
-  function parsePeriodSlot(period, idx = 0, isoDate = null) {
-    const resolved = isoDate ? resolveScheduleForDate(period, isoDate) : period;
-    const raw = formatHabitTimeRange(resolved) || String(period?.time || "").trim();
-    const rangeMatch = raw.match(/(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})/);
-    if (rangeMatch) {
-      const sMin2 = Math.min(23, Number(rangeMatch[1])) * 60 + Math.min(59, Number(rangeMatch[2]));
-      const eMin2 = Math.min(24, Number(rangeMatch[3])) * 60 + Math.min(59, Number(rangeMatch[4]));
-      const safeEnd = Math.max(sMin2 + 30, eMin2);
-      return {
-        startMin: sMin2,
-        endMin: safeEnd,
-        label: `${String(Math.floor(sMin2 / 60)).padStart(2, "0")}:${String(sMin2 % 60).padStart(2, "0")} \u2013 ${String(Math.floor(safeEnd / 60)).padStart(2, "0")}:${String(safeEnd % 60).padStart(2, "0")}`
-      };
-    }
-    const singleMatch = raw.match(/(\d{1,2}):(\d{2})/);
-    if (singleMatch) {
-      const sMin2 = Math.min(23, Number(singleMatch[1])) * 60 + Math.min(59, Number(singleMatch[2]));
-      const eMin2 = Math.min(24 * 60, sMin2 + 30);
-      return {
-        startMin: sMin2,
-        endMin: eMin2,
-        label: `${String(Math.floor(sMin2 / 60)).padStart(2, "0")}:${String(sMin2 % 60).padStart(2, "0")}`
-      };
-    }
-    const id = String(period?.id || "").toLowerCase();
-    let defaultHour = 8 + idx * 2;
-    if (id.includes("morning")) defaultHour = 8;
-    else if (id.includes("lunch") || id.includes("afternoon")) defaultHour = 13;
-    else if (id.includes("evening") || id.includes("before_night")) defaultHour = 17;
-    else if (id.includes("night")) defaultHour = 20;
-    defaultHour = Math.max(GRID_START_HOUR, Math.min(GRID_END_HOUR - 1, defaultHour));
-    const sMin = defaultHour * 60;
-    const eMin = sMin + 60;
-    return {
-      startMin: sMin,
-      endMin: eMin,
-      label: `${String(defaultHour).padStart(2, "0")}:00 \u2013 ${String(defaultHour + 1).padStart(2, "0")}:00`
-    };
-  }
-  __name(parsePeriodSlot, "parsePeriodSlot");
-  function computeOverlapColumns(items, minDurationMin = 30) {
-    if (!Array.isArray(items) || items.length === 0) return [];
-    const minDur = Math.max(15, Number(minDurationMin) || 30);
-    const normalized = items.map((it) => ({
-      ...it,
-      startMin: Number(it.startMin) || 0,
-      endMin: Math.max((Number(it.startMin) || 0) + minDur, Number(it.endMin) || 0)
-    })).sort((a, b) => a.startMin - b.startMin || b.endMin - b.startMin - (a.endMin - a.startMin));
-    const clusters = [];
-    let curCluster = [];
-    let clusterEnd = -Infinity;
-    for (const item of normalized) {
-      if (curCluster.length === 0 || item.startMin < clusterEnd) {
-        curCluster.push(item);
-        if (item.endMin > clusterEnd) clusterEnd = item.endMin;
-      } else {
-        clusters.push(curCluster);
-        curCluster = [item];
-        clusterEnd = item.endMin;
-      }
-    }
-    if (curCluster.length > 0) clusters.push(curCluster);
-    const out = [];
-    for (const cluster of clusters) {
-      const colEnds = [];
-      for (const item of cluster) {
-        let placed = -1;
-        for (let c = 0; c < colEnds.length; c++) {
-          if (colEnds[c] <= item.startMin) {
-            placed = c;
-            colEnds[c] = item.endMin;
-            break;
-          }
-        }
-        if (placed === -1) {
-          placed = colEnds.length;
-          colEnds.push(item.endMin);
-        }
-        item.col = placed;
-      }
-      const totalCols = Math.max(1, colEnds.length);
-      for (const item of cluster) {
-        item.totalCols = totalCols;
-        out.push(item);
-      }
-    }
-    return out;
-  }
-  __name(computeOverlapColumns, "computeOverlapColumns");
-  function parseTaskMeta(task, currentIso) {
-    const isDone = task?.isTaskCompleted?.() === true || task?.props?.done === "done" || task?.status === "done";
-    const textParts = [];
-    const linkTags = [];
-    for (const s of task?.segments || []) {
-      if (typeof s.text === "string") {
-        textParts.push(s.text);
-      } else if (s.text?.title) {
-        textParts.push(s.text.title);
-        linkTags.push(String(s.text.title).trim());
-      }
-    }
-    const label = textParts.join(" ").replace(/\s+/g, " ").trim() || "Untitled task";
-    const dtSeg = (task?.segments || []).find((s) => s.type === "datetime");
-    const rawD = String(dtSeg?.text?.d || "").trim();
-    const taskIso = /^\d{8}$/.test(rawD) ? `${rawD.slice(0, 4)}-${rawD.slice(4, 6)}-${rawD.slice(6, 8)}` : /^\d{4}-\d{2}-\d{2}$/.test(rawD) ? rawD : "";
-    const isOverdue = Boolean(taskIso && currentIso && taskIso < currentIso && !isDone);
-    const rawStart = dtSeg?.text?.t?.t || (typeof task?.props?.time === "string" ? task.props.time : "");
-    const rawEnd = dtSeg?.text?.r?.t?.t || "";
-    const normTime = /* @__PURE__ */ __name((raw) => {
-      const s = String(raw || "").trim();
-      if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
-      const m = s.match(/^(\d{1,2}):(\d{2})$/);
-      return m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
-    }, "normTime");
-    let startTime = "";
-    let endTime = normTime(rawEnd);
-    const mRange = String(rawStart || "").match(/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/);
-    if (mRange) {
-      startTime = mRange[1].padStart(5, "0");
-      endTime = mRange[2].padStart(5, "0");
-    } else {
-      startTime = normTime(rawStart);
-    }
-    return { task, isDone, isOverdue, taskIso, label, linkTags, startTime, endTime };
-  }
-  __name(parseTaskMeta, "parseTaskMeta");
-
-  // plugins/habit-tracker/src/planner-repo.js
-  var COLOR_PALETTE = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
-  function compactToIso(dStr) {
-    const s = String(dStr || "").trim();
-    if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
-    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-    return "";
-  }
-  __name(compactToIso, "compactToIso");
-  function compactToTime(tObj) {
-    const t = typeof tObj === "string" ? tObj : tObj?.t || "";
-    const s = String(t || "").trim();
-    if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
-    if (/^\d{1,2}:\d{2}$/.test(s)) return s.padStart(5, "0");
-    return "";
-  }
-  __name(compactToTime, "compactToTime");
-  function createPlannerRepository(dataApi, getCatalog) {
-    const getCollectionsMeta = /* @__PURE__ */ __name(async () => {
-      if (!dataApi || typeof dataApi.getAllCollections !== "function") return [];
-      try {
-        const cols = await dataApi.getAllCollections();
-        return (cols || []).map((col) => {
-          const cfg = col.getConfiguration?.() || {};
-          const fields = Array.isArray(cfg.fields) ? cfg.fields.filter((f) => f && f.active !== false) : [];
-          const views = Array.isArray(cfg.views) ? cfg.views : [];
-          const dateFields = fields.filter((f) => f.type === "datetime" && f.id !== "created_at" && f.id !== "updated_at").map((f) => ({ id: f.id, label: f.label || f.id, icon: f.icon || "ti-calendar-event" }));
-          const choiceFields = fields.filter((f) => f.type === "choice" && f.id !== "collection").map((f) => ({ id: f.id, label: f.label || f.id, icon: f.icon || "ti-tag", choices: f.choices || [] }));
-          return {
-            guid: col.guid,
-            name: col.getName?.() || cfg.name || "Collection",
-            icon: cfg.icon || "ti-folder",
-            isJournal: typeof col.isJournalPlugin === "function" && col.isJournalPlugin(),
-            hasCalendarView: views.some((v) => v?.type === "calendar"),
-            dateFields,
-            choiceFields,
-            _col: col
-          };
-        });
-      } catch {
-        return [];
-      }
-    }, "getCollectionsMeta");
-    const getEventsForRange = /* @__PURE__ */ __name(async (startIso, endIso) => {
-      const integ = getCatalog()?.calendarIntegration;
-      if (integ?.enabled === false) return [];
-      const cols = await getCollectionsMeta();
-      const eligible = cols.filter((c) => !c.isJournal);
-      const sources = Array.isArray(integ?.sources) && integ.sources.length > 0 ? integ.sources.filter((s) => s && s.enabled !== false) : [{
-        collectionGuid: integ?.collectionGuid || "",
-        dateFieldId: integ?.dateFieldId || "",
-        colorFieldId: integ?.colorFieldId || "",
-        enabled: true
-      }];
-      const events = [];
-      const seenEventKeys = /* @__PURE__ */ new Set();
-      for (const src of sources) {
-        const targetColMeta = src.collectionGuid && eligible.find((c) => c.guid === src.collectionGuid) || !src.collectionGuid && (eligible.find((c) => c.name.toLowerCase() === "calendar") || eligible.find((c) => c.hasCalendarView) || eligible.find((c) => c.dateFields.length > 0)) || null;
-        if (!targetColMeta || !targetColMeta._col) continue;
-        const dateField = src.dateFieldId && targetColMeta.dateFields.find((f) => f.id === src.dateFieldId) || targetColMeta.dateFields[0] || null;
-        if (!dateField) continue;
-        const colorField = src.colorFieldId && targetColMeta.choiceFields.find((f) => f.id === src.colorFieldId) || targetColMeta.choiceFields[0] || null;
-        const choiceColorMap = /* @__PURE__ */ new Map();
-        if (colorField && Array.isArray(colorField.choices)) {
-          colorField.choices.forEach((ch, idx) => {
-            if (!ch?.id) return;
-            const rawC = String(ch.color || "").toLowerCase();
-            const mapped = COLOR_PALETTE.includes(rawC) ? rawC : COLOR_PALETTE[(Number.isFinite(Number(ch.color)) ? Math.abs(Number(ch.color)) : idx) % COLOR_PALETTE.length];
-            choiceColorMap.set(ch.id, mapped);
-          });
-        }
-        try {
-          const records = await targetColMeta._col.getAllRecords?.();
-          for (const rec of records || []) {
-            const prop = rec?.prop?.(dateField.id) || rec?.prop?.(dateField.label);
-            if (!prop) continue;
-            const dtList = [];
-            if (typeof prop.datetimes === "function") {
-              for (const dt of prop.datetimes() || []) {
-                const v = typeof dt?.value === "function" ? dt.value() : dt;
-                if (v && typeof v === "object") dtList.push(v);
-              }
-            }
-            if (dtList.length === 0 && typeof prop.datetime === "function") {
-              const dt = prop.datetime();
-              const v = typeof dt?.value === "function" ? dt.value() : dt;
-              if (v && typeof v === "object") dtList.push(v);
-            }
-            if (dtList.length === 0 && typeof prop.val === "function") {
-              const rawVal = prop.val();
-              if (Array.isArray(rawVal)) {
-                for (const item of rawVal) {
-                  if (item && typeof item === "object" && item.d) dtList.push(item);
-                }
-              } else if (rawVal && typeof rawVal === "object" && rawVal.d) {
-                dtList.push(rawVal);
-              }
-            }
-            if (dtList.length === 0) continue;
-            let color = COLOR_PALETTE.includes(src.defaultColor) ? src.defaultColor : "blue";
-            if (colorField) {
-              const cProp = rec.prop?.(colorField.id) || rec.prop?.(colorField.label);
-              const cid = (typeof cProp?.choice === "function" ? cProp.choice() : null) || (typeof cProp?.selectedChoices === "function" ? cProp.selectedChoices()[0] : null) || (typeof cProp?.val === "function" ? Array.isArray(cProp.val()) ? cProp.val()[0] : cProp.val() : null);
-              if (cid && choiceColorMap.has(cid)) color = choiceColorMap.get(cid);
-            }
-            const title = (typeof rec.getName === "function" ? rec.getName() : rec.name) || "Event";
-            dtList.forEach((dtObj, dtIdx) => {
-              if (!dtObj || !dtObj.d) return;
-              const evStart = compactToIso(dtObj.d);
-              if (!evStart) return;
-              const evEnd = dtObj.r?.d ? compactToIso(dtObj.r.d) || evStart : evStart;
-              if (evEnd < startIso || evStart > endIso) return;
-              const dedupKey = `${rec.guid}|${dateField.id}|${dtIdx}`;
-              if (seenEventKeys.has(dedupKey)) return;
-              seenEventKeys.add(dedupKey);
-              events.push({
-                guid: rec.guid,
-                title,
-                collectionName: targetColMeta.name,
-                dateFieldId: dateField.id,
-                startIso: evStart,
-                endIso: evEnd,
-                startTime: compactToTime(dtObj.t),
-                endTime: compactToTime(dtObj.r?.t),
-                color,
-                record: rec
-              });
-            });
-          }
-        } catch (err) {
-          console.error("[Habit Tracker] Failed to load events for Planner:", err);
-        }
-      }
-      return events;
-    }, "getEventsForRange");
-    const updateEvent = /* @__PURE__ */ __name(async (ev, patch) => {
-      const rec = ev?.record;
-      if (!rec || !patch) return false;
-      try {
-        if (typeof patch.title === "string" && patch.title.trim() && patch.title.trim() !== ev.title) {
-          const cleanTitle = patch.title.trim();
-          if (typeof rec.setName === "function") {
-            await rec.setName(cleanTitle);
-          } else {
-            const tProp = rec.prop?.("title");
-            if (typeof tProp?.set === "function") await tProp.set(cleanTitle);
-          }
-        }
-        if (patch.startIso) {
-          const prop = rec.prop?.(ev.dateFieldId || "when") || rec.prop?.("When") || rec.prop?.("Date");
-          if (prop && typeof prop.set === "function") {
-            const toCompact = /* @__PURE__ */ __name((iso) => String(iso).replace(/-/g, ""), "toCompact");
-            const toTimeCompact = /* @__PURE__ */ __name((hhmm) => hhmm ? String(hhmm).replace(":", "") : "", "toTimeCompact");
-            const nextVal = { d: toCompact(patch.startIso) };
-            if (patch.startTime) nextVal.t = { t: toTimeCompact(patch.startTime) };
-            if (patch.endIso && patch.endIso !== patch.startIso || patch.endTime) {
-              nextVal.r = { d: toCompact(patch.endIso || patch.startIso) };
-              if (patch.endTime) nextVal.r.t = { t: toTimeCompact(patch.endTime) };
-            }
-            await prop.set(nextVal);
-          }
-        }
-        return true;
-      } catch (err) {
-        console.error("[Habit Tracker] Failed to update event:", err);
-        return false;
-      }
-    }, "updateEvent");
-    const getTasksForDay = /* @__PURE__ */ __name(async (iso, dayRecord = null) => {
-      const seen = /* @__PURE__ */ new Set();
-      const metas = [];
-      const addTask = /* @__PURE__ */ __name((item, sourceKind = "journal") => {
-        if (!item || item.type !== "task") return null;
-        const id = item.guid || `${sourceKind}:${metas.length}`;
-        if (seen.has(id)) return null;
-        seen.add(id);
-        const meta = parseTaskMeta(item, iso);
-        metas.push(meta);
-        return meta;
-      }, "addTask");
-      if (dayRecord && typeof dayRecord.getLineItems === "function") {
-        try {
-          const items = await dayRecord.getLineItems(false);
-          for (const it of items || []) addTask(it, "journal");
-        } catch {
-        }
-      }
-      if (dataApi && typeof dataApi.searchByQuery === "function") {
-        try {
-          const res = await dataApi.searchByQuery("@task", 250);
-          for (const item of res?.lines || []) {
-            if (!item || item.type !== "task") continue;
-            const meta = parseTaskMeta(item, iso);
-            if (!meta.taskIso) continue;
-            if (meta.taskIso === iso || meta.isOverdue) {
-              addTask(item, "upcoming");
-            }
-          }
-        } catch {
-        }
-      }
-      return metas.sort((a, b) => {
-        if (a.isDone !== b.isDone) return a.isDone ? 1 : -1;
-        if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
-        return 0;
-      });
-    }, "getTasksForDay");
-    const updateTaskTime = /* @__PURE__ */ __name(async (pt, startTime, endTime, fallbackIso) => {
-      const task = pt?.task;
-      if (!task) return false;
-      const nextVal = startTime ? endTime ? `${startTime}-${endTime}` : startTime : "";
-      try {
-        await task.setMetaProperty?.("time", nextVal || null);
-        if (Array.isArray(task.segments) && typeof task.setSegments === "function") {
-          const segs = task.segments.map((seg) => seg && typeof seg.text === "object" && seg.text !== null ? { ...seg, text: { ...seg.text } } : { ...seg });
-          const dtIdx = segs.findIndex((seg) => seg?.type === "datetime");
-          const compactDate = (pt.taskIso || fallbackIso).replace(/-/g, "");
-          const toT = /* @__PURE__ */ __name((hhmm) => hhmm ? { t: `${hhmm.replace(":", "")}00` } : null, "toT");
-          if (dtIdx !== -1) {
-            const curDt = { ...segs[dtIdx].text || {}, d: segs[dtIdx].text?.d || compactDate };
-            if (startTime) {
-              curDt.t = toT(startTime);
-              if (endTime) curDt.r = { d: curDt.r?.d || curDt.d, t: toT(endTime) };
-              else if (curDt.r && !curDt.r.d) delete curDt.r;
-              else if (curDt.r) delete curDt.r.t;
-            } else {
-              delete curDt.t;
-              if (curDt.r) delete curDt.r.t;
-            }
-            segs[dtIdx].text = curDt;
-            await task.setSegments(segs);
-          } else if (startTime) {
-            const newDt = { d: compactDate, t: toT(startTime) };
-            if (endTime) newDt.r = { d: compactDate, t: toT(endTime) };
-            segs.push({ type: "datetime", text: newDt });
-            await task.setSegments(segs);
-          }
-        }
-        return true;
-      } catch {
-        return false;
-      }
-    }, "updateTaskTime");
-    const updateTaskTitle = /* @__PURE__ */ __name(async (pt, nextTitle) => {
-      const task = pt?.task;
-      const clean = String(nextTitle || "").trim();
-      if (!task || !clean || typeof task.setSegments !== "function") return false;
-      try {
-        const preserved = (Array.isArray(task.segments) ? task.segments : []).filter((seg) => seg && (seg.type === "ref" || seg.type === "datetime" || typeof seg.text === "object" && seg.text !== null)).map((seg) => seg.text && typeof seg.text === "object" ? { ...seg, text: { ...seg.text } } : { ...seg });
-        const nextSegs = [{ type: "text", text: preserved.length > 0 ? `${clean} ` : clean }, ...preserved];
-        await task.setSegments(nextSegs);
-        return true;
-      } catch {
-        return false;
-      }
-    }, "updateTaskTitle");
-    const searchTasksByQuery = /* @__PURE__ */ __name(async (query, currentIso) => {
-      const clean = String(query || "").trim();
-      if (!clean || !dataApi || typeof dataApi.searchByQuery !== "function") return [];
-      try {
-        const res = await dataApi.searchByQuery(clean, 50);
-        const seen = /* @__PURE__ */ new Set();
-        const out = [];
-        for (const item of res?.lines || []) {
-          if (!item || item.type !== "task") continue;
-          const id = item.guid || `q:${out.length}`;
-          if (seen.has(id)) continue;
-          seen.add(id);
-          out.push(parseTaskMeta(item, currentIso));
-        }
-        return out;
-      } catch {
-        return [];
-      }
-    }, "searchTasksByQuery");
-    const createColorChoiceField = /* @__PURE__ */ __name(async (collectionGuid) => {
-      if (!collectionGuid || !dataApi || typeof dataApi.getAllCollections !== "function") return null;
-      try {
-        const cols = await dataApi.getAllCollections();
-        const col = (cols || []).find((c) => c?.guid === collectionGuid);
-        if (!col || typeof col.getConfiguration !== "function" || typeof col.saveConfiguration !== "function") return null;
-        const cfg = col.getConfiguration();
-        if (!cfg || !Array.isArray(cfg.fields)) return null;
-        const existing = cfg.fields.find((f) => f && f.active !== false && f.type === "choice" && f.label?.toLowerCase() === "color");
-        if (existing) return { id: existing.id, label: existing.label, icon: existing.icon || "ti-palette", choices: existing.choices || [] };
-        const usedIds = new Set(cfg.fields.map((f) => f?.id).filter(Boolean));
-        let id = "color";
-        let n = 2;
-        while (usedIds.has(id)) {
-          id = `color_${n++}`;
-        }
-        const choices = COLOR_PALETTE.map((c) => ({
-          id: c,
-          label: c.charAt(0).toUpperCase() + c.slice(1),
-          color: c,
-          active: true
-        }));
-        const newField = { id, label: "Color", type: "choice", icon: "ti-palette", choices, active: true };
-        const pageFieldIds = Array.isArray(cfg.page_field_ids) ? [...cfg.page_field_ids, id] : void 0;
-        await col.saveConfiguration({
-          ...cfg,
-          fields: [...cfg.fields, newField],
-          ...pageFieldIds ? { page_field_ids: pageFieldIds } : {}
-        });
-        return { id, label: newField.label, icon: newField.icon, choices };
-      } catch (err) {
-        console.error("[Habit Tracker] Failed to create Color field:", err);
-        return null;
-      }
-    }, "createColorChoiceField");
-    return {
-      getCollectionsMeta,
-      getEventsForRange,
-      updateEvent,
-      getTasksForDay,
-      searchTasksByQuery,
-      updateTaskTime,
-      updateTaskTitle,
-      createColorChoiceField
-    };
-  }
-  __name(createPlannerRepository, "createPlannerRepository");
-
-  // plugins/habit-tracker/src/day-modal.js
-  init_schema();
-
   // plugins/habit-tracker/src/activities-section.js
   init_schema();
   function createActivitiesSection(opts) {
@@ -12837,7 +12472,6 @@ var plugins = (() => {
     shell.append(header, body, footer);
     const renderContent = /* @__PURE__ */ __name(() => {
       closeActivePopover();
-      stopQuitTimers();
       body.innerHTML = "";
       const entry = opts.getEntry();
       const activeCatalog = typeof opts.getCatalog === "function" ? opts.getCatalog() : opts.catalog;
@@ -12900,7 +12534,6 @@ var plugins = (() => {
       replaceGroup: "habit-tracker",
       onClose: /* @__PURE__ */ __name(() => {
         flushPendingInputs();
-        stopQuitTimers();
         opts.actions.onClose?.();
       }, "onClose"),
       ui: opts.ui
@@ -13078,19 +12711,17 @@ var plugins = (() => {
     ui = null,
     onCreateColorField = null,
     onChangeCatalog,
-    onSaveCatalog,
     onOpenTracker,
     onOpenPlanner,
     onOpenReports,
     onClose
   }) {
-    const notifyChange = onChangeCatalog || onSaveCatalog;
+    const notifyChange = onChangeCatalog;
     let catalog = initialCatalog;
     let editingHabitId = null;
     let editingPeriodId = null;
     let editingOffId = null;
     let editingSnapshot = null;
-    let focusEditName = false;
     let pendingDeleteKey = null;
     const startEditSnapshot = /* @__PURE__ */ __name(() => {
       editingSnapshot = JSON.parse(JSON.stringify(catalog));
@@ -13201,14 +12832,13 @@ var plugins = (() => {
           "Tracked daily in your Journal. Renaming keeps past entries intact."
         )
       );
-      const editing = null;
       const form = document.createElement("div");
       form.className = "tui-section-card";
       const row1 = document.createElement("div");
       row1.className = "tui-row-wrap tht-hab-row1";
       const colorIconPicker = createColorIconPicker({
-        color: editing?.color || OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
-        icon: editing ? editing.icon : "ti-circle",
+        color: OPTION_COLORS[catalog.habits.length % OPTION_COLORS.length],
+        icon: "ti-circle",
         colors: OPTION_COLORS,
         fallbackIcon: "ti-circle",
         title: "Habit color & icon"
@@ -13216,10 +12846,10 @@ var plugins = (() => {
       const nameInput = document.createElement("input");
       nameInput.type = "text";
       nameInput.className = "tui-input tht-hab-name-input";
-      nameInput.placeholder = editing ? "Habit name" : "New habit name\u2026";
-      nameInput.value = editing ? editing.name : "";
+      nameInput.placeholder = "New habit name\u2026";
+      nameInput.value = "";
       const groupSelect = createSelect({
-        value: editing ? editing.groupId : catalog.groups[0]?.id,
+        value: catalog.groups[0]?.id,
         options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
         title: "Group",
         header: "Select or create group",
@@ -13233,10 +12863,9 @@ var plugins = (() => {
       });
       groupSelect.el.classList.add("tht-hab-select");
       const typeSelect = createSelect({
-        value: editing ? editing.type : "checkbox",
+        value: "checkbox",
         options: HABIT_TYPES.map((t) => ({ value: t, label: TYPE_META[t].label, icon: TYPE_META[t].icon })),
-        disabled: Boolean(editing),
-        title: editing ? "Type cannot be changed after creation." : "Habit type",
+        title: "Habit type",
         header: "Select type",
         minWidth: 140,
         onChange: /* @__PURE__ */ __name(() => syncTypeFields(), "onChange")
@@ -13251,8 +12880,8 @@ var plugins = (() => {
       timeLbl.className = "tht-options-label";
       timeLbl.textContent = "Planned time (optional)";
       const timeRangeInput = createTimeRangeInput({
-        startTime: editing?.startTime || "",
-        endTime: editing?.endTime || ""
+        startTime: "",
+        endTime: ""
       });
       timeCol.append(timeLbl, timeRangeInput.el);
       const numGoalRow = document.createElement("div");
@@ -13263,12 +12892,12 @@ var plugins = (() => {
       targetInput.step = "1";
       targetInput.className = "tui-input";
       targetInput.placeholder = "Daily goal (optional)";
-      targetInput.value = editing?.target ? String(editing.target) : "";
+      targetInput.value = "";
       const unitInput = document.createElement("input");
       unitInput.type = "text";
       unitInput.className = "tui-input";
       unitInput.placeholder = "Unit (e.g. pages, min)";
-      unitInput.value = editing?.unit || "";
+      unitInput.value = "";
       numGoalRow.append(targetInput, unitInput);
       const quitRow = document.createElement("div");
       quitRow.className = "tui-row-wrap tht-hab-meta-row";
@@ -13276,7 +12905,7 @@ var plugins = (() => {
       quitStartLbl.className = "tht-options-label";
       quitStartLbl.textContent = "Started:";
       const quitStartPicker = createDateTimePicker({
-        value: editing?.quitStartedAt || getLocalIsoDate(),
+        value: getLocalIsoDate(),
         includeTime: false,
         allowTimeToggle: false,
         title: "Start date"
@@ -13287,49 +12916,21 @@ var plugins = (() => {
       quitGoalInput.step = "1";
       quitGoalInput.className = "tui-input";
       quitGoalInput.placeholder = "Milestone (e.g. 30 days, optional)";
-      quitGoalInput.value = editing?.type === "quit" && editing?.target ? String(editing.target) : "";
+      quitGoalInput.value = "";
       quitRow.append(quitStartLbl, quitStartPicker.el, quitGoalInput);
-      const selectedDays = new Set(normalizeDaysOfWeek(editing?.daysOfWeek));
+      const selectedDays = new Set(normalizeDaysOfWeek());
       const daysRow = document.createElement("div");
       daysRow.className = "tht-sched-col";
       const daysLbl = document.createElement("span");
       daysLbl.className = "tht-options-label";
       daysLbl.textContent = "Active days";
-      daysRow.appendChild(daysLbl);
-      const dayBtnsWrap = document.createElement("div");
-      dayBtnsWrap.className = "tht-days-pills";
-      const WEEKDAY_ITEMS2 = [
-        { d: 1, label: "M", title: "Monday" },
-        { d: 2, label: "T", title: "Tuesday" },
-        { d: 3, label: "W", title: "Wednesday" },
-        { d: 4, label: "T", title: "Thursday" },
-        { d: 5, label: "F", title: "Friday" },
-        { d: 6, label: "S", title: "Saturday" },
-        { d: 0, label: "S", title: "Sunday" }
-      ];
-      for (const item of WEEKDAY_ITEMS2) {
-        const dBtn = document.createElement("button");
-        dBtn.type = "button";
-        dBtn.className = `tht-day-pill${selectedDays.has(item.d) ? " is-active" : ""}`;
-        dBtn.textContent = item.label;
-        dBtn.title = item.title;
-        dBtn.addEventListener("click", () => {
-          if (selectedDays.has(item.d)) {
-            if (selectedDays.size <= 1) return;
-            selectedDays.delete(item.d);
-          } else {
-            selectedDays.add(item.d);
-          }
-          dBtn.classList.toggle("is-active", selectedDays.has(item.d));
-        });
-        dayBtnsWrap.appendChild(dBtn);
-      }
-      daysRow.appendChild(dayBtnsWrap);
+      daysRow.append(daysLbl, createWeekdayPills(selectedDays, (nextDays) => {
+        selectedDays.clear();
+        for (const d of nextDays) selectedDays.add(d);
+      }));
       schedSplitRow.append(daysRow, timeCol);
-      const draftOptions = editing && Array.isArray(editing.options) ? editing.options.map((o) => ({ id: o.id, label: o.label, color: o.color, icon: o.icon || "" })) : [];
-      const draftPreferred = new Set(
-        editing && Array.isArray(editing.preferredOptionIds) ? editing.preferredOptionIds : []
-      );
+      const draftOptions = [];
+      const draftPreferred = /* @__PURE__ */ new Set();
       const optionsEditor = document.createElement("div");
       optionsEditor.className = "tht-options-editor";
       const optionsLabel = document.createElement("div");
@@ -13444,7 +13045,7 @@ var plugins = (() => {
       optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow, prefHint);
       renderOptionRows();
       const syncTypeFields = /* @__PURE__ */ __name(() => {
-        const curType = editing ? editing.type : typeSelect.getValue();
+        const curType = typeSelect.getValue();
         const needsOpts = curType === "select" || curType === "multiselect";
         optionsEditor.style.display = needsOpts ? "" : "none";
         numGoalRow.style.display = curType === "number" ? "" : "none";
@@ -13460,7 +13061,7 @@ var plugins = (() => {
         }
         if (newOptInput.value.trim()) pushDraftOption();
         const cleanOpts = draftOptions.map((o) => ({ id: o.id, label: String(o.label || "").trim(), color: o.color, icon: o.icon || "" })).filter((o) => o.label.length > 0);
-        const resolvedType = editing ? editing.type : typeSelect.getValue();
+        const resolvedType = typeSelect.getValue();
         const payload = {
           name: cleanName,
           icon: colorIconPicker.getIcon() || "ti-circle",
@@ -13483,18 +13084,13 @@ var plugins = (() => {
           const parsedGoalDays = Number(quitGoalInput.value);
           payload.target = Number.isFinite(parsedGoalDays) && parsedGoalDays > 0 ? parsedGoalDays : 0;
         }
-        if (editing) {
-          editingHabitId = null;
-          commitCatalog(updateHabit(catalog, editing.id, payload));
-        } else {
-          commitCatalog(addHabit(catalog, payload));
-        }
+        commitCatalog(addHabit(catalog, payload));
       }, "submitHabit");
       const saveBtn = createIconButton({
-        icon: editing ? "ti-check" : "ti-plus",
-        label: editing ? "Save" : "Add Habit",
+        icon: "ti-plus",
+        label: "Add Habit",
         variant: "primary",
-        title: editing ? "Save changes" : "Add habit",
+        title: "Add habit",
         onClick: submitHabit
       });
       nameInput.addEventListener("keydown", (ev) => {
@@ -13507,30 +13103,10 @@ var plugins = (() => {
       formFoot.className = "tht-hab-form-foot";
       const formActions = document.createElement("div");
       formActions.className = "tht-hab-form-actions";
-      if (editing) {
-        formActions.appendChild(
-          createButton({
-            label: "Cancel",
-            variant: "ghost",
-            onClick: /* @__PURE__ */ __name(() => {
-              editingHabitId = null;
-              handle?.rerender();
-            }, "onClick")
-          })
-        );
-      }
       formActions.appendChild(saveBtn);
       formFoot.append(formActions);
       form.append(row1, schedSplitRow, numGoalRow, quitRow, optionsEditor, formFoot);
       pane.appendChild(form);
-      if (focusEditName && editing) {
-        focusEditName = false;
-        pane.scrollTop = 0;
-        requestAnimationFrame(() => {
-          nameInput.focus();
-          nameInput.select();
-        });
-      }
       const list = document.createElement("div");
       list.className = "tui-list";
       for (const group of catalog.groups) {
@@ -16994,7 +16570,7 @@ var plugins = (() => {
       cellsGrid.className = "tht-sched-month-grid";
       for (let i = 0; i < 42; i++) {
         const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i, 12, 0, 0);
-        const iso = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, "0")}-${String(cellDate.getDate()).padStart(2, "0")}`;
+        const iso = getLocalIsoDate(cellDate);
         const rec = iso === currentIso ? activeRecord : await ctx.getRecordByIso(iso);
         if (destroyed) return grid;
         const entry = rec ? ctx.readEntry(rec) : { values: {}, activities: {}, extraHabits: [] };
@@ -17176,7 +16752,6 @@ var plugins = (() => {
       this._triggerCtrl?.dispose();
       closeActivePopover();
       closeModalGroup("habit-tracker");
-      stopQuitTimers();
       for (const id of this._eventIds || []) {
         try {
           this.events.off(id);
@@ -17433,7 +17008,7 @@ var plugins = (() => {
         rec = await this._getJournalRecordByIso(targetIso);
       } else {
         const activeRec = this.ui.getActivePanel?.()?.getActiveRecord?.();
-        if (activeRec && this._isJournalRecord(activeRec)) {
+        if (activeRec && isJournalRecord(activeRec)) {
           rec = activeRec;
         } else {
           rec = await this._getJournalRecordByIso(getLocalIsoDate());

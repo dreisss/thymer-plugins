@@ -262,7 +262,7 @@ export function discoverSharedProperties(collections, existingManaged = []) {
 			if (!SUPPORTED_TYPE_SET.has(f.type)) continue;
 
 			const labelKey = `${String(f.label || '').trim().toLowerCase()}::${f.type}`;
-			const key = idToKey.get(f.id) || (groupsByKey.has(labelKey) ? labelKey : labelKey);
+			const key = idToKey.get(f.id) || labelKey;
 			idToKey.set(f.id, key);
 
 			if (!groupsByKey.has(key)) {

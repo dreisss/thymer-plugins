@@ -55,7 +55,6 @@ export function buildCSS() {
 			font-size: 0 !important;
 			line-height: 0 !important;
 		}
-		}
 
 		a[href^="https://thymer.eq/#"]:not([data-teq-rendered="1"]) {
 			color: transparent !important;

@@ -92,7 +92,6 @@ export function reorderCollectionFields(collectionConfig, orderedIds) {
 		rebuilt.push(rem.field);
 	}
 
-	const nextConfig = JSON.parse(JSON.stringify(collectionConfig));
-	nextConfig.fields = JSON.parse(JSON.stringify(rebuilt));
+	const nextConfig = { ...collectionConfig, fields: JSON.parse(JSON.stringify(rebuilt)) };
 	return { changed: true, config: nextConfig };
 }

@@ -190,9 +190,7 @@ export async function enrichVideoRecord({ data, ui, record, rawUrl, config, upda
 	}
 
 	// Default status (only if empty)
-	if (statusProp && !statusProp.choice?.() && config.defaultStatus) {
-		statusProp.setChoice?.(config.defaultStatus);
-	}
+	applyDefaultStatus(record, config);
 
 	// Reuse prefetched metadata when available to avoid duplicate oEmbed requests
 	const metadata = prefetchedMetadata || await fetchVideoMetadata(parsed);

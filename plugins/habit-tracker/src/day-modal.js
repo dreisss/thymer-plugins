@@ -14,15 +14,8 @@ import {
 } from '../../../shared/thymer-ui/index.js';
 import { getLocalIsoDate } from './schema.js';
 import { addDaysIso, fromIsoDate } from './analytics.js';
-import {
-	createTrackerSection,
-	stopQuitTimers
-} from './tracker-section.js';
+import { createTrackerSection } from './tracker-section.js';
 import { createActivitiesSection } from './activities-section.js';
-
-export function closeActiveDayModal() {
-	closeModalGroup('habit-tracker');
-}
 
 /**
  * Open the clean Habit Tracker & Activities modal for a Journal day record.
@@ -194,7 +187,6 @@ export function openDayTrackerModal(opts) {
 
 	const renderContent = () => {
 		closeActivePopover();
-		stopQuitTimers();
 		body.innerHTML = '';
 		const entry = opts.getEntry();
 		const activeCatalog = typeof opts.getCatalog === 'function' ? opts.getCatalog() : opts.catalog;
@@ -260,7 +252,6 @@ export function openDayTrackerModal(opts) {
 		replaceGroup: 'habit-tracker',
 		onClose: () => {
 			flushPendingInputs();
-			stopQuitTimers();
 			opts.actions.onClose?.();
 		},
 		ui: opts.ui

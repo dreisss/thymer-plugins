@@ -374,11 +374,6 @@ export function buildStyles() {
 			color: var(--text-default, currentColor);
 		}
 
-		.tht-quit-line2 {
-			font-size: 11px;
-			color: var(--text-muted, currentColor);
-		}
-
 		.tht-card-reset-btn {
 			display: inline-flex;
 			align-items: center;
@@ -627,11 +622,6 @@ export function buildStyles() {
 			margin-left: 0;
 		}
 
-		.tht-sched-apply-wrap {
-			display: flex;
-			flex-direction: column;
-			gap: 6px;
-		}
 		.tht-sched-history-list {
 			display: flex;
 			flex-wrap: wrap;
@@ -758,12 +748,6 @@ export function buildStyles() {
 			padding-top: 8px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
-		.tht-edit-footer-row .tht-sched-apply-wrap {
-			flex: 1 1 260px;
-		}
-		.tht-edit-footer-row .tht-sched-apply-wrap .tui-row-wrap {
-			margin-top: 0 !important;
-		}
 		.tht-edit-footer-actions {
 			display: inline-flex;
 			align-items: center;
@@ -805,9 +789,6 @@ export function buildStyles() {
 			.tht-hab-edit-box {
 				margin: 4px 0 10px 0;
 				padding: 10px;
-			}
-			.tht-edit-sched-row .tht-sched-apply-wrap .tui-row-wrap {
-				justify-content: flex-start;
 			}
 			.tht-hab-form-foot {
 				flex-direction: column;
@@ -953,84 +934,11 @@ export function buildStyles() {
 			min-width: 0;
 		}
 
-		/* ====== Type 1: Checkbox (exact match to Thymer's .line-check-div) ====== */
-		.tht-check {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 14px;
-			height: 14px;
-			padding: 0;
-			box-sizing: border-box;
-			border-radius: 2px;
-			border: 2px solid var(--ed-check-div-border, var(--color-primary-500, rgba(128, 128, 128, 0.6)));
-			background: transparent;
-			color: var(--ed-check-done-fg, var(--button-primary-fg-color, #ffffff));
-			cursor: pointer;
-			transition: background-color 110ms ease, border-color 110ms ease, box-shadow 110ms ease;
-		}
-
-		.tht-check:hover {
-			border-color: var(--ed-check-div-hover-border, var(--color-primary-400, var(--text-default, currentColor)));
-			background: color-mix(in srgb, var(--ed-check-div-border, var(--color-primary-500)) 14%, transparent);
-		}
-
-		.tht-check.is-checked {
-			background: var(--ed-check-done-bg, var(--color-primary-500, #5b8cff));
-			border-color: var(--ed-check-done-bg, var(--color-primary-500, #5b8cff));
-		}
-
-		.tht-check svg {
-			width: 9px;
-			height: 9px;
-			opacity: 0;
-			transform: scale(0.7);
-			transition: opacity 100ms ease, transform 100ms ease;
-		}
-
-		.tht-check.is-checked svg {
-			opacity: 1;
-			transform: scale(1);
-		}
-
 		/* ====== Type 2: Number (matches Thymer's native inline input) ====== */
 		.tht-num-wrap {
 			display: inline-flex;
 			align-items: center;
 			gap: 2px;
-		}
-
-		.tht-num-input {
-			width: 58px;
-			height: 24px;
-			padding: 0 6px;
-			border: 1px solid transparent;
-			border-radius: var(--radius-normal, 3px);
-			background: transparent;
-			color: var(--input-fg-color, var(--text-default, inherit));
-			font-family: inherit;
-			font-size: inherit;
-			font-variant-numeric: tabular-nums;
-			outline: none;
-			transition: background-color 90ms ease, border-color 90ms ease, box-shadow 90ms ease;
-			-moz-appearance: textfield;
-		}
-
-		.tht-num-input::-webkit-inner-spin-button,
-		.tht-num-input::-webkit-outer-spin-button {
-			-webkit-appearance: none;
-			margin: 0;
-		}
-
-		.tht-num-input:hover {
-			background: var(--cards-hover-bg, var(--sidebar-bg-hover, rgba(128, 128, 128, 0.1)));
-			border-color: var(--divider-color, rgba(128, 128, 128, 0.2));
-		}
-
-		.tht-num-input:focus {
-			background: var(--input-bg-color, var(--panel-bg-color));
-			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-			box-shadow: var(--input-border-shadow, none);
 		}
 
 		.tht-num-step {
@@ -1303,10 +1211,6 @@ export function buildStyles() {
 			box-sizing: border-box;
 		}
 
-		.tht-dropdown-item.is-none {
-			color: var(--text-muted, inherit);
-		}
-
 		.tht-dropdown-item:hover,
 		.tht-dropdown-item.is-highlighted {
 			background: var(--cmdpal-hover-bg-color, var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14)));
@@ -1317,18 +1221,6 @@ export function buildStyles() {
 		.tht-dropdown-item.is-selected:hover {
 			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 16%, transparent);
 			color: var(--text-default, inherit);
-		}
-
-		.tht-dropdown-check {
-			margin-left: auto;
-			font-size: 12px;
-			font-weight: 600;
-			color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-			opacity: 0;
-		}
-
-		.tht-dropdown-item.is-selected .tht-dropdown-check {
-			opacity: 1;
 		}
 
 		.tht-dropdown-dot-check {
@@ -1384,33 +1276,6 @@ export function buildStyles() {
 
 		.tht-dropdown-input::placeholder {
 			color: var(--text-muted, inherit);
-		}
-
-		.tht-dropdown-add-btn {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			width: 26px;
-			height: 26px;
-			padding: 0;
-			flex-shrink: 0;
-			border-radius: var(--radius-normal, 3px);
-			border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.24));
-			background: var(--cards-bg, transparent);
-			color: var(--text-muted, currentColor);
-			cursor: pointer;
-			transition: background-color 90ms ease, color 90ms ease, border-color 90ms ease;
-		}
-
-		.tht-dropdown-add-btn svg {
-			width: 13px;
-			height: 13px;
-		}
-
-		.tht-dropdown-add-btn:hover {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-			border-color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
 		}
 
 		.tht-empty-hint {
@@ -1890,61 +1755,6 @@ export function buildStyles() {
 		.tht-rep-heat-cell.is-today {
 			outline: 1.5px solid var(--text-default);
 			outline-offset: -1px;
-		}
-
-		.tht-rep-bars {
-			display: flex;
-			align-items: flex-end;
-			gap: 3px;
-			height: 76px;
-			padding-top: 4px;
-		}
-
-		.tht-rep-bar-col {
-			flex: 1;
-			min-width: 0;
-			height: 100%;
-			display: flex;
-			flex-direction: column;
-			align-items: center;
-			gap: 3px;
-			padding: 0;
-			border: none;
-			background: transparent;
-			cursor: pointer;
-		}
-
-		.tht-rep-bar-col.is-future {
-			opacity: 0.35;
-		}
-
-		.tht-rep-bar-track {
-			flex: 1;
-			width: 100%;
-			max-width: 14px;
-			border-radius: 3px;
-			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.14));
-			display: flex;
-			align-items: flex-end;
-			overflow: hidden;
-		}
-
-		.tht-rep-bar-fill {
-			width: 100%;
-			border-radius: 3px;
-			background: var(--rep-fg);
-		}
-
-		.tht-rep-bar-lbl {
-			font-size: 9.5px;
-			color: var(--text-muted);
-			font-variant-numeric: tabular-nums;
-			line-height: 1;
-		}
-
-		.tht-rep-bar-col.is-today .tht-rep-bar-lbl {
-			color: var(--text-default);
-			font-weight: 700;
 		}
 
 		.tht-rep-line-wrap {
@@ -2882,10 +2692,6 @@ export function buildStyles() {
 		}
 		.tht-off-row .tui-input {
 			flex: 1 1 180px;
-		}
-		.tht-off-sep {
-			color: var(--text-muted, #888);
-			font-size: var(--text-size-small, 14px);
 		}
 		.tht-off-habits-wrap {
 			display: flex;

@@ -29,6 +29,7 @@ export function promptForVideoUrl(ui) {
 		let resolved = false;
 		let inputEl = null;
 		let errorEl = null;
+		let handle = null;
 
 		const finish = (value) => {
 			if (resolved) return;
@@ -51,7 +52,7 @@ export function promptForVideoUrl(ui) {
 			finish(val);
 		};
 
-		const handle = openDialog({
+		handle = openDialog({
 			title: 'Add Video from URL',
 			iconClass: 'ti-player-play',
 			width: 520,

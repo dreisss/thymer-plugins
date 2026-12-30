@@ -12,13 +12,11 @@
 import {
 	DEFAULT_SETTINGS,
 	compileLatexConfig,
-	buildAutocompleteList,
-	highlightLatex
+	buildAutocompleteList
 } from './latex-catalog.js';
 import { createThymerCustomConfigStore, closeModalGroup } from '../../../shared/thymer-ui/index.js';
 
 import {
-	EQ_URL_PREFIX,
 	EQ_NEW_TOKEN,
 	EQ_ANCHOR_CHAR,
 	EQ_SELECTOR,
@@ -136,8 +134,6 @@ export class Plugin extends AppPlugin {
 		this.pendingScrollFadeEls = new Set();
 		this.hasEquationsInView = false;
 		this.moveListenersAttached = false;
-
-		this.settingsModalEl = null;
 
 		// Estado de clique em equação (capturado em window antes do Thymer para 0% de seleção extra)
 		this.eqClickPending = null;
@@ -277,10 +273,6 @@ export class Plugin extends AppPlugin {
 	// =========================================================================
 	// 1. CONFIGURAÇÕES (plugin.json + localStorage + saveConfiguration)
 	// =========================================================================
-
-	loadSettings() {
-		return this.configStore.load();
-	}
 
 	async saveSettings(next) {
 		this.settings = this.configStore.stage(next);
@@ -698,7 +690,7 @@ export class Plugin extends AppPlugin {
 				});
 				const newEq = eqs[res.convertedEqIndex];
 				if (newEq) {
-					this.placeThymerCaretAround(/** @type {HTMLElement} */ (newEq), placeAfterDir === 'right' ? 'after' : 'before');
+					this.popoverController.placeThymerCaretAround(/** @type {HTMLElement} */ (newEq), placeAfterDir === 'right' ? 'after' : 'before');
 				}
 			}
 		});
@@ -2215,12 +2207,12 @@ export class Plugin extends AppPlugin {
 		}
 		const target = lineEl.querySelector('.lineitem-text') || lineEl;
 		if (lastRect) {
-			this.dispatchSingleSyntheticClick(/** @type {HTMLElement} */ (target), lastRect.right + 1, lastRect.top + lastRect.height / 2);
+			this.popoverController.dispatchSingleSyntheticClick(/** @type {HTMLElement} */ (target), lastRect.right + 1, lastRect.top + lastRect.height / 2);
 		} else {
 			const lr = target.getBoundingClientRect();
-			this.dispatchSingleSyntheticClick(/** @type {HTMLElement} */ (target), lr.left + 2, lr.top + lr.height / 2);
+			this.popoverController.dispatchSingleSyntheticClick(/** @type {HTMLElement} */ (target), lr.left + 2, lr.top + lr.height / 2);
 		}
-		this.restoreThymerEditorFocus(panelEl, this.lastThymerFocusEl);
+		this.popoverController.restoreThymerEditorFocus(panelEl, this.lastThymerFocusEl);
 		return true;
 	}
 
@@ -2418,7 +2410,6 @@ export class Plugin extends AppPlugin {
 		if (caret) {
 			const cr = caret.getBoundingClientRect();
 			const cy = (cr.top + cr.bottom) / 2;
-			const tol = 3.5;
 
 			const caretLineEl = this.findLineUnderCaret(panelEl, caret);
 			for (const w of (panelEl || document).querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
@@ -2433,7 +2424,7 @@ export class Plugin extends AppPlugin {
 					const rightBeforeFirstChar = cr.right >= r.left - 8 && cr.right <= r.left + inset;
 					if (onFirstChar) return { el, entryMode: 'on-start' };
 					if (rightBeforeFirstChar) return { el, entryMode: 'before-gap' };
-					const prevRect = this.getPrevSiblingEndRect(el);
+					const prevRect = this.popoverController.getPrevSiblingEndRect(el);
 					if (prevRect && prevRect.height > 0) {
 						const pcy = (prevRect.top + prevRect.bottom) / 2;
 						if (Math.abs(cy - pcy) <= 14 && cr.right >= prevRect.right - 2 && cr.left <= r.left + 4) {
@@ -2444,7 +2435,7 @@ export class Plugin extends AppPlugin {
 				}
 
 				// dir === 'left': 1º verifica se o cursor está exatamente sobre o 1º caractere após a equação
-				const nextRect = this.getNextSiblingStartRect(el);
+				const nextRect = this.popoverController.getNextSiblingStartRect(el);
 				if (nextRect && nextRect.height > 0) {
 					const ncy = (nextRect.top + nextRect.bottom) / 2;
 					if (Math.abs(cy - ncy) <= 14 && cr.left >= r.right - 8 && cr.left <= nextRect.right + 8) {
@@ -2490,11 +2481,11 @@ export class Plugin extends AppPlugin {
 				return { el: this.lastClosedEq.widgetEl, entryMode: 'on-start' };
 			}
 			if (dir === 'right' && this.lastClosedEq.side === 'after') {
-				const nb = this.findNeighborEquation(this.lastClosedEq.widgetEl, 'after');
+				const nb = this.popoverController.findNeighborEquation(this.lastClosedEq.widgetEl, 'after');
 				return nb ? { el: nb, entryMode: 'on-start' } : null;
 			}
 			if (dir === 'left' && this.lastClosedEq.side === 'before') {
-				const nb = this.findNeighborEquation(this.lastClosedEq.widgetEl, 'before');
+				const nb = this.popoverController.findNeighborEquation(this.lastClosedEq.widgetEl, 'before');
 				return nb ? { el: nb, entryMode: 'after' } : null;
 			}
 		}

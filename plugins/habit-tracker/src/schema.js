@@ -30,26 +30,23 @@ export function normalizeDaysOfWeek(raw) {
  * @param {string|null|undefined} isoDate
  * @returns {boolean}
  */
-export function isHabitInOffPeriod(habit, isoDate, catalog = null) {
-	if (!isoDate || typeof isoDate !== 'string' || !Array.isArray(catalog?.offPeriods)) return false;
-	for (const period of catalog.offPeriods) {
-		if (!period?.startDate || !period?.endDate) continue;
-		if (isoDate < period.startDate || isoDate > period.endDate) continue;
-		if (period.scope === 'all') return true;
-		if (Array.isArray(period.habitIds) && habit?.id && period.habitIds.includes(habit.id)) return true;
-	}
-	return false;
-}
-
-export function isPeriodInOffPeriod(period, isoDate, catalog = null) {
+function isItemInOffPeriod(item, isoDate, catalog, idKey) {
 	if (!isoDate || typeof isoDate !== 'string' || !Array.isArray(catalog?.offPeriods)) return false;
 	for (const off of catalog.offPeriods) {
 		if (!off?.startDate || !off?.endDate) continue;
 		if (isoDate < off.startDate || isoDate > off.endDate) continue;
 		if (off.scope === 'all') return true;
-		if (Array.isArray(off.periodIds) && period?.id && off.periodIds.includes(period.id)) return true;
+		if (Array.isArray(off[idKey]) && item?.id && off[idKey].includes(item.id)) return true;
 	}
 	return false;
+}
+
+export function isHabitInOffPeriod(habit, isoDate, catalog = null) {
+	return isItemInOffPeriod(habit, isoDate, catalog, 'habitIds');
+}
+
+export function isPeriodInOffPeriod(period, isoDate, catalog = null) {
+	return isItemInOffPeriod(period, isoDate, catalog, 'periodIds');
 }
 
 const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -93,30 +90,25 @@ export function resolveScheduleForDate(item, isoDate = null) {
 	};
 }
 
-export function isHabitActiveOnDate(habit, isoDate = null) {
-	if (!habit) return false;
-	if (!isoDate || typeof isoDate !== 'string') return habit.active !== false;
-	if (habit.createdAt && ISO_DATE_RE.test(habit.createdAt) && isoDate < habit.createdAt) return false;
-	if (habit.active === false) {
-		if (habit.archivedAt && ISO_DATE_RE.test(habit.archivedAt)) {
-			return isoDate < habit.archivedAt;
+function isItemActiveOnDate(item, isoDate = null) {
+	if (!item) return false;
+	if (!isoDate || typeof isoDate !== 'string') return item.active !== false;
+	if (item.createdAt && ISO_DATE_RE.test(item.createdAt) && isoDate < item.createdAt) return false;
+	if (item.active === false) {
+		if (item.archivedAt && ISO_DATE_RE.test(item.archivedAt)) {
+			return isoDate < item.archivedAt;
 		}
 		return false;
 	}
 	return true;
 }
 
+export function isHabitActiveOnDate(habit, isoDate = null) {
+	return isItemActiveOnDate(habit, isoDate);
+}
+
 export function isPeriodActiveOnDate(period, isoDate = null) {
-	if (!period) return false;
-	if (!isoDate || typeof isoDate !== 'string') return period.active !== false;
-	if (period.createdAt && ISO_DATE_RE.test(period.createdAt) && isoDate < period.createdAt) return false;
-	if (period.active === false) {
-		if (period.archivedAt && ISO_DATE_RE.test(period.archivedAt)) {
-			return isoDate < period.archivedAt;
-		}
-		return false;
-	}
-	return true;
+	return isItemActiveOnDate(period, isoDate);
 }
 
 function applyScheduleSnapshot(item, nextSchedule, effectiveFrom = null) {
@@ -1005,6 +997,34 @@ export function addHabit(catalog, input) {
  * @param {string} habitId
  * @param {Partial<{name: string, groupId: string, icon: string, type: string, options: Array<any>}>} patch
  */
+function patchItemSchedule(item, patch) {
+	if (patch.removeScheduleFrom && Array.isArray(item.scheduleHistory)) {
+		item.scheduleHistory = item.scheduleHistory.filter((s) => s.effectiveFrom !== patch.removeScheduleFrom);
+		if (item.scheduleHistory.length > 0) {
+			const latest = item.scheduleHistory[item.scheduleHistory.length - 1];
+			item.daysOfWeek = [...latest.daysOfWeek];
+			item.startTime = latest.startTime;
+			item.endTime = latest.endTime;
+		}
+	}
+	const hasSchedulePatch = Array.isArray(patch.daysOfWeek) || patch.startTime !== undefined || patch.endTime !== undefined || patch.time !== undefined;
+	if (hasSchedulePatch) {
+		let nextStart = patch.startTime !== undefined ? (typeof patch.startTime === 'string' ? patch.startTime.trim() : '') : item.startTime;
+		let nextEnd = patch.endTime !== undefined ? (typeof patch.endTime === 'string' ? patch.endTime.trim() : '') : item.endTime;
+		if (patch.time !== undefined && patch.startTime === undefined && patch.endTime === undefined) {
+			const parsed = parseTimeRangeParts(patch);
+			nextStart = parsed.startTime;
+			nextEnd = parsed.endTime;
+		}
+		if (!nextStart) nextEnd = '';
+		applyScheduleSnapshot(item, {
+			daysOfWeek: Array.isArray(patch.daysOfWeek) ? patch.daysOfWeek : item.daysOfWeek,
+			startTime: nextStart,
+			endTime: nextEnd
+		}, patch.effectiveFrom || null);
+	}
+}
+
 export function updateHabit(catalog, habitId, patch) {
 	const next = normalizeCatalog(catalog);
 	const habit = next.habits.find((h) => h.id === habitId);
@@ -1016,31 +1036,7 @@ export function updateHabit(catalog, habitId, patch) {
 	if (typeof patch.groupId === 'string' && next.groups.some((g) => g.id === patch.groupId)) {
 		habit.groupId = patch.groupId;
 	}
-	if (patch.removeScheduleFrom && Array.isArray(habit.scheduleHistory)) {
-		habit.scheduleHistory = habit.scheduleHistory.filter((s) => s.effectiveFrom !== patch.removeScheduleFrom);
-		if (habit.scheduleHistory.length > 0) {
-			const latest = habit.scheduleHistory[habit.scheduleHistory.length - 1];
-			habit.daysOfWeek = [...latest.daysOfWeek];
-			habit.startTime = latest.startTime;
-			habit.endTime = latest.endTime;
-		}
-	}
-	const hasSchedulePatch = Array.isArray(patch.daysOfWeek) || patch.startTime !== undefined || patch.endTime !== undefined || patch.time !== undefined;
-	if (hasSchedulePatch) {
-		let nextStart = patch.startTime !== undefined ? (typeof patch.startTime === 'string' ? patch.startTime.trim() : '') : habit.startTime;
-		let nextEnd = patch.endTime !== undefined ? (typeof patch.endTime === 'string' ? patch.endTime.trim() : '') : habit.endTime;
-		if (patch.time !== undefined && patch.startTime === undefined && patch.endTime === undefined) {
-			const parsed = parseTimeRangeParts(patch);
-			nextStart = parsed.startTime;
-			nextEnd = parsed.endTime;
-		}
-		if (!nextStart) nextEnd = '';
-		applyScheduleSnapshot(habit, {
-			daysOfWeek: Array.isArray(patch.daysOfWeek) ? patch.daysOfWeek : habit.daysOfWeek,
-			startTime: nextStart,
-			endTime: nextEnd
-		}, patch.effectiveFrom || null);
-	}
+	patchItemSchedule(habit, patch);
 	if (habit.type === 'number' || patch.type === 'number') {
 		if (patch.target !== undefined) {
 			const tNum = Number(patch.target);
@@ -1348,31 +1344,7 @@ export function updateActivityPeriod(catalog, periodId, patch) {
 	if (typeof patch.name === 'string' && patch.name.trim()) period.name = patch.name.trim();
 	if (typeof patch.icon === 'string' && patch.icon.trim()) period.icon = patch.icon.trim();
 	if (typeof patch.color === 'string' && OPTION_COLORS.includes(patch.color)) period.color = patch.color;
-	if (patch.removeScheduleFrom && Array.isArray(period.scheduleHistory)) {
-		period.scheduleHistory = period.scheduleHistory.filter((s) => s.effectiveFrom !== patch.removeScheduleFrom);
-		if (period.scheduleHistory.length > 0) {
-			const latest = period.scheduleHistory[period.scheduleHistory.length - 1];
-			period.daysOfWeek = [...latest.daysOfWeek];
-			period.startTime = latest.startTime;
-			period.endTime = latest.endTime;
-		}
-	}
-	const hasSchedulePatch = Array.isArray(patch.daysOfWeek) || patch.startTime !== undefined || patch.endTime !== undefined || patch.time !== undefined;
-	if (hasSchedulePatch) {
-		let nextStart = patch.startTime !== undefined ? (typeof patch.startTime === 'string' ? patch.startTime.trim() : '') : period.startTime;
-		let nextEnd = patch.endTime !== undefined ? (typeof patch.endTime === 'string' ? patch.endTime.trim() : '') : period.endTime;
-		if (patch.time !== undefined && patch.startTime === undefined && patch.endTime === undefined) {
-			const parsed = parseTimeRangeParts(patch);
-			nextStart = parsed.startTime;
-			nextEnd = parsed.endTime;
-		}
-		if (!nextStart) nextEnd = '';
-		applyScheduleSnapshot(period, {
-			daysOfWeek: Array.isArray(patch.daysOfWeek) ? patch.daysOfWeek : period.daysOfWeek,
-			startTime: nextStart,
-			endTime: nextEnd
-		}, patch.effectiveFrom || null);
-	}
+	patchItemSchedule(period, patch);
 	period.time = formatHabitTimeRange(period);
 	return next;
 }
@@ -1390,19 +1362,6 @@ export function deleteActivityPeriod(catalog, periodId) {
 	const next = normalizeCatalog(catalog);
 	next.activities.periods = next.activities.periods.filter((p) => p.id !== periodId);
 	next.activities.periods.forEach((p, idx) => { p.order = idx; });
-	return next;
-}
-
-export function reorderActivityPeriod(catalog, periodId, delta) {
-	const next = normalizeCatalog(catalog);
-	const activeList = next.activities.periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
-	const idx = activeList.findIndex((p) => p.id === periodId);
-	const swapIdx = idx + delta;
-	if (idx === -1 || swapIdx < 0 || swapIdx >= activeList.length) return next;
-	const tmp = activeList[idx];
-	activeList[idx] = activeList[swapIdx];
-	activeList[swapIdx] = tmp;
-	activeList.forEach((p, i) => { p.order = i; });
 	return next;
 }
 

@@ -63,52 +63,6 @@ export function createPageHeader(title, description = '') {
 }
 
 /**
- * Create a 2-column radio card selector (matching Thymer's native Settings option cards).
- * @param {{
- *   title: string,
- *   description?: string,
- *   value: any,
- *   options: Array<{label: string, value: any}>,
- *   onChange: (nextVal: any) => void
- * }} opts
- * @returns {HTMLElement}
- */
-export function createRadioGroup({ title, description = '', value, options, onChange }) {
-	const block = document.createElement('div');
-	block.className = 'tui-field-block';
-
-	const label = document.createElement('div');
-	label.className = 'tui-field-label';
-	label.textContent = title;
-	block.appendChild(label);
-
-	const grid = document.createElement('div');
-	grid.className = 'tui-option-grid';
-
-	for (const opt of options) {
-		const btn = document.createElement('button');
-		btn.type = 'button';
-		btn.className = `tui-option-card${value === opt.value ? ' tui-option-active' : ''}`;
-		btn.innerHTML = `<span class="tui-radio-dot"></span><span>${escapeHtml(opt.label)}</span>`;
-		btn.addEventListener('click', () => onChange(opt.value));
-		grid.appendChild(btn);
-	}
-
-	block.appendChild(grid);
-
-	if (description) {
-		const desc = document.createElement('div');
-		desc.className = 'tui-page-desc';
-		desc.style.marginTop = '8px';
-		desc.style.marginBottom = '0';
-		desc.textContent = description;
-		block.appendChild(desc);
-	}
-
-	return block;
-}
-
-/**
  * Create a native Thymer toggle switch row (title + muted description on left, pill switch on right).
  * @param {{
  *   title: string,
@@ -169,6 +123,13 @@ export function createEmptyHint(text) {
 	return el;
 }
 
+export function getButtonVariantClass(variant = 'default') {
+	if (variant === 'primary') return 'tui-btn-primary';
+	if (variant === 'ghost') return 'tui-btn-ghost';
+	if (variant === 'danger') return 'tui-btn-danger';
+	return '';
+}
+
 /**
  * Create a themed button (`default` | `primary` | `ghost` | `danger`), with optional Tabler icon.
  * @param {{label: string, icon?: string, variant?: 'default'|'primary'|'ghost'|'danger', onClick?: (ev: MouseEvent) => void, title?: string, disabled?: boolean}} opts
@@ -177,13 +138,8 @@ export function createEmptyHint(text) {
 export function createButton({ label, icon = '', variant = 'default', onClick, title, disabled = false }) {
 	const btn = document.createElement('button');
 	btn.type = 'button';
-	const baseClass = variant === 'primary'
-		? 'tui-btn tui-btn-primary'
-		: variant === 'ghost'
-			? 'tui-btn tui-btn-ghost'
-			: variant === 'danger'
-				? 'tui-btn tui-btn-danger'
-				: 'tui-btn';
+	const variantCls = getButtonVariantClass(variant);
+	const baseClass = variantCls ? `tui-btn ${variantCls}` : 'tui-btn';
 	btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
 	if (icon) {
 		btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
