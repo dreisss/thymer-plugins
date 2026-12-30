@@ -3851,7 +3851,7 @@ var plugins = (() => {
         if (typeof onChange === "function") onChange([...next]);
         renderMenu();
       } else {
-        const next = multiple ? [] : selectedSet.has(opt.value) && emptyAllText ? "" : opt.value;
+        const next = selectedSet.has(opt.value) && emptyAllText ? "" : opt.value;
         closeActivePopover();
         if (typeof onChange === "function") onChange(next);
       }
@@ -4527,6 +4527,25 @@ var plugins = (() => {
     };
   }
   __name(createCalendarGrid, "createCalendarGrid");
+  function parseLocalDate(v) {
+    if (v instanceof Date) return Number.isNaN(v.getTime()) ? /* @__PURE__ */ new Date() : new Date(v.getTime());
+    if (typeof v === "string") {
+      const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
+      const d = v ? new Date(v) : /* @__PURE__ */ new Date();
+      return Number.isNaN(d.getTime()) ? /* @__PURE__ */ new Date() : d;
+    }
+    return /* @__PURE__ */ new Date();
+  }
+  __name(parseLocalDate, "parseLocalDate");
+  function formatLocalIso(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  __name(formatLocalIso, "formatLocalIso");
+  function isSameDay(a, b) {
+    return Boolean(a && b) && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  }
+  __name(isSameDay, "isSameDay");
   function createDateTimePicker({
     value = "",
     endValue = null,
@@ -4537,17 +4556,8 @@ var plugins = (() => {
     showFooter = allowRange || allowTimeToggle,
     onChange
   } = {}) {
-    const parseDate = /* @__PURE__ */ __name((v) => {
-      if (v instanceof Date) return Number.isNaN(v.getTime()) ? /* @__PURE__ */ new Date() : new Date(v.getTime());
-      if (typeof v === "string") {
-        const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-        if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
-        const d = v ? new Date(v) : /* @__PURE__ */ new Date();
-        return Number.isNaN(d.getTime()) ? /* @__PURE__ */ new Date() : d;
-      }
-      return /* @__PURE__ */ new Date();
-    }, "parseDate");
-    const sameDay = /* @__PURE__ */ __name((a, b) => Boolean(a && b) && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(), "sameDay");
+    const parseDate = parseLocalDate;
+    const sameDay = isSameDay;
     const dayKey = /* @__PURE__ */ __name((d) => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(), "dayKey");
     const pad2 = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad2");
     const formatShortDate = /* @__PURE__ */ __name((d) => {
@@ -5014,15 +5024,7 @@ var plugins = (() => {
     onSelectDate,
     onToday
   } = {}) {
-    const parseLocal = /* @__PURE__ */ __name((v) => {
-      if (v instanceof Date) return Number.isNaN(v.getTime()) ? /* @__PURE__ */ new Date() : new Date(v.getTime());
-      const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
-      return /* @__PURE__ */ new Date();
-    }, "parseLocal");
-    const toIso = /* @__PURE__ */ __name((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, "toIso");
-    const sameDay = /* @__PURE__ */ __name((a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(), "sameDay");
-    let selected = parseLocal(value);
+    let selected = parseLocalDate(value);
     const wrap = document.createElement("div");
     wrap.className = "tui-dt-inline";
     const body = document.createElement("div");
@@ -5032,20 +5034,20 @@ var plugins = (() => {
       initialMonth: selected.getMonth(),
       getDayState: /* @__PURE__ */ __name((cellDate, { viewMonth, today }) => ({
         outside: cellDate.getMonth() !== viewMonth,
-        today: sameDay(cellDate, today),
-        selected: sameDay(cellDate, selected)
+        today: isSameDay(cellDate, today),
+        selected: isSameDay(cellDate, selected)
       }), "getDayState"),
       onDayClick: /* @__PURE__ */ __name((cellDate) => {
         selected = new Date(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate(), 12, 0, 0, 0);
         cal.setView(selected.getFullYear(), selected.getMonth(), "days");
         cal.render();
-        onSelectDate?.(toIso(selected));
+        onSelectDate?.(formatLocalIso(selected));
       }, "onDayClick"),
       onJumpToday: /* @__PURE__ */ __name((now) => {
         selected = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
         cal.setView(selected.getFullYear(), selected.getMonth(), "days");
         cal.render();
-        onToday ? onToday() : onSelectDate?.(toIso(selected));
+        onToday ? onToday() : onSelectDate?.(formatLocalIso(selected));
       }, "onJumpToday")
     });
     body.append(cal.head, cal.weekdays, cal.grid);
@@ -5054,7 +5056,7 @@ var plugins = (() => {
     return {
       el: wrap,
       setValue: /* @__PURE__ */ __name((v) => {
-        selected = parseLocal(v);
+        selected = parseLocalDate(v);
         cal.setView(selected.getFullYear(), selected.getMonth(), "days");
         cal.render();
       }, "setValue")
@@ -5074,17 +5076,8 @@ var plugins = (() => {
     onToday,
     onSelectDate
   } = {}) {
-    const parseLocalIso = /* @__PURE__ */ __name((raw) => {
-      const m = String(raw || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
-      return /* @__PURE__ */ new Date();
-    }, "parseLocalIso");
-    const toLocalIso = /* @__PURE__ */ __name((d) => {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
-    }, "toLocalIso");
+    const parseLocalIso = parseLocalDate;
+    const toLocalIso = formatLocalIso;
     const nav = document.createElement("div");
     nav.className = "tui-date-nav";
     const prevBtn = createIconButton({

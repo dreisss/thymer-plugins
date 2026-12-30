@@ -575,7 +575,7 @@ export function openSelectPopover({
 			if (typeof onChange === 'function') onChange([...next]);
 			renderMenu();
 		} else {
-			const next = multiple ? [] : (selectedSet.has(opt.value) && emptyAllText ? '' : opt.value);
+			const next = selectedSet.has(opt.value) && emptyAllText ? '' : opt.value;
 			closeActivePopover();
 			if (typeof onChange === 'function') onChange(next);
 		}
@@ -1454,6 +1454,28 @@ function createCalendarGrid({
 	};
 }
 
+function parseLocalDate(v) {
+	if (v instanceof Date) return Number.isNaN(v.getTime()) ? new Date() : new Date(v.getTime());
+	if (typeof v === 'string') {
+		const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+		if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
+		const d = v ? new Date(v) : new Date();
+		return Number.isNaN(d.getTime()) ? new Date() : d;
+	}
+	return new Date();
+}
+
+function formatLocalIso(d) {
+	return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function isSameDay(a, b) {
+	return Boolean(a && b) &&
+		a.getFullYear() === b.getFullYear() &&
+		a.getMonth() === b.getMonth() &&
+		a.getDate() === b.getDate();
+}
+
 export function createDateTimePicker({
 	value = '',
 	endValue = null,
@@ -1464,21 +1486,8 @@ export function createDateTimePicker({
 	showFooter = allowRange || allowTimeToggle,
 	onChange
 } = {}) {
-	const parseDate = (v) => {
-		if (v instanceof Date) return Number.isNaN(v.getTime()) ? new Date() : new Date(v.getTime());
-		if (typeof v === 'string') {
-			const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-			if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
-			const d = v ? new Date(v) : new Date();
-			return Number.isNaN(d.getTime()) ? new Date() : d;
-		}
-		return new Date();
-	};
-	const sameDay = (a, b) =>
-		Boolean(a && b) &&
-		a.getFullYear() === b.getFullYear() &&
-		a.getMonth() === b.getMonth() &&
-		a.getDate() === b.getDate();
+	const parseDate = parseLocalDate;
+	const sameDay = isSameDay;
 	const dayKey = (d) => d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
 	const pad2 = (n) => String(n).padStart(2, '0');
 	const formatShortDate = (d) => {
@@ -2014,16 +2023,7 @@ export function createInlineCalendar({
 	onSelectDate,
 	onToday
 } = {}) {
-	const parseLocal = (v) => {
-		if (v instanceof Date) return Number.isNaN(v.getTime()) ? new Date() : new Date(v.getTime());
-		const m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-		if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
-		return new Date();
-	};
-	const toIso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-	const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-
-	let selected = parseLocal(value);
+	let selected = parseLocalDate(value);
 
 	const wrap = document.createElement('div');
 	wrap.className = 'tui-dt-inline';
@@ -2036,20 +2036,20 @@ export function createInlineCalendar({
 		initialMonth: selected.getMonth(),
 		getDayState: (cellDate, { viewMonth, today }) => ({
 			outside: cellDate.getMonth() !== viewMonth,
-			today: sameDay(cellDate, today),
-			selected: sameDay(cellDate, selected)
+			today: isSameDay(cellDate, today),
+			selected: isSameDay(cellDate, selected)
 		}),
 		onDayClick: (cellDate) => {
 			selected = new Date(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate(), 12, 0, 0, 0);
 			cal.setView(selected.getFullYear(), selected.getMonth(), 'days');
 			cal.render();
-			onSelectDate?.(toIso(selected));
+			onSelectDate?.(formatLocalIso(selected));
 		},
 		onJumpToday: (now) => {
 			selected = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
 			cal.setView(selected.getFullYear(), selected.getMonth(), 'days');
 			cal.render();
-			onToday ? onToday() : onSelectDate?.(toIso(selected));
+			onToday ? onToday() : onSelectDate?.(formatLocalIso(selected));
 		}
 	});
 
@@ -2060,7 +2060,7 @@ export function createInlineCalendar({
 	return {
 		el: wrap,
 		setValue: (v) => {
-			selected = parseLocal(v);
+			selected = parseLocalDate(v);
 			cal.setView(selected.getFullYear(), selected.getMonth(), 'days');
 			cal.render();
 		}
@@ -2099,17 +2099,8 @@ export function createDateNavigator({
 	onToday,
 	onSelectDate
 } = {}) {
-	const parseLocalIso = (raw) => {
-		const m = String(raw || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
-		if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
-		return new Date();
-	};
-	const toLocalIso = (d) => {
-		const y = d.getFullYear();
-		const m = String(d.getMonth() + 1).padStart(2, '0');
-		const day = String(d.getDate()).padStart(2, '0');
-		return `${y}-${m}-${day}`;
-	};
+	const parseLocalIso = parseLocalDate;
+	const toLocalIso = formatLocalIso;
 
 	const nav = document.createElement('div');
 	nav.className = 'tui-date-nav';

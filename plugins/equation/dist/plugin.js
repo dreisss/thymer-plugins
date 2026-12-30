@@ -6395,6 +6395,7 @@ var plugins = (() => {
                   } else {
                     this.dollarEditingLineGuid = ev.lineItemGuid;
                     requestAnimationFrame(() => {
+                      if (this.unloaded) return;
                       this.captureCaretSnapshot();
                       this.checkAndConvertDollarTokens();
                     });
@@ -6830,10 +6831,7 @@ var plugins = (() => {
           await item.setSegments(updated);
           item.segments = updated;
           this.lineItemsByGuid.set(item.guid, item);
-          this.hydrateAll();
-          this.scheduleHydrate();
-          this.setTrackedTimeout(() => this.hydrateAll(), 60);
-          this.setTrackedTimeout(() => this.hydrateAll(), 140);
+          this.scheduleHydrateBurst();
           return;
         }
       }
@@ -6846,6 +6844,9 @@ var plugins = (() => {
         null
       );
       await this.refreshRecordItems();
+      this.scheduleHydrateBurst();
+    }
+    scheduleHydrateBurst() {
       this.hydrateAll();
       this.scheduleHydrate();
       this.setTrackedTimeout(() => this.hydrateAll(), 60);
@@ -6968,6 +6969,7 @@ var plugins = (() => {
           const forceLeave = e.key === "Enter" || e.key === "Escape";
           if (prevDollarGuid) {
             requestAnimationFrame(() => {
+              if (this.unloaded) return;
               this.captureCaretSnapshot();
               this.checkAndConvertDollarTokens(prevDollarGuid, forceLeave);
             });
@@ -6977,6 +6979,17 @@ var plugins = (() => {
         }
         if (this.lastClosedEq && e.key.length === 1) this.lastClosedEq = null;
       };
+      const closePopoverOnOutsideEvent = /* @__PURE__ */ __name((ev, target) => {
+        if (!this.activeSession || !target) return false;
+        if (target.closest?.(".teq-popover, .teq-ac-container") || this.activeSession.widgetEl?.contains(target)) return false;
+        this.activeSession.flushPreview?.();
+        this.closePopover(this.activeSession.isValid !== false, "click", {
+          x: ev.clientX,
+          y: ev.clientY,
+          target
+        });
+        return true;
+      }, "closePopoverOnOutsideEvent");
       this.onPointerdown = (e) => {
         if (this.unloaded || this.isSyntheticPlacement) return;
         const pe = (
@@ -7011,14 +7024,7 @@ var plugins = (() => {
           /** @type {HTMLElement|null} */
           pe.target
         );
-        if (this.activeSession && target && !target.closest?.(".teq-popover, .teq-ac-container") && !this.activeSession.widgetEl?.contains(target)) {
-          this.activeSession.flushPreview?.();
-          this.closePopover(this.activeSession.isValid !== false, "click", {
-            x: pe.clientX,
-            y: pe.clientY,
-            target
-          });
-        }
+        closePopoverOnOutsideEvent(pe, target);
         if (this.dollarEditingLineGuid || target?.closest?.(".listview-items, .line-div, .listitem, .line-item, .ed-line, [contenteditable]")) {
           requestAnimationFrame(() => {
             if (this.unloaded) return;
@@ -7044,31 +7050,18 @@ var plugins = (() => {
         if (this.lastClosedEq && target && !target.closest?.(".teq-popover, .teq-ac-container")) {
           this.lastClosedEq = null;
         }
-        if (!this.activeSession || !target) return;
-        if (target.closest?.(".teq-popover, .teq-ac-container") || this.activeSession.widgetEl?.contains(target)) return;
-        this.activeSession.flushPreview?.();
-        this.closePopover(this.activeSession.isValid !== false, "click", {
-          x: e.clientX,
-          y: e.clientY,
-          target
-        });
+        closePopoverOnOutsideEvent(e, target);
       };
-      this.onPointermove = (e) => {
+      const swallowMoveIfPending = /* @__PURE__ */ __name((e) => {
         if (this.unloaded || !this.eqClickPending) return;
         swallow(e);
         try {
           window.getSelection()?.removeAllRanges();
         } catch {
         }
-      };
-      this.onMousemove = (e) => {
-        if (this.unloaded || !this.eqClickPending) return;
-        swallow(e);
-        try {
-          window.getSelection()?.removeAllRanges();
-        } catch {
-        }
-      };
+      }, "swallowMoveIfPending");
+      this.onPointermove = swallowMoveIfPending;
+      this.onMousemove = swallowMoveIfPending;
       this.onPointerup = (e) => {
         if (this.unloaded || this.isSyntheticPlacement) return;
         const eq = this.eqClickPending;
@@ -7989,7 +7982,7 @@ var plugins = (() => {
       }
       if (fullWidthCandidate && !this.activeSession && !autoOpen && !this.isSplittingLine) {
         const cand = fullWidthCandidate;
-        setTimeout(() => {
+        this.setTrackedTimeout(() => {
           if (!this.activeSession && !this.isSplittingLine && !this.unloaded && cand.isConnected) {
             this.checkAndPromoteFullWidthOnLine(cand);
           }
@@ -8164,7 +8157,7 @@ var plugins = (() => {
           this.placeCaretAtEndOfLineGuid(targetLineGuid);
         }, "tryPlace");
         requestAnimationFrame(tryPlace);
-        setTimeout(tryPlace, 55);
+        this.setTrackedTimeout(tryPlace, 55);
       }
     }
     /** Atualiza classes de scroll horizontal e fade dinâmico (esquerda/direita) sem causar layout shift */

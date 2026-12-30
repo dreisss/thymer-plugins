@@ -37,6 +37,62 @@ import {
 import { DATE_DEFAULT_PRESETS } from './defaults.js';
 
 /**
+ * Create a selectable chip button used for collection / field toggles.
+ */
+export function createSelectableChip({
+	selected = false,
+	icon = '',
+	fallbackIcon = NEUTRAL_DEFAULT_ICON,
+	label = '',
+	badgeText = '',
+	badgeClass = '',
+	title = '',
+	onClick
+}) {
+	const chip = document.createElement('button');
+	chip.type = 'button';
+	chip.className = `tgp-col-chip${selected ? ' is-linked' : ''}`;
+	if (title) chip.title = title;
+	const pillHtml = badgeText
+		? `<span class="tgp-pill${badgeClass ? ` ${badgeClass}` : ''}">${escapeHtml(badgeText)}</span>`
+		: '';
+	chip.innerHTML = `
+		<span class="tgp-col-check" aria-hidden="true">${selected ? '<i class="ti ti-check"></i>' : ''}</span>
+		<span class="tgp-col-main">
+			${renderIconHtml(icon, fallbackIcon)}
+			<span class="tgp-col-name">${escapeHtml(label)}</span>
+		</span>
+		${pillHtml}
+	`;
+	if (onClick) chip.addEventListener('click', onClick);
+	return chip;
+}
+
+/**
+ * Create a two-step trash icon -> "Confirm delete" button.
+ */
+export function createConfirmDeleteButton({
+	confirming = false,
+	title = 'Delete permanently',
+	confirmLabel = 'Confirm delete',
+	onArm,
+	onConfirm
+}) {
+	if (confirming) {
+		return createButton({
+			label: confirmLabel,
+			variant: 'danger',
+			onClick: onConfirm
+		});
+	}
+	return createIconButton({
+		icon: 'ti-trash',
+		title,
+		onClick: onArm
+	});
+}
+
+/**
  * Create stateful UI controllers for Templates, Rearrange, and Default Values tabs.
  */
 export function createExtraTabRenderers({
@@ -212,24 +268,21 @@ export function createExtraTabRenderers({
 				for (const item of list) {
 					const isSel = selectedNewTplKeys.has(item.key);
 					const typeInfo = SUPPORTED_FIELD_TYPES.find((t) => t.value === item.field.type);
-					const chip = document.createElement('button');
-					chip.type = 'button';
-					chip.className = `tgp-col-chip${isSel ? ' is-linked' : ''}`;
-					chip.innerHTML = `
-						<span class="tgp-col-check" aria-hidden="true">${isSel ? '<i class="ti ti-check"></i>' : ''}</span>
-						<span class="tgp-col-main">
-							${renderIconHtml(item.field.icon, NEUTRAL_DEFAULT_ICON)}
-							<span class="tgp-col-name">${escapeHtml(item.field.label)}</span>
-						</span>
-						<span class="tgp-pill">${escapeHtml(typeInfo?.label || item.field.type)}</span>
-					`;
-					chip.addEventListener('click', () => {
-						if (selectedNewTplKeys.has(item.key)) selectedNewTplKeys.delete(item.key);
-						else selectedNewTplKeys.add(item.key);
-						syncCreateControls();
-						renderAvailableGrid();
-					});
-					pickerGrid.appendChild(chip);
+					pickerGrid.appendChild(
+						createSelectableChip({
+							selected: isSel,
+							icon: item.field.icon,
+							fallbackIcon: NEUTRAL_DEFAULT_ICON,
+							label: item.field.label,
+							badgeText: typeInfo?.label || item.field.type,
+							onClick: () => {
+								if (selectedNewTplKeys.has(item.key)) selectedNewTplKeys.delete(item.key);
+								else selectedNewTplKeys.add(item.key);
+								syncCreateControls();
+								renderAvailableGrid();
+							}
+						})
+					);
 				}
 				pickerGrid.scrollTop = prevScroll;
 			};
@@ -343,32 +396,23 @@ export function createExtraTabRenderers({
 				})
 			);
 
-			if (confirmDeleteTplId === tpl.id) {
-				right.appendChild(
-					createButton({
-						label: 'Confirm delete',
-						variant: 'danger',
-						onClick: () => {
-							draft.templates = draft.templates.filter((t) => t.id !== tpl.id);
-							if (activeApplyTplId === tpl.id) activeApplyTplId = null;
-							confirmDeleteTplId = null;
-							markDirty();
-							ctx.rerender();
-						}
-					})
-				);
-			} else {
-				right.appendChild(
-					createIconButton({
-						icon: 'ti-trash',
-						title: 'Delete template',
-						onClick: () => {
-							confirmDeleteTplId = tpl.id;
-							ctx.rerender();
-						}
-					})
-				);
-			}
+			right.appendChild(
+				createConfirmDeleteButton({
+					confirming: confirmDeleteTplId === tpl.id,
+					title: 'Delete template',
+					onArm: () => {
+						confirmDeleteTplId = tpl.id;
+						ctx.rerender();
+					},
+					onConfirm: () => {
+						draft.templates = draft.templates.filter((t) => t.id !== tpl.id);
+						if (activeApplyTplId === tpl.id) activeApplyTplId = null;
+						confirmDeleteTplId = null;
+						markDirty();
+						ctx.rerender();
+					}
+				})
+			);
 
 			top.append(left, right);
 			card.appendChild(top);
@@ -429,27 +473,23 @@ export function createExtraTabRenderers({
 					for (const item of list) {
 						const hasField = existingKeys.has(item.key);
 						const typeInfo = SUPPORTED_FIELD_TYPES.find((t) => t.value === item.field.type);
-						const chip = document.createElement('button');
-						chip.type = 'button';
-						chip.className = `tgp-col-chip${hasField ? ' is-linked' : ''}`;
-						chip.innerHTML = `
-							<span class="tgp-col-check" aria-hidden="true">${hasField ? '<i class="ti ti-check"></i>' : ''}</span>
-							<span class="tgp-col-main">
-								${renderIconHtml(item.field.icon, NEUTRAL_DEFAULT_ICON)}
-								<span class="tgp-col-name">${escapeHtml(item.field.label)}</span>
-							</span>
-							<span class="tgp-pill">${escapeHtml(typeInfo?.label || item.field.type)}</span>
-						`;
-						chip.addEventListener('click', () => {
-							if (hasField) {
-								tpl.fields = tpl.fields.filter(
-									(f) => `${String(f.label || '').trim().toLowerCase()}::${f.type}` !== item.key
-								);
-							} else {
-								tpl.fields.push(JSON.parse(JSON.stringify(item.field)));
+						const chip = createSelectableChip({
+							selected: hasField,
+							icon: item.field.icon,
+							fallbackIcon: NEUTRAL_DEFAULT_ICON,
+							label: item.field.label,
+							badgeText: typeInfo?.label || item.field.type,
+							onClick: () => {
+								if (hasField) {
+									tpl.fields = tpl.fields.filter(
+										(f) => `${String(f.label || '').trim().toLowerCase()}::${f.type}` !== item.key
+									);
+								} else {
+									tpl.fields.push(JSON.parse(JSON.stringify(item.field)));
+								}
+								markDirty();
+								ctx.rerender();
 							}
-							markDirty();
-							ctx.rerender();
 						});
 						editGrid.appendChild(chip);
 					}
@@ -522,25 +562,18 @@ export function createExtraTabRenderers({
 				for (const col of colSnapshots) {
 					const plan = planTemplateApply(tpl, col.config);
 					const isSel = applyTargetGuids.has(col.guid);
-					const chip = document.createElement('button');
-					chip.type = 'button';
-					chip.className = `tgp-col-chip${isSel ? ' is-linked' : ''}`;
-					const badgeHtml = plan.toAdd.length > 0
-						? `<span class="tgp-pill is-add">+${plan.toAdd.length}</span>`
-						: '<span class="tgp-pill is-synced">Present</span>';
-
-					chip.innerHTML = `
-						<span class="tgp-col-check" aria-hidden="true">${isSel ? '<i class="ti ti-check"></i>' : ''}</span>
-						<span class="tgp-col-main">
-							${renderIconHtml(col.icon, 'ti-folder')}
-							<span class="tgp-col-name">${escapeHtml(col.name)}</span>
-						</span>
-						${badgeHtml}
-					`;
-					chip.addEventListener('click', () => {
-						if (isSel) applyTargetGuids.delete(col.guid);
-						else applyTargetGuids.add(col.guid);
-						ctx.rerender();
+					const chip = createSelectableChip({
+						selected: isSel,
+						icon: col.icon,
+						fallbackIcon: 'ti-folder',
+						label: col.name,
+						badgeText: plan.toAdd.length > 0 ? `+${plan.toAdd.length}` : 'Present',
+						badgeClass: plan.toAdd.length > 0 ? 'is-add' : 'is-synced',
+						onClick: () => {
+							if (isSel) applyTargetGuids.delete(col.guid);
+							else applyTargetGuids.add(col.guid);
+							ctx.rerender();
+						}
 					});
 					grid.appendChild(chip);
 				}

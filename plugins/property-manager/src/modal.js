@@ -46,7 +46,11 @@ import {
 	pullFromCollectionField
 } from './sync.js';
 import { ensureGlobalPropertiesStyles } from './styles.js';
-import { createExtraTabRenderers } from './extra-tabs.js';
+import {
+	createExtraTabRenderers,
+	createSelectableChip,
+	createConfirmDeleteButton
+} from './extra-tabs.js';
 
 const TAB_DISCOVER = '__discover__';
 const TAB_NEW = '__new__';
@@ -976,43 +980,40 @@ export function openGlobalPropertiesModal({
 		for (const col of colSnapshots) {
 			const isLinked = prop.collections.includes(col.guid);
 			const st = statusMap.get(col.guid);
+			const summaryText = isLinked && st?.changed ? formatSyncSummary(st.summary) : '';
 
-			const chip = document.createElement('button');
-			chip.type = 'button';
-			chip.className = `tgp-col-chip${isLinked ? ' is-linked' : ''}`;
-			if (isLinked && st?.changed) {
-				const summaryText = formatSyncSummary(st.summary);
-				if (summaryText) chip.title = summaryText;
-			}
-
-			let pillHtml = '';
+			let badgeText = '';
+			let badgeClass = '';
 			if (isLinked && st) {
 				if (st.status === 'synced') {
-					pillHtml = '<span class="tgp-pill is-synced">Synced</span>';
+					badgeText = 'Synced';
+					badgeClass = 'is-synced';
 				} else if (st.status === 'missing_field') {
-					pillHtml = '<span class="tgp-pill is-add">Will add</span>';
+					badgeText = 'Will add';
+					badgeClass = 'is-add';
 				} else {
-					pillHtml = '<span class="tgp-pill is-drift">Out of sync</span>';
+					badgeText = 'Out of sync';
+					badgeClass = 'is-drift';
 				}
 			}
 
-			chip.innerHTML = `
-				<span class="tgp-col-check" aria-hidden="true">${isLinked ? '<i class="ti ti-check"></i>' : ''}</span>
-				<span class="tgp-col-main">
-					${renderIconHtml(col.icon, 'ti-folder')}
-					<span class="tgp-col-name">${escapeHtml(col.name)}</span>
-				</span>
-				${pillHtml}
-			`;
-
-			chip.addEventListener('click', () => {
-				if (isLinked) {
-					prop.collections = prop.collections.filter((g) => g !== col.guid);
-				} else {
-					prop.collections = [...prop.collections, col.guid];
+			const chip = createSelectableChip({
+				selected: isLinked,
+				icon: col.icon,
+				fallbackIcon: 'ti-folder',
+				label: col.name,
+				badgeText,
+				badgeClass,
+				title: summaryText,
+				onClick: () => {
+					if (isLinked) {
+						prop.collections = prop.collections.filter((g) => g !== col.guid);
+					} else {
+						prop.collections = [...prop.collections, col.guid];
+					}
+					markDirty();
+					ctx.rerender();
 				}
-				markDirty();
-				ctx.rerender();
 			});
 
 			colGrid.appendChild(chip);
@@ -1311,31 +1312,22 @@ export function openGlobalPropertiesModal({
 				})
 			);
 
-			if (confirmDeletePropId === prop.id) {
-				right.appendChild(
-					createButton({
-						label: 'Confirm delete',
-						variant: 'danger',
-						onClick: () => {
-							draft.properties = draft.properties.filter((p) => p.id !== prop.id);
-							confirmDeletePropId = null;
-							markDirty();
-							ctx.rerender();
-						}
-					})
-				);
-			} else {
-				right.appendChild(
-					createIconButton({
-						icon: 'ti-trash',
-						title: 'Delete permanently',
-						onClick: () => {
-							confirmDeletePropId = prop.id;
-							ctx.rerender();
-						}
-					})
-				);
-			}
+			right.appendChild(
+				createConfirmDeleteButton({
+					confirming: confirmDeletePropId === prop.id,
+					title: 'Delete permanently',
+					onArm: () => {
+						confirmDeletePropId = prop.id;
+						ctx.rerender();
+					},
+					onConfirm: () => {
+						draft.properties = draft.properties.filter((p) => p.id !== prop.id);
+						confirmDeletePropId = null;
+						markDirty();
+						ctx.rerender();
+					}
+				})
+			);
 
 			row.append(left, right);
 			list.appendChild(row);

@@ -387,6 +387,7 @@ export class Plugin extends AppPlugin {
 								} else {
 									this.dollarEditingLineGuid = ev.lineItemGuid;
 									requestAnimationFrame(() => {
+										if (this.unloaded) return;
 										this.captureCaretSnapshot();
 										this.checkAndConvertDollarTokens();
 									});
@@ -842,10 +843,7 @@ export class Plugin extends AppPlugin {
 				await item.setSegments(updated);
 				item.segments = updated;
 				this.lineItemsByGuid.set(item.guid, item);
-				this.hydrateAll();
-				this.scheduleHydrate();
-				this.setTrackedTimeout(() => this.hydrateAll(), 60);
-				this.setTrackedTimeout(() => this.hydrateAll(), 140);
+				this.scheduleHydrateBurst();
 				return;
 			}
 		}
@@ -859,6 +857,10 @@ export class Plugin extends AppPlugin {
 			null
 		);
 		await this.refreshRecordItems();
+		this.scheduleHydrateBurst();
+	}
+
+	scheduleHydrateBurst() {
 		this.hydrateAll();
 		this.scheduleHydrate();
 		this.setTrackedTimeout(() => this.hydrateAll(), 60);
@@ -983,6 +985,7 @@ export class Plugin extends AppPlugin {
 				const forceLeave = e.key === 'Enter' || e.key === 'Escape';
 				if (prevDollarGuid) {
 					requestAnimationFrame(() => {
+						if (this.unloaded) return;
 						this.captureCaretSnapshot();
 						this.checkAndConvertDollarTokens(prevDollarGuid, forceLeave);
 					});
@@ -991,6 +994,18 @@ export class Plugin extends AppPlugin {
 				}
 			}
 			if (this.lastClosedEq && e.key.length === 1) this.lastClosedEq = null;
+		};
+
+		const closePopoverOnOutsideEvent = (ev, target) => {
+			if (!this.activeSession || !target) return false;
+			if (target.closest?.('.teq-popover, .teq-ac-container') || this.activeSession.widgetEl?.contains(target)) return false;
+			this.activeSession.flushPreview?.();
+			this.closePopover(this.activeSession.isValid !== false, 'click', {
+				x: ev.clientX,
+				y: ev.clientY,
+				target
+			});
+			return true;
 		};
 
 		// Registrado em `window` (capture): executa ANTES de qualquer listener do Thymer no document,
@@ -1019,14 +1034,7 @@ export class Plugin extends AppPlugin {
 			const target = /** @type {HTMLElement|null} */ (pe.target);
 
 			// Clique fora do popover: fecha síncronamente ANTES do Thymer processar o clique
-			if (this.activeSession && target && !target.closest?.('.teq-popover, .teq-ac-container') && !this.activeSession.widgetEl?.contains(target)) {
-				this.activeSession.flushPreview?.();
-				this.closePopover(this.activeSession.isValid !== false, 'click', {
-					x: pe.clientX,
-					y: pe.clientY,
-					target
-				});
-			}
+			closePopoverOnOutsideEvent(pe, target);
 
 			if (this.dollarEditingLineGuid || target?.closest?.('.listview-items, .line-div, .listitem, .line-item, .ed-line, [contenteditable]')) {
 				requestAnimationFrame(() => {
@@ -1048,28 +1056,16 @@ export class Plugin extends AppPlugin {
 			if (this.lastClosedEq && target && !target.closest?.('.teq-popover, .teq-ac-container')) {
 				this.lastClosedEq = null;
 			}
-			if (!this.activeSession || !target) return;
-			if (target.closest?.('.teq-popover, .teq-ac-container') || this.activeSession.widgetEl?.contains(target)) return;
-
-			this.activeSession.flushPreview?.();
-			this.closePopover(this.activeSession.isValid !== false, 'click', {
-				x: e.clientX,
-				y: e.clientY,
-				target
-			});
+			closePopoverOnOutsideEvent(e, target);
 		};
 
-		this.onPointermove = (e) => {
+		const swallowMoveIfPending = (e) => {
 			if (this.unloaded || !this.eqClickPending) return;
 			swallow(e);
 			try { window.getSelection()?.removeAllRanges(); } catch {}
 		};
-
-		this.onMousemove = (e) => {
-			if (this.unloaded || !this.eqClickPending) return;
-			swallow(e);
-			try { window.getSelection()?.removeAllRanges(); } catch {}
-		};
+		this.onPointermove = swallowMoveIfPending;
+		this.onMousemove = swallowMoveIfPending;
 
 		// Abre o popover APÓS o botão do mouse ser solto (garantindo zero drag-selection residual!)
 		this.onPointerup = (e) => {
@@ -2047,7 +2043,7 @@ export class Plugin extends AppPlugin {
 
 		if (fullWidthCandidate && !this.activeSession && !autoOpen && !this.isSplittingLine) {
 			const cand = fullWidthCandidate;
-			setTimeout(() => {
+			this.setTrackedTimeout(() => {
 				if (!this.activeSession && !this.isSplittingLine && !this.unloaded && cand.isConnected) {
 					this.checkAndPromoteFullWidthOnLine(cand);
 				}
@@ -2227,7 +2223,7 @@ export class Plugin extends AppPlugin {
 				this.placeCaretAtEndOfLineGuid(targetLineGuid);
 			};
 			requestAnimationFrame(tryPlace);
-			setTimeout(tryPlace, 55);
+			this.setTrackedTimeout(tryPlace, 55);
 		}
 	}
 

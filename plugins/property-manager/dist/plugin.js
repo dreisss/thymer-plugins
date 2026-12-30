@@ -3088,7 +3088,7 @@ var plugins = (() => {
         if (typeof onChange === "function") onChange([...next]);
         renderMenu();
       } else {
-        const next = multiple ? [] : selectedSet.has(opt.value) && emptyAllText ? "" : opt.value;
+        const next = selectedSet.has(opt.value) && emptyAllText ? "" : opt.value;
         closeActivePopover();
         if (typeof onChange === "function") onChange(next);
       }
@@ -5198,6 +5198,54 @@ var plugins = (() => {
   __name(reorderCollectionFields, "reorderCollectionFields");
 
   // plugins/property-manager/src/extra-tabs.js
+  function createSelectableChip({
+    selected = false,
+    icon = "",
+    fallbackIcon = NEUTRAL_DEFAULT_ICON,
+    label = "",
+    badgeText = "",
+    badgeClass = "",
+    title = "",
+    onClick
+  }) {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `tgp-col-chip${selected ? " is-linked" : ""}`;
+    if (title) chip.title = title;
+    const pillHtml = badgeText ? `<span class="tgp-pill${badgeClass ? ` ${badgeClass}` : ""}">${escapeHtml(badgeText)}</span>` : "";
+    chip.innerHTML = `
+		<span class="tgp-col-check" aria-hidden="true">${selected ? '<i class="ti ti-check"></i>' : ""}</span>
+		<span class="tgp-col-main">
+			${renderIconHtml(icon, fallbackIcon)}
+			<span class="tgp-col-name">${escapeHtml(label)}</span>
+		</span>
+		${pillHtml}
+	`;
+    if (onClick) chip.addEventListener("click", onClick);
+    return chip;
+  }
+  __name(createSelectableChip, "createSelectableChip");
+  function createConfirmDeleteButton({
+    confirming = false,
+    title = "Delete permanently",
+    confirmLabel = "Confirm delete",
+    onArm,
+    onConfirm
+  }) {
+    if (confirming) {
+      return createButton({
+        label: confirmLabel,
+        variant: "danger",
+        onClick: onConfirm
+      });
+    }
+    return createIconButton({
+      icon: "ti-trash",
+      title,
+      onClick: onArm
+    });
+  }
+  __name(createConfirmDeleteButton, "createConfirmDeleteButton");
   function createExtraTabRenderers({
     draft,
     colSnapshots,
@@ -5334,24 +5382,21 @@ var plugins = (() => {
           for (const item of list2) {
             const isSel = selectedNewTplKeys.has(item.key);
             const typeInfo = SUPPORTED_FIELD_TYPES.find((t) => t.value === item.field.type);
-            const chip = document.createElement("button");
-            chip.type = "button";
-            chip.className = `tgp-col-chip${isSel ? " is-linked" : ""}`;
-            chip.innerHTML = `
-						<span class="tgp-col-check" aria-hidden="true">${isSel ? '<i class="ti ti-check"></i>' : ""}</span>
-						<span class="tgp-col-main">
-							${renderIconHtml(item.field.icon, NEUTRAL_DEFAULT_ICON)}
-							<span class="tgp-col-name">${escapeHtml(item.field.label)}</span>
-						</span>
-						<span class="tgp-pill">${escapeHtml(typeInfo?.label || item.field.type)}</span>
-					`;
-            chip.addEventListener("click", () => {
-              if (selectedNewTplKeys.has(item.key)) selectedNewTplKeys.delete(item.key);
-              else selectedNewTplKeys.add(item.key);
-              syncCreateControls();
-              renderAvailableGrid();
-            });
-            pickerGrid.appendChild(chip);
+            pickerGrid.appendChild(
+              createSelectableChip({
+                selected: isSel,
+                icon: item.field.icon,
+                fallbackIcon: NEUTRAL_DEFAULT_ICON,
+                label: item.field.label,
+                badgeText: typeInfo?.label || item.field.type,
+                onClick: /* @__PURE__ */ __name(() => {
+                  if (selectedNewTplKeys.has(item.key)) selectedNewTplKeys.delete(item.key);
+                  else selectedNewTplKeys.add(item.key);
+                  syncCreateControls();
+                  renderAvailableGrid();
+                }, "onClick")
+              })
+            );
           }
           pickerGrid.scrollTop = prevScroll;
         }, "renderAvailableGrid");
@@ -5448,32 +5493,23 @@ var plugins = (() => {
             }, "onClick")
           })
         );
-        if (confirmDeleteTplId === tpl.id) {
-          right.appendChild(
-            createButton({
-              label: "Confirm delete",
-              variant: "danger",
-              onClick: /* @__PURE__ */ __name(() => {
-                draft.templates = draft.templates.filter((t) => t.id !== tpl.id);
-                if (activeApplyTplId === tpl.id) activeApplyTplId = null;
-                confirmDeleteTplId = null;
-                markDirty();
-                ctx.rerender();
-              }, "onClick")
-            })
-          );
-        } else {
-          right.appendChild(
-            createIconButton({
-              icon: "ti-trash",
-              title: "Delete template",
-              onClick: /* @__PURE__ */ __name(() => {
-                confirmDeleteTplId = tpl.id;
-                ctx.rerender();
-              }, "onClick")
-            })
-          );
-        }
+        right.appendChild(
+          createConfirmDeleteButton({
+            confirming: confirmDeleteTplId === tpl.id,
+            title: "Delete template",
+            onArm: /* @__PURE__ */ __name(() => {
+              confirmDeleteTplId = tpl.id;
+              ctx.rerender();
+            }, "onArm"),
+            onConfirm: /* @__PURE__ */ __name(() => {
+              draft.templates = draft.templates.filter((t) => t.id !== tpl.id);
+              if (activeApplyTplId === tpl.id) activeApplyTplId = null;
+              confirmDeleteTplId = null;
+              markDirty();
+              ctx.rerender();
+            }, "onConfirm")
+          })
+        );
         top.append(left, right);
         card.appendChild(top);
         const pillsWrap = document.createElement("div");
@@ -5523,27 +5559,23 @@ var plugins = (() => {
             for (const item of list2) {
               const hasField = existingKeys.has(item.key);
               const typeInfo = SUPPORTED_FIELD_TYPES.find((t) => t.value === item.field.type);
-              const chip = document.createElement("button");
-              chip.type = "button";
-              chip.className = `tgp-col-chip${hasField ? " is-linked" : ""}`;
-              chip.innerHTML = `
-							<span class="tgp-col-check" aria-hidden="true">${hasField ? '<i class="ti ti-check"></i>' : ""}</span>
-							<span class="tgp-col-main">
-								${renderIconHtml(item.field.icon, NEUTRAL_DEFAULT_ICON)}
-								<span class="tgp-col-name">${escapeHtml(item.field.label)}</span>
-							</span>
-							<span class="tgp-pill">${escapeHtml(typeInfo?.label || item.field.type)}</span>
-						`;
-              chip.addEventListener("click", () => {
-                if (hasField) {
-                  tpl.fields = tpl.fields.filter(
-                    (f) => `${String(f.label || "").trim().toLowerCase()}::${f.type}` !== item.key
-                  );
-                } else {
-                  tpl.fields.push(JSON.parse(JSON.stringify(item.field)));
-                }
-                markDirty();
-                ctx.rerender();
+              const chip = createSelectableChip({
+                selected: hasField,
+                icon: item.field.icon,
+                fallbackIcon: NEUTRAL_DEFAULT_ICON,
+                label: item.field.label,
+                badgeText: typeInfo?.label || item.field.type,
+                onClick: /* @__PURE__ */ __name(() => {
+                  if (hasField) {
+                    tpl.fields = tpl.fields.filter(
+                      (f) => `${String(f.label || "").trim().toLowerCase()}::${f.type}` !== item.key
+                    );
+                  } else {
+                    tpl.fields.push(JSON.parse(JSON.stringify(item.field)));
+                  }
+                  markDirty();
+                  ctx.rerender();
+                }, "onClick")
               });
               editGrid.appendChild(chip);
             }
@@ -5604,22 +5636,18 @@ var plugins = (() => {
           for (const col of colSnapshots) {
             const plan = planTemplateApply(tpl, col.config);
             const isSel = applyTargetGuids.has(col.guid);
-            const chip = document.createElement("button");
-            chip.type = "button";
-            chip.className = `tgp-col-chip${isSel ? " is-linked" : ""}`;
-            const badgeHtml = plan.toAdd.length > 0 ? `<span class="tgp-pill is-add">+${plan.toAdd.length}</span>` : '<span class="tgp-pill is-synced">Present</span>';
-            chip.innerHTML = `
-						<span class="tgp-col-check" aria-hidden="true">${isSel ? '<i class="ti ti-check"></i>' : ""}</span>
-						<span class="tgp-col-main">
-							${renderIconHtml(col.icon, "ti-folder")}
-							<span class="tgp-col-name">${escapeHtml(col.name)}</span>
-						</span>
-						${badgeHtml}
-					`;
-            chip.addEventListener("click", () => {
-              if (isSel) applyTargetGuids.delete(col.guid);
-              else applyTargetGuids.add(col.guid);
-              ctx.rerender();
+            const chip = createSelectableChip({
+              selected: isSel,
+              icon: col.icon,
+              fallbackIcon: "ti-folder",
+              label: col.name,
+              badgeText: plan.toAdd.length > 0 ? `+${plan.toAdd.length}` : "Present",
+              badgeClass: plan.toAdd.length > 0 ? "is-add" : "is-synced",
+              onClick: /* @__PURE__ */ __name(() => {
+                if (isSel) applyTargetGuids.delete(col.guid);
+                else applyTargetGuids.add(col.guid);
+                ctx.rerender();
+              }, "onClick")
             });
             grid.appendChild(chip);
           }
@@ -6755,39 +6783,38 @@ var plugins = (() => {
       for (const col of colSnapshots) {
         const isLinked = prop.collections.includes(col.guid);
         const st = statusMap.get(col.guid);
-        const chip = document.createElement("button");
-        chip.type = "button";
-        chip.className = `tgp-col-chip${isLinked ? " is-linked" : ""}`;
-        if (isLinked && st?.changed) {
-          const summaryText = formatSyncSummary(st.summary);
-          if (summaryText) chip.title = summaryText;
-        }
-        let pillHtml = "";
+        const summaryText = isLinked && st?.changed ? formatSyncSummary(st.summary) : "";
+        let badgeText = "";
+        let badgeClass = "";
         if (isLinked && st) {
           if (st.status === "synced") {
-            pillHtml = '<span class="tgp-pill is-synced">Synced</span>';
+            badgeText = "Synced";
+            badgeClass = "is-synced";
           } else if (st.status === "missing_field") {
-            pillHtml = '<span class="tgp-pill is-add">Will add</span>';
+            badgeText = "Will add";
+            badgeClass = "is-add";
           } else {
-            pillHtml = '<span class="tgp-pill is-drift">Out of sync</span>';
+            badgeText = "Out of sync";
+            badgeClass = "is-drift";
           }
         }
-        chip.innerHTML = `
-				<span class="tgp-col-check" aria-hidden="true">${isLinked ? '<i class="ti ti-check"></i>' : ""}</span>
-				<span class="tgp-col-main">
-					${renderIconHtml(col.icon, "ti-folder")}
-					<span class="tgp-col-name">${escapeHtml(col.name)}</span>
-				</span>
-				${pillHtml}
-			`;
-        chip.addEventListener("click", () => {
-          if (isLinked) {
-            prop.collections = prop.collections.filter((g) => g !== col.guid);
-          } else {
-            prop.collections = [...prop.collections, col.guid];
-          }
-          markDirty();
-          ctx.rerender();
+        const chip = createSelectableChip({
+          selected: isLinked,
+          icon: col.icon,
+          fallbackIcon: "ti-folder",
+          label: col.name,
+          badgeText,
+          badgeClass,
+          title: summaryText,
+          onClick: /* @__PURE__ */ __name(() => {
+            if (isLinked) {
+              prop.collections = prop.collections.filter((g) => g !== col.guid);
+            } else {
+              prop.collections = [...prop.collections, col.guid];
+            }
+            markDirty();
+            ctx.rerender();
+          }, "onClick")
         });
         colGrid.appendChild(chip);
       }
@@ -7035,31 +7062,22 @@ var plugins = (() => {
             }, "onClick")
           })
         );
-        if (confirmDeletePropId === prop.id) {
-          right.appendChild(
-            createButton({
-              label: "Confirm delete",
-              variant: "danger",
-              onClick: /* @__PURE__ */ __name(() => {
-                draft.properties = draft.properties.filter((p) => p.id !== prop.id);
-                confirmDeletePropId = null;
-                markDirty();
-                ctx.rerender();
-              }, "onClick")
-            })
-          );
-        } else {
-          right.appendChild(
-            createIconButton({
-              icon: "ti-trash",
-              title: "Delete permanently",
-              onClick: /* @__PURE__ */ __name(() => {
-                confirmDeletePropId = prop.id;
-                ctx.rerender();
-              }, "onClick")
-            })
-          );
-        }
+        right.appendChild(
+          createConfirmDeleteButton({
+            confirming: confirmDeletePropId === prop.id,
+            title: "Delete permanently",
+            onArm: /* @__PURE__ */ __name(() => {
+              confirmDeletePropId = prop.id;
+              ctx.rerender();
+            }, "onArm"),
+            onConfirm: /* @__PURE__ */ __name(() => {
+              draft.properties = draft.properties.filter((p) => p.id !== prop.id);
+              confirmDeletePropId = null;
+              markDirty();
+              ctx.rerender();
+            }, "onConfirm")
+          })
+        );
         row.append(left, right);
         list.appendChild(row);
       }
