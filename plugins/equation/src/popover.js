@@ -669,6 +669,7 @@ const popoverImpl = {
 			if (pdNotPrevented && !caretChanged && !caretAtTarget) {
 				container.dispatchEvent(new MouseEvent('mousedown', mouseInit));
 				container.dispatchEvent(new MouseEvent('mouseup', { ...mouseInit, buttons: 0 }));
+				container.dispatchEvent(new MouseEvent('click', { ...mouseInit, buttons: 0 }));
 			}
 		} catch {} finally {
 			this.isSyntheticPlacement = false;
@@ -803,10 +804,15 @@ const popoverImpl = {
 
 		const lineEl = this.findLineElement(widgetEl);
 		const fallbackContainer = widgetEl.parentElement || lineEl;
+		const activePanelEl = this.ui.getActivePanel()?.getElement() || null;
+
+		// Restaura o foco do editor ANTES do clique sintético para que o Thymer pinte o caret imediatamente
+		this.restoreThymerEditorFocus(activePanelEl, savedFocusEl);
 
 		const computePoint = (el) => {
 			const er = el.getBoundingClientRect();
 			const midY = this.getLineTextMidY(el);
+			const lineRect = lineEl?.getBoundingClientRect?.() || null;
 
 			if (side === 'before') {
 				const prevRect = this.getPrevSiblingEndRect(el);
@@ -833,14 +839,18 @@ const popoverImpl = {
 			if (neighborAfter) {
 				return { x: Math.min(window.innerWidth - 2, er.right + 0.25), y: midY, useFallback: true };
 			}
-			// 3º: final da linha (inclusive blocos 100% largos com `.teq-scroll`): NUNCA limitar `x` abaixo de `er.right`
-			// (clamping para `eLineRect.right - 2` caía DENTRO do `<a>` e jogava o cursor para a esquerda!)
-			return { x: Math.min(window.innerWidth - 2, er.right + 6), y: midY, useFallback: true };
+			// 3º: final da linha (inclusive blocos 100% largos com `.teq-scroll`):
+			// garante que o ponto fique à direita de `er.right` e dentro da largura do painel/linha
+			const maxRight = lineRect ? Math.max(er.right + 6, lineRect.right - 2) : (window.innerWidth - 2);
+			return { x: Math.min(window.innerWidth - 2, maxRight, er.right + 6), y: midY, useFallback: true };
 		};
 
 		const pt0 = computePoint(widgetEl);
 		if (pt0.useFallback) {
-			this.dispatchSingleSyntheticClick(fallbackContainer, pt0.x, pt0.y);
+			const target = (pt0.x > (fallbackContainer?.getBoundingClientRect?.().right || 0) + 1 && lineEl)
+				? lineEl
+				: fallbackContainer;
+			this.dispatchSingleSyntheticClick(target, pt0.x, pt0.y);
 		} else {
 			const hit = document.elementFromPoint(pt0.x, pt0.y);
 			if (hit && lineEl && lineEl.contains(hit) && !hit.closest?.('.teq-inline, a')) {
@@ -850,25 +860,60 @@ const popoverImpl = {
 			}
 		}
 
+		// Also place native DOM Selection on the adjacent text node when available so Thymer's caret appears immediately
+		try {
+			const sel = window.getSelection?.();
+			if (sel && lineEl) {
+				const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT, {
+					acceptNode: (n) => {
+						if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
+						const p = n.parentElement;
+						if (!p || p.closest('.teq-inline, .listview-caret-self')) return NodeFilter.FILTER_REJECT;
+						return NodeFilter.FILTER_ACCEPT;
+					}
+				});
+				let targetNode = null;
+				let targetOffset = 0;
+				let tn;
+				while ((tn = walker.nextNode())) {
+					const pos = widgetEl.compareDocumentPosition(tn);
+					if (side === 'before' && (pos & Node.DOCUMENT_POSITION_PRECEDING)) {
+						targetNode = tn;
+						targetOffset = tn.nodeValue.length;
+					} else if (side === 'after' && (pos & Node.DOCUMENT_POSITION_FOLLOWING)) {
+						targetNode = tn;
+						targetOffset = 0;
+						break;
+					}
+				}
+				if (targetNode) {
+					const r2 = document.createRange();
+					r2.setStart(targetNode, targetOffset);
+					r2.collapse(true);
+					sel.removeAllRanges();
+					sel.addRange(r2);
+				}
+			}
+		} catch {}
+
 		// Garante foco real de teclado no editor do Thymer logo após posicionar o caret
-		const activePanelEl = this.ui.getActivePanel()?.getElement() || null;
 		this.restoreThymerEditorFocus(activePanelEl, savedFocusEl);
 
 		// Sincroniza apenas a altura do cursor nos frames imediatos (NUNCA dispara 2º clique em <350ms,
 		// impedindo 100% qualquer double-click que selecione o bloco ou o texto adjacente)
 		requestAnimationFrame(() => {
-			if (!this.activeSession && widgetEl.isConnected) {
+			if (!this.unloaded && !this.activeSession && widgetEl.isConnected) {
 				this.restoreThymerEditorFocus(this.ui.getActivePanel()?.getElement() || null, savedFocusEl);
 				this.syncCaretScale();
 			}
 		});
-		setTimeout(() => {
-			if (!this.activeSession && widgetEl.isConnected) this.syncCaretScale();
+		this.setTrackedTimeout(() => {
+			if (!this.unloaded && !this.activeSession && widgetEl.isConnected) this.syncCaretScale();
 		}, 60);
 
 		// Recuperação de último recurso apenas APÓS a janela de double-click (> 360ms) se o caret não existir
-		setTimeout(() => {
-			if (this.activeSession || !widgetEl.isConnected) return;
+		this.setTrackedTimeout(() => {
+			if (this.unloaded || this.activeSession || !widgetEl.isConnected) return;
 			const panelEl = this.ui.getActivePanel()?.getElement() || null;
 			if (this.getVisibleCaret(panelEl)) {
 				this.syncCaretScale();
@@ -1107,26 +1152,35 @@ const popoverImpl = {
 	}
 };
 
-export function createEquationPopoverController(host) {
+export function createEquationPopoverController(adapter) {
 	const state = {
 		activeSession: null,
 		lastClosedEq: null,
 		lastThymerFocusEl: null
 	};
-	const receiver = new Proxy(host, {
-		get(target, property, proxy) {
-			if (Object.prototype.hasOwnProperty.call(state, property)) return state[property];
-			return Reflect.get(target, property, proxy);
+
+	const ctx = Object.create(adapter, {
+		activeSession: {
+			get: () => state.activeSession,
+			set: (v) => { state.activeSession = v; },
+			enumerable: true
 		},
-		set(target, property, value, proxy) {
-			if (Object.prototype.hasOwnProperty.call(state, property)) {
-				state[property] = value;
-				return true;
-			}
-			return Reflect.set(target, property, value, proxy);
+		lastClosedEq: {
+			get: () => state.lastClosedEq,
+			set: (v) => { state.lastClosedEq = v; },
+			enumerable: true
+		},
+		lastThymerFocusEl: {
+			get: () => state.lastThymerFocusEl,
+			set: (v) => { state.lastThymerFocusEl = v; },
+			enumerable: true
 		}
 	});
-	const invoke = (method, args) => popoverImpl[method].apply(receiver, args);
+	const invoke = (method, args) => popoverImpl[method].apply(ctx, args);
+	ctx.openEquationByElement = (...args) => invoke('openEquationByElement', args);
+	ctx.openPopover = (...args) => invoke('openPopover', args);
+	ctx.positionPopover = (...args) => invoke('positionPopover', args);
+	ctx.closePopover = (...args) => invoke('closePopover', args);
 
 	return {
 		openEquationByElement: (...args) => invoke('openEquationByElement', args),

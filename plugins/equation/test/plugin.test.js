@@ -615,14 +615,24 @@ describe('Plugin performance & behavior regression tests', () => {
 		env.flushRaf();
 		assert.equal(hydrateCalls, 0);
 
-		// Multiple element insertions in the same frame -> coalesced into ONE hydrateAll()
+		// Multiple element insertions in the same frame -> pre-paint hydrate runs per mutation,
+		// while follow-up rAF scheduleHydrate() coalesces into ONE rAF call.
+		let rafHydrateCalls = 0;
+		plugin.scheduleHydrate = () => {
+			if (plugin.hydrateRafId !== null) return;
+			plugin.hydrateRafId = requestAnimationFrame(() => {
+				plugin.hydrateRafId = null;
+				rafHydrateCalls++;
+			});
+		};
 		const added1 = createMockElement('div');
 		const added2 = createMockElement('div');
 		domObs.trigger([{ type: 'childList', target: lineEl, addedNodes: [added1], removedNodes: [] }]);
 		domObs.trigger([{ type: 'childList', target: lineEl, addedNodes: [added2], removedNodes: [] }]);
-		assert.equal(hydrateCalls, 0, 'should not run synchronously');
+		assert.equal(hydrateCalls, 2, 'runs pre-paint hydrateAll synchronously for relevant childList mutations');
+		assert.equal(rafHydrateCalls, 0, 'follow-up rAF hydrate does not run synchronously');
 		env.flushRaf();
-		assert.equal(hydrateCalls, 1, 'should coalesce into one rAF call');
+		assert.equal(rafHydrateCalls, 1, 'coalesces follow-up scheduleHydrate into one rAF call');
 	});
 
 	it('measureCaretOffsetInLine binary search matches linear scan exactly with O(log N) calls', () => {

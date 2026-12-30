@@ -1653,8 +1653,8 @@ var plugins = (() => {
 			width: 24px;
 			height: 24px;
 			border-radius: var(--radius-normal, 5px);
-			border: 1.5px dashed var(--divider-color, var(--text-muted));
-			opacity: 0.55;
+			border: 1.5px dashed var(--text-muted, var(--divider-color));
+			opacity: 0.72;
 			flex-shrink: 0;
 			box-sizing: border-box;
 		}
@@ -1925,14 +1925,136 @@ var plugins = (() => {
 			}
 		}
 
-		/* ====== Theme-Native Date & Time Picker Popover ====== */
+		/* ====== Theme-Native Date & Time Picker Popover (matches Thymer native) ====== */
 		.tui-dt-popover {
-			width: 268px;
-			padding: 10px;
+			width: 278px;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			border-radius: var(--modal-radius, 8px);
+			box-shadow: 0 14px 38px color-mix(in srgb, #000 44%, transparent);
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-quick {
+			width: 100%;
+			padding: 10px 12px;
+			border: none;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-dt-quick::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-dt-tabs {
+			display: flex;
+			align-items: center;
+			gap: 14px;
+			padding: 6px 12px 0;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-tab {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			padding: 4px 2px 7px;
+			border: none;
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			cursor: pointer;
+		}
+
+		.tui-dt-tab-x {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 14px;
+			height: 14px;
+			border-radius: 3px;
+			font-size: 11px;
+			line-height: 1;
+			opacity: 0.7;
+		}
+
+		.tui-dt-tab-x:hover {
+			opacity: 1;
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent));
+		}
+
+		.tui-dt-tab:hover {
+			color: var(--text-default);
+		}
+
+		.tui-dt-tab.is-active {
+			color: var(--text-default);
+			font-weight: 600;
+		}
+
+		.tui-dt-tab.is-active::after {
+			content: '';
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: -1px;
+			height: 2px;
+			background: var(--text-default);
+			border-radius: 1px;
+		}
+
+		.tui-dt-body {
+			padding: 10px 12px 8px;
 			display: flex;
 			flex-direction: column;
 			gap: 8px;
-			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-inline {
+			display: flex;
+			flex-direction: column;
+			border-radius: var(--radius-normal, 7px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			overflow: hidden;
+		}
+
+		.tui-dt-inline-daybar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 4px;
+			padding: 6px 8px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-inline-step {
+			width: 26px;
+			height: 26px;
+			padding: 0;
+		}
+
+		.tui-dt-inline-today {
+			flex: 1;
+			height: 26px;
+			font-size: 12px;
+			font-weight: 600;
 		}
 
 		.tui-dt-head {
@@ -1946,8 +2068,77 @@ var plugins = (() => {
 			font-size: 13px;
 			font-weight: 600;
 			color: var(--text-default);
-			text-align: center;
-			flex: 1;
+			text-align: left;
+			border: none;
+			background: transparent;
+			font-family: inherit;
+			padding: 2px 6px;
+			margin-left: -6px;
+			border-radius: var(--radius-normal, 5px);
+			cursor: pointer;
+			transition: background-color 75ms ease;
+		}
+
+		.tui-dt-month:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+		}
+
+		.tui-dt-year-grid {
+			display: grid;
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			gap: 4px;
+			padding: 2px 0;
+		}
+
+		.tui-dt-year {
+			height: 30px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-variant-numeric: tabular-nums;
+			cursor: pointer;
+			transition: background-color 75ms ease, color 75ms ease;
+		}
+
+		.tui-dt-year:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 14%, transparent)));
+		}
+
+		.tui-dt-year.is-selected,
+		.tui-dt-year.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+			font-weight: 600;
+		}
+
+		.tui-dt-nav-btns {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+		}
+
+		.tui-dt-nav-dot {
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			cursor: pointer;
+			font-size: 12px;
+		}
+
+		.tui-dt-nav-dot:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--text-default);
 		}
 
 		.tui-dt-weekdays,
@@ -1967,6 +2158,7 @@ var plugins = (() => {
 		}
 
 		.tui-dt-day {
+			position: relative;
 			height: 28px;
 			padding: 0;
 			border: none;
@@ -1981,16 +2173,21 @@ var plugins = (() => {
 		}
 
 		.tui-dt-day:hover {
-			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 14%, transparent)));
 		}
 
 		.tui-dt-day.is-outside {
 			color: var(--text-muted);
-			opacity: 0.48;
+			opacity: 0.45;
 		}
 
 		.tui-dt-day.is-today {
-			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
+			box-shadow: inset 0 0 0 1.5px var(--cmdpal-selected-bg-color, var(--color-primary-500));
+		}
+
+		.tui-dt-day.is-in-range {
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 18%, transparent);
+			border-radius: 3px;
 		}
 
 		.tui-dt-day.is-selected,
@@ -2000,41 +2197,234 @@ var plugins = (() => {
 			font-weight: 600;
 		}
 
-		.tui-dt-time {
+		.tui-dt-day.is-disabled {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+
+		.tui-dt-day.is-disabled:hover {
+			background: transparent;
+			opacity: 1;
+			color: transparent;
+		}
+
+		.tui-dt-day.is-disabled:hover::after {
+			content: '\xD7';
+			position: absolute;
+			inset: 0;
+			margin: auto;
+			width: 18px;
+			height: 18px;
+			border-radius: 999px;
+			background: var(--enum-red-fg, #e5484d);
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			line-height: 18px;
+			text-align: center;
+		}
+
+		.tui-dt-controls {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 8px;
+			flex-wrap: wrap;
+			gap: 6px 8px;
 			padding-top: 8px;
+			margin-top: 2px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
-		.tui-dt-time-label {
-			font-size: 12px;
+		.tui-dt-controls .tui-btn {
+			white-space: nowrap;
+			flex-shrink: 0;
+		}
+
+		.tui-dt-time-toggle {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 12.5px;
 			color: var(--text-muted);
+			white-space: nowrap;
+		}
+
+		.tui-dt-time-toggle.is-on {
+			color: var(--text-default);
 		}
 
 		.tui-dt-time-fields {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
+			gap: 3px;
 		}
 
 		.tui-dt-time-input {
-			width: 46px;
-			flex: 0 0 46px;
+			width: 30px;
+			height: 24px;
+			flex: 0 0 30px;
 			text-align: center;
-			padding: 0 4px;
+			padding: 0 2px;
+			font-size: 12.5px;
 			font-variant-numeric: tabular-nums;
 		}
 
-		.tui-dt-foot {
+		.tui-dt-summary {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 8px;
+			width: calc(100% - 20px);
+			margin: 2px 10px 10px;
+			padding: 5px 6px 5px 10px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 26%, transparent);
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 15%, transparent);
+			font-family: inherit;
+			text-align: left;
+			cursor: pointer;
+			box-sizing: border-box;
+			transition: background-color 90ms ease, border-color 90ms ease;
+		}
+
+		.tui-dt-summary:hover {
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 22%, transparent);
+			border-color: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 40%, transparent);
+		}
+
+		.tui-dt-summary-label {
+			display: inline-flex;
+			align-items: center;
 			gap: 6px;
-			padding-top: 6px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			min-width: 0;
+			flex: 1;
+			font-size: 12.5px;
+			font-weight: 500;
+			color: var(--text-default);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.tui-dt-summary-label i {
+			color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			font-size: 14px;
+			flex-shrink: 0;
+		}
+
+		.tui-dt-ok-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			height: 22px;
+			padding: 0 8px;
+			font-size: 11.5px;
+			font-weight: 600;
+			border-radius: var(--radius-normal, 4px);
+			border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
+			background: color-mix(in srgb, var(--text-default) 8%, transparent);
+			color: var(--text-default);
+			flex-shrink: 0;
+		}
+
+		.tui-dt-summary:hover .tui-dt-ok-btn {
+			background: color-mix(in srgb, var(--text-default) 14%, transparent);
+		}
+
+		/* ====== Interactive Numeric Time Range Input (Start \u2192 End) ====== */
+		.tui-time-range {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+
+		.tui-time-box {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			height: 30px;
+			padding: 0 7px;
+			border-radius: var(--radius-normal, 5px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			box-sizing: border-box;
+			transition: border-color 100ms ease, box-shadow 100ms ease, opacity 100ms ease;
+		}
+
+		.tui-time-box:focus-within {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+
+		.tui-time-box.is-disabled {
+			opacity: 0.45;
+			cursor: not-allowed;
+		}
+
+		.tui-time-ic {
+			font-size: 14px;
+			color: var(--text-muted);
+			margin-right: 3px;
+			flex-shrink: 0;
+		}
+
+		.tui-time-seg {
+			width: 24px;
+			height: 22px;
+			padding: 0;
+			border: none;
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			font-variant-numeric: tabular-nums;
+			text-align: center;
+			outline: none;
+		}
+
+		.tui-time-seg::placeholder {
+			color: var(--text-muted);
+			opacity: 0.7;
+		}
+
+		.tui-time-seg:disabled {
+			cursor: not-allowed;
+		}
+
+		.tui-time-colon,
+		.tui-time-sep {
+			font-size: 12.5px;
+			color: var(--text-muted);
+			user-select: none;
+		}
+
+		.tui-time-clear {
+			display: none;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			padding: 0;
+			margin-left: 2px;
+			border: none;
+			border-radius: 50%;
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 13px;
+			line-height: 1;
+			cursor: pointer;
+		}
+
+		.tui-time-box.is-filled:not(.is-disabled) .tui-time-clear {
+			display: inline-flex;
+		}
+
+		.tui-time-clear:hover {
+			background: color-mix(in srgb, var(--text-default) 12%, transparent);
+			color: var(--text-default);
 		}
 
 		/* ====== Standardized Date / Period Navigator (< Today > \u{1F4C5}) ====== */
@@ -2183,13 +2573,15 @@ var plugins = (() => {
 				font-size: 13.5px;
 			}
 			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl {
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-sched-util-right .tui-btn-has-icon .tui-btn-lbl {
 				display: none;
 			}
 			.tui-settings-foot .tui-btn-has-icon,
-			.tht-day-foot .tui-btn-has-icon {
-				min-width: 36px;
-				padding: 0 10px;
+			.tht-day-foot .tui-btn-has-icon,
+			.tht-sched-util-right .tui-btn-has-icon {
+				min-width: 34px;
+				padding: 0 9px;
 				justify-content: center;
 			}
 			.tui-icon-btn {
@@ -2394,7 +2786,7 @@ var plugins = (() => {
       document.body?.classList?.add("tui-modal-open");
     } catch {
     }
-    const scrollableSelector = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
+    const scrollableSelector = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover";
     const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
       let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(scrollableSelector) : null;
       while (cur && backdropEl.contains(cur)) {
@@ -3108,10 +3500,6 @@ var plugins = (() => {
   ];
 
   // plugins/equation/src/segments.js
-  function escapeHtml2(str) {
-    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-  __name(escapeHtml2, "escapeHtml");
   function getEquationHref(el) {
     if (!el || !el.getAttribute) return "";
     return el.dataset?.teqHref || el.getAttribute("href") || el.getAttribute("data-href") || el.getAttribute("data-url") || el.getAttribute("data-link") || "";
@@ -3255,7 +3643,7 @@ var plugins = (() => {
     if (!html || typeof html !== "string" || !html.includes("thymer.eq/#")) return html;
     return html.replace(/<a\b[^>]*href=["'](https:\/\/thymer\.eq\/#[^"']+)["'][^>]*>[\s\S]*?<\/a>/gi, (full, url) => {
       const dec = decodeEquationUrl(url);
-      return dec !== null ? escapeHtml2(formatEquationMarkdown(dec)) : full;
+      return dec !== null ? escapeHtml(formatEquationMarkdown(dec)) : full;
     });
   }
   __name(replaceEqLinksInHtml, "replaceEqLinksInHtml");
@@ -3507,6 +3895,13 @@ var plugins = (() => {
 		.teq-inline * {
 			user-select: none !important;
 			-webkit-user-select: none !important;
+		}
+
+		a[href^="https://thymer.eq/#"]:not(.teq-inline) {
+			color: transparent !important;
+			font-size: 0 !important;
+			line-height: 0 !important;
+		}
 		}
 
 		a[href^="https://thymer.eq/#"]:not([data-teq-rendered="1"]) {
@@ -4322,15 +4717,15 @@ var plugins = (() => {
       const renderDocPanel = /* @__PURE__ */ __name((docEl, item) => {
         if (!docEl || !item) return;
         const previewRes = this.renderKaTeX(item.ex || item.cmd);
-        const previewHtml = previewRes.ok ? previewRes.html || "" : escapeHtml2(item.ex || item.cmd);
+        const previewHtml = previewRes.ok ? previewRes.html || "" : escapeHtml(item.ex || item.cmd);
         docEl.innerHTML = `
 				<div class="teq-doc-header">
-					<span class="teq-doc-sig">${escapeHtml2(item.cmd)}${escapeHtml2(item.args || "")}</span>
-					<span class="teq-doc-badge">${escapeHtml2(item.cat)}</span>
+					<span class="teq-doc-sig">${escapeHtml(item.cmd)}${escapeHtml(item.args || "")}</span>
+					<span class="teq-doc-badge">${escapeHtml(item.cat)}</span>
 				</div>
-				<div class="teq-doc-desc">${escapeHtml2(item.doc || "")}</div>
+				<div class="teq-doc-desc">${escapeHtml(item.doc || "")}</div>
 				<div class="teq-doc-preview">${previewHtml}</div>
-				<div class="teq-doc-code">${escapeHtml2(item.ex || item.insert)}</div>
+				<div class="teq-doc-code">${escapeHtml(item.ex || item.insert)}</div>
 			`;
       }, "renderDocPanel");
       const renderAC = /* @__PURE__ */ __name(() => {
@@ -4366,8 +4761,8 @@ var plugins = (() => {
           const b = document.createElement("button");
           b.type = "button";
           b.className = `teq-ac-item${i === this.activeSession.acIndex ? " teq-ac-selected" : ""}`;
-          const hintHtml = showHints && item.args ? `<span class="teq-ac-args">${escapeHtml2(item.args)}</span>` : "";
-          b.innerHTML = `<span class="teq-ac-left"><span class="teq-ac-cmd">${escapeHtml2(item.cmd)}</span>${hintHtml}</span><span class="teq-ac-cat">${escapeHtml2(item.cat)}</span>`;
+          const hintHtml = showHints && item.args ? `<span class="teq-ac-args">${escapeHtml(item.args)}</span>` : "";
+          b.innerHTML = `<span class="teq-ac-left"><span class="teq-ac-cmd">${escapeHtml(item.cmd)}</span>${hintHtml}</span><span class="teq-ac-cat">${escapeHtml(item.cat)}</span>`;
           b.addEventListener("mouseenter", () => {
             if (docEl) renderDocPanel(docEl, item);
           });
@@ -4446,7 +4841,7 @@ var plugins = (() => {
           doneBtn.disabled = false;
         } else {
           errorBox.style.display = "block";
-          errorBox.innerHTML = `<strong>Invalid equation:</strong> ${escapeHtml2(res.error || "Syntax error")} <a class="teq-error-link" href="https://katex.org/docs/supported.html" target="_blank" rel="noopener noreferrer">Learn more</a>`;
+          errorBox.innerHTML = `<strong>Invalid equation:</strong> ${escapeHtml(res.error || "Syntax error")} <a class="teq-error-link" href="https://katex.org/docs/supported.html" target="_blank" rel="noopener noreferrer">Learn more</a>`;
           doneBtn.disabled = true;
         }
         this.positionPopover();
@@ -4678,6 +5073,7 @@ var plugins = (() => {
         if (pdNotPrevented && !caretChanged && !caretAtTarget) {
           container.dispatchEvent(new MouseEvent("mousedown", mouseInit));
           container.dispatchEvent(new MouseEvent("mouseup", { ...mouseInit, buttons: 0 }));
+          container.dispatchEvent(new MouseEvent("click", { ...mouseInit, buttons: 0 }));
         }
       } catch {
       } finally {
@@ -4799,9 +5195,12 @@ var plugins = (() => {
       if (r.width === 0 && r.height === 0) return;
       const lineEl = this.findLineElement(widgetEl);
       const fallbackContainer = widgetEl.parentElement || lineEl;
+      const activePanelEl = this.ui.getActivePanel()?.getElement() || null;
+      this.restoreThymerEditorFocus(activePanelEl, savedFocusEl);
       const computePoint = /* @__PURE__ */ __name((el) => {
         const er = el.getBoundingClientRect();
         const midY = this.getLineTextMidY(el);
+        const lineRect = lineEl?.getBoundingClientRect?.() || null;
         if (side === "before") {
           const prevRect = this.getPrevSiblingEndRect(el);
           if (prevRect && prevRect.height > 0) {
@@ -4821,11 +5220,13 @@ var plugins = (() => {
         if (neighborAfter) {
           return { x: Math.min(window.innerWidth - 2, er.right + 0.25), y: midY, useFallback: true };
         }
-        return { x: Math.min(window.innerWidth - 2, er.right + 6), y: midY, useFallback: true };
+        const maxRight = lineRect ? Math.max(er.right + 6, lineRect.right - 2) : window.innerWidth - 2;
+        return { x: Math.min(window.innerWidth - 2, maxRight, er.right + 6), y: midY, useFallback: true };
       }, "computePoint");
       const pt0 = computePoint(widgetEl);
       if (pt0.useFallback) {
-        this.dispatchSingleSyntheticClick(fallbackContainer, pt0.x, pt0.y);
+        const target = pt0.x > (fallbackContainer?.getBoundingClientRect?.().right || 0) + 1 && lineEl ? lineEl : fallbackContainer;
+        this.dispatchSingleSyntheticClick(target, pt0.x, pt0.y);
       } else {
         const hit = document.elementFromPoint(pt0.x, pt0.y);
         if (hit && lineEl && lineEl.contains(hit) && !hit.closest?.(".teq-inline, a")) {
@@ -4834,19 +5235,53 @@ var plugins = (() => {
           this.dispatchSingleSyntheticClick(fallbackContainer, pt0.x, pt0.y);
         }
       }
-      const activePanelEl = this.ui.getActivePanel()?.getElement() || null;
+      try {
+        const sel = window.getSelection?.();
+        if (sel && lineEl) {
+          const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT, {
+            acceptNode: /* @__PURE__ */ __name((n) => {
+              if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
+              const p = n.parentElement;
+              if (!p || p.closest(".teq-inline, .listview-caret-self")) return NodeFilter.FILTER_REJECT;
+              return NodeFilter.FILTER_ACCEPT;
+            }, "acceptNode")
+          });
+          let targetNode = null;
+          let targetOffset = 0;
+          let tn;
+          while (tn = walker.nextNode()) {
+            const pos = widgetEl.compareDocumentPosition(tn);
+            if (side === "before" && pos & Node.DOCUMENT_POSITION_PRECEDING) {
+              targetNode = tn;
+              targetOffset = tn.nodeValue.length;
+            } else if (side === "after" && pos & Node.DOCUMENT_POSITION_FOLLOWING) {
+              targetNode = tn;
+              targetOffset = 0;
+              break;
+            }
+          }
+          if (targetNode) {
+            const r2 = document.createRange();
+            r2.setStart(targetNode, targetOffset);
+            r2.collapse(true);
+            sel.removeAllRanges();
+            sel.addRange(r2);
+          }
+        }
+      } catch {
+      }
       this.restoreThymerEditorFocus(activePanelEl, savedFocusEl);
       requestAnimationFrame(() => {
-        if (!this.activeSession && widgetEl.isConnected) {
+        if (!this.unloaded && !this.activeSession && widgetEl.isConnected) {
           this.restoreThymerEditorFocus(this.ui.getActivePanel()?.getElement() || null, savedFocusEl);
           this.syncCaretScale();
         }
       });
-      setTimeout(() => {
-        if (!this.activeSession && widgetEl.isConnected) this.syncCaretScale();
+      this.setTrackedTimeout(() => {
+        if (!this.unloaded && !this.activeSession && widgetEl.isConnected) this.syncCaretScale();
       }, 60);
-      setTimeout(() => {
-        if (this.activeSession || !widgetEl.isConnected) return;
+      this.setTrackedTimeout(() => {
+        if (this.unloaded || this.activeSession || !widgetEl.isConnected) return;
         const panelEl = this.ui.getActivePanel()?.getElement() || null;
         if (this.getVisibleCaret(panelEl)) {
           this.syncCaretScale();
@@ -5083,26 +5518,40 @@ var plugins = (() => {
       }
     }
   };
-  function createEquationPopoverController(host) {
+  function createEquationPopoverController(adapter) {
     const state = {
       activeSession: null,
       lastClosedEq: null,
       lastThymerFocusEl: null
     };
-    const receiver = new Proxy(host, {
-      get(target, property, proxy) {
-        if (Object.prototype.hasOwnProperty.call(state, property)) return state[property];
-        return Reflect.get(target, property, proxy);
+    const ctx = Object.create(adapter, {
+      activeSession: {
+        get: /* @__PURE__ */ __name(() => state.activeSession, "get"),
+        set: /* @__PURE__ */ __name((v) => {
+          state.activeSession = v;
+        }, "set"),
+        enumerable: true
       },
-      set(target, property, value, proxy) {
-        if (Object.prototype.hasOwnProperty.call(state, property)) {
-          state[property] = value;
-          return true;
-        }
-        return Reflect.set(target, property, value, proxy);
+      lastClosedEq: {
+        get: /* @__PURE__ */ __name(() => state.lastClosedEq, "get"),
+        set: /* @__PURE__ */ __name((v) => {
+          state.lastClosedEq = v;
+        }, "set"),
+        enumerable: true
+      },
+      lastThymerFocusEl: {
+        get: /* @__PURE__ */ __name(() => state.lastThymerFocusEl, "get"),
+        set: /* @__PURE__ */ __name((v) => {
+          state.lastThymerFocusEl = v;
+        }, "set"),
+        enumerable: true
       }
     });
-    const invoke = /* @__PURE__ */ __name((method, args) => popoverImpl[method].apply(receiver, args), "invoke");
+    const invoke = /* @__PURE__ */ __name((method, args) => popoverImpl[method].apply(ctx, args), "invoke");
+    ctx.openEquationByElement = (...args) => invoke("openEquationByElement", args);
+    ctx.openPopover = (...args) => invoke("openPopover", args);
+    ctx.positionPopover = (...args) => invoke("positionPopover", args);
+    ctx.closePopover = (...args) => invoke("closePopover", args);
     return {
       openEquationByElement: /* @__PURE__ */ __name((...args) => invoke("openEquationByElement", args), "openEquationByElement"),
       openPopover: /* @__PURE__ */ __name((...args) => invoke("openPopover", args), "openPopover"),
@@ -5120,6 +5569,47 @@ var plugins = (() => {
     };
   }
   __name(createEquationPopoverController, "createEquationPopoverController");
+
+  // plugins/equation/src/editor-adapter.js
+  function createEquationEditorAdapter(plugin) {
+    return {
+      get unloaded() {
+        return Boolean(plugin.unloaded);
+      },
+      get katex() {
+        return plugin.katex;
+      },
+      get ui() {
+        return plugin.ui;
+      },
+      get compiled() {
+        return plugin.compiled;
+      },
+      get autocompleteList() {
+        return plugin.autocompleteList;
+      },
+      get settings() {
+        return plugin.settings;
+      },
+      ensureKaTeX: /* @__PURE__ */ __name(() => plugin.ensureKaTeX(), "ensureKaTeX"),
+      renderKaTeX: /* @__PURE__ */ __name((latex, displayMode) => plugin.renderKaTeX(latex, displayMode), "renderKaTeX"),
+      findLineElement: /* @__PURE__ */ __name((el) => plugin.findLineElement(el), "findLineElement"),
+      extractGuid: /* @__PURE__ */ __name((el) => plugin.extractGuid(el), "extractGuid"),
+      getLineTextMidY: /* @__PURE__ */ __name((el) => plugin.getLineTextMidY(el), "getLineTextMidY"),
+      isStandaloneEquationOnLine: /* @__PURE__ */ __name((w, l) => plugin.isStandaloneEquationOnLine(w, l), "isStandaloneEquationOnLine"),
+      updateWidgetVisual: /* @__PURE__ */ __name((...args) => plugin.updateWidgetVisual(...args), "updateWidgetVisual"),
+      recordEquationDimensions: /* @__PURE__ */ __name((w, href) => plugin.recordEquationDimensions(w, href), "recordEquationDimensions"),
+      persistEquation: /* @__PURE__ */ __name((session, newLatex, remove) => plugin.persistEquation(session, newLatex, remove), "persistEquation"),
+      promoteFullWidthEquationToOwnLine: /* @__PURE__ */ __name((w, s) => plugin.promoteFullWidthEquationToOwnLine(w, s), "promoteFullWidthEquationToOwnLine"),
+      hydrateAll: /* @__PURE__ */ __name(() => plugin.hydrateAll(), "hydrateAll"),
+      clearTallCaret: /* @__PURE__ */ __name(() => plugin.clearTallCaret(), "clearTallCaret"),
+      getVisibleCaret: /* @__PURE__ */ __name((panelEl) => plugin.getVisibleCaret(panelEl), "getVisibleCaret"),
+      placeThymerCaretAtPoint: /* @__PURE__ */ __name((x, y, fallback) => plugin.placeThymerCaretAtPoint(x, y, fallback), "placeThymerCaretAtPoint"),
+      placeThymerCaretAround: /* @__PURE__ */ __name((w, side, prevFocus) => plugin.placeThymerCaretAround(w, side, prevFocus), "placeThymerCaretAround"),
+      restoreThymerEditorFocus: /* @__PURE__ */ __name((panelEl, prevFocus) => plugin.restoreThymerEditorFocus(panelEl, prevFocus), "restoreThymerEditorFocus")
+    };
+  }
+  __name(createEquationEditorAdapter, "createEquationEditorAdapter");
 
   // plugins/equation/src/settings-modal.js
   function openEquationSettingsModal({ settings, ui, onSave }) {
@@ -5476,7 +5966,7 @@ var plugins = (() => {
       this.unloaded = false;
       this.isHydrating = false;
       this.isSyntheticPlacement = false;
-      this.popoverController = createEquationPopoverController(this);
+      this.popoverController = createEquationPopoverController(createEquationEditorAdapter(this));
       this.configStore = createThymerCustomConfigStore({
         plugin: this,
         customKey: null,
@@ -7131,6 +7621,7 @@ var plugins = (() => {
           }
         }
         if (!relevant) return;
+        this.hydrateAll();
         this.scheduleHydrate();
         if (this.hasEquationsInView) this.scheduleSyncCaretScale();
       });
@@ -7765,24 +8256,32 @@ var plugins = (() => {
           const r = el.getBoundingClientRect();
           if (r.width === 0 && r.height === 0) continue;
           if (dir === "right") {
-            if (cy < r.top - 8 || cy > r.bottom + 8) continue;
-            const inset = Math.min(tol, r.width * 0.45);
-            const onFirstChar = cr.left >= r.left - tol && cr.left <= r.left + inset;
-            const rightBeforeFirstChar = cr.right >= r.left - tol && cr.right <= r.left + inset;
+            if (cy < r.top - 10 || cy > r.bottom + 10) continue;
+            const inset = Math.min(8, r.width * 0.45);
+            const onFirstChar = cr.left >= r.left - 8 && cr.left <= r.left + inset;
+            const rightBeforeFirstChar = cr.right >= r.left - 8 && cr.right <= r.left + inset;
             if (onFirstChar) return { el, entryMode: "on-start" };
             if (rightBeforeFirstChar) return { el, entryMode: "before-gap" };
+            const prevRect = this.getPrevSiblingEndRect(el);
+            if (prevRect && prevRect.height > 0) {
+              const pcy = (prevRect.top + prevRect.bottom) / 2;
+              if (Math.abs(cy - pcy) <= 14 && cr.right >= prevRect.right - 2 && cr.left <= r.left + 4) {
+                return { el, entryMode: "before-gap" };
+              }
+            }
             continue;
           }
           const nextRect = this.getNextSiblingStartRect(el);
           if (nextRect && nextRect.height > 0) {
             const ncy = (nextRect.top + nextRect.bottom) / 2;
-            if (Math.abs(cy - ncy) <= 10 && Math.abs(cr.left - nextRect.left) <= 4.5) {
+            if (Math.abs(cy - ncy) <= 14 && cr.left >= r.right - 8 && cr.left <= nextRect.right + 8) {
               return { el, entryMode: "after" };
             }
           }
-          if (cy >= r.top - 8 && cy <= r.bottom + 8) {
-            const inset = Math.min(tol, r.width * 0.45);
-            if (cr.left >= r.right - inset && cr.left <= r.right + tol) {
+          if (cy >= r.top - 10 && cy <= r.bottom + 10) {
+            const inset = Math.min(8, r.width * 0.45);
+            const rightTol = nextRect ? 10 : 18;
+            if (cr.left >= r.right - inset && cr.left <= r.right + rightTol || cr.right >= r.right - inset && cr.right <= r.right + rightTol) {
               return { el, entryMode: "after" };
             }
           }

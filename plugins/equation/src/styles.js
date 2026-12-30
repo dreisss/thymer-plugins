@@ -50,6 +50,13 @@ export function buildCSS() {
 			-webkit-user-select: none !important;
 		}
 
+		a[href^="https://thymer.eq/#"]:not(.teq-inline) {
+			color: transparent !important;
+			font-size: 0 !important;
+			line-height: 0 !important;
+		}
+		}
+
 		a[href^="https://thymer.eq/#"]:not([data-teq-rendered="1"]) {
 			color: transparent !important;
 			background: transparent !important;

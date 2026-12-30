@@ -47,6 +47,7 @@ import {
 } from './segments.js';
 import { buildCSS } from './styles.js';
 import { createEquationPopoverController } from './popover.js';
+import { createEquationEditorAdapter } from './editor-adapter.js';
 import { openEquationSettingsModal } from './settings-modal.js';
 
 // =============================================================================
@@ -71,7 +72,7 @@ export class Plugin extends AppPlugin {
 		this.unloaded = false;
 		this.isHydrating = false;
 		this.isSyntheticPlacement = false;
-		this.popoverController = createEquationPopoverController(this);
+		this.popoverController = createEquationPopoverController(createEquationEditorAdapter(this));
 
 		this.configStore = createThymerCustomConfigStore({
 			plugin: this,
@@ -1721,6 +1722,8 @@ export class Plugin extends AppPlugin {
 				}
 			}
 			if (!relevant) return;
+			// Hydrate synchronously inside MutationObserver (before browser paint) so recreated links never flash '∑'
+			this.hydrateAll();
 			this.scheduleHydrate();
 			if (this.hasEquationsInView) this.scheduleSyncCaretScale();
 		});
@@ -2424,12 +2427,19 @@ export class Plugin extends AppPlugin {
 				if (r.width === 0 && r.height === 0) continue;
 
 				if (dir === 'right') {
-					if (cy < r.top - 8 || cy > r.bottom + 8) continue;
-					const inset = Math.min(tol, r.width * 0.45);
-					const onFirstChar = cr.left >= r.left - tol && cr.left <= r.left + inset;
-					const rightBeforeFirstChar = cr.right >= r.left - tol && cr.right <= r.left + inset;
+					if (cy < r.top - 10 || cy > r.bottom + 10) continue;
+					const inset = Math.min(8, r.width * 0.45);
+					const onFirstChar = cr.left >= r.left - 8 && cr.left <= r.left + inset;
+					const rightBeforeFirstChar = cr.right >= r.left - 8 && cr.right <= r.left + inset;
 					if (onFirstChar) return { el, entryMode: 'on-start' };
 					if (rightBeforeFirstChar) return { el, entryMode: 'before-gap' };
+					const prevRect = this.getPrevSiblingEndRect(el);
+					if (prevRect && prevRect.height > 0) {
+						const pcy = (prevRect.top + prevRect.bottom) / 2;
+						if (Math.abs(cy - pcy) <= 14 && cr.right >= prevRect.right - 2 && cr.left <= r.left + 4) {
+							return { el, entryMode: 'before-gap' };
+						}
+					}
 					continue;
 				}
 
@@ -2437,15 +2447,19 @@ export class Plugin extends AppPlugin {
 				const nextRect = this.getNextSiblingStartRect(el);
 				if (nextRect && nextRect.height > 0) {
 					const ncy = (nextRect.top + nextRect.bottom) / 2;
-					if (Math.abs(cy - ncy) <= 10 && Math.abs(cr.left - nextRect.left) <= 4.5) {
+					if (Math.abs(cy - ncy) <= 14 && cr.left >= r.right - 8 && cr.left <= nextRect.right + 8) {
 						return { el, entryMode: 'after' };
 					}
 				}
 
-				// 2º verifica encostado à direita da borda visível do bloco
-				if (cy >= r.top - 8 && cy <= r.bottom + 8) {
-					const inset = Math.min(tol, r.width * 0.45);
-					if (cr.left >= r.right - inset && cr.left <= r.right + tol) {
+				// 2º verifica encostado à direita da borda visível do bloco (inclui espaço simples após o bloco)
+				if (cy >= r.top - 10 && cy <= r.bottom + 10) {
+					const inset = Math.min(8, r.width * 0.45);
+					const rightTol = nextRect ? 10 : 18;
+					if (
+						(cr.left >= r.right - inset && cr.left <= r.right + rightTol) ||
+						(cr.right >= r.right - inset && cr.right <= r.right + rightTol)
+					) {
 						return { el, entryMode: 'after' };
 					}
 				}

@@ -1,15 +1,7 @@
 import { EQ_URL_PREFIX, EQ_NEW_TOKEN, EQ_ANCHOR_CHAR } from './constants.js';
+import { escapeHtml } from '../../../shared/thymer-ui/components.js';
 
-// =============================================================================
-// UTILITÁRIOS DE DADOS & SEGMENTS
-// =============================================================================
-
-export function escapeHtml(str) {
-	return String(str)
-		.replace(/&/g, '&amp;')
-		.replace(/</g, '&lt;')
-		.replace(/>/g, '&gt;');
-}
+export { escapeHtml };
 
 export function getEquationHref(el) {
 	if (!el || !el.getAttribute) return '';
