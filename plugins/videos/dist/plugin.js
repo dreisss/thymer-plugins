@@ -2154,6 +2154,27 @@ var plugins = (() => {
 				height: 34px;
 				font-size: 14px;
 			}
+			.tui-dt-year {
+				height: 36px;
+				font-size: 14px;
+			}
+			.tui-dt-nav-dot {
+				width: 32px;
+				height: 32px;
+				font-size: 14px;
+			}
+			.tui-dt-tab {
+				padding: 6px 4px 8px;
+				font-size: 14px;
+			}
+			.tui-dt-quick {
+				height: 36px;
+				font-size: 16px;
+			}
+			.tui-dt-summary {
+				min-height: 36px;
+				font-size: 13.5px;
+			}
 			.tui-date-nav-center {
 				height: 36px;
 				padding: 0 10px;

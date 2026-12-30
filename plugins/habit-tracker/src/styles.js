@@ -803,6 +803,11 @@ export function buildStyles() {
 				height: 32px;
 				font-size: 13px;
 			}
+			.tht-off-habit-chip {
+				min-height: 34px;
+				padding: 5px 12px;
+				font-size: 13px;
+			}
 		}
 
 		/* ====== Active Days Selector in Settings ====== */
@@ -2210,6 +2215,14 @@ export function buildStyles() {
 			.tht-pill-remove {
 				padding: 2px 5px;
 				font-size: 14px;
+			}
+			.tht-extra-tag-rm {
+				padding: 2px 6px;
+				font-size: 15px;
+			}
+			.tht-extra-btn {
+				min-height: 36px;
+				padding: 6px 12px;
 			}
 			.tht-pill {
 				font-size: 13.5px;
@@ -4057,6 +4070,9 @@ export function buildStyles() {
 				grid-template-columns: 1fr;
 				gap: 24px;
 			}
+			.tht-sched-day-rail {
+				gap: 18px;
+			}
 			.tht-sched-day-main {
 				padding-top: 6px;
 			}
@@ -4167,6 +4183,23 @@ export function buildStyles() {
 			}
 			.tht-sched-block .tht-time-chip {
 				display: inline-flex !important;
+			}
+			.tht-sched-time-edit {
+				min-height: 26px;
+				padding: 0 8px;
+				font-size: 12px;
+			}
+			.tht-sched-block .tht-num-step {
+				width: 30px;
+				height: 30px;
+			}
+			.tht-sched-block .tht-text-input {
+				height: 32px;
+				font-size: 16px;
+			}
+			.tht-sched-block .tht-select-trigger {
+				min-height: 32px;
+				padding: 3px 8px;
 			}
 			.tht-sched-week-head,
 			.tht-sched-week-anyrow,
