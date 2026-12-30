@@ -44,6 +44,7 @@ import {
 	createButton,
 	createIconButton,
 	createSelect,
+	createColorPicker,
 	createColorIconPicker,
 	createDateTimePicker,
 	createTimeRangeInput,

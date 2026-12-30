@@ -4435,6 +4435,57 @@ var plugins = (() => {
     });
   }
   __name(makeSortableList, "makeSortableList");
+  function createColorPicker({ value = "blue", colors = DEFAULT_ENUM_COLORS, onChange, title = "Change color" }) {
+    let current = colors.includes(value) ? value : colors[0];
+    const trigger = document.createElement("button");
+    trigger.type = "button";
+    trigger.className = "tui-color-swatch-btn";
+    trigger.title = title;
+    trigger.setAttribute("aria-label", title);
+    const applySwatch = /* @__PURE__ */ __name(() => {
+      trigger.dataset.color = current;
+    }, "applySwatch");
+    applySwatch();
+    trigger.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const pop = document.createElement("div");
+      pop.className = "tui-popover tui-color-popover";
+      const grid = document.createElement("div");
+      grid.className = "tui-color-grid";
+      for (const c of colors) {
+        const dot = document.createElement("button");
+        dot.type = "button";
+        dot.className = `tui-color-dot${c === current ? " is-selected" : ""}`;
+        dot.dataset.color = c;
+        dot.title = c;
+        dot.setAttribute("aria-label", c);
+        dot.addEventListener("click", (clickEv) => {
+          clickEv.preventDefault();
+          clickEv.stopPropagation();
+          const changed = c !== current;
+          current = c;
+          applySwatch();
+          closeActivePopover();
+          if (changed && typeof onChange === "function") onChange(current);
+        });
+        grid.appendChild(dot);
+      }
+      pop.appendChild(grid);
+      mountPopover(pop, trigger, { minWidth: 168 });
+    });
+    return {
+      el: trigger,
+      getValue: /* @__PURE__ */ __name(() => current, "getValue"),
+      setValue: /* @__PURE__ */ __name((c) => {
+        if (colors.includes(c)) {
+          current = c;
+          applySwatch();
+        }
+      }, "setValue")
+    };
+  }
+  __name(createColorPicker, "createColorPicker");
   function createDateTimePicker({
     value = "",
     endValue = null,
