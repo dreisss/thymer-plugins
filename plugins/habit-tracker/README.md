@@ -15,7 +15,7 @@ Adds a compact **Tracker** button to the Journal properties bar (right-aligned) 
   - **Searchable choice dropdowns:** Type to filter options in any Select/Multi-select dropdown and create missing options on the fly.
   - **Guaranteed save:** Pending text and numeric edits are flushed automatically when clicking **Done**, switching days, or closing the modal.
 - **Daily Activities (`Activities`):** Log what you did across customizable, color-coded periods of the day (e.g. morning, after lunch, before night, night) with day-of-week filtering (`Scheduled` / `All days`), shared activity tags, and an optional auto-growing `Memory` note.
-- **Daily, 3-Day, Weekly & Monthly Planner (`Habit Tracker: Planner`):** Open a dedicated Thymer custom panel with **Day** view (timeline grouped by period of the day, filterable Journal **Tasks** with direct time scheduling, **Habits**, **Memory**, and connected collection **Events**), **3 Days** view, **Week** view, and **Month** view.
+- **Daily, 3-Day, Weekly & Monthly Planner (`Habit Tracker: Planner`):** Open a dedicated Thymer custom panel with **Day** view (inline calendar, `00:00–24:00` hourly `Schedule` & `Periods` lanes, `Anytime Habits`, due/overdue Journal **Tasks** with live search, tag/status filters, and drag-and-drop time scheduling, **Memory**, and connected collection **Events** configured in **Settings → Planner & Events**), **3 Days** view, **Week** view, and **Month** view.
 - **Overview Reports (`Habit Tracker: Reports`):** View weekly, monthly, and yearly reports with streaks, completion heatmaps, line charts for numeric habits, per-option breakdowns for select/multi-select habits, **Activities**, **Memories**, and **Archived & Changes**.
 - **History-safe editing & archiving:**
   - Habits, options, periods, and tags use stable IDs, so renaming or reordering via drag-and-drop always preserves historical data.
@@ -37,8 +37,9 @@ To update later, use **Plugins → Check for updates** and review the release be
 
 ## Usage
 
-- Open any daily Journal page and click the **Tracker** button in the properties bar to log habits, activities, and daily memories. The button is restored if Thymer rebuilds the properties bar after a mobile edit.
-- Inside the popup, click **Settings** (or run **Command Palette → `Habit Tracker: Settings`**) to manage habits, activities, periods, groups, and archived items.
+- Open any daily Journal page and click **Planner** or **Tracker** in the properties bar to plan your day or log habits, activities, and daily memories. The buttons are restored if Thymer rebuilds the properties bar after a mobile edit.
+- Inside the popup, click **Planner** (or run **Command Palette → `Habit Tracker: Planner`**) to open the full-width Day / 3 Days / Week / Month planner panel.
+- Inside the popup, click **Settings** (or run **Command Palette → `Habit Tracker: Settings`**) to manage habits, activities, periods, groups, **Planner & Events**, and archived items.
 - Inside the popup, click **Reports** (or run **Command Palette → `Habit Tracker: Reports`**) to view weekly, monthly, and yearly reports or export CSV/JSON.
 
 ## Data and privacy
