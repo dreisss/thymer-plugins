@@ -312,7 +312,7 @@ export function mountPlannerPanel(panel, ctx) {
 		);
 
 		const seg = document.createElement('div');
-		seg.className = 'tht-rep-segmented';
+		seg.className = 'tht-rep-segmented tht-sched-view-seg';
 		for (const m of [
 			{ id: 'day', label: 'Day' },
 			{ id: '3days', label: '3 Days' },
@@ -1336,14 +1336,25 @@ export function mountPlannerPanel(panel, ctx) {
 		}
 	};
 
+	const isMobilePlanner = () => typeof window !== 'undefined' && window.innerWidth <= 760;
+
 	const onWindowResize = () => {
-		if (destroyed || viewMode === 'month') return;
+		if (destroyed) return;
+		if (isMobilePlanner() && viewMode !== 'day') {
+			viewMode = 'day';
+			render();
+			return;
+		}
+		if (viewMode === 'month') return;
 		trackRaf(syncCrampedPlannerCards);
 	};
 	window.addEventListener('resize', onWindowResize, { passive: true });
 
 	const render = async () => {
 		if (destroyed) return;
+		if (isMobilePlanner() && viewMode !== 'day') {
+			viewMode = 'day';
+		}
 		const seq = loadSeq;
 		closeActivePopover();
 		container.innerHTML = '';

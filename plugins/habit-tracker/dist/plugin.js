@@ -10401,6 +10401,9 @@ var plugins = (() => {
 			.tht-sched-topbar {
 				gap: 8px;
 			}
+			.tht-sched-view-seg {
+				display: none;
+			}
 			.tht-sched-allday {
 				padding: 6px;
 			}
@@ -15776,7 +15779,7 @@ var plugins = (() => {
         })
       );
       const seg = document.createElement("div");
-      seg.className = "tht-rep-segmented";
+      seg.className = "tht-rep-segmented tht-sched-view-seg";
       for (const m of [
         { id: "day", label: "Day" },
         { id: "3days", label: "3 Days" },
@@ -16724,13 +16727,23 @@ var plugins = (() => {
         if (isCramped) block.classList.add("is-tiny-slot");
       }
     }, "syncCrampedPlannerCards");
+    const isMobilePlanner = /* @__PURE__ */ __name(() => typeof window !== "undefined" && window.innerWidth <= 760, "isMobilePlanner");
     const onWindowResize = /* @__PURE__ */ __name(() => {
-      if (destroyed || viewMode === "month") return;
+      if (destroyed) return;
+      if (isMobilePlanner() && viewMode !== "day") {
+        viewMode = "day";
+        render();
+        return;
+      }
+      if (viewMode === "month") return;
       trackRaf(syncCrampedPlannerCards);
     }, "onWindowResize");
     window.addEventListener("resize", onWindowResize, { passive: true });
     const render = /* @__PURE__ */ __name(async () => {
       if (destroyed) return;
+      if (isMobilePlanner() && viewMode !== "day") {
+        viewMode = "day";
+      }
       const seq = loadSeq;
       closeActivePopover();
       container.innerHTML = "";

@@ -3949,6 +3949,9 @@ export function buildStyles() {
 			.tht-sched-topbar {
 				gap: 8px;
 			}
+			.tht-sched-view-seg {
+				display: none;
+			}
 			.tht-sched-allday {
 				padding: 6px;
 			}
