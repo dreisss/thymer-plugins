@@ -15,10 +15,9 @@ import {
 	normalizeQuitStartDate,
 	getLocalIsoDate
 } from './schema.js';
-import { setIconContent, renderIconHtml, mountPopover, closeActivePopover, escapeHtml } from '../../../shared/thymer-ui/index.js';
+import { setIconContent, renderIconHtml, mountPopover, closeActivePopover, escapeHtml, CHECK_SVG } from '../../../shared/thymer-ui/index.js';
 import { renderSelectTriggerContent, openSelectDropdown } from './pill-select.js';
 
-const CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 const BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>';
 const RESET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>';

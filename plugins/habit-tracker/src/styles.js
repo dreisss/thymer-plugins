@@ -3247,6 +3247,12 @@ export function buildStyles() {
 			white-space: normal;
 			word-break: break-word;
 		}
+		.tht-sched-rail-head .tht-extra-btn {
+			padding: 2px 7px;
+			font-size: 11px;
+			line-height: 1.2;
+			border-radius: 5px;
+		}
 		.tht-sched-task-search {
 			width: 100%;
 			height: 32px;
@@ -3255,10 +3261,38 @@ export function buildStyles() {
 			box-sizing: border-box;
 		}
 		.tht-sched-task {
+			position: relative;
+			padding-left: 16px;
 			cursor: grab;
 		}
 		.tht-sched-task:active {
 			cursor: grabbing;
+		}
+		.tht-sched-task-grip {
+			position: absolute;
+			left: 3px;
+			top: 6px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			color: var(--text-muted);
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 90ms ease;
+		}
+		.tht-sched-task:hover .tht-sched-task-grip,
+		.tht-sched-task:focus-within .tht-sched-task-grip {
+			opacity: 0.72;
+		}
+		.tht-sched-task-text {
+			cursor: text;
+			border-radius: 3px;
+			outline: none;
+		}
+		.tht-sched-task-text[contenteditable="true"] {
+			background: var(--input-bg-color, color-mix(in srgb, var(--text-default) 6%, transparent));
+			box-shadow: 0 0 0 1px var(--input-border-focus, var(--button-primary-bg-color));
+			padding: 0 3px;
 		}
 		.tht-sched-task-link {
 			display: inline;

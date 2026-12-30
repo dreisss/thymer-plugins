@@ -2731,8 +2731,10 @@ var plugins = (() => {
 			padding: 2px 0;
 		}
 
-		.tui-dt-head .tui-dt-month,
-		.tui-dt-head .tui-dt-nav-dot {
+		.tui-dt-head .tui-dt-month:not(:hover),
+		.tui-dt-head .tui-dt-nav-dot:not(:hover),
+		button.tui-dt-month:not(:hover),
+		button.tui-dt-nav-dot:not(:hover) {
 			background: transparent;
 			border: none;
 			box-shadow: none;
@@ -3361,6 +3363,7 @@ var plugins = (() => {
   __name(ensureThymerUIStyles, "ensureThymerUIStyles");
 
   // shared/thymer-ui/components.js
+  var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   function escapeHtml(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
@@ -9673,6 +9676,12 @@ var plugins = (() => {
 			white-space: normal;
 			word-break: break-word;
 		}
+		.tht-sched-rail-head .tht-extra-btn {
+			padding: 2px 7px;
+			font-size: 11px;
+			line-height: 1.2;
+			border-radius: 5px;
+		}
 		.tht-sched-task-search {
 			width: 100%;
 			height: 32px;
@@ -9681,10 +9690,38 @@ var plugins = (() => {
 			box-sizing: border-box;
 		}
 		.tht-sched-task {
+			position: relative;
+			padding-left: 16px;
 			cursor: grab;
 		}
 		.tht-sched-task:active {
 			cursor: grabbing;
+		}
+		.tht-sched-task-grip {
+			position: absolute;
+			left: 3px;
+			top: 6px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			color: var(--text-muted);
+			opacity: 0;
+			pointer-events: none;
+			transition: opacity 90ms ease;
+		}
+		.tht-sched-task:hover .tht-sched-task-grip,
+		.tht-sched-task:focus-within .tht-sched-task-grip {
+			opacity: 0.72;
+		}
+		.tht-sched-task-text {
+			cursor: text;
+			border-radius: 3px;
+			outline: none;
+		}
+		.tht-sched-task-text[contenteditable="true"] {
+			background: var(--input-bg-color, color-mix(in srgb, var(--text-default) 6%, transparent));
+			box-shadow: 0 0 0 1px var(--input-border-focus, var(--button-primary-bg-color));
+			padding: 0 3px;
 		}
 		.tht-sched-task-link {
 			display: inline;
@@ -10666,7 +10703,7 @@ var plugins = (() => {
   init_schema();
 
   // plugins/habit-tracker/src/pill-select.js
-  var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var CHECK_SVG2 = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   function resolveOption(habit, optId) {
     const found = (habit.options || []).find((o) => o.id === optId);
@@ -10818,7 +10855,7 @@ var plugins = (() => {
         if (isSel) {
           const dotCheck = document.createElement("span");
           dotCheck.className = "tht-dropdown-dot-check";
-          dotCheck.innerHTML = CHECK_SVG;
+          dotCheck.innerHTML = CHECK_SVG2;
           btn.appendChild(dotCheck);
         }
         const pill = document.createElement("span");
@@ -10924,7 +10961,6 @@ var plugins = (() => {
   __name(openSelectDropdown, "openSelectDropdown");
 
   // plugins/habit-tracker/src/tracker-section.js
-  var CHECK_SVG2 = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var PLUS_SVG2 = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   var BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>';
   var RESET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>';
@@ -11254,7 +11290,7 @@ var plugins = (() => {
       btn.setAttribute("role", "checkbox");
       btn.setAttribute("aria-checked", String(isChecked));
       btn.setAttribute("aria-label", habit.name);
-      btn.innerHTML = CHECK_SVG2;
+      btn.innerHTML = CHECK_SVG;
       const syncCheckbox = /* @__PURE__ */ __name((checked) => {
         btn.setAttribute("aria-checked", String(checked));
         statusSpan.textContent = checked ? "1 / 1" : "0 / 1";
@@ -11307,7 +11343,7 @@ var plugins = (() => {
         const pct = target > 0 ? Math.min(100, Math.round(cleanVal / target * 100)) : cleanVal > 0 ? 100 : 0;
         applyProgress(pct, complete);
         ringBtn.classList.toggle("is-complete", complete);
-        ringBtn.innerHTML = `<span class="tht-ring-glyph">${complete ? CHECK_SVG2 : PLUS_SVG2}</span>`;
+        ringBtn.innerHTML = `<span class="tht-ring-glyph">${complete ? CHECK_SVG : PLUS_SVG2}</span>`;
       }, "syncNumberUI");
       syncNumberUI(initialNum);
       let numTimer = null;
@@ -15532,6 +15568,7 @@ var plugins = (() => {
     const root = panel?.getElement?.();
     if (!root) return () => {
     };
+    if (ctx.ui) ensureThymerUIStyles(ctx.ui);
     let destroyed = false;
     let loadSeq = 0;
     let currentIso = ctx.initialIso || getLocalIsoDate();
@@ -15933,7 +15970,7 @@ var plugins = (() => {
         box.className = "tht-card-action-btn";
         box.setAttribute("aria-label", habit.name);
         box.setAttribute("aria-pressed", isDone ? "true" : "false");
-        box.innerHTML = isDone ? '<i class="ti ti-check" aria-hidden="true"></i>' : "";
+        box.innerHTML = CHECK_SVG;
         const toggle = /* @__PURE__ */ __name(() => {
           commitHabitVal(activeEntry.values[habit.id] !== true);
           render();
@@ -16303,11 +16340,16 @@ var plugins = (() => {
             const row = document.createElement("div");
             row.className = `tht-sched-task${pt.isDone ? " is-done" : ""}${pt.isOverdue ? " is-overdue" : ""}`;
             row.title = "Click text to edit \xB7 Drag onto Schedule to set time";
+            const grip = document.createElement("span");
+            grip.className = "tht-sched-task-grip";
+            grip.setAttribute("aria-hidden", "true");
+            grip.title = "Drag onto Schedule to set time";
+            grip.innerHTML = '<svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor"><circle cx="2" cy="2" r="1"/><circle cx="6" cy="2" r="1"/><circle cx="2" cy="6" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="2" cy="10" r="1"/><circle cx="6" cy="10" r="1"/></svg>';
             const checkBtn = document.createElement("button");
             checkBtn.type = "button";
             checkBtn.className = `tht-check${pt.isDone ? " is-checked" : ""}`;
             checkBtn.setAttribute("aria-label", pt.label);
-            checkBtn.innerHTML = '<svg viewBox="0 0 12 12" fill="none"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            checkBtn.innerHTML = CHECK_SVG;
             const lblEl = document.createElement("span");
             lblEl.className = "tht-sched-task-lbl";
             renderTaskContent(lblEl, pt);
@@ -16336,49 +16378,58 @@ var plugins = (() => {
             });
             let isEditingTitle = false;
             lblEl.addEventListener("click", (ev) => {
-              if (ev.target.closest(".tht-sched-task-link") || isEditingTitle) return;
-              ev.stopPropagation();
-              isEditingTitle = true;
-              const rawTextParts = (Array.isArray(pt.task?.segments) ? pt.task.segments : []).filter((s) => typeof s?.text === "string").map((s) => s.text).join("").replace(/\s+/g, " ").trim() || pt.label;
-              const editIn = document.createElement("input");
-              editIn.type = "text";
-              editIn.className = "tui-input tht-sched-task-edit-in";
-              editIn.value = rawTextParts;
-              lblEl.innerHTML = "";
-              lblEl.appendChild(editIn);
-              editIn.focus();
-              editIn.select();
-              let committed = false;
-              const finishEdit = /* @__PURE__ */ __name(async (save) => {
-                if (committed) return;
-                committed = true;
-                isEditingTitle = false;
-                const nextVal = editIn.value.trim();
-                if (save && nextVal && nextVal !== rawTextParts && ctx.plannerRepo) {
-                  await ctx.plannerRepo.updateTaskTitle(pt, nextVal);
-                  await loadDayData(currentIso);
-                  render();
-                } else {
-                  renderTaskContent(lblEl, pt);
-                }
-              }, "finishEdit");
-              editIn.addEventListener("keydown", (kev) => {
-                if (kev.key === "Enter") {
-                  kev.preventDefault();
-                  finishEdit(true);
-                } else if (kev.key === "Escape") {
-                  kev.preventDefault();
-                  kev.stopPropagation();
-                  finishEdit(false);
-                }
-              });
-              editIn.addEventListener("blur", () => finishEdit(true));
+              if (ev.target.closest(".tht-sched-task-link, .tht-sched-task-open-btn, .tht-sched-task-text") || isEditingTitle) return;
             });
+            const textNodes = [];
+            for (const child of [...lblEl.childNodes]) {
+              if (child.nodeType === 3) textNodes.push(child);
+            }
+            const rawTextVal = textNodes.map((n) => n.textContent).join("").replace(/\s+/g, " ").trim();
+            if (textNodes.length > 0 && rawTextVal) {
+              const editSpan = document.createElement("span");
+              editSpan.className = "tht-sched-task-text";
+              editSpan.textContent = rawTextVal;
+              lblEl.insertBefore(editSpan, textNodes[0]);
+              for (const tn of textNodes) tn.remove();
+              editSpan.addEventListener("click", (ev) => {
+                if (isEditingTitle) return;
+                ev.stopPropagation();
+                isEditingTitle = true;
+                editSpan.contentEditable = "true";
+                editSpan.focus();
+                let committed = false;
+                const finishEdit = /* @__PURE__ */ __name(async (save) => {
+                  if (committed) return;
+                  committed = true;
+                  isEditingTitle = false;
+                  editSpan.contentEditable = "false";
+                  const nextVal = editSpan.textContent.replace(/\s+/g, " ").trim();
+                  if (save && nextVal && nextVal !== rawTextVal && ctx.plannerRepo) {
+                    await ctx.plannerRepo.updateTaskTitle(pt, nextVal);
+                    await loadDayData(currentIso);
+                    render();
+                  } else {
+                    editSpan.textContent = rawTextVal;
+                  }
+                }, "finishEdit");
+                editSpan.addEventListener("keydown", (kev) => {
+                  if (kev.key === "Enter") {
+                    kev.preventDefault();
+                    finishEdit(true);
+                  } else if (kev.key === "Escape") {
+                    kev.preventDefault();
+                    kev.stopPropagation();
+                    finishEdit(false);
+                  }
+                }, { once: false });
+                editSpan.addEventListener("blur", () => finishEdit(true), { once: true });
+              });
+            }
             row.addEventListener("pointerdown", (ev) => {
-              if (isEditingTitle || checkBtn.contains(ev.target) || openBtn.contains(ev.target) || ev.target.closest(".tht-sched-task-link, input")) return;
+              if (isEditingTitle || checkBtn.contains(ev.target) || openBtn.contains(ev.target) || ev.target.closest('.tht-sched-task-link, [contenteditable="true"]')) return;
               startTaskGridDrag(pt, row, ev);
             });
-            row.append(checkBtn, lblEl);
+            row.append(grip, checkBtn, lblEl);
             listEl.appendChild(row);
           }
           if (filtered.length > 20) {
@@ -16832,6 +16883,7 @@ var plugins = (() => {
           }
         }, "onSyncActiveModal")
       });
+      ensureThymerUIStyles(this.ui);
       this.ui.injectCSS(buildStyles());
       this._registerPlannerPanel();
       this._registerCommands();
@@ -16947,6 +16999,7 @@ var plugins = (() => {
           onFlushCatalog: /* @__PURE__ */ __name(() => {
             if (!this._unloaded) this._catalogStore.flush();
           }, "onFlushCatalog"),
+          ui: this.ui,
           onOpenTracker: /* @__PURE__ */ __name((iso) => this._openTrackerForIso(iso || null), "onOpenTracker"),
           onOpenSettings: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenSettings"),
           onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports"),

@@ -10,7 +10,7 @@ import {
 	loadCollapsedGroups,
 	saveCollapsedGroups
 } from './storage.js';
-import { closeActivePopover, closeModalGroup } from '../../../shared/thymer-ui/index.js';
+import { closeActivePopover, closeModalGroup, ensureThymerUIStyles } from '../../../shared/thymer-ui/index.js';
 import {
 	extractIsoDateFromRecord,
 	computeHabitStreak,
@@ -67,6 +67,7 @@ export class Plugin extends AppPlugin {
 			}
 		});
 
+		ensureThymerUIStyles(this.ui);
 		this.ui.injectCSS(buildStyles());
 		this._registerPlannerPanel();
 		this._registerCommands();
@@ -183,6 +184,7 @@ export class Plugin extends AppPlugin {
 				onFlushCatalog: () => {
 					if (!this._unloaded) this._catalogStore.flush();
 				},
+				ui: this.ui,
 				onOpenTracker: (iso) => this._openTrackerForIso(iso || null),
 				onOpenSettings: () => this._openManageModal('active'),
 				onOpenReports: () => this._openReportsModal('overview'),
