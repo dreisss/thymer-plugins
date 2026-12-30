@@ -1923,13 +1923,22 @@ var plugins = (() => {
 				padding: 0 9px;
 				justify-content: center;
 			}
-			.tui-icon-btn {
+			.tui-icon-btn:not(.tui-icon-btn-labeled) {
 				width: 34px;
 				height: 34px;
+			}
+			.tui-icon-btn.tui-icon-btn-labeled {
+				width: auto;
+				height: 34px;
+				padding: 0 12px;
 			}
 			.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
 				width: 36px;
 				height: 36px;
+			}
+			.tui-icon-btn.tui-btn-primary.tui-icon-btn-labeled {
+				height: 36px;
+				padding: 0 14px;
 			}
 			.tui-select-search,
 			.tui-icon-search {
