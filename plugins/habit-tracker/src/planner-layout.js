@@ -1,0 +1,179 @@
+/**
+ * Pure, browser-independent scheduling, grid geometry, overlap clustering,
+ * and task metadata parsing for the Habit Tracker Planner.
+ */
+
+import { formatHabitTimeRange, resolveScheduleForDate } from './schema.js';
+import { addDaysIso, fromIsoDate } from './analytics.js';
+
+export const GRID_START_HOUR = 0;
+export const GRID_END_HOUR = 23;
+export const HOUR_HEIGHT = 64;
+export const BASE_UNIT_PX = 16; // 15 min = 16px, 30 min = 32px, 60 min = 64px
+
+export function snapTopPx(px) {
+	return Math.max(0, Math.round(px / BASE_UNIT_PX) * BASE_UNIT_PX);
+}
+
+export function snapSlotPx(px) {
+	return Math.max(BASE_UNIT_PX * 2, Math.round(px / BASE_UNIT_PX) * BASE_UNIT_PX);
+}
+
+export function getIsoWeekNumber(d) {
+	const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+	const dayNum = tmp.getUTCDay() || 7;
+	tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+	const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+	return Math.ceil((((tmp - yearStart) / 86400000) + 1) / 7);
+}
+
+export function getWeekStartIso(iso) {
+	const d = fromIsoDate(iso);
+	const dow = d.getDay();
+	const diffToMon = dow === 0 ? -6 : 1 - dow;
+	return addDaysIso(iso, diffToMon);
+}
+
+export function parsePeriodSlot(period, idx = 0, isoDate = null) {
+	const resolved = isoDate ? resolveScheduleForDate(period, isoDate) : period;
+	const raw = formatHabitTimeRange(resolved) || String(period?.time || '').trim();
+	const rangeMatch = raw.match(/(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})/);
+	if (rangeMatch) {
+		const sMin = Math.min(23, Number(rangeMatch[1])) * 60 + Math.min(59, Number(rangeMatch[2]));
+		const eMin = Math.min(24, Number(rangeMatch[3])) * 60 + Math.min(59, Number(rangeMatch[4]));
+		const safeEnd = Math.max(sMin + 30, eMin);
+		return {
+			startMin: sMin,
+			endMin: safeEnd,
+			label: `${String(Math.floor(sMin / 60)).padStart(2, '0')}:${String(sMin % 60).padStart(2, '0')} – ${String(Math.floor(safeEnd / 60)).padStart(2, '0')}:${String(safeEnd % 60).padStart(2, '0')}`
+		};
+	}
+
+	const singleMatch = raw.match(/(\d{1,2}):(\d{2})/);
+	if (singleMatch) {
+		const sMin = Math.min(23, Number(singleMatch[1])) * 60 + Math.min(59, Number(singleMatch[2]));
+		const eMin = Math.min(24 * 60, sMin + 30);
+		return {
+			startMin: sMin,
+			endMin: eMin,
+			label: `${String(Math.floor(sMin / 60)).padStart(2, '0')}:${String(sMin % 60).padStart(2, '0')}`
+		};
+	}
+
+	const id = String(period?.id || '').toLowerCase();
+	let defaultHour = 8 + (idx * 2);
+	if (id.includes('morning')) defaultHour = 8;
+	else if (id.includes('lunch') || id.includes('afternoon')) defaultHour = 13;
+	else if (id.includes('evening') || id.includes('before_night')) defaultHour = 17;
+	else if (id.includes('night')) defaultHour = 20;
+	defaultHour = Math.max(GRID_START_HOUR, Math.min(GRID_END_HOUR - 1, defaultHour));
+	const sMin = defaultHour * 60;
+	const eMin = sMin + 60;
+	return {
+		startMin: sMin,
+		endMin: eMin,
+		label: `${String(defaultHour).padStart(2, '0')}:00 – ${String(defaultHour + 1).padStart(2, '0')}:00`
+	};
+}
+
+/**
+ * Cluster overlapping timed items and assign `{ col, totalCols }` to each item.
+ * @template T
+ * @param {Array<T & { startMin: number, endMin: number }>} items
+ * @returns {Array<T & { startMin: number, endMin: number, col: number, totalCols: number }>}
+ */
+export function computeOverlapColumns(items) {
+	if (!Array.isArray(items) || items.length === 0) return [];
+	const normalized = items
+		.map((it) => ({
+			...it,
+			startMin: Number(it.startMin) || 0,
+			endMin: Math.max((Number(it.startMin) || 0) + 30, Number(it.endMin) || 0)
+		}))
+		.sort((a, b) => a.startMin - b.startMin || (b.endMin - b.startMin) - (a.endMin - a.startMin));
+
+	const clusters = [];
+	let curCluster = [];
+	let clusterEnd = -Infinity;
+	for (const item of normalized) {
+		if (curCluster.length === 0 || item.startMin < clusterEnd) {
+			curCluster.push(item);
+			if (item.endMin > clusterEnd) clusterEnd = item.endMin;
+		} else {
+			clusters.push(curCluster);
+			curCluster = [item];
+			clusterEnd = item.endMin;
+		}
+	}
+	if (curCluster.length > 0) clusters.push(curCluster);
+
+	const out = [];
+	for (const cluster of clusters) {
+		const colEnds = [];
+		for (const item of cluster) {
+			let placed = -1;
+			for (let c = 0; c < colEnds.length; c++) {
+				if (colEnds[c] <= item.startMin) {
+					placed = c;
+					colEnds[c] = item.endMin;
+					break;
+				}
+			}
+			if (placed === -1) {
+				placed = colEnds.length;
+				colEnds.push(item.endMin);
+			}
+			item.col = placed;
+		}
+		const totalCols = Math.max(1, colEnds.length);
+		for (const item of cluster) {
+			item.totalCols = totalCols;
+			out.push(item);
+		}
+	}
+	return out;
+}
+
+/**
+ * Extract display label, linked project/page tags, due date, overdue state,
+ * and scheduled time range from a Thymer task line item.
+ */
+export function parseTaskMeta(task, currentIso) {
+	const isDone = task?.isTaskCompleted?.() === true || task?.props?.done === 'done' || task?.status === 'done';
+	const textParts = [];
+	const linkTags = [];
+	for (const s of task?.segments || []) {
+		if (typeof s.text === 'string') {
+			textParts.push(s.text);
+		} else if (s.text?.title) {
+			textParts.push(s.text.title);
+			linkTags.push(String(s.text.title).trim());
+		}
+	}
+	const label = textParts.join(' ').replace(/\s+/g, ' ').trim() || 'Untitled task';
+	const dtSeg = (task?.segments || []).find((s) => s.type === 'datetime');
+	const rawD = String(dtSeg?.text?.d || '').trim();
+	const taskIso = /^\d{8}$/.test(rawD)
+		? `${rawD.slice(0, 4)}-${rawD.slice(4, 6)}-${rawD.slice(6, 8)}`
+		: (/^\d{4}-\d{2}-\d{2}$/.test(rawD) ? rawD : '');
+	const isOverdue = Boolean(taskIso && currentIso && taskIso < currentIso && !isDone);
+
+	const rawStart = dtSeg?.text?.t?.t || (typeof task?.props?.time === 'string' ? task.props.time : '');
+	const rawEnd = dtSeg?.text?.r?.t?.t || '';
+	const normTime = (raw) => {
+		const s = String(raw || '').trim();
+		if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
+		const m = s.match(/^(\d{1,2}):(\d{2})$/);
+		return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
+	};
+	let startTime = '';
+	let endTime = normTime(rawEnd);
+	const mRange = String(rawStart || '').match(/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/);
+	if (mRange) {
+		startTime = mRange[1].padStart(5, '0');
+		endTime = mRange[2].padStart(5, '0');
+	} else {
+		startTime = normTime(rawStart);
+	}
+	return { task, isDone, isOverdue, taskIso, label, linkTags, startTime, endTime };
+}

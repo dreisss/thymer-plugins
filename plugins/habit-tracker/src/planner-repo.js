@@ -1,0 +1,300 @@
+/**
+ * Deep Workspace Planner Adapter encapsulating all Thymer collection,
+ * datetime property, and task-query SDK interactions behind a clean seam.
+ */
+
+import { parseTaskMeta } from './planner-layout.js';
+
+const COLOR_PALETTE = ['blue', 'green', 'orange', 'purple', 'pink', 'cyan', 'yellow', 'red'];
+
+function compactToIso(dStr) {
+	const s = String(dStr || '').trim();
+	if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+	if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+	return '';
+}
+
+function compactToTime(tObj) {
+	const t = typeof tObj === 'string' ? tObj : (tObj?.t || '');
+	const s = String(t || '').trim();
+	if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
+	if (/^\d{1,2}:\d{2}$/.test(s)) return s.padStart(5, '0');
+	return '';
+}
+
+export function createPlannerRepository(dataApi, getCatalog) {
+	const getCollectionsMeta = async () => {
+		if (!dataApi || typeof dataApi.getAllCollections !== 'function') return [];
+		try {
+			const cols = await dataApi.getAllCollections();
+			return (cols || []).map((col) => {
+				const cfg = col.getConfiguration?.() || {};
+				const fields = Array.isArray(cfg.fields) ? cfg.fields.filter((f) => f && f.active !== false) : [];
+				const views = Array.isArray(cfg.views) ? cfg.views : [];
+				const dateFields = fields
+					.filter((f) => f.type === 'datetime' && f.id !== 'created_at' && f.id !== 'updated_at')
+					.map((f) => ({ id: f.id, label: f.label || f.id, icon: f.icon || 'ti-calendar-event' }));
+				const choiceFields = fields
+					.filter((f) => f.type === 'choice' && f.id !== 'collection')
+					.map((f) => ({ id: f.id, label: f.label || f.id, icon: f.icon || 'ti-tag', choices: f.choices || [] }));
+				return {
+					guid: col.guid,
+					name: col.getName?.() || cfg.name || 'Collection',
+					icon: cfg.icon || 'ti-folder',
+					isJournal: typeof col.isJournalPlugin === 'function' && col.isJournalPlugin(),
+					hasCalendarView: views.some((v) => v?.type === 'calendar'),
+					dateFields,
+					choiceFields,
+					_col: col
+				};
+			});
+		} catch {
+			return [];
+		}
+	};
+
+	const getEventsForRange = async (startIso, endIso) => {
+		const integ = getCatalog()?.calendarIntegration;
+		if (integ?.enabled === false) return [];
+		const cols = await getCollectionsMeta();
+		const eligible = cols.filter((c) => !c.isJournal);
+		const sources = Array.isArray(integ?.sources) && integ.sources.length > 0
+			? integ.sources.filter((s) => s && s.enabled !== false)
+			: [{
+				collectionGuid: integ?.collectionGuid || '',
+				dateFieldId: integ?.dateFieldId || '',
+				colorFieldId: integ?.colorFieldId || '',
+				enabled: true
+			}];
+
+		const events = [];
+		const seenEventKeys = new Set();
+
+		for (const src of sources) {
+			const targetColMeta = (src.collectionGuid && eligible.find((c) => c.guid === src.collectionGuid))
+				|| (!src.collectionGuid && (
+					eligible.find((c) => c.name.toLowerCase() === 'calendar')
+					|| eligible.find((c) => c.hasCalendarView)
+					|| eligible.find((c) => c.dateFields.length > 0)
+				))
+				|| null;
+			if (!targetColMeta || !targetColMeta._col) continue;
+
+			const dateField = (src.dateFieldId && targetColMeta.dateFields.find((f) => f.id === src.dateFieldId))
+				|| targetColMeta.dateFields[0]
+				|| null;
+			if (!dateField) continue;
+
+			const colorField = (src.colorFieldId && targetColMeta.choiceFields.find((f) => f.id === src.colorFieldId))
+				|| targetColMeta.choiceFields[0]
+				|| null;
+
+			const choiceColorMap = new Map();
+			if (colorField && Array.isArray(colorField.choices)) {
+				colorField.choices.forEach((ch, idx) => {
+					if (!ch?.id) return;
+					const rawC = String(ch.color || '').toLowerCase();
+					const mapped = COLOR_PALETTE.includes(rawC)
+						? rawC
+						: COLOR_PALETTE[(Number.isFinite(Number(ch.color)) ? Math.abs(Number(ch.color)) : idx) % COLOR_PALETTE.length];
+					choiceColorMap.set(ch.id, mapped);
+				});
+			}
+
+			try {
+				const records = await targetColMeta._col.getAllRecords?.();
+				for (const rec of records || []) {
+					const prop = rec?.prop?.(dateField.id) || rec?.prop?.(dateField.label);
+					if (!prop) continue;
+
+					const dtList = [];
+					if (typeof prop.datetimes === 'function') {
+						for (const dt of prop.datetimes() || []) {
+							const v = typeof dt?.value === 'function' ? dt.value() : dt;
+							if (v && typeof v === 'object') dtList.push(v);
+						}
+					}
+					if (dtList.length === 0 && typeof prop.datetime === 'function') {
+						const dt = prop.datetime();
+						const v = typeof dt?.value === 'function' ? dt.value() : dt;
+						if (v && typeof v === 'object') dtList.push(v);
+					}
+					if (dtList.length === 0 && typeof prop.val === 'function') {
+						const rawVal = prop.val();
+						if (Array.isArray(rawVal)) {
+							for (const item of rawVal) {
+								if (item && typeof item === 'object' && item.d) dtList.push(item);
+							}
+						} else if (rawVal && typeof rawVal === 'object' && rawVal.d) {
+							dtList.push(rawVal);
+						}
+					}
+					if (dtList.length === 0) continue;
+
+					let color = 'blue';
+					if (colorField) {
+						const cProp = rec.prop?.(colorField.id) || rec.prop?.(colorField.label);
+						const cid = (typeof cProp?.choice === 'function' ? cProp.choice() : null)
+							|| (typeof cProp?.selectedChoices === 'function' ? cProp.selectedChoices()[0] : null)
+							|| (typeof cProp?.val === 'function' ? (Array.isArray(cProp.val()) ? cProp.val()[0] : cProp.val()) : null);
+						if (cid && choiceColorMap.has(cid)) color = choiceColorMap.get(cid);
+					}
+
+					const title = (typeof rec.getName === 'function' ? rec.getName() : rec.name) || 'Event';
+
+					dtList.forEach((dtObj, dtIdx) => {
+						if (!dtObj || !dtObj.d) return;
+						const evStart = compactToIso(dtObj.d);
+						if (!evStart) return;
+						const evEnd = dtObj.r?.d ? (compactToIso(dtObj.r.d) || evStart) : evStart;
+						if (evEnd < startIso || evStart > endIso) return;
+
+						const dedupKey = `${rec.guid}|${dateField.id}|${dtIdx}`;
+						if (seenEventKeys.has(dedupKey)) return;
+						seenEventKeys.add(dedupKey);
+
+						events.push({
+							guid: rec.guid,
+							title,
+							collectionName: targetColMeta.name,
+							dateFieldId: dateField.id,
+							startIso: evStart,
+							endIso: evEnd,
+							startTime: compactToTime(dtObj.t),
+							endTime: compactToTime(dtObj.r?.t),
+							color,
+							record: rec
+						});
+					});
+				}
+			} catch (err) {
+				console.error('[Habit Tracker] Failed to load events for Planner:', err);
+			}
+		}
+		return events;
+	};
+
+	const updateEvent = async (ev, patch) => {
+		const rec = ev?.record;
+		if (!rec || !patch) return false;
+		try {
+			if (typeof patch.title === 'string' && patch.title.trim() && patch.title.trim() !== ev.title) {
+				const cleanTitle = patch.title.trim();
+				if (typeof rec.setName === 'function') {
+					await rec.setName(cleanTitle);
+				} else {
+					const tProp = rec.prop?.('title');
+					if (typeof tProp?.set === 'function') await tProp.set(cleanTitle);
+				}
+			}
+			if (patch.startIso) {
+				const prop = rec.prop?.(ev.dateFieldId || 'when') || rec.prop?.('When') || rec.prop?.('Date');
+				if (prop && typeof prop.set === 'function') {
+					const toCompact = (iso) => String(iso).replace(/-/g, '');
+					const toTimeCompact = (hhmm) => (hhmm ? String(hhmm).replace(':', '') : '');
+					const nextVal = { d: toCompact(patch.startIso) };
+					if (patch.startTime) nextVal.t = { t: toTimeCompact(patch.startTime) };
+					if ((patch.endIso && patch.endIso !== patch.startIso) || patch.endTime) {
+						nextVal.r = { d: toCompact(patch.endIso || patch.startIso) };
+						if (patch.endTime) nextVal.r.t = { t: toTimeCompact(patch.endTime) };
+					}
+					await prop.set(nextVal);
+				}
+			}
+			return true;
+		} catch (err) {
+			console.error('[Habit Tracker] Failed to update event:', err);
+			return false;
+		}
+	};
+
+	const getTasksForDay = async (iso, dayRecord = null) => {
+		const seen = new Set();
+		const metas = [];
+		const addTask = (item, sourceKind = 'journal') => {
+			if (!item || item.type !== 'task') return null;
+			const id = item.guid || `${sourceKind}:${metas.length}`;
+			if (seen.has(id)) return null;
+			seen.add(id);
+			const meta = parseTaskMeta(item, iso);
+			metas.push(meta);
+			return meta;
+		};
+
+		if (dayRecord && typeof dayRecord.getLineItems === 'function') {
+			try {
+				const items = await dayRecord.getLineItems(false);
+				for (const it of items || []) addTask(it, 'journal');
+			} catch {}
+		}
+
+		if (dataApi && typeof dataApi.searchByQuery === 'function') {
+			try {
+				const res = await dataApi.searchByQuery('@task', 250);
+				for (const item of res?.lines || []) {
+					if (!item || item.type !== 'task') continue;
+					const meta = parseTaskMeta(item, iso);
+					if (!meta.taskIso) continue;
+					if (meta.taskIso === iso || meta.isOverdue) {
+						addTask(item, 'upcoming');
+					}
+				}
+			} catch {}
+		}
+
+		return metas.sort((a, b) => {
+			if (a.isDone !== b.isDone) return a.isDone ? 1 : -1;
+			if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+			return 0;
+		});
+	};
+
+	const updateTaskTime = async (pt, startTime, endTime, fallbackIso) => {
+		const task = pt?.task;
+		if (!task) return false;
+		const nextVal = startTime ? (endTime ? `${startTime}-${endTime}` : startTime) : '';
+		try {
+			await task.setMetaProperty?.('time', nextVal || null);
+			if (Array.isArray(task.segments) && typeof task.setSegments === 'function') {
+				const segs = task.segments.map((seg) => (
+					seg && typeof seg.text === 'object' && seg.text !== null
+						? { ...seg, text: { ...seg.text } }
+						: { ...seg }
+				));
+				const dtIdx = segs.findIndex((seg) => seg?.type === 'datetime');
+				const compactDate = (pt.taskIso || fallbackIso).replace(/-/g, '');
+				const toT = (hhmm) => (hhmm ? { t: `${hhmm.replace(':', '')}00` } : null);
+				if (dtIdx !== -1) {
+					const curDt = { ...(segs[dtIdx].text || {}), d: segs[dtIdx].text?.d || compactDate };
+					if (startTime) {
+						curDt.t = toT(startTime);
+						if (endTime) curDt.r = { d: curDt.r?.d || curDt.d, t: toT(endTime) };
+						else if (curDt.r && !curDt.r.d) delete curDt.r;
+						else if (curDt.r) delete curDt.r.t;
+					} else {
+						delete curDt.t;
+						if (curDt.r) delete curDt.r.t;
+					}
+					segs[dtIdx].text = curDt;
+					await task.setSegments(segs);
+				} else if (startTime) {
+					const newDt = { d: compactDate, t: toT(startTime) };
+					if (endTime) newDt.r = { d: compactDate, t: toT(endTime) };
+					segs.push({ type: 'datetime', text: newDt });
+					await task.setSegments(segs);
+				}
+			}
+			return true;
+		} catch {
+			return false;
+		}
+	};
+
+	return {
+		getCollectionsMeta,
+		getEventsForRange,
+		updateEvent,
+		getTasksForDay,
+		updateTaskTime
+	};
+}

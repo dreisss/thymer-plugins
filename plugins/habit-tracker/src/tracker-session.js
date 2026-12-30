@@ -23,7 +23,25 @@ export function createTrackerSession({
 }) {
 	let activeRecord = initialRecord;
 	let activeDayIso = initialDayIso || todayIso();
+	let activeEntry = readEntry(activeRecord);
+	let pendingWrite = Promise.resolve();
 	const completionIndexes = new Map();
+
+	const persistEntry = (rec, entry) => {
+		const snapshot = {
+			...entry,
+			values: { ...(entry?.values || {}) },
+			activities: { ...(entry?.activities || {}) },
+			extraHabits: Array.isArray(entry?.extraHabits) ? [...entry.extraHabits] : []
+		};
+		const p = Promise.resolve(writeEntry(rec, snapshot)).catch(() => {});
+		pendingWrite = pendingWrite.then(() => p, () => p);
+		return p;
+	};
+
+	const flush = async () => {
+		await pendingWrite;
+	};
 
 	const getCompletionIndex = (habit) => {
 		let index = completionIndexes.get(habit.id);
@@ -65,12 +83,12 @@ export function createTrackerSession({
 		return progress;
 	};
 
-	const getEntry = () => readEntry(activeRecord);
+	const getEntry = () => activeEntry;
 
 	const setHabitValue = (habitId, nextVal) => {
-		const entry = readEntry(activeRecord);
+		const entry = activeEntry;
 		entry.values[habitId] = nextVal;
-		writeEntry(activeRecord, entry);
+		persistEntry(activeRecord, entry);
 		syncHistory(entry);
 
 		const catalog = getCatalog();
@@ -87,10 +105,10 @@ export function createTrackerSession({
 	};
 
 	const addExtraHabit = (habitId) => {
-		const entry = readEntry(activeRecord);
+		const entry = activeEntry;
 		if (entry.extraHabits.includes(habitId)) return { entry, changed: false };
 		entry.extraHabits = [...entry.extraHabits, habitId];
-		writeEntry(activeRecord, entry);
+		persistEntry(activeRecord, entry);
 		syncHistory(entry);
 		const progress = notifyProgress(entry);
 		onRerender?.();
@@ -98,10 +116,10 @@ export function createTrackerSession({
 	};
 
 	const removeExtraHabit = (habitId) => {
-		const entry = readEntry(activeRecord);
+		const entry = activeEntry;
 		if (!entry.extraHabits.includes(habitId)) return { entry, changed: false };
 		entry.extraHabits = entry.extraHabits.filter((id) => id !== habitId);
-		writeEntry(activeRecord, entry);
+		persistEntry(activeRecord, entry);
 		syncHistory(entry);
 		const progress = notifyProgress(entry);
 		onRerender?.();
@@ -109,27 +127,29 @@ export function createTrackerSession({
 	};
 
 	const setPeriodTags = (periodId, tagIds) => {
-		const entry = readEntry(activeRecord);
+		const entry = activeEntry;
 		entry.activities[periodId] = tagIds;
-		writeEntry(activeRecord, entry);
+		persistEntry(activeRecord, entry);
 		syncHistory(entry);
 		return entry;
 	};
 
 	const setMemory = (nextMemory) => {
-		const entry = readEntry(activeRecord);
+		const entry = activeEntry;
 		entry.memory = nextMemory;
-		writeEntry(activeRecord, entry);
+		persistEntry(activeRecord, entry);
 		syncHistory(entry);
 		return entry;
 	};
 
 	const selectDate = async (nextIso) => {
 		if (!nextIso || typeof resolveRecordByIso !== 'function') return null;
+		await flush();
 		const nextRec = await resolveRecordByIso(nextIso);
 		if (!nextRec) return null;
 		activeRecord = nextRec;
 		activeDayIso = nextIso;
+		activeEntry = readEntry(activeRecord);
 		return { recordGuid: nextRec.guid, dayIso: nextIso };
 	};
 
@@ -143,6 +163,7 @@ export function createTrackerSession({
 		removeExtraHabit,
 		setPeriodTags,
 		setMemory,
-		selectDate
+		selectDate,
+		flush
 	};
 }

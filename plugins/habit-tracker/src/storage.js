@@ -5,6 +5,7 @@
  * - Collapse UI preferences live in localStorage.
  */
 
+import { createSyncedConfigStore } from '../../../shared/thymer-ui/index.js';
 import {
 	TRACKER_FIELD_ID,
 	TRACKER_FIELD_LABEL,
@@ -13,11 +14,10 @@ import {
 	serializeDailyEntry
 } from './schema.js';
 
-const COLLAPSED_KEY = 'dreisss.habitTracker.collapsed.v1';
-const ACTIVITIES_COLLAPSED_KEY = 'dreisss.habitTracker.activitiesCollapsed.v1';
 const COLLAPSED_GROUPS_KEY = 'dreisss.habitTracker.collapsedGroups.v1';
 const CATALOG_CACHE_KEY = 'dreisss.habitTracker.catalog.v1';
 const CATALOG_SAVED_AT_KEY = 'dreisss.habitTracker.catalogSavedAt.v1';
+const JOURNAL_CATALOG_CUSTOM_KEY = 'habitTrackerCatalog';
 
 /**
  * Locate the workspace's Journal collection (e.g. "BuJo" / "Journal").
@@ -135,38 +135,46 @@ export async function writeDayEntry(record, entry, journalCol = null) {
 }
 
 /**
- * Load the habit & group catalog from the Global Plugin's synced config (falling back to localStorage/defaults).
- * @param {any} plugin
- * @returns {any}
+ * Read the user's personal Habit Tracker catalog from the workspace's Journal collection config.
+ * Stored on the Journal collection (not `plugin.json`) so plugin updates and `bun dev` never overwrite user data.
+ * @param {any} journalCol
+ * @returns {any|null}
  */
-export function loadCatalog(plugin) {
-	let cached = null;
-	let cachedAt = 0;
+export function readCatalogFromJournal(journalCol) {
 	try {
-		if (typeof localStorage !== 'undefined') {
-			const raw = localStorage.getItem(CATALOG_CACHE_KEY);
-			if (raw) cached = normalizeCatalog(JSON.parse(raw));
-			cachedAt = Number(localStorage.getItem(CATALOG_SAVED_AT_KEY) || 0) || 0;
+		const raw = journalCol?.getConfiguration?.()?.custom?.[JOURNAL_CATALOG_CUSTOM_KEY];
+		if (raw && typeof raw === 'object' && Array.isArray(raw.habits)) {
+			return normalizeCatalog(raw);
 		}
-	} catch {
-		cached = null;
-	}
+	} catch {}
+	return null;
+}
 
-	// If a local write happened in the last 4 seconds (e.g. during Thymer's saveConfiguration reload),
-	// prefer the fresh local catalog so a stale getConfiguration() tick cannot wipe a just-added option.
-	if (cached && cachedAt > 0 && (Date.now() - cachedAt) < 4000) {
-		return cached;
+/**
+ * Persist the user's personal Habit Tracker catalog onto the workspace's Journal collection config.
+ * @param {any} journalCol
+ * @param {any} catalog
+ * @returns {Promise<boolean>}
+ */
+export async function writeCatalogToJournal(journalCol, catalog) {
+	if (!journalCol || typeof journalCol.getConfiguration !== 'function' || typeof journalCol.saveConfiguration !== 'function') {
+		return false;
 	}
-
-	const fromConfig = plugin?.getConfiguration?.()?.custom?.tracker;
-	if (fromConfig && typeof fromConfig === 'object' && Array.isArray(fromConfig.habits)) {
-		const normalized = normalizeCatalog(fromConfig);
-		mirrorCatalogToLocalStorage(normalized, false);
-		return normalized;
+	const cfg = journalCol.getConfiguration();
+	if (!cfg) return false;
+	const nextCfg = {
+		...cfg,
+		custom: {
+			...(cfg.custom || {}),
+			[JOURNAL_CATALOG_CUSTOM_KEY]: normalizeCatalog(catalog)
+		}
+	};
+	try {
+		return Boolean(await journalCol.saveConfiguration(nextCfg));
+	} catch (err) {
+		console.error('[Habit Tracker] Failed to save catalog to Journal config:', err);
+		return false;
 	}
-
-	if (cached) return cached;
-	return normalizeCatalog(null);
 }
 
 /** Read the pre-config-store local mirror so existing installs can migrate it safely. */
@@ -186,87 +194,31 @@ export function readLegacyCatalogCache(storage) {
 	}
 }
 
-export function cacheCatalogLocally(catalog) {
-	const normalized = normalizeCatalog(catalog);
-	mirrorCatalogToLocalStorage(normalized, true);
-	return normalized;
-}
-
-function mirrorCatalogToLocalStorage(catalog, stampLocalSave = false) {
-	try {
-		if (typeof localStorage !== 'undefined') {
-			localStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify(catalog));
-			if (stampLocalSave) {
-				localStorage.setItem(CATALOG_SAVED_AT_KEY, String(Date.now()));
-			}
-		}
-	} catch {
-		// Ignore quota errors
-	}
-}
-
 /**
- * Persist the habit & group catalog to the Global Plugin's synced configuration + localStorage mirror.
+ * Create a single cohesive Catalog Store backed by the Journal collection config
+ * (falling back to legacy plugin.json / localStorage on first load and migrating once).
  * @param {any} plugin
- * @param {any} catalog
- * @returns {Promise<boolean>}
+ * @param {{ ensureJournalCol: () => Promise<any>, getJournalCol: () => any, onUpdate?: (next: any) => void }} opts
  */
-export async function saveCatalog(plugin, catalog) {
-	const normalized = normalizeCatalog(catalog);
-	mirrorCatalogToLocalStorage(normalized, true);
-
-	try {
-		const guid = plugin?.getGuid?.();
-		const pluginApi = guid ? plugin?.data?.getPluginByGuid?.(guid) : null;
-		const cfg = pluginApi?.getConfiguration?.() || plugin?.getConfiguration?.();
-		if (pluginApi && typeof pluginApi.saveConfiguration === 'function' && cfg) {
-			const nextCfg = {
-				...cfg,
-				custom: {
-					...(cfg.custom || {}),
-					tracker: normalized
-				}
-			};
-			return Boolean(await pluginApi.saveConfiguration(nextCfg));
-		}
-	} catch (err) {
-		console.error('[Habit Tracker] Failed to save catalog to plugin configuration:', err);
-	}
-	return false;
-}
-
-function readBoolFlag(key) {
-	try {
-		return typeof localStorage !== 'undefined' && localStorage.getItem(key) === '1';
-	} catch {
-		return false;
-	}
-}
-
-function writeBoolFlag(key, value) {
-	try {
-		if (typeof localStorage !== 'undefined') {
-			localStorage.setItem(key, value ? '1' : '0');
-		}
-	} catch {
-		// Ignore storage errors
-	}
-}
-
-export function loadSectionCollapsed() {
-	return readBoolFlag(COLLAPSED_KEY);
-}
-
-export function saveSectionCollapsed(collapsed) {
-	writeBoolFlag(COLLAPSED_KEY, collapsed);
-}
-
-export function loadActivitiesCollapsed() {
-	return readBoolFlag(ACTIVITIES_COLLAPSED_KEY);
-}
-
-export function saveActivitiesCollapsed(collapsed) {
-	writeBoolFlag(ACTIVITIES_COLLAPSED_KEY, collapsed);
+export function createHabitCatalogStore(plugin, { ensureJournalCol, getJournalCol, onUpdate } = {}) {
+	const ws = plugin?.getWorkspaceGuid?.() || 'default';
+	return createSyncedConfigStore({
+		cacheKey: `dreisss.habitTracker.catalog.v1_${ws}`,
+		guardMs: 4000,
+		normalize: normalizeCatalog,
+		readLegacyLocal: readLegacyCatalogCache,
+		loadRemote: () => {
+			const fromJournal = readCatalogFromJournal(getJournalCol?.());
+			if (fromJournal) return fromJournal;
+			return plugin?.getConfiguration?.()?.custom?.tracker ?? null;
+		},
+		saveRemote: async (snapshot) => {
+			const journalCol = getJournalCol?.() || await ensureJournalCol?.();
+			if (!journalCol) return false;
+			return writeCatalogToJournal(journalCol, snapshot);
+		},
+		onUpdate
+	});
 }
 
 export function loadCollapsedGroups() {

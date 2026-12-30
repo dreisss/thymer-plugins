@@ -4,6 +4,9 @@ var plugins = (() => {
   var __getOwnPropNames = Object.getOwnPropertyNames;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
   var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+  var __esm = (fn, res) => function __init() {
+    return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+  };
   var __export = (target, all) => {
     for (var name in all)
       __defProp(target, name, { get: all[name], enumerable: true });
@@ -18,16 +21,74 @@ var plugins = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // plugins/habit-tracker/src/plugin.js
-  var plugin_exports = {};
-  __export(plugin_exports, {
-    Plugin: () => Plugin
-  });
-
   // plugins/habit-tracker/src/schema.js
-  var HABIT_TYPES = ["checkbox", "number", "select", "multiselect", "text", "quit"];
-  var OPTION_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
-  var ALL_DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6];
+  var schema_exports = {};
+  __export(schema_exports, {
+    ALL_DAYS_OF_WEEK: () => ALL_DAYS_OF_WEEK,
+    DEFAULT_ACTIVITIES_CONFIG: () => DEFAULT_ACTIVITIES_CONFIG,
+    DEFAULT_CATALOG: () => DEFAULT_CATALOG,
+    HABIT_TYPES: () => HABIT_TYPES,
+    LEGACY_DEFAULT_ICONS: () => LEGACY_DEFAULT_ICONS,
+    OPTION_COLORS: () => OPTION_COLORS,
+    TRACKER_FIELD_ID: () => TRACKER_FIELD_ID,
+    TRACKER_FIELD_LABEL: () => TRACKER_FIELD_LABEL,
+    addActivityPeriod: () => addActivityPeriod,
+    addActivityTag: () => addActivityTag,
+    addGroup: () => addGroup,
+    addHabit: () => addHabit,
+    addOffPeriod: () => addOffPeriod,
+    addOptionToHabit: () => addOptionToHabit,
+    computeActivitiesProgress: () => computeActivitiesProgress,
+    computeDayProgress: () => computeDayProgress,
+    deleteActivityPeriod: () => deleteActivityPeriod,
+    deleteActivityTag: () => deleteActivityTag,
+    deleteGroup: () => deleteGroup,
+    deleteHabit: () => deleteHabit,
+    deleteOffPeriod: () => deleteOffPeriod,
+    formatHabitTimeRange: () => formatHabitTimeRange,
+    formatQuitDaysSummary: () => formatQuitDaysSummary,
+    formatQuitElapsed: () => formatQuitElapsed,
+    formatScheduleLabel: () => formatScheduleLabel,
+    generateUniqueId: () => generateUniqueId,
+    getLocalIsoDate: () => getLocalIsoDate,
+    getUnscheduledActiveHabitsForDay: () => getUnscheduledActiveHabitsForDay,
+    getVisibleGroupsForDay: () => getVisibleGroupsForDay,
+    getVisiblePeriodsForDay: () => getVisiblePeriodsForDay,
+    hasRecordedValue: () => hasRecordedValue,
+    isHabitActiveOnDate: () => isHabitActiveOnDate,
+    isHabitCompleted: () => isHabitCompleted,
+    isHabitInOffPeriod: () => isHabitInOffPeriod,
+    isHabitScheduledForDate: () => isHabitScheduledForDate,
+    isPeriodActiveOnDate: () => isPeriodActiveOnDate,
+    isPeriodInOffPeriod: () => isPeriodInOffPeriod,
+    isPeriodScheduledForDate: () => isPeriodScheduledForDate,
+    moveActivityPeriod: () => moveActivityPeriod,
+    moveGroup: () => moveGroup,
+    moveHabitInGroup: () => moveHabitInGroup,
+    normalizeActivitiesConfig: () => normalizeActivitiesConfig,
+    normalizeCatalog: () => normalizeCatalog,
+    normalizeDaysOfWeek: () => normalizeDaysOfWeek,
+    normalizeOptions: () => normalizeOptions,
+    normalizeQuitStartDate: () => normalizeQuitStartDate,
+    normalizeScheduleHistory: () => normalizeScheduleHistory,
+    parseDailyEntry: () => parseDailyEntry,
+    parseTimeRangeParts: () => parseTimeRangeParts,
+    reorderActivityPeriod: () => reorderActivityPeriod,
+    reorderGroup: () => reorderGroup,
+    reorderHabitInGroup: () => reorderHabitInGroup,
+    resetQuitHabit: () => resetQuitHabit,
+    resolveScheduleForDate: () => resolveScheduleForDate,
+    serializeDailyEntry: () => serializeDailyEntry,
+    setActivitiesShowMemory: () => setActivitiesShowMemory,
+    setActivityPeriodActive: () => setActivityPeriodActive,
+    setHabitActive: () => setHabitActive,
+    updateActivityPeriod: () => updateActivityPeriod,
+    updateActivityTag: () => updateActivityTag,
+    updateCalendarIntegration: () => updateCalendarIntegration,
+    updateGroup: () => updateGroup,
+    updateHabit: () => updateHabit,
+    updateOffPeriod: () => updateOffPeriod
+  });
   function normalizeDaysOfWeek(raw) {
     if (!Array.isArray(raw) || raw.length === 0) return [...ALL_DAYS_OF_WEEK];
     const set = /* @__PURE__ */ new Set();
@@ -37,7 +98,6 @@ var plugins = (() => {
     }
     return set.size > 0 ? [...set].sort((a, b) => a - b) : [...ALL_DAYS_OF_WEEK];
   }
-  __name(normalizeDaysOfWeek, "normalizeDaysOfWeek");
   function isHabitInOffPeriod(habit, isoDate, catalog = null) {
     if (!isoDate || typeof isoDate !== "string" || !Array.isArray(catalog?.offPeriods)) return false;
     for (const period of catalog.offPeriods) {
@@ -48,13 +108,139 @@ var plugins = (() => {
     }
     return false;
   }
-  __name(isHabitInOffPeriod, "isHabitInOffPeriod");
+  function isPeriodInOffPeriod(period, isoDate, catalog = null) {
+    if (!isoDate || typeof isoDate !== "string" || !Array.isArray(catalog?.offPeriods)) return false;
+    for (const off of catalog.offPeriods) {
+      if (!off?.startDate || !off?.endDate) continue;
+      if (isoDate < off.startDate || isoDate > off.endDate) continue;
+      if (off.scope === "all") return true;
+      if (Array.isArray(off.periodIds) && period?.id && off.periodIds.includes(period.id)) return true;
+    }
+    return false;
+  }
+  function normalizeScheduleHistory(rawHistory, fallback = {}) {
+    if (!Array.isArray(rawHistory) || rawHistory.length === 0) return [];
+    const byDate = /* @__PURE__ */ new Map();
+    for (const snap of rawHistory) {
+      if (!snap || typeof snap !== "object") continue;
+      const eff = typeof snap.effectiveFrom === "string" && ISO_DATE_RE.test(snap.effectiveFrom.trim()) ? snap.effectiveFrom.trim() : "";
+      if (!eff) continue;
+      const { startTime, endTime } = parseTimeRangeParts(snap);
+      byDate.set(eff, {
+        effectiveFrom: eff,
+        daysOfWeek: normalizeDaysOfWeek(snap.daysOfWeek ?? fallback.daysOfWeek),
+        startTime,
+        endTime
+      });
+    }
+    return [...byDate.values()].sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+  }
+  function resolveScheduleForDate(item, isoDate = null) {
+    const baseDays = normalizeDaysOfWeek(item?.daysOfWeek);
+    const baseTimes = parseTimeRangeParts(item);
+    const history = Array.isArray(item?.scheduleHistory) ? item.scheduleHistory : [];
+    if (history.length === 0 || !isoDate || typeof isoDate !== "string") {
+      return { daysOfWeek: baseDays, startTime: baseTimes.startTime, endTime: baseTimes.endTime };
+    }
+    let chosen = history[0];
+    for (const snap of history) {
+      if (snap.effectiveFrom <= isoDate) chosen = snap;
+      else break;
+    }
+    return {
+      daysOfWeek: normalizeDaysOfWeek(chosen.daysOfWeek),
+      startTime: chosen.startTime || "",
+      endTime: chosen.startTime ? chosen.endTime || "" : ""
+    };
+  }
+  function isHabitActiveOnDate(habit, isoDate = null) {
+    if (!habit) return false;
+    if (!isoDate || typeof isoDate !== "string") return habit.active !== false;
+    if (habit.createdAt && ISO_DATE_RE.test(habit.createdAt) && isoDate < habit.createdAt) return false;
+    if (habit.active === false) {
+      if (habit.archivedAt && ISO_DATE_RE.test(habit.archivedAt)) {
+        return isoDate < habit.archivedAt;
+      }
+      return false;
+    }
+    return true;
+  }
+  function isPeriodActiveOnDate(period, isoDate = null) {
+    if (!period) return false;
+    if (!isoDate || typeof isoDate !== "string") return period.active !== false;
+    if (period.createdAt && ISO_DATE_RE.test(period.createdAt) && isoDate < period.createdAt) return false;
+    if (period.active === false) {
+      if (period.archivedAt && ISO_DATE_RE.test(period.archivedAt)) {
+        return isoDate < period.archivedAt;
+      }
+      return false;
+    }
+    return true;
+  }
+  function applyScheduleSnapshot(item, nextSchedule, effectiveFrom = null) {
+    const prevDays = normalizeDaysOfWeek(item.daysOfWeek);
+    const prevTimes = parseTimeRangeParts(item);
+    const nextDays = normalizeDaysOfWeek(nextSchedule.daysOfWeek ?? prevDays);
+    const nextStart = nextSchedule.startTime !== void 0 ? nextSchedule.startTime : prevTimes.startTime;
+    const nextEnd = nextStart ? nextSchedule.endTime !== void 0 ? nextSchedule.endTime : prevTimes.endTime : "";
+    const eff = typeof effectiveFrom === "string" && ISO_DATE_RE.test(effectiveFrom.trim()) ? effectiveFrom.trim() : "";
+    if (eff) {
+      const history = normalizeScheduleHistory(item.scheduleHistory, { daysOfWeek: prevDays });
+      if (history.length === 0) {
+        const baselineDate = typeof item.createdAt === "string" && ISO_DATE_RE.test(item.createdAt) && item.createdAt < eff ? item.createdAt : "1970-01-01";
+        history.push({
+          effectiveFrom: baselineDate,
+          daysOfWeek: prevDays,
+          startTime: prevTimes.startTime,
+          endTime: prevTimes.endTime
+        });
+      }
+      const filtered = history.filter((s) => s.effectiveFrom !== eff);
+      filtered.push({
+        effectiveFrom: eff,
+        daysOfWeek: nextDays,
+        startTime: nextStart,
+        endTime: nextEnd
+      });
+      filtered.sort((a, b) => a.effectiveFrom.localeCompare(b.effectiveFrom));
+      item.scheduleHistory = filtered;
+      const latest = filtered[filtered.length - 1];
+      item.daysOfWeek = [...latest.daysOfWeek];
+      item.startTime = latest.startTime;
+      item.endTime = latest.endTime;
+    } else {
+      item.daysOfWeek = nextDays;
+      item.startTime = nextStart;
+      item.endTime = nextEnd;
+      if (Array.isArray(item.scheduleHistory) && item.scheduleHistory.length > 0) {
+        const last = item.scheduleHistory[item.scheduleHistory.length - 1];
+        last.daysOfWeek = [...nextDays];
+        last.startTime = nextStart;
+        last.endTime = nextEnd;
+      }
+    }
+  }
+  function isPeriodScheduledForDate(period, isoDate, catalog = null) {
+    if (!isoDate || typeof isoDate !== "string") return true;
+    const resolved = resolveScheduleForDate(period, isoDate);
+    const days = resolved.daysOfWeek;
+    if (Array.isArray(days) && days.length > 0 && days.length < 7) {
+      const [y, m, d] = isoDate.split("-").map(Number);
+      if (y && m && d) {
+        const dow = new Date(y, m - 1, d, 12, 0, 0).getDay();
+        if (!days.includes(dow)) return false;
+      }
+    }
+    if (isPeriodInOffPeriod(period, isoDate, catalog)) return false;
+    return true;
+  }
   function isHabitScheduledForDate(habit, isoDate, catalog = null, entry = null) {
     if (!isoDate || typeof isoDate !== "string") return true;
     if (Array.isArray(entry?.extraHabits) && habit?.id && entry.extraHabits.includes(habit.id)) {
       return true;
     }
-    const days = habit?.daysOfWeek;
+    const resolved = resolveScheduleForDate(habit, isoDate);
+    const days = resolved.daysOfWeek;
     if (Array.isArray(days) && days.length > 0 && days.length < 7) {
       const [y, m, d] = isoDate.split("-").map(Number);
       if (y && m && d) {
@@ -65,7 +251,6 @@ var plugins = (() => {
     if (isHabitInOffPeriod(habit, isoDate, catalog)) return false;
     return true;
   }
-  __name(isHabitScheduledForDate, "isHabitScheduledForDate");
   function formatScheduleLabel(daysOfWeek) {
     const days = normalizeDaysOfWeek(daysOfWeek);
     if (days.length === 7) return "All week";
@@ -90,90 +275,11 @@ var plugins = (() => {
     ranges.push(start === prev ? shortNames[start] : `${shortNames[start]}\u2013${shortNames[prev]}`);
     return ranges.join(", ");
   }
-  __name(formatScheduleLabel, "formatScheduleLabel");
-  var TRACKER_FIELD_ID = "tracker_data";
-  var TRACKER_FIELD_LABEL = "Tracker Data";
-  var LEGACY_DEFAULT_ICONS = {
-    "\u{1F3AF}": "ti-target",
-    "\u{1F4DD}": "ti-checkbox",
-    "ti-checklist": "ti-checkbox",
-    "ti-list-check": "ti-checkbox",
-    "\u{1F4C4}": "ti-book",
-    "\u{1F4D6}": "ti-books",
-    "\u{1F938}": "ti-activity",
-    "\u{1F6B4}": "ti-bike",
-    "\u23F0": "ti-alarm",
-    "\u{1F6CF}\uFE0F": "ti-bed",
-    "\u{1F373}": "ti-coffee",
-    "\u{1F357}": "ti-tools-kitchen-2",
-    "\u{1F305}": "ti-sunrise",
-    "\u{1F3D9}\uFE0F": "ti-sun",
-    "\u{1F306}": "ti-sunset",
-    "\u{1F303}": "ti-moon",
-    "\u{1F552}": "ti-clock",
-    "\u{1F4CC}": "ti-folder",
-    "\u2022": "ti-circle",
-    "ti-point": "ti-circle"
-  };
   function normalizeIcon(icon, fallback) {
     const raw = typeof icon === "string" ? icon.trim() : "";
     if (!raw) return fallback;
     return LEGACY_DEFAULT_ICONS[raw] || raw;
   }
-  __name(normalizeIcon, "normalizeIcon");
-  var DEFAULT_PERIOD_COLORS = {
-    morning: "orange",
-    after_lunch: "yellow",
-    before_night: "purple",
-    night: "blue"
-  };
-  var DEFAULT_ACTIVITIES_CONFIG = {
-    periods: [
-      { id: "morning", name: "Morning free time", icon: "ti-sunrise", color: "orange", active: true, order: 0 },
-      { id: "after_lunch", name: "After lunch free time", icon: "ti-sun", color: "yellow", active: true, order: 1 },
-      { id: "before_night", name: "Before night free time", icon: "ti-sunset", color: "purple", active: true, order: 2 },
-      { id: "night", name: "Night free time", icon: "ti-moon", color: "blue", active: true, order: 3 }
-    ],
-    tags: [
-      { id: "reading", label: "Reading", color: "blue", icon: "ti-book", active: true },
-      { id: "study", label: "Study", color: "purple", icon: "ti-school", active: true },
-      { id: "coding", label: "Coding", color: "cyan", icon: "ti-code", active: true },
-      { id: "exercise", label: "Exercise", color: "green", icon: "ti-activity", active: true },
-      { id: "rest", label: "Rest", color: "orange", icon: "ti-coffee", active: true }
-    ],
-    showMemory: true
-  };
-  var DEFAULT_CATALOG = {
-    version: 1,
-    groups: [
-      { id: "goals", name: "goals", icon: "ti-target", order: 0 },
-      { id: "tasks", name: "tasks", icon: "ti-checkbox", order: 1 }
-    ],
-    habits: [
-      { id: "pages_read", groupId: "goals", name: "Pages Read", icon: "ti-books", color: "green", type: "number", target: 20, unit: "pages", active: true, order: 0 },
-      { id: "stretching", groupId: "goals", name: "Stretching", icon: "ti-activity", color: "purple", type: "checkbox", active: true, order: 1 },
-      {
-        id: "exercise",
-        groupId: "goals",
-        name: "Exercise",
-        icon: "ti-bike",
-        color: "orange",
-        type: "multiselect",
-        options: [
-          { id: "gym", label: "Gym", color: "blue", icon: "ti-barbell" },
-          { id: "run", label: "Run", color: "green", icon: "ti-run" },
-          { id: "walk", label: "Walk", color: "orange", icon: "ti-walk" }
-        ],
-        active: true,
-        order: 2
-      },
-      { id: "wake_up", groupId: "tasks", name: "Wake up in time", icon: "ti-alarm", color: "yellow", type: "checkbox", active: true, order: 0 },
-      { id: "make_bed", groupId: "tasks", name: "Make the bed", icon: "ti-bed", color: "cyan", type: "checkbox", active: true, order: 1 },
-      { id: "breakfast", groupId: "tasks", name: "Breakfast", icon: "ti-coffee", color: "orange", type: "checkbox", active: true, order: 2 },
-      { id: "lunch", groupId: "tasks", name: "Lunch", icon: "ti-tools-kitchen-2", color: "pink", type: "checkbox", active: true, order: 3 }
-    ],
-    activities: DEFAULT_ACTIVITIES_CONFIG
-  };
   function generateUniqueId(label, existingIds = [], fallbackPrefix = "item") {
     const used = new Set(existingIds);
     const base = String(label || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || fallbackPrefix;
@@ -182,14 +288,39 @@ var plugins = (() => {
     while (used.has(`${base}_${n}`)) n++;
     return `${base}_${n}`;
   }
-  __name(generateUniqueId, "generateUniqueId");
   function getLocalIsoDate(now = /* @__PURE__ */ new Date()) {
     const y = now.getFullYear();
     const m = String(now.getMonth() + 1).padStart(2, "0");
     const d = String(now.getDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
   }
-  __name(getLocalIsoDate, "getLocalIsoDate");
+  function parseTimeRangeParts(item) {
+    let startTime = typeof item?.startTime === "string" ? item.startTime.trim() : "";
+    let endTime = typeof item?.endTime === "string" ? item.endTime.trim() : "";
+    if (!startTime && !endTime && typeof item?.time === "string" && item.time.trim()) {
+      const raw = item.time.trim();
+      const parts = raw.split(/\s*[-–—]\s*/);
+      startTime = (parts[0] || "").trim();
+      endTime = (parts[1] || "").trim();
+    }
+    if (!startTime) endTime = "";
+    return { startTime, endTime };
+  }
+  function formatHabitTimeRange(item) {
+    const { startTime, endTime } = parseTimeRangeParts(item);
+    if (startTime && endTime) return `${startTime}\u2013${endTime}`;
+    return startTime || endTime || "";
+  }
+  function normalizeQuitStartDate(raw) {
+    if (typeof raw === "string" && raw.trim()) {
+      const s = raw.trim();
+      const isoMatch = s.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (isoMatch) return isoMatch[1];
+      const parsed = new Date(s);
+      if (!Number.isNaN(parsed.getTime())) return getLocalIsoDate(parsed);
+    }
+    return getLocalIsoDate();
+  }
   function normalizeOptions(rawOptions) {
     if (!Array.isArray(rawOptions)) return [];
     const seen = /* @__PURE__ */ new Set();
@@ -208,7 +339,6 @@ var plugins = (() => {
     }
     return out;
   }
-  __name(normalizeOptions, "normalizeOptions");
   function normalizeActivitiesConfig(raw) {
     const src = raw && typeof raw === "object" && Array.isArray(raw.periods) ? raw : DEFAULT_ACTIVITIES_CONFIG;
     const periodIds = /* @__PURE__ */ new Set();
@@ -221,15 +351,25 @@ var plugins = (() => {
       const id = p.id && !periodIds.has(String(p.id)) ? String(p.id) : generateUniqueId(name, periodIds, "period");
       periodIds.add(id);
       const color = OPTION_COLORS.includes(p.color) ? p.color : DEFAULT_PERIOD_COLORS[id] || OPTION_COLORS[periods.length % OPTION_COLORS.length];
-      periods.push({
+      const { startTime: pStart, endTime: pEnd } = parseTimeRangeParts(p);
+      const pTimeStr = pStart && pEnd ? `${pStart}\u2013${pEnd}` : pStart || pEnd || "";
+      const periodObj = {
         id,
         name,
         icon: normalizeIcon(p.icon, "ti-clock"),
         color,
+        daysOfWeek: normalizeDaysOfWeek(p.daysOfWeek),
+        startTime: pStart,
+        endTime: pEnd,
+        time: pTimeStr,
         active: p.active !== false,
         order: typeof p.order === "number" && Number.isFinite(p.order) ? p.order : i,
+        createdAt: typeof p.createdAt === "string" ? p.createdAt : null,
         archivedAt: typeof p.archivedAt === "string" ? p.archivedAt : null
-      });
+      };
+      const pHist = normalizeScheduleHistory(p.scheduleHistory, { daysOfWeek: periodObj.daysOfWeek });
+      if (pHist.length > 0) periodObj.scheduleHistory = pHist;
+      periods.push(periodObj);
     }
     periods.sort((a, b) => a.order - b.order);
     periods.forEach((p, idx) => {
@@ -261,7 +401,6 @@ var plugins = (() => {
       showMemory: src.showMemory !== false
     };
   }
-  __name(normalizeActivitiesConfig, "normalizeActivitiesConfig");
   function normalizeCatalog(raw) {
     const src = raw && typeof raw === "object" && Array.isArray(raw.groups) && Array.isArray(raw.habits) ? raw : DEFAULT_CATALOG;
     const groupIds = /* @__PURE__ */ new Set();
@@ -300,6 +439,7 @@ var plugins = (() => {
       const type = HABIT_TYPES.includes(h.type) ? h.type : "checkbox";
       const groupId = groupIds.has(h.groupId) ? h.groupId : fallbackGroupId;
       const color = OPTION_COLORS.includes(h.color) ? h.color : OPTION_COLORS[habits.length % OPTION_COLORS.length];
+      const { startTime: hStart, endTime: hEnd } = parseTimeRangeParts(h);
       const normalized = {
         id,
         groupId,
@@ -308,19 +448,22 @@ var plugins = (() => {
         color,
         type,
         daysOfWeek: normalizeDaysOfWeek(h.daysOfWeek),
+        startTime: hStart,
+        endTime: hEnd,
         active: h.active !== false,
         order: typeof h.order === "number" && Number.isFinite(h.order) ? h.order : i,
         createdAt: typeof h.createdAt === "string" ? h.createdAt : null,
         archivedAt: typeof h.archivedAt === "string" ? h.archivedAt : null
       };
+      const hHist = normalizeScheduleHistory(h.scheduleHistory, { daysOfWeek: normalized.daysOfWeek });
+      if (hHist.length > 0) normalized.scheduleHistory = hHist;
       if (type === "number") {
         const targetNum = Number(h.target);
         if (Number.isFinite(targetNum) && targetNum > 0) normalized.target = targetNum;
         if (typeof h.unit === "string" && h.unit.trim()) normalized.unit = h.unit.trim();
       }
       if (type === "quit") {
-        const ts = typeof h.quitStartedAt === "string" && !Number.isNaN(Date.parse(h.quitStartedAt)) ? h.quitStartedAt : (/* @__PURE__ */ new Date()).toISOString();
-        normalized.quitStartedAt = ts;
+        normalized.quitStartedAt = normalizeQuitStartDate(h.quitStartedAt);
         const targetDays = Number(h.target);
         if (Number.isFinite(targetDays) && targetDays > 0) normalized.target = targetDays;
       }
@@ -351,21 +494,63 @@ var plugins = (() => {
         const name = typeof item.name === "string" && item.name.trim() ? item.name.trim() : "Time Off";
         const scope = item.scope === "selected" ? "selected" : "all";
         const habitIds2 = scope === "selected" && Array.isArray(item.habitIds) ? [...new Set(item.habitIds.filter((hid) => typeof hid === "string" && hid.trim()))] : [];
-        result.push({ id, name, startDate, endDate, scope, habitIds: habitIds2 });
+        const periodIds = scope === "selected" && Array.isArray(item.periodIds) ? [...new Set(item.periodIds.filter((pid) => typeof pid === "string" && pid.trim()))] : [];
+        result.push({ id, name, startDate, endDate, scope, habitIds: habitIds2, periodIds });
       }
       result.sort((a, b) => a.startDate.localeCompare(b.startDate) || a.endDate.localeCompare(b.endDate));
       return result;
     }
     __name(normalizeOffPeriods, "normalizeOffPeriods");
+    function normalizeCalendarSource(src2) {
+      if (!src2 || typeof src2 !== "object") return null;
+      return {
+        collectionGuid: typeof src2.collectionGuid === "string" ? src2.collectionGuid.trim() : "",
+        dateFieldId: typeof src2.dateFieldId === "string" ? src2.dateFieldId.trim() : "",
+        colorFieldId: typeof src2.colorFieldId === "string" ? src2.colorFieldId.trim() : "",
+        enabled: src2.enabled !== false
+      };
+    }
+    __name(normalizeCalendarSource, "normalizeCalendarSource");
+    function normalizeCalendarIntegration(raw2) {
+      const src2 = raw2 && typeof raw2 === "object" ? raw2 : {};
+      let sources = [];
+      if (Array.isArray(src2.sources)) {
+        const seen = /* @__PURE__ */ new Set();
+        for (const item of src2.sources) {
+          const norm = normalizeCalendarSource(item);
+          if (!norm) continue;
+          const key = `${norm.collectionGuid}|${norm.dateFieldId}`;
+          if (seen.has(key)) continue;
+          seen.add(key);
+          sources.push(norm);
+        }
+      }
+      if (sources.length === 0) {
+        sources = [{
+          collectionGuid: typeof src2.collectionGuid === "string" ? src2.collectionGuid.trim() : "",
+          dateFieldId: typeof src2.dateFieldId === "string" ? src2.dateFieldId.trim() : "",
+          colorFieldId: typeof src2.colorFieldId === "string" ? src2.colorFieldId.trim() : "",
+          enabled: true
+        }];
+      }
+      return {
+        enabled: src2.enabled !== false,
+        collectionGuid: sources[0]?.collectionGuid || "",
+        dateFieldId: sources[0]?.dateFieldId || "",
+        colorFieldId: sources[0]?.colorFieldId || "",
+        sources
+      };
+    }
+    __name(normalizeCalendarIntegration, "normalizeCalendarIntegration");
     return {
       version: 1,
       groups,
       habits,
       activities: normalizeActivitiesConfig(src.activities),
-      offPeriods: normalizeOffPeriods(src.offPeriods)
+      offPeriods: normalizeOffPeriods(src.offPeriods),
+      calendarIntegration: normalizeCalendarIntegration(src.calendarIntegration)
     };
   }
-  __name(normalizeCatalog, "normalizeCatalog");
   function parseDailyEntry(rawText) {
     const empty = { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
     if (!rawText || typeof rawText !== "string") return empty;
@@ -392,7 +577,6 @@ var plugins = (() => {
     }
     return empty;
   }
-  __name(parseDailyEntry, "parseDailyEntry");
   function serializeDailyEntry(entry) {
     const cleanValues = {};
     const values = entry?.values || {};
@@ -419,7 +603,6 @@ var plugins = (() => {
     if (cleanExtraHabits.length > 0) payload.extraHabits = cleanExtraHabits;
     return JSON.stringify(payload);
   }
-  __name(serializeDailyEntry, "serializeDailyEntry");
   function hasRecordedValue(habit, value) {
     if (value === void 0 || value === null) return false;
     switch (habit?.type) {
@@ -439,9 +622,12 @@ var plugins = (() => {
         return Boolean(value);
     }
   }
-  __name(hasRecordedValue, "hasRecordedValue");
-  function isHabitCompleted(habit, value) {
+  function isHabitCompleted(habit, value, dayIso = null, todayIso = getLocalIsoDate()) {
     if (habit?.type === "quit") {
+      if (dayIso && typeof dayIso === "string") {
+        const startIso = normalizeQuitStartDate(habit.quitStartedAt);
+        if (dayIso < startIso || dayIso > todayIso) return false;
+      }
       return !(value === "slipped" || value?.slipped === true);
     }
     if (habit?.type === "number" && typeof habit.target === "number" && habit.target > 0) {
@@ -456,7 +642,6 @@ var plugins = (() => {
     }
     return hasRecordedValue(habit, value);
   }
-  __name(isHabitCompleted, "isHabitCompleted");
   function formatQuitElapsed(startIso, targetDays = 0, nowMs = Date.now()) {
     const startMs = Date.parse(startIso || "");
     const totalMs = Number.isFinite(startMs) ? Math.max(0, nowMs - startMs) : 0;
@@ -482,15 +667,21 @@ var plugins = (() => {
     const pct = Math.min(100, Math.round(elapsedDays / goalDays * 100));
     return { line1, line2, days, totalMs, pct };
   }
-  __name(formatQuitElapsed, "formatQuitElapsed");
-  function resetQuitHabit(catalog, habitId, atIso = (/* @__PURE__ */ new Date()).toISOString()) {
+  function formatQuitDaysSummary(cleanDays, targetDays = 0) {
+    const days = Math.max(0, Math.floor(Number(cleanDays) || 0));
+    const target = Number(targetDays) > 0 ? Math.floor(Number(targetDays)) : 0;
+    const label = target > 0 ? `${days} / ${target}d` : `${days}d`;
+    const goal = target > 0 ? target : days < 7 ? 7 : days < 30 ? 30 : days < 90 ? 90 : 365;
+    const pct = Math.min(100, Math.round(days / Math.max(1, goal) * 100));
+    return { days, label, pct };
+  }
+  function resetQuitHabit(catalog, habitId, atIso = getLocalIsoDate()) {
     const next = normalizeCatalog(catalog);
     const habit = next.habits.find((h) => h.id === habitId);
     if (!habit || habit.type !== "quit") return next;
-    habit.quitStartedAt = atIso;
+    habit.quitStartedAt = normalizeQuitStartDate(atIso);
     return next;
   }
-  __name(resetQuitHabit, "resetQuitHabit");
   function getVisibleGroupsForDay(catalog, values = {}, dayIso = null, extraHabits = []) {
     const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
     const byGroup = /* @__PURE__ */ new Map();
@@ -514,7 +705,6 @@ var plugins = (() => {
     }
     return result;
   }
-  __name(getVisibleGroupsForDay, "getVisibleGroupsForDay");
   function getUnscheduledActiveHabitsForDay(catalog, values = {}, dayIso = null, extraHabits = []) {
     const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
     return (catalog?.habits || []).filter((habit) => {
@@ -524,19 +714,23 @@ var plugins = (() => {
       return true;
     }).sort((a, b) => a.order - b.order);
   }
-  __name(getUnscheduledActiveHabitsForDay, "getUnscheduledActiveHabitsForDay");
   function computeDayProgress(catalog, values = {}, dayIso = null, extraHabits = []) {
     const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
+    const todayIso = getLocalIsoDate();
     let done = 0;
     let total = 0;
     for (const habit of catalog.habits) {
-      if (!habit.active || !isHabitScheduledForDate(habit, dayIso, catalog, entry)) continue;
+      const isActiveDay = dayIso ? isHabitActiveOnDate(habit, dayIso) : habit.active;
+      if (!isActiveDay || !isHabitScheduledForDate(habit, dayIso, catalog, entry)) continue;
+      if (habit.type === "quit" && dayIso) {
+        const startIso = normalizeQuitStartDate(habit.quitStartedAt);
+        if (dayIso < startIso || dayIso > todayIso) continue;
+      }
       total++;
-      if (isHabitCompleted(habit, values[habit.id])) done++;
+      if (isHabitCompleted(habit, values[habit.id], dayIso, todayIso)) done++;
     }
     return { done, total };
   }
-  __name(computeDayProgress, "computeDayProgress");
   function addHabit(catalog, input) {
     const next = normalizeCatalog(catalog);
     const name = String(input?.name || "").trim();
@@ -546,6 +740,7 @@ var plugins = (() => {
     const type = HABIT_TYPES.includes(input.type) ? input.type : "checkbox";
     const groupHabits = next.habits.filter((h) => h.groupId === groupId);
     const order = groupHabits.length > 0 ? Math.max(...groupHabits.map((h) => h.order)) + 1 : 0;
+    const { startTime, endTime } = parseTimeRangeParts(input);
     const habit = {
       id,
       groupId,
@@ -554,6 +749,8 @@ var plugins = (() => {
       color: OPTION_COLORS.includes(input.color) ? input.color : OPTION_COLORS[next.habits.length % OPTION_COLORS.length],
       type,
       daysOfWeek: normalizeDaysOfWeek(input.daysOfWeek),
+      startTime,
+      endTime,
       active: true,
       order,
       createdAt: getLocalIsoDate(),
@@ -565,7 +762,7 @@ var plugins = (() => {
       if (typeof input.unit === "string" && input.unit.trim()) habit.unit = input.unit.trim();
     }
     if (type === "quit") {
-      habit.quitStartedAt = typeof input.quitStartedAt === "string" && !Number.isNaN(Date.parse(input.quitStartedAt)) ? input.quitStartedAt : (/* @__PURE__ */ new Date()).toISOString();
+      habit.quitStartedAt = normalizeQuitStartDate(input.quitStartedAt);
       const targetDays = Number(input.target);
       if (Number.isFinite(targetDays) && targetDays > 0) habit.target = targetDays;
     }
@@ -580,7 +777,6 @@ var plugins = (() => {
     next.habits.push(habit);
     return next;
   }
-  __name(addHabit, "addHabit");
   function updateHabit(catalog, habitId, patch) {
     const next = normalizeCatalog(catalog);
     const habit = next.habits.find((h) => h.id === habitId);
@@ -591,8 +787,30 @@ var plugins = (() => {
     if (typeof patch.groupId === "string" && next.groups.some((g) => g.id === patch.groupId)) {
       habit.groupId = patch.groupId;
     }
-    if (Array.isArray(patch.daysOfWeek)) {
-      habit.daysOfWeek = normalizeDaysOfWeek(patch.daysOfWeek);
+    if (patch.removeScheduleFrom && Array.isArray(habit.scheduleHistory)) {
+      habit.scheduleHistory = habit.scheduleHistory.filter((s) => s.effectiveFrom !== patch.removeScheduleFrom);
+      if (habit.scheduleHistory.length > 0) {
+        const latest = habit.scheduleHistory[habit.scheduleHistory.length - 1];
+        habit.daysOfWeek = [...latest.daysOfWeek];
+        habit.startTime = latest.startTime;
+        habit.endTime = latest.endTime;
+      }
+    }
+    const hasSchedulePatch = Array.isArray(patch.daysOfWeek) || patch.startTime !== void 0 || patch.endTime !== void 0 || patch.time !== void 0;
+    if (hasSchedulePatch) {
+      let nextStart = patch.startTime !== void 0 ? typeof patch.startTime === "string" ? patch.startTime.trim() : "" : habit.startTime;
+      let nextEnd = patch.endTime !== void 0 ? typeof patch.endTime === "string" ? patch.endTime.trim() : "" : habit.endTime;
+      if (patch.time !== void 0 && patch.startTime === void 0 && patch.endTime === void 0) {
+        const parsed = parseTimeRangeParts(patch);
+        nextStart = parsed.startTime;
+        nextEnd = parsed.endTime;
+      }
+      if (!nextStart) nextEnd = "";
+      applyScheduleSnapshot(habit, {
+        daysOfWeek: Array.isArray(patch.daysOfWeek) ? patch.daysOfWeek : habit.daysOfWeek,
+        startTime: nextStart,
+        endTime: nextEnd
+      }, patch.effectiveFrom || null);
     }
     if (habit.type === "number" || patch.type === "number") {
       if (patch.target !== void 0) {
@@ -607,8 +825,8 @@ var plugins = (() => {
       }
     }
     if (habit.type === "quit" || patch.type === "quit") {
-      if (typeof patch.quitStartedAt === "string" && !Number.isNaN(Date.parse(patch.quitStartedAt))) {
-        habit.quitStartedAt = patch.quitStartedAt;
+      if (patch.quitStartedAt !== void 0) {
+        habit.quitStartedAt = normalizeQuitStartDate(patch.quitStartedAt);
       }
       if (patch.target !== void 0) {
         const tDays = Number(patch.target);
@@ -638,7 +856,6 @@ var plugins = (() => {
     }
     return next;
   }
-  __name(updateHabit, "updateHabit");
   function setHabitActive(catalog, habitId, active) {
     const next = normalizeCatalog(catalog);
     const habit = next.habits.find((h) => h.id === habitId);
@@ -647,13 +864,27 @@ var plugins = (() => {
     habit.archivedAt = habit.active ? null : getLocalIsoDate();
     return next;
   }
-  __name(setHabitActive, "setHabitActive");
   function deleteHabit(catalog, habitId) {
     const next = normalizeCatalog(catalog);
     next.habits = next.habits.filter((h) => h.id !== habitId);
     return next;
   }
-  __name(deleteHabit, "deleteHabit");
+  function reorderHabitInGroup(catalog, habitId, delta) {
+    const next = normalizeCatalog(catalog);
+    const target = next.habits.find((h) => h.id === habitId);
+    if (!target) return next;
+    const siblings = next.habits.filter((h) => h.groupId === target.groupId && h.active === target.active).sort((a, b) => a.order - b.order);
+    const idx = siblings.findIndex((h) => h.id === habitId);
+    const swapIdx = idx + delta;
+    if (idx === -1 || swapIdx < 0 || swapIdx >= siblings.length) return next;
+    const tmp = siblings[idx];
+    siblings[idx] = siblings[swapIdx];
+    siblings[swapIdx] = tmp;
+    siblings.forEach((h, i) => {
+      h.order = i;
+    });
+    return next;
+  }
   function moveHabitInGroup(catalog, groupId, fromIndex, toIndex) {
     const next = normalizeCatalog(catalog);
     const siblings = next.habits.filter((h) => h.groupId === groupId && h.active).sort((a, b) => a.order - b.order);
@@ -667,7 +898,6 @@ var plugins = (() => {
     });
     return next;
   }
-  __name(moveHabitInGroup, "moveHabitInGroup");
   function addGroup(catalog, input) {
     const next = normalizeCatalog(catalog);
     const name = String(input?.name || "").trim();
@@ -681,7 +911,6 @@ var plugins = (() => {
     });
     return next;
   }
-  __name(addGroup, "addGroup");
   function updateGroup(catalog, groupId, patch) {
     const next = normalizeCatalog(catalog);
     const group = next.groups.find((g) => g.id === groupId);
@@ -690,7 +919,19 @@ var plugins = (() => {
     if (typeof patch.icon === "string" && patch.icon.trim()) group.icon = patch.icon.trim();
     return next;
   }
-  __name(updateGroup, "updateGroup");
+  function reorderGroup(catalog, groupId, delta) {
+    const next = normalizeCatalog(catalog);
+    const idx = next.groups.findIndex((g) => g.id === groupId);
+    const swapIdx = idx + delta;
+    if (idx === -1 || swapIdx < 0 || swapIdx >= next.groups.length) return next;
+    const tmp = next.groups[idx];
+    next.groups[idx] = next.groups[swapIdx];
+    next.groups[swapIdx] = tmp;
+    next.groups.forEach((g, i) => {
+      g.order = i;
+    });
+    return next;
+  }
   function moveGroup(catalog, fromIndex, toIndex) {
     const next = normalizeCatalog(catalog);
     if (fromIndex < 0 || toIndex < 0 || fromIndex >= next.groups.length || toIndex >= next.groups.length || fromIndex === toIndex) {
@@ -703,7 +944,6 @@ var plugins = (() => {
     });
     return next;
   }
-  __name(moveGroup, "moveGroup");
   function deleteGroup(catalog, groupId) {
     const next = normalizeCatalog(catalog);
     if (next.groups.length <= 1) return next;
@@ -723,13 +963,11 @@ var plugins = (() => {
     next.groups = remaining;
     return next;
   }
-  __name(deleteGroup, "deleteGroup");
   function setActivitiesShowMemory(catalog, showMemory) {
     const next = normalizeCatalog(catalog);
     next.activities.showMemory = Boolean(showMemory);
     return next;
   }
-  __name(setActivitiesShowMemory, "setActivitiesShowMemory");
   function addOptionToHabit(catalog, habitId, label) {
     const next = normalizeCatalog(catalog);
     const habit = next.habits.find((h) => h.id === habitId);
@@ -746,42 +984,52 @@ var plugins = (() => {
     habit.options.push(option);
     return { catalog: next, option };
   }
-  __name(addOptionToHabit, "addOptionToHabit");
-  function getVisiblePeriodsForDay(catalog, activitiesMap = {}) {
+  function getVisiblePeriodsForDay(catalog, activitiesMap = {}, dayIso = null, includeUnscheduled = false) {
     const periods = catalog?.activities?.periods || [];
-    return periods.filter((p) => p.active || Array.isArray(activitiesMap[p.id]) && activitiesMap[p.id].length > 0).sort((a, b) => a.order - b.order);
+    return periods.filter((p) => {
+      const hasRecorded = Array.isArray(activitiesMap[p.id]) && activitiesMap[p.id].length > 0;
+      if (hasRecorded) return true;
+      if (!p.active) return false;
+      if (includeUnscheduled) return true;
+      return isPeriodScheduledForDate(p, dayIso, catalog);
+    }).sort((a, b) => a.order - b.order);
   }
-  __name(getVisiblePeriodsForDay, "getVisiblePeriodsForDay");
-  function computeActivitiesProgress(catalog, activitiesMap = {}) {
+  function computeActivitiesProgress(catalog, activitiesMap = {}, dayIso = null) {
     const periods = catalog?.activities?.periods || [];
     let filled = 0;
     let total = 0;
     for (const p of periods) {
-      if (!p.active) continue;
+      const isActiveDay = dayIso ? isPeriodActiveOnDate(p, dayIso) : p.active;
+      if (!isActiveDay || !isPeriodScheduledForDate(p, dayIso, catalog)) continue;
       total++;
       if (Array.isArray(activitiesMap[p.id]) && activitiesMap[p.id].length > 0) filled++;
     }
     return { filled, total };
   }
-  __name(computeActivitiesProgress, "computeActivitiesProgress");
   function addActivityPeriod(catalog, input) {
     const next = normalizeCatalog(catalog);
     const name = String(input?.name || "").trim();
     if (!name) return next;
     const id = generateUniqueId(name, next.activities.periods.map((p) => p.id), "period");
     const color = OPTION_COLORS.includes(input?.color) ? input.color : OPTION_COLORS[next.activities.periods.length % OPTION_COLORS.length];
+    const { startTime, endTime } = parseTimeRangeParts(input);
+    const timeStr = startTime && endTime ? `${startTime}\u2013${endTime}` : startTime || endTime || "";
     next.activities.periods.push({
       id,
       name,
       icon: normalizeIcon(input.icon, "ti-clock"),
       color,
+      daysOfWeek: normalizeDaysOfWeek(input.daysOfWeek),
+      startTime,
+      endTime,
+      time: timeStr,
       active: true,
       order: next.activities.periods.length,
+      createdAt: getLocalIsoDate(),
       archivedAt: null
     });
     return next;
   }
-  __name(addActivityPeriod, "addActivityPeriod");
   function updateActivityPeriod(catalog, periodId, patch) {
     const next = normalizeCatalog(catalog);
     const period = next.activities.periods.find((p) => p.id === periodId);
@@ -789,9 +1037,34 @@ var plugins = (() => {
     if (typeof patch.name === "string" && patch.name.trim()) period.name = patch.name.trim();
     if (typeof patch.icon === "string" && patch.icon.trim()) period.icon = patch.icon.trim();
     if (typeof patch.color === "string" && OPTION_COLORS.includes(patch.color)) period.color = patch.color;
+    if (patch.removeScheduleFrom && Array.isArray(period.scheduleHistory)) {
+      period.scheduleHistory = period.scheduleHistory.filter((s) => s.effectiveFrom !== patch.removeScheduleFrom);
+      if (period.scheduleHistory.length > 0) {
+        const latest = period.scheduleHistory[period.scheduleHistory.length - 1];
+        period.daysOfWeek = [...latest.daysOfWeek];
+        period.startTime = latest.startTime;
+        period.endTime = latest.endTime;
+      }
+    }
+    const hasSchedulePatch = Array.isArray(patch.daysOfWeek) || patch.startTime !== void 0 || patch.endTime !== void 0 || patch.time !== void 0;
+    if (hasSchedulePatch) {
+      let nextStart = patch.startTime !== void 0 ? typeof patch.startTime === "string" ? patch.startTime.trim() : "" : period.startTime;
+      let nextEnd = patch.endTime !== void 0 ? typeof patch.endTime === "string" ? patch.endTime.trim() : "" : period.endTime;
+      if (patch.time !== void 0 && patch.startTime === void 0 && patch.endTime === void 0) {
+        const parsed = parseTimeRangeParts(patch);
+        nextStart = parsed.startTime;
+        nextEnd = parsed.endTime;
+      }
+      if (!nextStart) nextEnd = "";
+      applyScheduleSnapshot(period, {
+        daysOfWeek: Array.isArray(patch.daysOfWeek) ? patch.daysOfWeek : period.daysOfWeek,
+        startTime: nextStart,
+        endTime: nextEnd
+      }, patch.effectiveFrom || null);
+    }
+    period.time = formatHabitTimeRange(period);
     return next;
   }
-  __name(updateActivityPeriod, "updateActivityPeriod");
   function setActivityPeriodActive(catalog, periodId, active) {
     const next = normalizeCatalog(catalog);
     const period = next.activities.periods.find((p) => p.id === periodId);
@@ -800,7 +1073,6 @@ var plugins = (() => {
     period.archivedAt = period.active ? null : getLocalIsoDate();
     return next;
   }
-  __name(setActivityPeriodActive, "setActivityPeriodActive");
   function deleteActivityPeriod(catalog, periodId) {
     const next = normalizeCatalog(catalog);
     next.activities.periods = next.activities.periods.filter((p) => p.id !== periodId);
@@ -809,7 +1081,20 @@ var plugins = (() => {
     });
     return next;
   }
-  __name(deleteActivityPeriod, "deleteActivityPeriod");
+  function reorderActivityPeriod(catalog, periodId, delta) {
+    const next = normalizeCatalog(catalog);
+    const activeList = next.activities.periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
+    const idx = activeList.findIndex((p) => p.id === periodId);
+    const swapIdx = idx + delta;
+    if (idx === -1 || swapIdx < 0 || swapIdx >= activeList.length) return next;
+    const tmp = activeList[idx];
+    activeList[idx] = activeList[swapIdx];
+    activeList[swapIdx] = tmp;
+    activeList.forEach((p, i) => {
+      p.order = i;
+    });
+    return next;
+  }
   function moveActivityPeriod(catalog, fromIndex, toIndex) {
     const next = normalizeCatalog(catalog);
     const activeList = next.activities.periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
@@ -823,7 +1108,6 @@ var plugins = (() => {
     });
     return next;
   }
-  __name(moveActivityPeriod, "moveActivityPeriod");
   function addActivityTag(catalog, label, color = null) {
     const next = normalizeCatalog(catalog);
     const clean = String(label || "").trim();
@@ -843,7 +1127,6 @@ var plugins = (() => {
     next.activities.tags.push(tag);
     return { catalog: next, tag };
   }
-  __name(addActivityTag, "addActivityTag");
   function updateActivityTag(catalog, tagId, patch) {
     const next = normalizeCatalog(catalog);
     const tag = next.activities.tags.find((t) => t.id === tagId);
@@ -858,14 +1141,12 @@ var plugins = (() => {
     if (typeof patch.active === "boolean") tag.active = patch.active;
     return next;
   }
-  __name(updateActivityTag, "updateActivityTag");
   function deleteActivityTag(catalog, tagId) {
     const next = normalizeCatalog(catalog);
     next.activities.tags = next.activities.tags.filter((t) => t.id !== tagId);
     return next;
   }
-  __name(deleteActivityTag, "deleteActivityTag");
-  function addOffPeriod(catalog, { name, startDate, endDate, scope = "all", habitIds = [] }) {
+  function addOffPeriod(catalog, { name, startDate, endDate, scope = "all", habitIds = [], periodIds = [] }) {
     const next = normalizeCatalog(catalog);
     const cleanName = String(name || "").trim() || "Time Off";
     const id = generateUniqueId(cleanName, (next.offPeriods || []).map((p) => p.id), "off");
@@ -873,18 +1154,16 @@ var plugins = (() => {
       ...next,
       offPeriods: [
         ...next.offPeriods || [],
-        { id, name: cleanName, startDate, endDate, scope, habitIds }
+        { id, name: cleanName, startDate, endDate, scope, habitIds, periodIds }
       ]
     });
     return updated;
   }
-  __name(addOffPeriod, "addOffPeriod");
   function updateOffPeriod(catalog, id, patch) {
     const next = normalizeCatalog(catalog);
     const updatedList = (next.offPeriods || []).map((p) => p.id === id ? { ...p, ...patch, id } : p);
     return normalizeCatalog({ ...next, offPeriods: updatedList });
   }
-  __name(updateOffPeriod, "updateOffPeriod");
   function deleteOffPeriod(catalog, id) {
     const next = normalizeCatalog(catalog);
     return normalizeCatalog({
@@ -892,122 +1171,167 @@ var plugins = (() => {
       offPeriods: (next.offPeriods || []).filter((p) => p.id !== id)
     });
   }
-  __name(deleteOffPeriod, "deleteOffPeriod");
-
-  // plugins/habit-tracker/src/storage.js
-  var COLLAPSED_GROUPS_KEY = "dreisss.habitTracker.collapsedGroups.v1";
-  var CATALOG_CACHE_KEY = "dreisss.habitTracker.catalog.v1";
-  var CATALOG_SAVED_AT_KEY = "dreisss.habitTracker.catalogSavedAt.v1";
-  async function findJournalCollection(dataApi) {
-    if (!dataApi || typeof dataApi.getAllCollections !== "function") return null;
-    try {
-      const collections = await dataApi.getAllCollections();
-      return collections.find((col) => typeof col.isJournalPlugin === "function" && col.isJournalPlugin()) || null;
-    } catch {
-      return null;
-    }
-  }
-  __name(findJournalCollection, "findJournalCollection");
-  async function ensureTrackerField(journalCol) {
-    if (!journalCol || typeof journalCol.getConfiguration !== "function") return false;
-    const cfg = journalCol.getConfiguration();
-    if (!cfg || !Array.isArray(cfg.fields)) return false;
-    const existing = cfg.fields.find(
-      (f) => f && (f.id === TRACKER_FIELD_ID || f.label === TRACKER_FIELD_LABEL)
-    );
-    const isInPageFields = Array.isArray(cfg.page_field_ids) && cfg.page_field_ids.some((id) => id === TRACKER_FIELD_ID || id === existing?.id);
-    if (existing && existing.active !== false && !isInPageFields) {
-      return true;
-    }
-    const nextFields = existing ? cfg.fields.map((f) => f === existing ? { ...f, active: true, type: "text" } : f) : [
-      ...cfg.fields,
-      {
-        id: TRACKER_FIELD_ID,
-        label: TRACKER_FIELD_LABEL,
-        type: "text",
-        icon: "ti-checkbox",
-        active: true,
-        many: false,
-        read_only: false
+  function updateCalendarIntegration(catalog, patch) {
+    const next = normalizeCatalog(catalog);
+    return normalizeCatalog({
+      ...next,
+      calendarIntegration: {
+        ...next.calendarIntegration,
+        ...patch && typeof patch === "object" ? patch : {}
       }
-    ];
-    const nextPageFieldIds = Array.isArray(cfg.page_field_ids) ? cfg.page_field_ids.filter((id) => id !== TRACKER_FIELD_ID && id !== existing?.id) : [];
-    const nextCfg = {
-      ...cfg,
-      fields: nextFields,
-      page_field_ids: nextPageFieldIds
-    };
-    try {
-      if (typeof journalCol.saveConfiguration === "function") {
-        return Boolean(await journalCol.saveConfiguration(nextCfg));
-      }
-    } catch (err) {
-      console.error("[Habit Tracker] Failed to register tracker_data field on Journal:", err);
-    }
-    return false;
+    });
   }
-  __name(ensureTrackerField, "ensureTrackerField");
-  function getTrackerProperty(record) {
-    if (!record || typeof record.prop !== "function") return null;
-    return record.prop(TRACKER_FIELD_ID) || record.prop(TRACKER_FIELD_LABEL) || null;
-  }
-  __name(getTrackerProperty, "getTrackerProperty");
-  function readDayEntry(record) {
-    const prop = getTrackerProperty(record);
-    const raw = prop?.text?.() || "";
-    return parseDailyEntry(raw);
-  }
-  __name(readDayEntry, "readDayEntry");
-  async function writeDayEntry(record, entry, journalCol = null) {
-    if (!record) return false;
-    let prop = getTrackerProperty(record);
-    if (!prop && journalCol) {
-      await ensureTrackerField(journalCol);
-      prop = getTrackerProperty(record);
-    }
-    if (!prop || typeof prop.set !== "function") return false;
-    const serialized = serializeDailyEntry(entry);
-    if ((prop.text?.() || "") === serialized) return true;
-    prop.set(serialized);
-    return true;
-  }
-  __name(writeDayEntry, "writeDayEntry");
-  function readLegacyCatalogCache(storage) {
-    if (!storage || typeof storage.getItem !== "function") return null;
-    try {
-      const raw = storage.getItem(CATALOG_CACHE_KEY);
-      if (!raw) return null;
-      const data = JSON.parse(raw);
-      if (!data || typeof data !== "object" || !Array.isArray(data.habits)) return null;
-      return {
-        data: normalizeCatalog(data),
-        savedAt: Number(storage.getItem(CATALOG_SAVED_AT_KEY) || 0) || 0
+  var HABIT_TYPES, OPTION_COLORS, ALL_DAYS_OF_WEEK, ISO_DATE_RE, TRACKER_FIELD_ID, TRACKER_FIELD_LABEL, LEGACY_DEFAULT_ICONS, DEFAULT_PERIOD_COLORS, DEFAULT_ACTIVITIES_CONFIG, DEFAULT_CATALOG;
+  var init_schema = __esm({
+    "plugins/habit-tracker/src/schema.js"() {
+      HABIT_TYPES = ["checkbox", "number", "select", "multiselect", "text", "quit"];
+      OPTION_COLORS = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
+      ALL_DAYS_OF_WEEK = [0, 1, 2, 3, 4, 5, 6];
+      __name(normalizeDaysOfWeek, "normalizeDaysOfWeek");
+      __name(isHabitInOffPeriod, "isHabitInOffPeriod");
+      __name(isPeriodInOffPeriod, "isPeriodInOffPeriod");
+      ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+      __name(normalizeScheduleHistory, "normalizeScheduleHistory");
+      __name(resolveScheduleForDate, "resolveScheduleForDate");
+      __name(isHabitActiveOnDate, "isHabitActiveOnDate");
+      __name(isPeriodActiveOnDate, "isPeriodActiveOnDate");
+      __name(applyScheduleSnapshot, "applyScheduleSnapshot");
+      __name(isPeriodScheduledForDate, "isPeriodScheduledForDate");
+      __name(isHabitScheduledForDate, "isHabitScheduledForDate");
+      __name(formatScheduleLabel, "formatScheduleLabel");
+      TRACKER_FIELD_ID = "tracker_data";
+      TRACKER_FIELD_LABEL = "Tracker Data";
+      LEGACY_DEFAULT_ICONS = {
+        "\u{1F3AF}": "ti-target",
+        "\u{1F4DD}": "ti-checkbox",
+        "ti-checklist": "ti-checkbox",
+        "ti-list-check": "ti-checkbox",
+        "\u{1F4C4}": "ti-book",
+        "\u{1F4D6}": "ti-books",
+        "\u{1F938}": "ti-activity",
+        "\u{1F6B4}": "ti-bike",
+        "\u23F0": "ti-alarm",
+        "\u{1F6CF}\uFE0F": "ti-bed",
+        "\u{1F373}": "ti-coffee",
+        "\u{1F357}": "ti-tools-kitchen-2",
+        "\u{1F305}": "ti-sunrise",
+        "\u{1F3D9}\uFE0F": "ti-sun",
+        "\u{1F306}": "ti-sunset",
+        "\u{1F303}": "ti-moon",
+        "\u{1F552}": "ti-clock",
+        "\u{1F4CC}": "ti-folder",
+        "\u2022": "ti-circle",
+        "ti-point": "ti-circle"
       };
-    } catch {
-      return null;
+      __name(normalizeIcon, "normalizeIcon");
+      DEFAULT_PERIOD_COLORS = {
+        morning: "orange",
+        after_lunch: "yellow",
+        before_night: "purple",
+        night: "blue"
+      };
+      DEFAULT_ACTIVITIES_CONFIG = {
+        periods: [
+          { id: "morning", name: "Morning free time", icon: "ti-sunrise", color: "orange", active: true, order: 0 },
+          { id: "after_lunch", name: "After lunch free time", icon: "ti-sun", color: "yellow", active: true, order: 1 },
+          { id: "before_night", name: "Before night free time", icon: "ti-sunset", color: "purple", active: true, order: 2 },
+          { id: "night", name: "Night free time", icon: "ti-moon", color: "blue", active: true, order: 3 }
+        ],
+        tags: [
+          { id: "reading", label: "Reading", color: "blue", icon: "ti-book", active: true },
+          { id: "study", label: "Study", color: "purple", icon: "ti-school", active: true },
+          { id: "coding", label: "Coding", color: "cyan", icon: "ti-code", active: true },
+          { id: "exercise", label: "Exercise", color: "green", icon: "ti-activity", active: true },
+          { id: "rest", label: "Rest", color: "orange", icon: "ti-coffee", active: true }
+        ],
+        showMemory: true
+      };
+      DEFAULT_CATALOG = {
+        version: 1,
+        groups: [
+          { id: "goals", name: "goals", icon: "ti-target", order: 0 },
+          { id: "tasks", name: "tasks", icon: "ti-checkbox", order: 1 }
+        ],
+        habits: [
+          { id: "pages_read", groupId: "goals", name: "Pages Read", icon: "ti-books", color: "green", type: "number", target: 20, unit: "pages", active: true, order: 0 },
+          { id: "stretching", groupId: "goals", name: "Stretching", icon: "ti-activity", color: "purple", type: "checkbox", active: true, order: 1 },
+          {
+            id: "exercise",
+            groupId: "goals",
+            name: "Exercise",
+            icon: "ti-bike",
+            color: "orange",
+            type: "multiselect",
+            options: [
+              { id: "gym", label: "Gym", color: "blue", icon: "ti-barbell" },
+              { id: "run", label: "Run", color: "green", icon: "ti-run" },
+              { id: "walk", label: "Walk", color: "orange", icon: "ti-walk" }
+            ],
+            active: true,
+            order: 2
+          },
+          { id: "wake_up", groupId: "tasks", name: "Wake up in time", icon: "ti-alarm", color: "yellow", type: "checkbox", active: true, order: 0 },
+          { id: "make_bed", groupId: "tasks", name: "Make the bed", icon: "ti-bed", color: "cyan", type: "checkbox", active: true, order: 1 },
+          { id: "breakfast", groupId: "tasks", name: "Breakfast", icon: "ti-coffee", color: "orange", type: "checkbox", active: true, order: 2 },
+          { id: "lunch", groupId: "tasks", name: "Lunch", icon: "ti-tools-kitchen-2", color: "pink", type: "checkbox", active: true, order: 3 }
+        ],
+        activities: DEFAULT_ACTIVITIES_CONFIG
+      };
+      __name(generateUniqueId, "generateUniqueId");
+      __name(getLocalIsoDate, "getLocalIsoDate");
+      __name(parseTimeRangeParts, "parseTimeRangeParts");
+      __name(formatHabitTimeRange, "formatHabitTimeRange");
+      __name(normalizeQuitStartDate, "normalizeQuitStartDate");
+      __name(normalizeOptions, "normalizeOptions");
+      __name(normalizeActivitiesConfig, "normalizeActivitiesConfig");
+      __name(normalizeCatalog, "normalizeCatalog");
+      __name(parseDailyEntry, "parseDailyEntry");
+      __name(serializeDailyEntry, "serializeDailyEntry");
+      __name(hasRecordedValue, "hasRecordedValue");
+      __name(isHabitCompleted, "isHabitCompleted");
+      __name(formatQuitElapsed, "formatQuitElapsed");
+      __name(formatQuitDaysSummary, "formatQuitDaysSummary");
+      __name(resetQuitHabit, "resetQuitHabit");
+      __name(getVisibleGroupsForDay, "getVisibleGroupsForDay");
+      __name(getUnscheduledActiveHabitsForDay, "getUnscheduledActiveHabitsForDay");
+      __name(computeDayProgress, "computeDayProgress");
+      __name(addHabit, "addHabit");
+      __name(updateHabit, "updateHabit");
+      __name(setHabitActive, "setHabitActive");
+      __name(deleteHabit, "deleteHabit");
+      __name(reorderHabitInGroup, "reorderHabitInGroup");
+      __name(moveHabitInGroup, "moveHabitInGroup");
+      __name(addGroup, "addGroup");
+      __name(updateGroup, "updateGroup");
+      __name(reorderGroup, "reorderGroup");
+      __name(moveGroup, "moveGroup");
+      __name(deleteGroup, "deleteGroup");
+      __name(setActivitiesShowMemory, "setActivitiesShowMemory");
+      __name(addOptionToHabit, "addOptionToHabit");
+      __name(getVisiblePeriodsForDay, "getVisiblePeriodsForDay");
+      __name(computeActivitiesProgress, "computeActivitiesProgress");
+      __name(addActivityPeriod, "addActivityPeriod");
+      __name(updateActivityPeriod, "updateActivityPeriod");
+      __name(setActivityPeriodActive, "setActivityPeriodActive");
+      __name(deleteActivityPeriod, "deleteActivityPeriod");
+      __name(reorderActivityPeriod, "reorderActivityPeriod");
+      __name(moveActivityPeriod, "moveActivityPeriod");
+      __name(addActivityTag, "addActivityTag");
+      __name(updateActivityTag, "updateActivityTag");
+      __name(deleteActivityTag, "deleteActivityTag");
+      __name(addOffPeriod, "addOffPeriod");
+      __name(updateOffPeriod, "updateOffPeriod");
+      __name(deleteOffPeriod, "deleteOffPeriod");
+      __name(updateCalendarIntegration, "updateCalendarIntegration");
     }
-  }
-  __name(readLegacyCatalogCache, "readLegacyCatalogCache");
-  function loadCollapsedGroups() {
-    try {
-      if (typeof localStorage === "undefined") return /* @__PURE__ */ new Set();
-      const raw = localStorage.getItem(COLLAPSED_GROUPS_KEY);
-      const parsed = raw ? JSON.parse(raw) : [];
-      return new Set(Array.isArray(parsed) ? parsed : []);
-    } catch {
-      return /* @__PURE__ */ new Set();
-    }
-  }
-  __name(loadCollapsedGroups, "loadCollapsedGroups");
-  function saveCollapsedGroups(set) {
-    try {
-      if (typeof localStorage !== "undefined") {
-        localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...set]));
-      }
-    } catch {
-    }
-  }
-  __name(saveCollapsedGroups, "saveCollapsedGroups");
+  });
+
+  // plugins/habit-tracker/src/plugin.js
+  var plugin_exports = {};
+  __export(plugin_exports, {
+    Plugin: () => Plugin
+  });
+  init_schema();
 
   // shared/thymer-ui/styles.js
   var STYLE_ELEMENT_ID = "thymer-shared-ui-styles-v1";
@@ -2024,8 +2348,8 @@ var plugins = (() => {
 			width: 24px;
 			height: 24px;
 			border-radius: var(--radius-normal, 5px);
-			border: 1.5px dashed var(--divider-color, var(--text-muted));
-			opacity: 0.55;
+			border: 1.5px dashed var(--text-muted, var(--divider-color));
+			opacity: 0.72;
 			flex-shrink: 0;
 			box-sizing: border-box;
 		}
@@ -2296,14 +2620,136 @@ var plugins = (() => {
 			}
 		}
 
-		/* ====== Theme-Native Date & Time Picker Popover ====== */
+		/* ====== Theme-Native Date & Time Picker Popover (matches Thymer native) ====== */
 		.tui-dt-popover {
-			width: 268px;
-			padding: 10px;
+			width: 278px;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			border-radius: var(--modal-radius, 8px);
+			box-shadow: 0 14px 38px color-mix(in srgb, #000 44%, transparent);
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-quick {
+			width: 100%;
+			padding: 10px 12px;
+			border: none;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-dt-quick::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-dt-tabs {
+			display: flex;
+			align-items: center;
+			gap: 14px;
+			padding: 6px 12px 0;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-tab {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			padding: 4px 2px 7px;
+			border: none;
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			cursor: pointer;
+		}
+
+		.tui-dt-tab-x {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 14px;
+			height: 14px;
+			border-radius: 3px;
+			font-size: 11px;
+			line-height: 1;
+			opacity: 0.7;
+		}
+
+		.tui-dt-tab-x:hover {
+			opacity: 1;
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent));
+		}
+
+		.tui-dt-tab:hover {
+			color: var(--text-default);
+		}
+
+		.tui-dt-tab.is-active {
+			color: var(--text-default);
+			font-weight: 600;
+		}
+
+		.tui-dt-tab.is-active::after {
+			content: '';
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: -1px;
+			height: 2px;
+			background: var(--text-default);
+			border-radius: 1px;
+		}
+
+		.tui-dt-body {
+			padding: 10px 12px 8px;
 			display: flex;
 			flex-direction: column;
 			gap: 8px;
-			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-inline {
+			display: flex;
+			flex-direction: column;
+			border-radius: var(--radius-normal, 7px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			overflow: hidden;
+		}
+
+		.tui-dt-inline-daybar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 4px;
+			padding: 6px 8px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-inline-step {
+			width: 26px;
+			height: 26px;
+			padding: 0;
+		}
+
+		.tui-dt-inline-today {
+			flex: 1;
+			height: 26px;
+			font-size: 12px;
+			font-weight: 600;
 		}
 
 		.tui-dt-head {
@@ -2317,8 +2763,77 @@ var plugins = (() => {
 			font-size: 13px;
 			font-weight: 600;
 			color: var(--text-default);
-			text-align: center;
-			flex: 1;
+			text-align: left;
+			border: none;
+			background: transparent;
+			font-family: inherit;
+			padding: 2px 6px;
+			margin-left: -6px;
+			border-radius: var(--radius-normal, 5px);
+			cursor: pointer;
+			transition: background-color 75ms ease;
+		}
+
+		.tui-dt-month:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+		}
+
+		.tui-dt-year-grid {
+			display: grid;
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			gap: 4px;
+			padding: 2px 0;
+		}
+
+		.tui-dt-year {
+			height: 30px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-variant-numeric: tabular-nums;
+			cursor: pointer;
+			transition: background-color 75ms ease, color 75ms ease;
+		}
+
+		.tui-dt-year:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 14%, transparent)));
+		}
+
+		.tui-dt-year.is-selected,
+		.tui-dt-year.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+			font-weight: 600;
+		}
+
+		.tui-dt-nav-btns {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+		}
+
+		.tui-dt-nav-dot {
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			cursor: pointer;
+			font-size: 12px;
+		}
+
+		.tui-dt-nav-dot:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--text-default);
 		}
 
 		.tui-dt-weekdays,
@@ -2338,6 +2853,7 @@ var plugins = (() => {
 		}
 
 		.tui-dt-day {
+			position: relative;
 			height: 28px;
 			padding: 0;
 			border: none;
@@ -2352,16 +2868,21 @@ var plugins = (() => {
 		}
 
 		.tui-dt-day:hover {
-			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 14%, transparent)));
 		}
 
 		.tui-dt-day.is-outside {
 			color: var(--text-muted);
-			opacity: 0.48;
+			opacity: 0.45;
 		}
 
 		.tui-dt-day.is-today {
-			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
+			box-shadow: inset 0 0 0 1.5px var(--cmdpal-selected-bg-color, var(--color-primary-500));
+		}
+
+		.tui-dt-day.is-in-range {
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 18%, transparent);
+			border-radius: 3px;
 		}
 
 		.tui-dt-day.is-selected,
@@ -2371,41 +2892,234 @@ var plugins = (() => {
 			font-weight: 600;
 		}
 
-		.tui-dt-time {
+		.tui-dt-day.is-disabled {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+
+		.tui-dt-day.is-disabled:hover {
+			background: transparent;
+			opacity: 1;
+			color: transparent;
+		}
+
+		.tui-dt-day.is-disabled:hover::after {
+			content: '\xD7';
+			position: absolute;
+			inset: 0;
+			margin: auto;
+			width: 18px;
+			height: 18px;
+			border-radius: 999px;
+			background: var(--enum-red-fg, #e5484d);
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			line-height: 18px;
+			text-align: center;
+		}
+
+		.tui-dt-controls {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 8px;
+			flex-wrap: wrap;
+			gap: 6px 8px;
 			padding-top: 8px;
+			margin-top: 2px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
-		.tui-dt-time-label {
-			font-size: 12px;
+		.tui-dt-controls .tui-btn {
+			white-space: nowrap;
+			flex-shrink: 0;
+		}
+
+		.tui-dt-time-toggle {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 12.5px;
 			color: var(--text-muted);
+			white-space: nowrap;
+		}
+
+		.tui-dt-time-toggle.is-on {
+			color: var(--text-default);
 		}
 
 		.tui-dt-time-fields {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
+			gap: 3px;
 		}
 
 		.tui-dt-time-input {
-			width: 46px;
-			flex: 0 0 46px;
+			width: 30px;
+			height: 24px;
+			flex: 0 0 30px;
 			text-align: center;
-			padding: 0 4px;
+			padding: 0 2px;
+			font-size: 12.5px;
 			font-variant-numeric: tabular-nums;
 		}
 
-		.tui-dt-foot {
+		.tui-dt-summary {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 8px;
+			width: calc(100% - 20px);
+			margin: 2px 10px 10px;
+			padding: 5px 6px 5px 10px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 26%, transparent);
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 15%, transparent);
+			font-family: inherit;
+			text-align: left;
+			cursor: pointer;
+			box-sizing: border-box;
+			transition: background-color 90ms ease, border-color 90ms ease;
+		}
+
+		.tui-dt-summary:hover {
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 22%, transparent);
+			border-color: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 40%, transparent);
+		}
+
+		.tui-dt-summary-label {
+			display: inline-flex;
+			align-items: center;
 			gap: 6px;
-			padding-top: 6px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			min-width: 0;
+			flex: 1;
+			font-size: 12.5px;
+			font-weight: 500;
+			color: var(--text-default);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.tui-dt-summary-label i {
+			color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			font-size: 14px;
+			flex-shrink: 0;
+		}
+
+		.tui-dt-ok-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			height: 22px;
+			padding: 0 8px;
+			font-size: 11.5px;
+			font-weight: 600;
+			border-radius: var(--radius-normal, 4px);
+			border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
+			background: color-mix(in srgb, var(--text-default) 8%, transparent);
+			color: var(--text-default);
+			flex-shrink: 0;
+		}
+
+		.tui-dt-summary:hover .tui-dt-ok-btn {
+			background: color-mix(in srgb, var(--text-default) 14%, transparent);
+		}
+
+		/* ====== Interactive Numeric Time Range Input (Start \u2192 End) ====== */
+		.tui-time-range {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+
+		.tui-time-box {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			height: 30px;
+			padding: 0 7px;
+			border-radius: var(--radius-normal, 5px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			box-sizing: border-box;
+			transition: border-color 100ms ease, box-shadow 100ms ease, opacity 100ms ease;
+		}
+
+		.tui-time-box:focus-within {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+
+		.tui-time-box.is-disabled {
+			opacity: 0.45;
+			cursor: not-allowed;
+		}
+
+		.tui-time-ic {
+			font-size: 14px;
+			color: var(--text-muted);
+			margin-right: 3px;
+			flex-shrink: 0;
+		}
+
+		.tui-time-seg {
+			width: 24px;
+			height: 22px;
+			padding: 0;
+			border: none;
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			font-variant-numeric: tabular-nums;
+			text-align: center;
+			outline: none;
+		}
+
+		.tui-time-seg::placeholder {
+			color: var(--text-muted);
+			opacity: 0.7;
+		}
+
+		.tui-time-seg:disabled {
+			cursor: not-allowed;
+		}
+
+		.tui-time-colon,
+		.tui-time-sep {
+			font-size: 12.5px;
+			color: var(--text-muted);
+			user-select: none;
+		}
+
+		.tui-time-clear {
+			display: none;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			padding: 0;
+			margin-left: 2px;
+			border: none;
+			border-radius: 50%;
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 13px;
+			line-height: 1;
+			cursor: pointer;
+		}
+
+		.tui-time-box.is-filled:not(.is-disabled) .tui-time-clear {
+			display: inline-flex;
+		}
+
+		.tui-time-clear:hover {
+			background: color-mix(in srgb, var(--text-default) 12%, transparent);
+			color: var(--text-default);
 		}
 
 		/* ====== Standardized Date / Period Navigator (< Today > \u{1F4C5}) ====== */
@@ -2554,13 +3268,15 @@ var plugins = (() => {
 				font-size: 13.5px;
 			}
 			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl {
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-sched-util-right .tui-btn-has-icon .tui-btn-lbl {
 				display: none;
 			}
 			.tui-settings-foot .tui-btn-has-icon,
-			.tht-day-foot .tui-btn-has-icon {
-				min-width: 36px;
-				padding: 0 10px;
+			.tht-day-foot .tui-btn-has-icon,
+			.tht-sched-util-right .tui-btn-has-icon {
+				min-width: 34px;
+				padding: 0 9px;
 				justify-content: center;
 			}
 			.tui-icon-btn {
@@ -2746,7 +3462,7 @@ var plugins = (() => {
       document.body?.classList?.add("tui-modal-open");
     } catch {
     }
-    const scrollableSelector = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
+    const scrollableSelector = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover";
     const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
       let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(scrollableSelector) : null;
       while (cur && backdropEl.contains(cur)) {
@@ -2820,10 +3536,12 @@ var plugins = (() => {
     { value: "ti-atom", label: "Atom", keywords: "science physics" },
     { value: "ti-backpack", label: "Backpack", keywords: "school travel bag" },
     { value: "ti-badge", label: "Badge / ID", keywords: "award" },
+    { value: "ti-ban", label: "Ban / Quit / Avoid", keywords: "stop no limit quit" },
     { value: "ti-building-bank", label: "Bank / Finance", keywords: "money" },
     { value: "ti-chart-bar", label: "Bar chart", keywords: "stats analytics" },
     { value: "ti-barbell", label: "Barbell / Weight", keywords: "gym workout exercise fitness" },
     { value: "ti-basket", label: "Basket", keywords: "groceries shop" },
+    { value: "ti-ball-basketball", label: "Basketball", keywords: "sport game" },
     { value: "ti-bath", label: "Bath", keywords: "shower relax hygiene" },
     { value: "ti-battery", label: "Battery", keywords: "energy charge" },
     { value: "ti-beach", label: "Beach / Vacation", keywords: "holiday rest" },
@@ -2835,9 +3553,12 @@ var plugins = (() => {
     { value: "ti-book", label: "Book", keywords: "read reading pages" },
     { value: "ti-bookmark", label: "Bookmark", keywords: "save read" },
     { value: "ti-books", label: "Books", keywords: "study library reading" },
+    { value: "ti-bottle", label: "Bottle / Water", keywords: "drink hydrate" },
     { value: "ti-soup", label: "Bowl / Soup / Food", keywords: "meal eat dinner" },
     { value: "ti-box", label: "Box", keywords: "package organize" },
     { value: "ti-brain", label: "Brain / Mental", keywords: "mind focus think meditation" },
+    { value: "ti-briefcase", label: "Briefcase / Work", keywords: "job office career work" },
+    { value: "ti-broom", label: "Broom / Cleaning", keywords: "clean sweep chores" },
     { value: "ti-brush", label: "Brush", keywords: "art paint clean" },
     { value: "ti-bug", label: "Bug", keywords: "code debug fix" },
     { value: "ti-bus", label: "Bus / Transit", keywords: "commute transport" },
@@ -2869,6 +3590,7 @@ var plugins = (() => {
     { value: "ti-confetti", label: "Confetti / Party", keywords: "celebrate fun" },
     { value: "ti-credit-card", label: "Credit card", keywords: "spend finance" },
     { value: "ti-crown", label: "Crown", keywords: "top win goal" },
+    { value: "ti-cup", label: "Cup / Tea", keywords: "drink tea coffee" },
     { value: "ti-dashboard", label: "Dashboard", keywords: "overview metrics" },
     { value: "ti-database", label: "Database", keywords: "data storage" },
     { value: "ti-devices", label: "Devices", keywords: "screen tech" },
@@ -2896,6 +3618,8 @@ var plugins = (() => {
     { value: "ti-ball-football", label: "Football", keywords: "soccer sport exercise" },
     { value: "ti-users", label: "Friends / Social", keywords: "people family" },
     { value: "ti-device-gamepad-2", label: "Gaming", keywords: "games play fun" },
+    { value: "ti-gift", label: "Gift", keywords: "present reward birthday" },
+    { value: "ti-git-branch", label: "Git / Branch", keywords: "code dev" },
     { value: "ti-headphones", label: "Headphones", keywords: "music podcast audio" },
     { value: "ti-heart", label: "Heart", keywords: "health care love wellness" },
     { value: "ti-heartbeat", label: "Heartbeat", keywords: "cardio pulse health" },
@@ -2913,14 +3637,19 @@ var plugins = (() => {
     { value: "ti-link", label: "Link / URL", keywords: "web connect" },
     { value: "ti-list", label: "List", keywords: "items tasks" },
     { value: "ti-location", label: "Location", keywords: "place travel" },
+    { value: "ti-lock", label: "Lock / Privacy", keywords: "security secret" },
     { value: "ti-luggage", label: "Luggage", keywords: "trip travel" },
     { value: "ti-lungs", label: "Lungs", keywords: "breathing meditation cardio" },
     { value: "ti-mail", label: "Mail", keywords: "email inbox" },
     { value: "ti-map", label: "Map", keywords: "explore travel" },
     { value: "ti-math", label: "Math", keywords: "study numbers" },
     { value: "ti-award", label: "Medal / Achievement", keywords: "reward win" },
+    { value: "ti-microphone", label: "Microphone", keywords: "voice audio record" },
+    { value: "ti-device-mobile", label: "Mobile / Phone", keywords: "screen time phone app" },
     { value: "ti-mood-smile", label: "Mood", keywords: "happy feeling" },
     { value: "ti-moon", label: "Moon / Night", keywords: "evening sleep" },
+    { value: "ti-mountain", label: "Mountain / Hike", keywords: "outdoor nature climb" },
+    { value: "ti-mug", label: "Mug / Coffee", keywords: "tea drink morning" },
     { value: "ti-music", label: "Music", keywords: "song instrument play" },
     { value: "ti-notebook", label: "Notebook / Journal", keywords: "diary write bujo" },
     { value: "ti-notes", label: "Notes", keywords: "write memo" },
@@ -2930,7 +3659,9 @@ var plugins = (() => {
     { value: "ti-paw", label: "Paw", keywords: "pet animal" },
     { value: "ti-pencil", label: "Pencil", keywords: "write edit draw" },
     { value: "ti-phone", label: "Phone call", keywords: "call family friends" },
+    { value: "ti-pig-money", label: "Piggy Bank / Savings", keywords: "save money finance" },
     { value: "ti-pill", label: "Pill / Vitamins", keywords: "medicine supplement health" },
+    { value: "ti-pin", label: "Pin", keywords: "important save" },
     { value: "ti-pizza", label: "Pizza", keywords: "food meal" },
     { value: "ti-plane", label: "Plane", keywords: "flight travel" },
     { value: "ti-plant", label: "Plant / Garden", keywords: "water grow nature" },
@@ -2947,22 +3678,28 @@ var plugins = (() => {
     { value: "ti-scale", label: "Scale", keywords: "weight balance" },
     { value: "ti-school", label: "School / Education", keywords: "study class learn" },
     { value: "ti-search", label: "Search", keywords: "research find" },
+    { value: "ti-settings", label: "Settings / Gear", keywords: "config preferences" },
+    { value: "ti-shopping-bag", label: "Shopping Bag", keywords: "buy store" },
     { value: "ti-shopping-cart", label: "Shopping Cart", keywords: "groceries buy" },
     { value: "ti-sparkles", label: "Sparkles / Memory", keywords: "highlight special" },
     { value: "ti-stack", label: "Stack", keywords: "layers organize" },
     { value: "ti-star", label: "Star", keywords: "favorite goal" },
+    { value: "ti-stopwatch", label: "Stopwatch / Timer", keywords: "time focus workout" },
     { value: "ti-sun", label: "Sun / Day", keywords: "morning afternoon daytime" },
     { value: "ti-sunrise", label: "Sunrise", keywords: "early morning" },
     { value: "ti-sunset", label: "Sunset", keywords: "evening dusk" },
+    { value: "ti-swimming", label: "Swimming", keywords: "pool sport exercise" },
     { value: "ti-table", label: "Table", keywords: "tracker data" },
     { value: "ti-tag", label: "Tag", keywords: "label category" },
     { value: "ti-target", label: "Target / Goals", keywords: "aim focus" },
     { value: "ti-users-group", label: "Team / Group", keywords: "collaboration people" },
     { value: "ti-tent", label: "Tent / Camping", keywords: "outdoor nature" },
+    { value: "ti-terminal", label: "Terminal / CLI", keywords: "code dev shell" },
     { value: "ti-letter-t", label: "Text", keywords: "note write" },
     { value: "ti-ticket", label: "Ticket", keywords: "event movie" },
     { value: "ti-tools", label: "Tools / Project", keywords: "build fix diy" },
     { value: "ti-train", label: "Train", keywords: "commute travel" },
+    { value: "ti-trash", label: "Trash / Delete", keywords: "bin garbage chores lixeira remove" },
     { value: "ti-tree", label: "Tree / Park", keywords: "nature walk" },
     { value: "ti-trending-up", label: "Trending / Growth", keywords: "progress habit" },
     { value: "ti-trophy", label: "Trophy", keywords: "win achievement goal" },
@@ -3190,7 +3927,7 @@ var plugins = (() => {
     return btn;
   }
   __name(createIconButton, "createIconButton");
-  function createSelect({ value, options = [], onChange, disabled = false, title = "", header = "", minWidth = 160 }) {
+  function createSelect({ value, options = [], onChange, onCreateOption = null, disabled = false, title = "", header = "", minWidth = 160 }) {
     let current = value;
     const trigger = document.createElement("button");
     trigger.type = "button";
@@ -3204,12 +3941,12 @@ var plugins = (() => {
     chevron.setAttribute("aria-hidden", "true");
     trigger.append(contentSpan, chevron);
     const renderTrigger = /* @__PURE__ */ __name(() => {
-      const found = options.find((o) => o.value === current) || options[0];
+      const found = options.find((o) => o.value === current) || (current == null ? options[0] : null);
       if (!found) {
-        contentSpan.textContent = "";
+        contentSpan.textContent = title || "Select\u2026";
         return;
       }
-      current = found.value;
+      if (current == null) current = found.value;
       contentSpan.innerHTML = found.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(found.icon)}</span><span>${escapeHtml(found.label)}</span>` : escapeHtml(found.label);
     }, "renderTrigger");
     renderTrigger();
@@ -3238,12 +3975,27 @@ var plugins = (() => {
         closeActivePopover();
         if (changed && typeof onChange === "function") onChange(current);
       }, "choose");
+      const createAndChoose = /* @__PURE__ */ __name(async (rawLabel) => {
+        if (typeof onCreateOption !== "function") return;
+        const clean = String(rawLabel || "").trim();
+        if (!clean) return;
+        const created = await onCreateOption(clean);
+        if (!created) return;
+        const opt = typeof created === "object" ? created : { value: String(created), label: clean };
+        if (!options.some((o) => o.value === opt.value)) {
+          options.push(opt);
+        }
+        choose(opt);
+      }, "createAndChoose");
       const renderMenu = /* @__PURE__ */ __name(() => {
         menu.innerHTML = "";
-        const q = searchInput.value.trim().toLowerCase();
+        const rawQ = searchInput.value.trim();
+        const q = rawQ.toLowerCase();
         filtered = q ? options.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...options];
         if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
-        if (filtered.length === 0) {
+        const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
+        const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
+        if (filtered.length === 0 && !canCreate) {
           const empty = document.createElement("div");
           empty.className = "tui-select-empty";
           empty.textContent = "No matches";
@@ -3271,25 +4023,47 @@ var plugins = (() => {
           });
           menu.appendChild(item);
         });
+        if (canCreate) {
+          const createItem = document.createElement("button");
+          createItem.type = "button";
+          const isCreateHi = hiIndex === filtered.length || filtered.length === 0;
+          createItem.className = `tui-popover-item${isCreateHi ? " is-highlighted" : ""}`;
+          createItem.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon">${renderIconHtml("ti-plus")}</span>
+						<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span>
+					</span>
+				`;
+          createItem.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            createAndChoose(rawQ);
+          });
+          menu.appendChild(createItem);
+        }
       }, "renderMenu");
       searchInput.addEventListener("input", () => {
         hiIndex = 0;
         renderMenu();
       });
       searchInput.addEventListener("keydown", (keyEv) => {
+        const q = searchInput.value.trim().toLowerCase();
+        const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
+        const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
+        const totalItems = filtered.length + (canCreate ? 1 : 0);
         if (keyEv.key === "ArrowDown") {
           keyEv.preventDefault();
           keyEv.stopPropagation();
-          if (filtered.length > 0) {
-            hiIndex = (hiIndex + 1) % filtered.length;
+          if (totalItems > 0) {
+            hiIndex = (hiIndex + 1) % totalItems;
             renderMenu();
             menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
           }
         } else if (keyEv.key === "ArrowUp") {
           keyEv.preventDefault();
           keyEv.stopPropagation();
-          if (filtered.length > 0) {
-            hiIndex = (hiIndex - 1 + filtered.length) % filtered.length;
+          if (totalItems > 0) {
+            hiIndex = (hiIndex - 1 + totalItems) % totalItems;
             renderMenu();
             menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
           }
@@ -3297,6 +4071,9 @@ var plugins = (() => {
           keyEv.preventDefault();
           keyEv.stopPropagation();
           if (filtered[hiIndex]) choose(filtered[hiIndex]);
+          else if (canCreate) {
+            createAndChoose(searchInput.value.trim());
+          }
         }
       });
       renderMenu();
@@ -3573,18 +4350,133 @@ var plugins = (() => {
     });
   }
   __name(makeSortableList, "makeSortableList");
-  function createDateTimePicker({ value = "", title = "Choose date & time", includeTime = true, onChange } = {}) {
+  function createDateTimePicker({
+    value = "",
+    endValue = null,
+    title = "Choose date & time",
+    includeTime = true,
+    allowTimeToggle = includeTime,
+    allowRange = false,
+    showFooter = allowRange || allowTimeToggle,
+    onChange
+  } = {}) {
     const parseDate = /* @__PURE__ */ __name((v) => {
-      const d = v instanceof Date ? new Date(v.getTime()) : v ? new Date(v) : /* @__PURE__ */ new Date();
-      return Number.isNaN(d.getTime()) ? /* @__PURE__ */ new Date() : d;
+      if (v instanceof Date) return Number.isNaN(v.getTime()) ? /* @__PURE__ */ new Date() : new Date(v.getTime());
+      if (typeof v === "string") {
+        const m = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
+        const d = v ? new Date(v) : /* @__PURE__ */ new Date();
+        return Number.isNaN(d.getTime()) ? /* @__PURE__ */ new Date() : d;
+      }
+      return /* @__PURE__ */ new Date();
     }, "parseDate");
+    const sameDay = /* @__PURE__ */ __name((a, b) => Boolean(a && b) && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(), "sameDay");
+    const dayKey = /* @__PURE__ */ __name((d) => d.getFullYear() * 1e4 + (d.getMonth() + 1) * 100 + d.getDate(), "dayKey");
     const pad2 = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "pad2");
-    const formatDisplay = /* @__PURE__ */ __name((d) => {
+    const formatShortDate = /* @__PURE__ */ __name((d) => {
+      const weekday = d.toLocaleDateString("en-US", { weekday: "short" });
       const month = d.toLocaleDateString("en-US", { month: "short" });
-      if (!includeTime) return `${month} ${d.getDate()}, ${d.getFullYear()}`;
-      return `${month} ${d.getDate()}, ${d.getFullYear()} \xB7 ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      const nowYear = (/* @__PURE__ */ new Date()).getFullYear();
+      const yearPart = d.getFullYear() !== nowYear ? ` ${d.getFullYear()}` : "";
+      return `${weekday} ${month} ${d.getDate()}${yearPart}`;
+    }, "formatShortDate");
+    const formatDisplay = /* @__PURE__ */ __name((s, e, withTime) => {
+      const sTime = withTime ? ` ${pad2(s.getHours())}:${pad2(s.getMinutes())}` : "";
+      if (e && !sameDay(s, e)) {
+        const eTime = withTime ? ` ${pad2(e.getHours())}:${pad2(e.getMinutes())}` : "";
+        return `${formatShortDate(s)}${sTime} \u2013 ${formatShortDate(e)}${eTime}`;
+      }
+      return `${formatShortDate(s)}${sTime}`;
     }, "formatDisplay");
-    let current = parseDate(value);
+    const parseQuickDateText = /* @__PURE__ */ __name((raw, baseDate) => {
+      let q = String(raw || "").trim().toLowerCase();
+      if (!q) return null;
+      const now = /* @__PURE__ */ new Date();
+      let parsedTime = null;
+      const timeMatch = q.match(/(?:^|\s)(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b|(?:^|\s)(\d{1,2}):(\d{2})\b/);
+      if (timeMatch) {
+        if (timeMatch[3]) {
+          let h = Number(timeMatch[1]);
+          const m = Number(timeMatch[2] || 0);
+          if (timeMatch[3] === "pm" && h < 12) h += 12;
+          if (timeMatch[3] === "am" && h === 12) h = 0;
+          if (h >= 0 && h <= 23 && m >= 0 && m <= 59) parsedTime = { h, m };
+        } else {
+          const h = Number(timeMatch[4]);
+          const m = Number(timeMatch[5]);
+          if (h >= 0 && h <= 23 && m >= 0 && m <= 59) parsedTime = { h, m };
+        }
+        q = q.replace(timeMatch[0], " ").trim();
+      }
+      const numWords = { a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12 };
+      const wordKeys = Object.keys(numWords).join("|");
+      let d = null;
+      const relMatch = q.match(new RegExp(`^(?:in\\s+)?(\\d+|${wordKeys})\\s+(day|days|week|weeks|month|months|year|years)$`));
+      if (!q && parsedTime) {
+        d = new Date(baseDate.getTime());
+      } else if (q === "today" || q === "hoje") {
+        d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      } else if (q === "tomorrow" || q === "amanha" || q === "amanh\xE3") {
+        d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+      } else if (q === "yesterday" || q === "ontem") {
+        d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+      } else if (relMatch) {
+        const count = /^\d+$/.test(relMatch[1]) ? Number(relMatch[1]) : numWords[relMatch[1]];
+        const unit = relMatch[2];
+        d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (unit.startsWith("day")) d.setDate(d.getDate() + count);
+        else if (unit.startsWith("week")) d.setDate(d.getDate() + count * 7);
+        else if (unit.startsWith("month")) d.setMonth(d.getMonth() + count);
+        else if (unit.startsWith("year")) d.setFullYear(d.getFullYear() + count);
+      } else if (/^\d{4}-\d{2}-\d{2}$/.test(q)) {
+        const [y, m, day] = q.split("-").map(Number);
+        d = new Date(y, m - 1, day);
+      } else {
+        const weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+        const shortDays = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+        const wdClean = q.replace(/^next\s+/, "");
+        const wdIdx = weekdays.findIndex((w, idx) => w === wdClean || shortDays[idx] === wdClean);
+        if (wdIdx !== -1) {
+          const diff = (wdIdx - now.getDay() + 7) % 7 || 7;
+          d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diff);
+        } else {
+          const months = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+          const shortMonths = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+          const mOnly = q.match(/^([a-z]+)(?:\s+(\d{1,2}))?(?:[,\s]+(\d{4}))?$/);
+          if (mOnly) {
+            const mIdx = months.findIndex((m, idx) => m === mOnly[1] || shortMonths[idx] === mOnly[1]);
+            if (mIdx !== -1) {
+              const dayNum = mOnly[2] ? Math.max(1, Math.min(31, Number(mOnly[2]))) : 1;
+              let yr = mOnly[3] ? Number(mOnly[3]) : now.getFullYear();
+              if (!mOnly[3]) {
+                const cand = new Date(yr, mIdx, dayNum);
+                if (cand < new Date(now.getFullYear(), now.getMonth(), now.getDate())) yr++;
+              }
+              d = new Date(yr, mIdx, dayNum);
+            }
+          }
+          if (!d) {
+            const parsed = new Date(raw);
+            if (!Number.isNaN(parsed.getTime())) {
+              if (parsed.getFullYear() < 2e3 && !/\b\d{4}\b/.test(q)) parsed.setFullYear(now.getFullYear());
+              d = parsed;
+            }
+          }
+        }
+      }
+      if (!d || Number.isNaN(d.getTime())) return null;
+      d.setHours(
+        parsedTime ? parsedTime.h : baseDate.getHours(),
+        parsedTime ? parsedTime.m : baseDate.getMinutes(),
+        0,
+        0
+      );
+      return { date: d, hasTime: Boolean(parsedTime) };
+    }, "parseQuickDateText");
+    let startDate = parseDate(value);
+    let hasEnd = Boolean(allowRange && endValue);
+    let endDate = hasEnd ? parseDate(endValue) : null;
+    let timeEnabled = Boolean(includeTime);
     const trigger = document.createElement("button");
     trigger.type = "button";
     trigger.className = "tui-select-btn";
@@ -3597,57 +4489,85 @@ var plugins = (() => {
     chevron.setAttribute("aria-hidden", "true");
     trigger.append(labelSpan, chevron);
     const renderTrigger = /* @__PURE__ */ __name(() => {
-      labelSpan.innerHTML = `<span class="tui-select-opt-icon"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(formatDisplay(current))}</span>`;
+      const txt = formatDisplay(startDate, hasEnd ? endDate : null, timeEnabled);
+      labelSpan.innerHTML = `<span class="tui-select-opt-icon"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(txt)}</span>`;
     }, "renderTrigger");
     renderTrigger();
-    const commit = /* @__PURE__ */ __name((nextDate) => {
-      current = new Date(nextDate.getTime());
+    const emitChange = /* @__PURE__ */ __name(() => {
       renderTrigger();
-      if (typeof onChange === "function") onChange(current.toISOString());
-    }, "commit");
+      if (typeof onChange === "function") {
+        onChange(startDate.toISOString(), {
+          start: startDate.toISOString(),
+          end: hasEnd && endDate ? endDate.toISOString() : null,
+          includeTime: timeEnabled
+        });
+      }
+    }, "emitChange");
     trigger.addEventListener("click", (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
-      let viewYear = current.getFullYear();
-      let viewMonth = current.getMonth();
+      let activeTab = "start";
+      let viewMode = "days";
+      const getTargetDate = /* @__PURE__ */ __name(() => activeTab === "end" && hasEnd && endDate ? endDate : startDate, "getTargetDate");
+      let viewYear = getTargetDate().getFullYear();
+      let viewMonth = getTargetDate().getMonth();
       const pop = document.createElement("div");
       pop.className = "tui-popover tui-dt-popover";
       pop.setAttribute("role", "dialog");
       pop.setAttribute("aria-label", title);
+      const quickInput = document.createElement("input");
+      quickInput.type = "text";
+      quickInput.className = "tui-dt-quick";
+      quickInput.placeholder = "Try: today, Aug 1, monday 3pm";
+      quickInput.setAttribute("aria-label", "Type a date");
+      const tabsBar = document.createElement("div");
+      tabsBar.className = "tui-dt-tabs";
+      const startTab = document.createElement("button");
+      startTab.type = "button";
+      startTab.className = "tui-dt-tab";
+      startTab.textContent = "Start";
+      const endTab = document.createElement("button");
+      endTab.type = "button";
+      endTab.className = "tui-dt-tab";
+      const endTabLabel = document.createElement("span");
+      endTabLabel.textContent = "End";
+      const endTabClose = document.createElement("span");
+      endTabClose.className = "tui-dt-tab-x";
+      endTabClose.title = "Remove end date";
+      endTabClose.setAttribute("aria-label", "Remove end date");
+      endTabClose.textContent = "\xD7";
+      endTab.append(endTabLabel, endTabClose);
+      tabsBar.append(startTab, endTab);
+      const body = document.createElement("div");
+      body.className = "tui-dt-body";
       const head = document.createElement("div");
       head.className = "tui-dt-head";
-      const prevBtn = createIconButton({
-        icon: "ti-chevron-left",
-        variant: "ghost",
-        title: "Previous month",
-        onClick: /* @__PURE__ */ __name(() => {
-          viewMonth--;
-          if (viewMonth < 0) {
-            viewMonth = 11;
-            viewYear--;
-          }
-          renderCalendar();
-        }, "onClick")
-      });
-      const monthLabel = document.createElement("span");
+      const monthLabel = document.createElement("button");
+      monthLabel.type = "button";
       monthLabel.className = "tui-dt-month";
-      const nextBtn = createIconButton({
-        icon: "ti-chevron-right",
-        variant: "ghost",
-        title: "Next month",
-        onClick: /* @__PURE__ */ __name(() => {
-          viewMonth++;
-          if (viewMonth > 11) {
-            viewMonth = 0;
-            viewYear++;
-          }
-          renderCalendar();
-        }, "onClick")
-      });
-      head.append(prevBtn, monthLabel, nextBtn);
+      monthLabel.title = "Select year";
+      const navBtns = document.createElement("div");
+      navBtns.className = "tui-dt-nav-btns";
+      const prevBtn = document.createElement("button");
+      prevBtn.type = "button";
+      prevBtn.className = "tui-dt-nav-dot";
+      prevBtn.title = "Previous month";
+      prevBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
+      const todayDotBtn = document.createElement("button");
+      todayDotBtn.type = "button";
+      todayDotBtn.className = "tui-dt-nav-dot";
+      todayDotBtn.title = "Jump to today";
+      todayDotBtn.innerHTML = '<i class="ti ti-circle" aria-hidden="true"></i>';
+      const nextBtn = document.createElement("button");
+      nextBtn.type = "button";
+      nextBtn.className = "tui-dt-nav-dot";
+      nextBtn.title = "Next month";
+      nextBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
+      navBtns.append(prevBtn, todayDotBtn, nextBtn);
+      head.append(monthLabel, navBtns);
       const weekdays = document.createElement("div");
       weekdays.className = "tui-dt-weekdays";
-      for (const wd of ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"]) {
+      for (const wd of ["M", "T", "W", "T", "F", "S", "S"]) {
         const w = document.createElement("span");
         w.className = "tui-dt-weekday";
         w.textContent = wd;
@@ -3655,138 +4575,563 @@ var plugins = (() => {
       }
       const grid = document.createElement("div");
       grid.className = "tui-dt-grid";
-      const renderCalendar = /* @__PURE__ */ __name(() => {
-        const firstOfMonth = new Date(viewYear, viewMonth, 1);
-        monthLabel.textContent = firstOfMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
-        grid.innerHTML = "";
-        const today = /* @__PURE__ */ new Date();
-        const startDow = firstOfMonth.getDay();
-        const startCell = new Date(viewYear, viewMonth, 1 - startDow);
-        for (let i = 0; i < 42; i++) {
-          const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
-          const isOutside = cellDate.getMonth() !== viewMonth;
-          const isSelected = cellDate.getFullYear() === current.getFullYear() && cellDate.getMonth() === current.getMonth() && cellDate.getDate() === current.getDate();
-          const isToday = cellDate.getFullYear() === today.getFullYear() && cellDate.getMonth() === today.getMonth() && cellDate.getDate() === today.getDate();
-          const btn = document.createElement("button");
-          btn.type = "button";
-          btn.className = `tui-dt-day${isOutside ? " is-outside" : ""}${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}`;
-          btn.textContent = String(cellDate.getDate());
-          btn.addEventListener("click", (clickEv) => {
-            clickEv.preventDefault();
-            clickEv.stopPropagation();
-            const next = new Date(
-              cellDate.getFullYear(),
-              cellDate.getMonth(),
-              cellDate.getDate(),
-              current.getHours(),
-              current.getMinutes(),
-              0,
-              0
-            );
-            viewYear = next.getFullYear();
-            viewMonth = next.getMonth();
-            commit(next);
-            if (!includeTime) {
-              closeActivePopover({ restoreFocus: true });
-            } else {
-              renderCalendar();
-            }
-          });
-          grid.appendChild(btn);
-        }
-      }, "renderCalendar");
-      const timeRow = document.createElement("div");
-      timeRow.className = "tui-dt-time";
+      const controls = document.createElement("div");
+      controls.className = "tui-dt-controls";
+      const timeToggleWrap = document.createElement("div");
+      timeToggleWrap.className = "tui-dt-time-toggle";
+      const timeSwitch = document.createElement("button");
+      timeSwitch.type = "button";
+      timeSwitch.className = "tui-switch";
+      timeSwitch.setAttribute("role", "switch");
+      timeSwitch.setAttribute("aria-label", "Set time");
       const timeLbl = document.createElement("span");
-      timeLbl.className = "tui-dt-time-label";
-      timeLbl.textContent = "Time";
+      timeLbl.textContent = "Set time";
       const timeFields = document.createElement("div");
       timeFields.className = "tui-dt-time-fields";
       const hourIn = document.createElement("input");
-      hourIn.type = "number";
-      hourIn.min = "0";
-      hourIn.max = "23";
+      hourIn.type = "text";
+      hourIn.inputMode = "numeric";
+      hourIn.maxLength = 2;
       hourIn.className = "tui-input tui-dt-time-input";
-      hourIn.value = pad2(current.getHours());
       hourIn.setAttribute("aria-label", "Hours");
       const colon = document.createElement("span");
       colon.textContent = ":";
       colon.style.color = "var(--text-muted)";
       const minIn = document.createElement("input");
-      minIn.type = "number";
-      minIn.min = "0";
-      minIn.max = "59";
+      minIn.type = "text";
+      minIn.inputMode = "numeric";
+      minIn.maxLength = 2;
       minIn.className = "tui-input tui-dt-time-input";
-      minIn.value = pad2(current.getMinutes());
       minIn.setAttribute("aria-label", "Minutes");
+      timeFields.append(hourIn, colon, minIn);
+      timeToggleWrap.append(timeSwitch, timeLbl, timeFields);
+      const rangeBtn = document.createElement("button");
+      rangeBtn.type = "button";
+      rangeBtn.className = "tui-btn tui-btn-ghost";
+      rangeBtn.style.height = "24px";
+      rangeBtn.style.padding = "0 6px";
+      rangeBtn.style.fontSize = "12px";
+      controls.append(timeToggleWrap, rangeBtn);
+      const summary = document.createElement("button");
+      summary.type = "button";
+      summary.className = "tui-dt-summary";
+      const summaryLabel = document.createElement("span");
+      summaryLabel.className = "tui-dt-summary-label";
+      const okBtn = document.createElement("span");
+      okBtn.className = "tui-dt-ok-btn";
+      okBtn.textContent = "OK";
+      summary.append(summaryLabel, okBtn);
+      const syncTimeInputsFromTarget = /* @__PURE__ */ __name(() => {
+        const target = getTargetDate();
+        hourIn.value = pad2(target.getHours());
+        minIn.value = pad2(target.getMinutes());
+      }, "syncTimeInputsFromTarget");
+      const applyPickedDate = /* @__PURE__ */ __name((cellDate, preserveTime = true, commit = true) => {
+        if (activeTab === "end" && hasEnd) {
+          const base = endDate || startDate;
+          const nextEnd = new Date(
+            cellDate.getFullYear(),
+            cellDate.getMonth(),
+            cellDate.getDate(),
+            preserveTime ? base.getHours() : cellDate.getHours(),
+            preserveTime ? base.getMinutes() : cellDate.getMinutes(),
+            0,
+            0
+          );
+          if (dayKey(nextEnd) < dayKey(startDate)) {
+            endDate = new Date(startDate.getTime());
+            startDate = nextEnd;
+          } else {
+            endDate = nextEnd;
+          }
+        } else {
+          const nextStart = new Date(
+            cellDate.getFullYear(),
+            cellDate.getMonth(),
+            cellDate.getDate(),
+            preserveTime ? startDate.getHours() : cellDate.getHours(),
+            preserveTime ? startDate.getMinutes() : cellDate.getMinutes(),
+            0,
+            0
+          );
+          startDate = nextStart;
+          if (hasEnd && endDate && dayKey(endDate) < dayKey(startDate)) {
+            endDate = new Date(startDate.getTime());
+          }
+        }
+        viewYear = cellDate.getFullYear();
+        viewMonth = cellDate.getMonth();
+        if (commit) emitChange();
+      }, "applyPickedDate");
+      const updateRangePreview = /* @__PURE__ */ __name((hoverKey) => {
+        if (!allowRange || !hasEnd || viewMode !== "days") return;
+        const sKey = dayKey(startDate);
+        const eKey = endDate ? dayKey(endDate) : sKey;
+        let lo = sKey;
+        let hi = eKey;
+        if (hoverKey) {
+          if (activeTab === "end") {
+            if (hoverKey < sKey) {
+              lo = sKey;
+              hi = eKey;
+            } else {
+              lo = sKey;
+              hi = hoverKey;
+            }
+          } else {
+            lo = hoverKey > eKey ? eKey : hoverKey;
+            hi = hoverKey > eKey ? hoverKey : eKey;
+          }
+        }
+        for (const cellBtn of grid.children) {
+          const k = cellBtn.dataset.dayKey || "";
+          cellBtn.classList.toggle("is-in-range", Boolean(k && k > lo && k < hi));
+        }
+      }, "updateRangePreview");
+      const renderAll = /* @__PURE__ */ __name(() => {
+        tabsBar.style.display = allowRange && hasEnd ? "flex" : "none";
+        startTab.classList.toggle("is-active", activeTab === "start");
+        endTab.classList.toggle("is-active", activeTab === "end");
+        timeToggleWrap.style.display = allowTimeToggle ? "inline-flex" : "none";
+        timeToggleWrap.classList.toggle("is-on", timeEnabled);
+        timeSwitch.classList.toggle("is-on", timeEnabled);
+        timeSwitch.setAttribute("aria-checked", timeEnabled ? "true" : "false");
+        timeLbl.textContent = timeEnabled ? "Set time:" : "Set time";
+        timeFields.style.display = timeEnabled ? "inline-flex" : "none";
+        syncTimeInputsFromTarget();
+        rangeBtn.style.display = allowRange && !hasEnd ? "inline-flex" : "none";
+        rangeBtn.textContent = "+ End date";
+        controls.style.display = allowTimeToggle || allowRange && !hasEnd ? "flex" : "none";
+        summary.style.display = showFooter ? "flex" : "none";
+        const firstOfMonth = new Date(viewYear, viewMonth, 1);
+        monthLabel.textContent = firstOfMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+        grid.innerHTML = "";
+        if (viewMode === "years") {
+          weekdays.style.display = "none";
+          grid.className = "tui-dt-year-grid";
+          const startYear = Math.floor((viewYear - 1) / 30) * 30 + 1;
+          for (let y = startYear; y < startYear + 30; y++) {
+            const yBtn = document.createElement("button");
+            yBtn.type = "button";
+            yBtn.className = `tui-dt-year${y === viewYear ? " is-selected" : ""}`;
+            yBtn.textContent = String(y);
+            yBtn.addEventListener("click", (clickEv) => {
+              clickEv.preventDefault();
+              clickEv.stopPropagation();
+              viewYear = y;
+              viewMode = "days";
+              renderAll();
+            });
+            grid.appendChild(yBtn);
+          }
+        } else {
+          weekdays.style.display = "grid";
+          grid.className = "tui-dt-grid";
+          const today = /* @__PURE__ */ new Date();
+          const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
+          const startCell = new Date(viewYear, viewMonth, 1 - mondayOffset);
+          const sKey = dayKey(startDate);
+          const eKey = hasEnd && endDate ? dayKey(endDate) : sKey;
+          for (let i = 0; i < 42; i++) {
+            const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
+            const cKey = dayKey(cellDate);
+            const isOutside = cellDate.getMonth() !== viewMonth;
+            const isStart = cKey === sKey;
+            const isEnd = hasEnd && endDate && cKey === eKey;
+            const isSelected = isStart || isEnd;
+            const isInRange = hasEnd && endDate && cKey > sKey && cKey < eKey;
+            const isToday = sameDay(cellDate, today);
+            const isDisabled = allowRange && hasEnd && activeTab === "end" && cKey < sKey;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `tui-dt-day${isOutside ? " is-outside" : ""}${isToday ? " is-today" : ""}${isInRange ? " is-in-range" : ""}${isSelected ? " is-selected" : ""}${isDisabled ? " is-disabled" : ""}`;
+            btn.dataset.dayKey = cKey;
+            btn.textContent = String(cellDate.getDate());
+            btn.addEventListener("mouseenter", () => updateRangePreview(cKey));
+            btn.addEventListener("click", (clickEv) => {
+              clickEv.preventDefault();
+              clickEv.stopPropagation();
+              if (isDisabled) return;
+              applyPickedDate(cellDate);
+              if (!timeEnabled && !allowRange && !allowTimeToggle) {
+                closeActivePopover({ restoreFocus: true });
+              } else {
+                renderAll();
+              }
+            });
+            grid.appendChild(btn);
+          }
+        }
+        const txt = formatDisplay(startDate, hasEnd ? endDate : null, timeEnabled);
+        summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(txt)}</span>`;
+      }, "renderAll");
+      grid.addEventListener("mouseleave", () => updateRangePreview(null));
+      startTab.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        activeTab = "start";
+        viewYear = startDate.getFullYear();
+        viewMonth = startDate.getMonth();
+        renderAll();
+      });
+      endTabClose.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        hasEnd = false;
+        endDate = null;
+        activeTab = "start";
+        viewYear = startDate.getFullYear();
+        viewMonth = startDate.getMonth();
+        emitChange();
+        renderAll();
+      });
+      endTab.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!hasEnd) return;
+        activeTab = "end";
+        const target = endDate || startDate;
+        viewYear = target.getFullYear();
+        viewMonth = target.getMonth();
+        renderAll();
+      });
+      monthLabel.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        viewMode = viewMode === "years" ? "days" : "years";
+        renderAll();
+      });
+      prevBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (viewMode === "years") {
+          viewYear -= 30;
+        } else {
+          viewMonth--;
+          if (viewMonth < 0) {
+            viewMonth = 11;
+            viewYear--;
+          }
+        }
+        renderAll();
+      });
+      nextBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (viewMode === "years") {
+          viewYear += 30;
+        } else {
+          viewMonth++;
+          if (viewMonth > 11) {
+            viewMonth = 0;
+            viewYear++;
+          }
+        }
+        renderAll();
+      });
+      todayDotBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        viewMode = "days";
+        const now = /* @__PURE__ */ new Date();
+        applyPickedDate(now, true, showFooter);
+        renderAll();
+      });
+      timeSwitch.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        timeEnabled = !timeEnabled;
+        emitChange();
+        renderAll();
+      });
+      rangeBtn.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (hasEnd) {
+          hasEnd = false;
+          endDate = null;
+          activeTab = "start";
+        } else {
+          hasEnd = true;
+          endDate = new Date(startDate.getTime());
+          activeTab = "end";
+        }
+        emitChange();
+        renderAll();
+      });
       const syncTimeFromInputs = /* @__PURE__ */ __name(() => {
         const h = Math.max(0, Math.min(23, Number.parseInt(hourIn.value, 10) || 0));
         const m = Math.max(0, Math.min(59, Number.parseInt(minIn.value, 10) || 0));
-        const next = new Date(current.getTime());
-        next.setHours(h, m, 0, 0);
-        commit(next);
+        const target = getTargetDate();
+        target.setHours(h, m, 0, 0);
+        emitChange();
       }, "syncTimeFromInputs");
+      hourIn.addEventListener("input", () => {
+        syncTimeFromInputs();
+        const txt = formatDisplay(startDate, hasEnd ? endDate : null, timeEnabled);
+        summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(txt)}</span>`;
+      });
       hourIn.addEventListener("change", () => {
         syncTimeFromInputs();
-        hourIn.value = pad2(current.getHours());
+        renderAll();
+      });
+      minIn.addEventListener("input", () => {
+        syncTimeFromInputs();
+        const txt = formatDisplay(startDate, hasEnd ? endDate : null, timeEnabled);
+        summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(txt)}</span>`;
       });
       minIn.addEventListener("change", () => {
         syncTimeFromInputs();
-        minIn.value = pad2(current.getMinutes());
+        renderAll();
       });
-      timeFields.append(hourIn, colon, minIn);
-      timeRow.append(timeLbl, timeFields);
-      const foot = document.createElement("div");
-      foot.className = "tui-dt-foot";
-      const nowBtn = document.createElement("button");
-      nowBtn.type = "button";
-      nowBtn.className = "tui-btn tui-btn-ghost";
-      nowBtn.textContent = includeTime ? "Now" : "Today";
-      nowBtn.addEventListener("click", (clickEv) => {
-        clickEv.preventDefault();
-        clickEv.stopPropagation();
-        const now = /* @__PURE__ */ new Date();
-        now.setSeconds(0, 0);
-        viewYear = now.getFullYear();
-        viewMonth = now.getMonth();
-        hourIn.value = pad2(now.getHours());
-        minIn.value = pad2(now.getMinutes());
-        commit(now);
-        if (!includeTime) {
+      quickInput.addEventListener("input", () => {
+        const parsed = parseQuickDateText(quickInput.value, getTargetDate());
+        if (!parsed) return;
+        if (parsed.hasTime && allowTimeToggle) {
+          timeEnabled = true;
+        }
+        applyPickedDate(parsed.date, !parsed.hasTime, showFooter);
+        renderAll();
+      });
+      quickInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.stopPropagation();
+          const parsed = parseQuickDateText(quickInput.value, getTargetDate());
+          if (parsed) {
+            if (parsed.hasTime && allowTimeToggle) {
+              timeEnabled = true;
+            }
+            applyPickedDate(parsed.date, !parsed.hasTime, true);
+          }
           closeActivePopover({ restoreFocus: true });
-        } else {
-          renderCalendar();
         }
       });
-      const doneBtn = document.createElement("button");
-      doneBtn.type = "button";
-      doneBtn.className = "tui-btn tui-btn-primary";
-      doneBtn.textContent = "Done";
-      doneBtn.addEventListener("click", (clickEv) => {
-        clickEv.preventDefault();
-        clickEv.stopPropagation();
-        if (includeTime) syncTimeFromInputs();
+      summary.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (timeEnabled) syncTimeFromInputs();
         closeActivePopover({ restoreFocus: true });
       });
-      foot.append(nowBtn, doneBtn);
-      if (includeTime) {
-        pop.append(head, weekdays, grid, timeRow, foot);
-      } else {
-        pop.append(head, weekdays, grid, foot);
-      }
-      renderCalendar();
-      mountPopover(pop, trigger, { minWidth: 268 });
+      body.append(head, weekdays, grid, controls);
+      pop.append(quickInput, tabsBar, body, summary);
+      renderAll();
+      mountPopover(pop, trigger, { minWidth: 296 });
+      if (!isCoarsePointer()) quickInput.focus();
     });
     return {
       el: trigger,
-      getValue: /* @__PURE__ */ __name(() => current.toISOString(), "getValue"),
-      setValue: /* @__PURE__ */ __name((v) => {
-        current = parseDate(v);
+      getValue: /* @__PURE__ */ __name(() => startDate.toISOString(), "getValue"),
+      getRange: /* @__PURE__ */ __name(() => ({
+        start: startDate.toISOString(),
+        end: hasEnd && endDate ? endDate.toISOString() : null,
+        includeTime: timeEnabled
+      }), "getRange"),
+      setValue: /* @__PURE__ */ __name((v, endV = null) => {
+        startDate = parseDate(v);
+        if (allowRange) {
+          hasEnd = Boolean(endV);
+          endDate = hasEnd ? parseDate(endV) : null;
+        }
         renderTrigger();
       }, "setValue")
     };
   }
   __name(createDateTimePicker, "createDateTimePicker");
+  function createInlineCalendar({
+    value = "",
+    onSelectDate,
+    onPrevDay,
+    onNextDay,
+    onToday
+  } = {}) {
+    const parseLocal = /* @__PURE__ */ __name((v) => {
+      if (v instanceof Date) return Number.isNaN(v.getTime()) ? /* @__PURE__ */ new Date() : new Date(v.getTime());
+      const m = String(v || "").match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (m) return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0, 0);
+      return /* @__PURE__ */ new Date();
+    }, "parseLocal");
+    const toIso = /* @__PURE__ */ __name((d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`, "toIso");
+    const sameDay = /* @__PURE__ */ __name((a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate(), "sameDay");
+    let selected = parseLocal(value);
+    let viewYear = selected.getFullYear();
+    let viewMonth = selected.getMonth();
+    let viewMode = "days";
+    const wrap = document.createElement("div");
+    wrap.className = "tui-dt-inline";
+    const body = document.createElement("div");
+    body.className = "tui-dt-body";
+    const head = document.createElement("div");
+    head.className = "tui-dt-head";
+    const monthLabel = document.createElement("button");
+    monthLabel.type = "button";
+    monthLabel.className = "tui-dt-month";
+    monthLabel.title = "Select year";
+    const navBtns = document.createElement("div");
+    navBtns.className = "tui-dt-nav-btns";
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "tui-dt-nav-dot";
+    prevBtn.title = "Previous month";
+    prevBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
+    const todayDotBtn = document.createElement("button");
+    todayDotBtn.type = "button";
+    todayDotBtn.className = "tui-dt-nav-dot";
+    todayDotBtn.title = "Jump to today";
+    todayDotBtn.innerHTML = '<i class="ti ti-circle" aria-hidden="true"></i>';
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "tui-dt-nav-dot";
+    nextBtn.title = "Next month";
+    nextBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
+    navBtns.append(prevBtn, todayDotBtn, nextBtn);
+    head.append(monthLabel, navBtns);
+    const weekdays = document.createElement("div");
+    weekdays.className = "tui-dt-weekdays";
+    for (const wd of ["M", "T", "W", "T", "F", "S", "S"]) {
+      const w = document.createElement("span");
+      w.className = "tui-dt-weekday";
+      w.textContent = wd;
+      weekdays.appendChild(w);
+    }
+    const grid = document.createElement("div");
+    grid.className = "tui-dt-grid";
+    const dayBar = document.createElement("div");
+    dayBar.className = "tui-dt-inline-daybar";
+    const prevDayBtn = document.createElement("button");
+    prevDayBtn.type = "button";
+    prevDayBtn.className = "tui-btn tui-btn-ghost tui-dt-inline-step";
+    prevDayBtn.title = "Previous day";
+    prevDayBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
+    const todayBtn = document.createElement("button");
+    todayBtn.type = "button";
+    todayBtn.className = "tui-btn tui-btn-ghost tui-dt-inline-today";
+    todayBtn.textContent = "Today";
+    todayBtn.title = "Jump to Today";
+    const nextDayBtn = document.createElement("button");
+    nextDayBtn.type = "button";
+    nextDayBtn.className = "tui-btn tui-btn-ghost tui-dt-inline-step";
+    nextDayBtn.title = "Next day";
+    nextDayBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
+    dayBar.append(prevDayBtn, todayBtn, nextDayBtn);
+    const render = /* @__PURE__ */ __name(() => {
+      const today = /* @__PURE__ */ new Date();
+      todayBtn.disabled = sameDay(selected, today);
+      const firstOfMonth = new Date(viewYear, viewMonth, 1);
+      monthLabel.textContent = firstOfMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+      grid.innerHTML = "";
+      if (viewMode === "years") {
+        weekdays.style.display = "none";
+        grid.className = "tui-dt-year-grid";
+        const startYear = Math.floor((viewYear - 1) / 30) * 30 + 1;
+        for (let y = startYear; y < startYear + 30; y++) {
+          const yBtn = document.createElement("button");
+          yBtn.type = "button";
+          yBtn.className = `tui-dt-year${y === viewYear ? " is-selected" : ""}`;
+          yBtn.textContent = String(y);
+          yBtn.addEventListener("click", () => {
+            viewYear = y;
+            viewMode = "days";
+            render();
+          });
+          grid.appendChild(yBtn);
+        }
+      } else {
+        weekdays.style.display = "grid";
+        grid.className = "tui-dt-grid";
+        const mondayOffset = (firstOfMonth.getDay() + 6) % 7;
+        const startCell = new Date(viewYear, viewMonth, 1 - mondayOffset);
+        for (let i = 0; i < 42; i++) {
+          const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i);
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `tui-dt-day${cellDate.getMonth() !== viewMonth ? " is-outside" : ""}${sameDay(cellDate, today) ? " is-today" : ""}${sameDay(cellDate, selected) ? " is-selected" : ""}`;
+          btn.textContent = String(cellDate.getDate());
+          btn.addEventListener("click", () => {
+            selected = new Date(cellDate.getFullYear(), cellDate.getMonth(), cellDate.getDate(), 12, 0, 0, 0);
+            viewYear = selected.getFullYear();
+            viewMonth = selected.getMonth();
+            render();
+            onSelectDate?.(toIso(selected));
+          });
+          grid.appendChild(btn);
+        }
+      }
+    }, "render");
+    monthLabel.addEventListener("click", () => {
+      viewMode = viewMode === "years" ? "days" : "years";
+      render();
+    });
+    prevBtn.addEventListener("click", () => {
+      if (viewMode === "years") viewYear -= 30;
+      else {
+        viewMonth--;
+        if (viewMonth < 0) {
+          viewMonth = 11;
+          viewYear--;
+        }
+      }
+      render();
+    });
+    nextBtn.addEventListener("click", () => {
+      if (viewMode === "years") viewYear += 30;
+      else {
+        viewMonth++;
+        if (viewMonth > 11) {
+          viewMonth = 0;
+          viewYear++;
+        }
+      }
+      render();
+    });
+    todayDotBtn.addEventListener("click", () => {
+      const now = /* @__PURE__ */ new Date();
+      selected = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 0, 0, 0);
+      viewYear = selected.getFullYear();
+      viewMonth = selected.getMonth();
+      viewMode = "days";
+      render();
+      onToday ? onToday() : onSelectDate?.(toIso(selected));
+    });
+    prevDayBtn.addEventListener("click", () => {
+      if (onPrevDay) onPrevDay();
+      else {
+        selected = new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() - 1, 12, 0, 0, 0);
+        viewYear = selected.getFullYear();
+        viewMonth = selected.getMonth();
+        render();
+        onSelectDate?.(toIso(selected));
+      }
+    });
+    nextDayBtn.addEventListener("click", () => {
+      if (onNextDay) onNextDay();
+      else {
+        selected = new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + 1, 12, 0, 0, 0);
+        viewYear = selected.getFullYear();
+        viewMonth = selected.getMonth();
+        render();
+        onSelectDate?.(toIso(selected));
+      }
+    });
+    todayBtn.addEventListener("click", () => {
+      if (onToday) onToday();
+      else todayDotBtn.click();
+    });
+    body.append(head, weekdays, grid);
+    wrap.append(dayBar, body);
+    render();
+    return {
+      el: wrap,
+      setValue: /* @__PURE__ */ __name((v) => {
+        selected = parseLocal(v);
+        viewYear = selected.getFullYear();
+        viewMonth = selected.getMonth();
+        viewMode = "days";
+        render();
+      }, "setValue")
+    };
+  }
+  __name(createInlineCalendar, "createInlineCalendar");
   function createDateNavigator({
     value = "",
     label = "Today",
@@ -3851,6 +5196,194 @@ var plugins = (() => {
     return nav;
   }
   __name(createDateNavigator, "createDateNavigator");
+  function createTimeRangeInput({ startTime = "", endTime = "", onChange = null } = {}) {
+    const parseParts = /* @__PURE__ */ __name((str) => {
+      const m = String(str || "").trim().match(/^(\d{1,2}):(\d{1,2})$/);
+      if (!m) return { h: "", m: "" };
+      const hh = Math.max(0, Math.min(23, Number.parseInt(m[1], 10)));
+      const mm = Math.max(0, Math.min(59, Number.parseInt(m[2], 10)));
+      return { h: String(hh).padStart(2, "0"), m: String(mm).padStart(2, "0") };
+    }, "parseParts");
+    const buildSegment = /* @__PURE__ */ __name((initialVal, { label, showClock = false, onUpdate }) => {
+      const box = document.createElement("div");
+      box.className = "tui-time-box";
+      if (showClock) {
+        const ic = document.createElement("i");
+        ic.className = "ti ti-clock tui-time-ic";
+        ic.setAttribute("aria-hidden", "true");
+        box.appendChild(ic);
+      }
+      const parts = parseParts(initialVal);
+      const hIn = document.createElement("input");
+      hIn.type = "text";
+      hIn.inputMode = "numeric";
+      hIn.maxLength = 2;
+      hIn.placeholder = "HH";
+      hIn.className = "tui-time-seg";
+      hIn.setAttribute("aria-label", `${label} hour`);
+      hIn.value = parts.h;
+      const sep = document.createElement("span");
+      sep.className = "tui-time-colon";
+      sep.textContent = ":";
+      const mIn = document.createElement("input");
+      mIn.type = "text";
+      mIn.inputMode = "numeric";
+      mIn.maxLength = 2;
+      mIn.placeholder = "MM";
+      mIn.className = "tui-time-seg";
+      mIn.setAttribute("aria-label", `${label} minute`);
+      mIn.value = parts.m;
+      const clearBtn = document.createElement("button");
+      clearBtn.type = "button";
+      clearBtn.className = "tui-time-clear";
+      clearBtn.title = `Clear ${label.toLowerCase()} time`;
+      clearBtn.setAttribute("aria-label", `Clear ${label.toLowerCase()} time`);
+      clearBtn.textContent = "\xD7";
+      const getFormatted = /* @__PURE__ */ __name(() => {
+        const hv = hIn.value.trim();
+        const mv = mIn.value.trim();
+        if (!hv && !mv) return "";
+        const hh = Math.max(0, Math.min(23, Number.parseInt(hv || "0", 10) || 0));
+        const mm = Math.max(0, Math.min(59, Number.parseInt(mv || "0", 10) || 0));
+        return `${String(hh).padStart(2, "0")}:${String(mm).padStart(2, "0")}`;
+      }, "getFormatted");
+      const syncFilledClass = /* @__PURE__ */ __name(() => {
+        const hasAny = Boolean(hIn.value.trim() || mIn.value.trim());
+        box.classList.toggle("is-filled", hasAny);
+      }, "syncFilledClass");
+      const commit = /* @__PURE__ */ __name(() => {
+        const hv = hIn.value.trim();
+        const mv = mIn.value.trim();
+        if (!hv && !mv) {
+          syncFilledClass();
+          onUpdate("");
+          return;
+        }
+        const hh = Math.max(0, Math.min(23, Number.parseInt(hv || "0", 10) || 0));
+        const mm = Math.max(0, Math.min(59, Number.parseInt(mv || "0", 10) || 0));
+        hIn.value = String(hh).padStart(2, "0");
+        mIn.value = String(mm).padStart(2, "0");
+        syncFilledClass();
+        onUpdate(`${hIn.value}:${mIn.value}`);
+      }, "commit");
+      const handleNumericInput = /* @__PURE__ */ __name((inp, maxVal, nextEl = null) => {
+        const digits = inp.value.replace(/\D/g, "").slice(0, 2);
+        inp.value = digits;
+        syncFilledClass();
+        if (digits.length === 2) {
+          const num = Number.parseInt(digits, 10);
+          if (num > maxVal) inp.value = String(maxVal).padStart(2, "0");
+          if (nextEl) {
+            nextEl.focus();
+            nextEl.select();
+          }
+        }
+        if (hIn.value.length === 2 && mIn.value.length === 2) {
+          onUpdate(getFormatted());
+        } else if (!hIn.value && !mIn.value) {
+          onUpdate("");
+        }
+      }, "handleNumericInput");
+      const handleStepKey = /* @__PURE__ */ __name((ev, inp, maxVal, prevEl = null) => {
+        if (ev.key === "ArrowUp" || ev.key === "ArrowDown") {
+          ev.preventDefault();
+          const delta = ev.key === "ArrowUp" ? 1 : -1;
+          const cur = Number.parseInt(inp.value || "0", 10) || 0;
+          const next = (cur + delta + (maxVal + 1)) % (maxVal + 1);
+          inp.value = String(next).padStart(2, "0");
+          if (inp === hIn && !mIn.value) mIn.value = "00";
+          if (inp === mIn && !hIn.value) hIn.value = "00";
+          syncFilledClass();
+          onUpdate(getFormatted());
+        } else if (ev.key === "Backspace" && !inp.value && prevEl) {
+          ev.preventDefault();
+          prevEl.focus();
+        } else if (ev.key === "Enter") {
+          ev.preventDefault();
+          commit();
+          inp.blur();
+        }
+      }, "handleStepKey");
+      hIn.addEventListener("input", () => handleNumericInput(hIn, 23, mIn));
+      mIn.addEventListener("input", () => handleNumericInput(mIn, 59, null));
+      hIn.addEventListener("keydown", (ev) => handleStepKey(ev, hIn, 23, null));
+      mIn.addEventListener("keydown", (ev) => handleStepKey(ev, mIn, 59, hIn));
+      box.addEventListener("focusout", (ev) => {
+        if (!box.contains(ev.relatedTarget)) commit();
+      });
+      clearBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        hIn.value = "";
+        mIn.value = "";
+        syncFilledClass();
+        onUpdate("");
+      });
+      box.append(hIn, sep, mIn, clearBtn);
+      syncFilledClass();
+      return {
+        el: box,
+        getValue: getFormatted,
+        setDisabled: /* @__PURE__ */ __name((disabled) => {
+          box.classList.toggle("is-disabled", disabled);
+          hIn.disabled = disabled;
+          mIn.disabled = disabled;
+          clearBtn.disabled = disabled;
+          if (disabled) {
+            hIn.value = "";
+            mIn.value = "";
+            syncFilledClass();
+          }
+        }, "setDisabled")
+      };
+    }, "buildSegment");
+    let curStart = parseParts(startTime).h ? `${parseParts(startTime).h}:${parseParts(startTime).m}` : "";
+    let curEnd = curStart && parseParts(endTime).h ? `${parseParts(endTime).h}:${parseParts(endTime).m}` : "";
+    const wrap = document.createElement("div");
+    wrap.className = "tui-time-range";
+    const emit = /* @__PURE__ */ __name(() => {
+      onChange?.({ startTime: curStart, endTime: curEnd });
+    }, "emit");
+    let endSeg = null;
+    const startSeg = buildSegment(curStart, {
+      label: "Start",
+      showClock: true,
+      onUpdate: /* @__PURE__ */ __name((nextStart) => {
+        const prevStart = curStart;
+        curStart = nextStart;
+        if (!curStart) {
+          curEnd = "";
+          endSeg?.setDisabled(true);
+        } else {
+          endSeg?.setDisabled(false);
+        }
+        if (curStart !== prevStart) emit();
+      }, "onUpdate")
+    });
+    const arrow = document.createElement("span");
+    arrow.className = "tui-time-sep";
+    arrow.textContent = "\u2192";
+    endSeg = buildSegment(curEnd, {
+      label: "End",
+      showClock: false,
+      onUpdate: /* @__PURE__ */ __name((nextEnd) => {
+        if (!curStart) return;
+        if (nextEnd !== curEnd) {
+          curEnd = nextEnd;
+          emit();
+        }
+      }, "onUpdate")
+    });
+    endSeg.setDisabled(!curStart);
+    wrap.append(startSeg.el, arrow, endSeg.el);
+    return {
+      el: wrap,
+      getStartTime: /* @__PURE__ */ __name(() => curStart, "getStartTime"),
+      getEndTime: /* @__PURE__ */ __name(() => curStart ? curEnd : "", "getEndTime"),
+      getValues: /* @__PURE__ */ __name(() => ({ startTime: curStart, endTime: curStart ? curEnd : "" }), "getValues")
+    };
+  }
+  __name(createTimeRangeInput, "createTimeRangeInput");
 
   // shared/thymer-ui/modal-shell.js
   var activeGroupModals = /* @__PURE__ */ new Map();
@@ -4265,63 +5798,179 @@ var plugins = (() => {
     };
   }
   __name(createSyncedConfigStore, "createSyncedConfigStore");
-  function createThymerCustomConfigStore({
-    plugin,
-    customKey,
-    cachePrefix,
-    normalize,
-    guardMs = 6e3,
-    storage = typeof localStorage !== "undefined" ? localStorage : null,
-    readLegacyLocal = null,
-    mergeLegacyWithRemote = null,
-    onUpdate = null
-  }) {
-    const ws = plugin?.getWorkspaceGuid?.() || "default";
-    const cacheKey = `${cachePrefix}_${ws}`;
-    return createSyncedConfigStore({
-      cacheKey,
-      guardMs,
-      storage,
-      normalize,
-      readLegacyLocal,
-      onUpdate,
-      loadRemote: /* @__PURE__ */ __name(() => {
-        const cfg = plugin?.getConfiguration?.();
-        const remote = customKey ? cfg?.custom?.[customKey] : cfg?.custom;
-        if (typeof mergeLegacyWithRemote !== "function") return remote;
-        try {
-          if (storageHasKey(storage, cacheKey)) return remote;
-          const legacy = readLegacyLocal?.(storage);
-          return legacy?.data ? mergeLegacyWithRemote(remote, legacy.data) : remote;
-        } catch {
-          return remote;
-        }
-      }, "loadRemote"),
-      saveRemote: /* @__PURE__ */ __name(async (snapshot) => {
-        const guid = plugin?.getGuid?.();
-        const pluginApi = guid ? plugin?.data?.getPluginByGuid?.(guid) : null;
-        const cfg = pluginApi?.getConfiguration?.() || plugin?.getConfiguration?.();
-        if (!pluginApi || typeof pluginApi.saveConfiguration !== "function" || !cfg) {
-          return false;
-        }
-        const nextCustom = customKey ? { ...cfg.custom || {}, [customKey]: snapshot } : { ...cfg.custom || {}, ...snapshot };
-        await pluginApi.saveConfiguration({ ...cfg, custom: nextCustom });
-        return true;
-      }, "saveRemote")
-    });
-  }
-  __name(createThymerCustomConfigStore, "createThymerCustomConfigStore");
-  function storageHasKey(storage, key) {
-    if (!storage || typeof storage.getItem !== "function") return false;
+
+  // plugins/habit-tracker/src/storage.js
+  init_schema();
+  var COLLAPSED_GROUPS_KEY = "dreisss.habitTracker.collapsedGroups.v1";
+  var CATALOG_CACHE_KEY = "dreisss.habitTracker.catalog.v1";
+  var CATALOG_SAVED_AT_KEY = "dreisss.habitTracker.catalogSavedAt.v1";
+  var JOURNAL_CATALOG_CUSTOM_KEY = "habitTrackerCatalog";
+  async function findJournalCollection(dataApi) {
+    if (!dataApi || typeof dataApi.getAllCollections !== "function") return null;
     try {
-      return storage.getItem(key) !== null;
+      const collections = await dataApi.getAllCollections();
+      return collections.find((col) => typeof col.isJournalPlugin === "function" && col.isJournalPlugin()) || null;
     } catch {
+      return null;
+    }
+  }
+  __name(findJournalCollection, "findJournalCollection");
+  async function ensureTrackerField(journalCol) {
+    if (!journalCol || typeof journalCol.getConfiguration !== "function") return false;
+    const cfg = journalCol.getConfiguration();
+    if (!cfg || !Array.isArray(cfg.fields)) return false;
+    const existing = cfg.fields.find(
+      (f) => f && (f.id === TRACKER_FIELD_ID || f.label === TRACKER_FIELD_LABEL)
+    );
+    const isInPageFields = Array.isArray(cfg.page_field_ids) && cfg.page_field_ids.some((id) => id === TRACKER_FIELD_ID || id === existing?.id);
+    if (existing && existing.active !== false && !isInPageFields) {
+      return true;
+    }
+    const nextFields = existing ? cfg.fields.map((f) => f === existing ? { ...f, active: true, type: "text" } : f) : [
+      ...cfg.fields,
+      {
+        id: TRACKER_FIELD_ID,
+        label: TRACKER_FIELD_LABEL,
+        type: "text",
+        icon: "ti-checkbox",
+        active: true,
+        many: false,
+        read_only: false
+      }
+    ];
+    const nextPageFieldIds = Array.isArray(cfg.page_field_ids) ? cfg.page_field_ids.filter((id) => id !== TRACKER_FIELD_ID && id !== existing?.id) : [];
+    const nextCfg = {
+      ...cfg,
+      fields: nextFields,
+      page_field_ids: nextPageFieldIds
+    };
+    try {
+      if (typeof journalCol.saveConfiguration === "function") {
+        return Boolean(await journalCol.saveConfiguration(nextCfg));
+      }
+    } catch (err) {
+      console.error("[Habit Tracker] Failed to register tracker_data field on Journal:", err);
+    }
+    return false;
+  }
+  __name(ensureTrackerField, "ensureTrackerField");
+  function getTrackerProperty(record) {
+    if (!record || typeof record.prop !== "function") return null;
+    return record.prop(TRACKER_FIELD_ID) || record.prop(TRACKER_FIELD_LABEL) || null;
+  }
+  __name(getTrackerProperty, "getTrackerProperty");
+  function readDayEntry(record) {
+    const prop = getTrackerProperty(record);
+    const raw = prop?.text?.() || "";
+    return parseDailyEntry(raw);
+  }
+  __name(readDayEntry, "readDayEntry");
+  async function writeDayEntry(record, entry, journalCol = null) {
+    if (!record) return false;
+    let prop = getTrackerProperty(record);
+    if (!prop && journalCol) {
+      await ensureTrackerField(journalCol);
+      prop = getTrackerProperty(record);
+    }
+    if (!prop || typeof prop.set !== "function") return false;
+    const serialized = serializeDailyEntry(entry);
+    if ((prop.text?.() || "") === serialized) return true;
+    prop.set(serialized);
+    return true;
+  }
+  __name(writeDayEntry, "writeDayEntry");
+  function readCatalogFromJournal(journalCol) {
+    try {
+      const raw = journalCol?.getConfiguration?.()?.custom?.[JOURNAL_CATALOG_CUSTOM_KEY];
+      if (raw && typeof raw === "object" && Array.isArray(raw.habits)) {
+        return normalizeCatalog(raw);
+      }
+    } catch {
+    }
+    return null;
+  }
+  __name(readCatalogFromJournal, "readCatalogFromJournal");
+  async function writeCatalogToJournal(journalCol, catalog) {
+    if (!journalCol || typeof journalCol.getConfiguration !== "function" || typeof journalCol.saveConfiguration !== "function") {
+      return false;
+    }
+    const cfg = journalCol.getConfiguration();
+    if (!cfg) return false;
+    const nextCfg = {
+      ...cfg,
+      custom: {
+        ...cfg.custom || {},
+        [JOURNAL_CATALOG_CUSTOM_KEY]: normalizeCatalog(catalog)
+      }
+    };
+    try {
+      return Boolean(await journalCol.saveConfiguration(nextCfg));
+    } catch (err) {
+      console.error("[Habit Tracker] Failed to save catalog to Journal config:", err);
       return false;
     }
   }
-  __name(storageHasKey, "storageHasKey");
+  __name(writeCatalogToJournal, "writeCatalogToJournal");
+  function readLegacyCatalogCache(storage) {
+    if (!storage || typeof storage.getItem !== "function") return null;
+    try {
+      const raw = storage.getItem(CATALOG_CACHE_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || typeof data !== "object" || !Array.isArray(data.habits)) return null;
+      return {
+        data: normalizeCatalog(data),
+        savedAt: Number(storage.getItem(CATALOG_SAVED_AT_KEY) || 0) || 0
+      };
+    } catch {
+      return null;
+    }
+  }
+  __name(readLegacyCatalogCache, "readLegacyCatalogCache");
+  function createHabitCatalogStore(plugin, { ensureJournalCol, getJournalCol, onUpdate } = {}) {
+    const ws = plugin?.getWorkspaceGuid?.() || "default";
+    return createSyncedConfigStore({
+      cacheKey: `dreisss.habitTracker.catalog.v1_${ws}`,
+      guardMs: 4e3,
+      normalize: normalizeCatalog,
+      readLegacyLocal: readLegacyCatalogCache,
+      loadRemote: /* @__PURE__ */ __name(() => {
+        const fromJournal = readCatalogFromJournal(getJournalCol?.());
+        if (fromJournal) return fromJournal;
+        return plugin?.getConfiguration?.()?.custom?.tracker ?? null;
+      }, "loadRemote"),
+      saveRemote: /* @__PURE__ */ __name(async (snapshot) => {
+        const journalCol = getJournalCol?.() || await ensureJournalCol?.();
+        if (!journalCol) return false;
+        return writeCatalogToJournal(journalCol, snapshot);
+      }, "saveRemote"),
+      onUpdate
+    });
+  }
+  __name(createHabitCatalogStore, "createHabitCatalogStore");
+  function loadCollapsedGroups() {
+    try {
+      if (typeof localStorage === "undefined") return /* @__PURE__ */ new Set();
+      const raw = localStorage.getItem(COLLAPSED_GROUPS_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      return /* @__PURE__ */ new Set();
+    }
+  }
+  __name(loadCollapsedGroups, "loadCollapsedGroups");
+  function saveCollapsedGroups(set) {
+    try {
+      if (typeof localStorage !== "undefined") {
+        localStorage.setItem(COLLAPSED_GROUPS_KEY, JSON.stringify([...set]));
+      }
+    } catch {
+    }
+  }
+  __name(saveCollapsedGroups, "saveCollapsedGroups");
 
   // plugins/habit-tracker/src/analytics.js
+  init_schema();
   function toIsoDate(d) {
     return getLocalIsoDate(d);
   }
@@ -4456,9 +6105,40 @@ var plugins = (() => {
   __name(shiftPeriodAnchor, "shiftPeriodAnchor");
   function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate(), catalog = null) {
     if (habit?.type === "quit") {
-      const startMs = Date.parse(habit.quitStartedAt || "");
-      const days = Number.isFinite(startMs) ? Math.max(0, Math.floor((Date.now() - startMs) / 864e5)) : 0;
-      return { current: days, best: days };
+      const rawStart = String(habit.quitStartedAt || "").trim();
+      const startIsoMatch = rawStart.match(/^(\d{4}-\d{2}-\d{2})/);
+      const startIso = startIsoMatch ? startIsoMatch[1] : Number.isFinite(Date.parse(rawStart)) ? toIsoDate(new Date(rawStart)) : todayIso;
+      if (startIso > todayIso) return { current: 0, best: 0 };
+      let current2 = 0;
+      let cursor2 = todayIso;
+      let safety2 = 0;
+      while (cursor2 >= startIso && safety2 < 4e3) {
+        safety2++;
+        const val = entriesByDate?.[cursor2]?.values?.[habit.id];
+        const slipped = val === "slipped" || val?.slipped === true;
+        const scheduled = isHabitScheduledForDate(habit, cursor2, catalog, entriesByDate?.[cursor2]);
+        if (slipped) break;
+        if (scheduled) current2++;
+        cursor2 = addDaysIso(cursor2, -1);
+      }
+      let best2 = current2;
+      let run2 = 0;
+      let walk2 = startIso;
+      let fwdSafety2 = 0;
+      while (walk2 <= todayIso && fwdSafety2 < 4e3) {
+        fwdSafety2++;
+        const val = entriesByDate?.[walk2]?.values?.[habit.id];
+        const slipped = val === "slipped" || val?.slipped === true;
+        const scheduled = isHabitScheduledForDate(habit, walk2, catalog, entriesByDate?.[walk2]);
+        if (slipped) {
+          run2 = 0;
+        } else if (scheduled) {
+          run2++;
+          if (run2 > best2) best2 = run2;
+        }
+        walk2 = addDaysIso(walk2, 1);
+      }
+      return { current: current2, best: best2 };
     }
     const doneDates = [];
     for (const [iso, entry] of Object.entries(entriesByDate || {})) {
@@ -4528,13 +6208,18 @@ var plugins = (() => {
     let maxValue = 0;
     let targetHits = 0;
     const target = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
+    const quitStartIso = habit.type === "quit" ? normalizeQuitStartDate(habit.quitStartedAt) : null;
     const series = dates.map((iso) => {
       const isFuture = iso > todayIso;
+      const activeOnDay = isHabitActiveOnDate(habit, iso);
+      const isBeforeStart = Boolean(quitStartIso && iso < quitStartIso || habit.createdAt && iso < habit.createdAt);
+      const isAfterArchive = Boolean(!habit.active && habit.archivedAt && iso >= habit.archivedAt);
       const scheduled = isHabitScheduledForDate(habit, iso, catalog, entriesByDate?.[iso]);
-      if (!isFuture && scheduled) scheduledElapsedDays++;
       const val = entriesByDate?.[iso]?.values?.[habit.id];
-      const done = isHabitCompleted(habit, val);
       const recorded = hasRecordedValue(habit, val);
+      const countsInSchedule = !isFuture && scheduled && (activeOnDay || recorded);
+      if (countsInSchedule && (!quitStartIso || iso >= quitStartIso)) scheduledElapsedDays++;
+      const done = habit.type === "quit" ? !isFuture && !isBeforeStart && !isAfterArchive && scheduled && isHabitCompleted(habit, val, iso, todayIso) : isHabitCompleted(habit, val);
       if (done) completedDays++;
       let numVal = 0;
       let intensity = 0;
@@ -4551,7 +6236,18 @@ var plugins = (() => {
       } else {
         intensity = done ? 1 : 0;
       }
-      return { iso, isFuture, scheduled, done, recorded, value: val, numVal, intensity };
+      return {
+        iso,
+        isFuture,
+        isBeforeStart,
+        isAfterArchive,
+        scheduled: scheduled && !isBeforeStart && !isAfterArchive,
+        done,
+        recorded: habit.type === "quit" ? !isFuture && !isBeforeStart && !isAfterArchive && scheduled && recorded : recorded,
+        value: val,
+        numVal,
+        intensity
+      };
     });
     if (habit.type === "number" && !target && maxValue > 0) {
       for (const pt of series) {
@@ -4562,6 +6258,17 @@ var plugins = (() => {
     const rate = Math.min(100, Math.round(completedDays / denom * 100));
     const avgValue = completedDays > 0 ? Math.round(totalValue / completedDays * 10) / 10 : 0;
     const streaks = computeHabitStreak(habit, entriesByDate, todayIso, catalog);
+    let periodBestStreak = 0;
+    let periodRun = 0;
+    for (const pt of series) {
+      if (pt.isFuture || pt.isBeforeStart) continue;
+      if (pt.done) {
+        periodRun++;
+        if (periodRun > periodBestStreak) periodBestStreak = periodRun;
+      } else if (pt.scheduled) {
+        periodRun = 0;
+      }
+    }
     const optionBreakdown = habit.type === "select" || habit.type === "multiselect" ? computeOptionBreakdown(habit, entriesByDate, dates) : { items: [], totalSelections: 0 };
     return {
       completedDays,
@@ -4574,7 +6281,8 @@ var plugins = (() => {
       target,
       targetHits,
       currentStreak: streaks.current,
-      bestStreak: streaks.best,
+      bestStreak: periodBestStreak,
+      allTimeBestStreak: streaks.best,
       optionBreakdown,
       series
     };
@@ -5043,14 +6751,14 @@ var plugins = (() => {
 			transition: border-color 120ms ease, background-color 120ms ease;
 		}
 
-		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
-		.tht-card[data-color="green"], .tht-period-icon[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
-		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
-		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
-		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
-		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
-		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
-		.tht-card[data-color="red"], .tht-period-icon[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
+		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"], .tht-sched-block[data-color="blue"], .tht-sched-event[data-color="blue"], .tht-sched-mini-habit[data-color="blue"], .tht-sched-tag[data-color="blue"], .tht-sched-habit[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
+		.tht-card[data-color="green"], .tht-period-icon[data-color="green"], .tht-sched-block[data-color="green"], .tht-sched-event[data-color="green"], .tht-sched-mini-habit[data-color="green"], .tht-sched-tag[data-color="green"], .tht-sched-habit[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
+		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"], .tht-sched-block[data-color="orange"], .tht-sched-event[data-color="orange"], .tht-sched-mini-habit[data-color="orange"], .tht-sched-tag[data-color="orange"], .tht-sched-habit[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
+		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"], .tht-sched-block[data-color="purple"], .tht-sched-event[data-color="purple"], .tht-sched-mini-habit[data-color="purple"], .tht-sched-tag[data-color="purple"], .tht-sched-habit[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
+		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"], .tht-sched-block[data-color="pink"], .tht-sched-event[data-color="pink"], .tht-sched-mini-habit[data-color="pink"], .tht-sched-tag[data-color="pink"], .tht-sched-habit[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
+		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"], .tht-sched-block[data-color="cyan"], .tht-sched-event[data-color="cyan"], .tht-sched-mini-habit[data-color="cyan"], .tht-sched-tag[data-color="cyan"], .tht-sched-habit[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
+		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"], .tht-sched-block[data-color="yellow"], .tht-sched-event[data-color="yellow"], .tht-sched-mini-habit[data-color="yellow"], .tht-sched-tag[data-color="yellow"], .tht-sched-habit[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
+		.tht-card[data-color="red"], .tht-period-icon[data-color="red"], .tht-sched-block[data-color="red"], .tht-sched-event[data-color="red"], .tht-sched-mini-habit[data-color="red"], .tht-sched-tag[data-color="red"], .tht-sched-habit[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
 
 		.tht-card:hover {
 			border-color: color-mix(in srgb, var(--hab-fg) 42%, var(--divider-color, transparent));
@@ -5080,8 +6788,8 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: space-between;
 			gap: 10px;
-			min-height: 34px;
-			padding: 4px 8px;
+			min-height: 40px;
+			padding: 6px 10px;
 			box-sizing: border-box;
 		}
 
@@ -5098,14 +6806,14 @@ var plugins = (() => {
 			align-items: center;
 			gap: 6px;
 			max-width: 100%;
-			padding: 4px 10px;
+			padding: 3px 9px;
 			border-radius: var(--radius-normal, 6px);
 			background: var(--hab-bg);
 			color: var(--hab-fg);
 			border: 1px solid color-mix(in srgb, var(--hab-fg) 26%, transparent);
-			font-size: 1em;
+			font-size: 0.95em;
 			font-weight: 600;
-			line-height: 1.25;
+			line-height: 1.3;
 			user-select: none;
 			min-width: 0;
 		}
@@ -5158,8 +6866,8 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			min-width: 28px;
-			height: 28px;
+			min-width: 26px;
+			height: 26px;
 			padding: 0 6px;
 			border-radius: var(--radius-normal, 6px);
 			border: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.28)));
@@ -5227,13 +6935,14 @@ var plugins = (() => {
 			display: flex;
 			align-items: center;
 			justify-content: flex-end;
-			gap: 8px;
+			gap: 6px;
+			min-height: 28px;
 			flex-shrink: 0;
 			min-width: 0;
 		}
 
 		.tht-card-status {
-			font-size: 0.93em;
+			font-size: 0.9em;
 			font-variant-numeric: tabular-nums;
 			color: var(--text-muted, currentColor);
 			user-select: none;
@@ -5247,12 +6956,12 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 15px;
-			height: 15px;
+			width: 16px;
+			height: 16px;
 			padding: 0;
-			margin: 0 4px;
+			margin: 0 5px;
 			box-sizing: border-box;
-			border-radius: 2px;
+			border-radius: 3px;
 			border: 2px solid var(--hab-fg);
 			background: transparent;
 			color: transparent;
@@ -5278,15 +6987,15 @@ var plugins = (() => {
 		}
 
 		.tht-card-num-input {
-			width: 48px;
+			width: 42px;
 			height: 26px;
 			padding: 0 5px;
 			border: 1px solid transparent;
-			border-radius: var(--radius-normal, 4px);
+			border-radius: var(--radius-normal, 5px);
 			background: transparent;
 			color: var(--text-default, inherit);
 			font-family: inherit;
-			font-size: 1em;
+			font-size: 0.95em;
 			font-weight: 600;
 			font-variant-numeric: tabular-nums;
 			text-align: right;
@@ -5311,7 +7020,7 @@ var plugins = (() => {
 		}
 
 		.tht-card-goal {
-			font-size: 0.93em;
+			font-size: 0.9em;
 			font-variant-numeric: tabular-nums;
 			color: var(--text-muted, currentColor);
 			white-space: nowrap;
@@ -5323,25 +7032,30 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 24px;
-			height: 24px;
+			width: 26px;
+			height: 26px;
 			padding: 0;
+			box-sizing: border-box;
 			border: none;
-			border-radius: var(--radius-normal, 5px);
-			background: var(--panel-bg-color, transparent);
-			color: var(--text-default, currentColor);
+			box-shadow: inset 0 0 0 1px var(--thin-divider-color, var(--divider-color));
+			border-radius: var(--radius-normal, 6px);
+			background: transparent;
+			color: var(--text-muted, currentColor);
 			cursor: pointer;
 			flex-shrink: 0;
-			transition: background-color 120ms ease, color 120ms ease;
+			transition: background-color 120ms ease, box-shadow 120ms ease, color 120ms ease;
 		}
 
 		.tht-card-ring-btn:hover {
+			color: var(--hab-fg);
+			box-shadow: inset 0 0 0 2px var(--hab-fg);
 			background: var(--hab-bg);
 		}
 
 		.tht-card-ring-btn.is-complete {
+			box-shadow: none;
 			background: var(--hab-fg);
-			color: var(--button-primary-fg-color, var(--panel-bg-color, #ffffff));
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, var(--panel-bg-color)));
 		}
 
 		.tht-ring-svg {
@@ -5380,16 +7094,86 @@ var plugins = (() => {
 			opacity: 1;
 		}
 
-		.tht-card-select {
+		.tht-card .tht-card-select {
 			justify-content: flex-end;
+			min-height: 28px;
+			padding: 2px 6px;
+			box-sizing: border-box;
 			margin-left: 0;
 			white-space: nowrap;
 		}
 
 		.tht-card-text {
+			height: 28px;
 			max-width: 220px;
 			text-align: right;
 			margin-left: 0;
+		}
+
+		.tht-sched-apply-wrap {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+		.tht-sched-history-list {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 6px;
+			margin-top: 2px;
+			max-height: 88px;
+			overflow-y: auto;
+			padding-right: 2px;
+		}
+		.tht-sched-apply-row {
+			align-items: center;
+			gap: 8px;
+			margin-top: 0;
+		}
+		.tht-sched-history-list .tht-type-chip {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+		}
+
+		.tht-matrix-day-col.is-weekend {
+			opacity: 0.65;
+		}
+		.tht-matrix-rate-col {
+			text-align: right;
+			padding-left: 10px;
+			font-size: 11px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-muted);
+			white-space: nowrap;
+		}
+		.tht-memories-bujo {
+			gap: 6px;
+		}
+		.tht-memory-item {
+			align-items: flex-start;
+			gap: 12px;
+			padding: 10px 12px;
+		}
+		.tht-memory-item:hover {
+			border-color: var(--divider-color);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
+		}
+		.tht-memory-date {
+			flex: 0 0 auto;
+			min-width: 92px;
+			font-size: 11.5px;
+			font-weight: 600;
+			color: var(--text-muted);
+			font-variant-numeric: tabular-nums;
+		}
+		.tht-memory-text {
+			flex: 1 1 auto;
+			min-width: 0;
+			font-size: 13px;
+			line-height: 1.45;
+			color: var(--text-default);
+			white-space: pre-wrap;
 		}
 
 		/* ====== Habits Add/Edit Card Responsive Layout ====== */
@@ -5406,7 +7190,72 @@ var plugins = (() => {
 		}
 		.tht-hab-meta-row .tui-input {
 			flex: 1 1 140px;
-			max-width: 210px;
+		}
+		.tht-sched-split-row {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: flex-start;
+			justify-content: flex-start;
+			gap: 12px 24px;
+		}
+		.tht-sched-col {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 6px;
+			min-width: 0;
+		}
+		.tht-setting-row-label {
+			font-size: 13px;
+			font-weight: 500;
+			color: var(--text-default);
+		}
+		.tht-hab-edit-box {
+			margin: 4px 0 10px 24px;
+			padding: 12px 14px;
+			border-radius: var(--radius-normal, 7px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			gap: 10px;
+		}
+		.tht-edit-top-row {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			gap: 8px 10px;
+		}
+		.tht-edit-goal-in {
+			flex: 0 1 140px;
+			min-width: 110px;
+		}
+		.tht-edit-unit-in {
+			flex: 1 1 140px;
+			min-width: 120px;
+		}
+		.tht-edit-footer-row {
+			display: flex;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px 14px;
+			padding-top: 8px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+		.tht-edit-footer-row .tht-sched-apply-wrap {
+			flex: 1 1 260px;
+		}
+		.tht-edit-footer-row .tht-sched-apply-wrap .tui-row-wrap {
+			margin-top: 0 !important;
+		}
+		.tht-edit-footer-actions {
+			display: inline-flex;
+			align-items: center;
+			gap: 8px;
+			margin-left: auto;
+		}
+		.tht-edit-options-sec {
+			padding-top: 6px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 		.tht-hab-form-foot {
 			display: flex;
@@ -5430,8 +7279,18 @@ var plugins = (() => {
 			.tht-hab-select {
 				flex: 1 1 130px;
 			}
-			.tht-hab-meta-row .tui-input {
+			.tht-hab-meta-row .tui-input,
+			.tht-edit-goal-in,
+			.tht-edit-unit-in {
 				max-width: none;
+				flex: 1 1 100%;
+			}
+			.tht-hab-edit-box {
+				margin: 4px 0 10px 0;
+				padding: 10px;
+			}
+			.tht-edit-sched-row .tht-sched-apply-wrap .tui-row-wrap {
+				justify-content: flex-start;
 			}
 			.tht-hab-form-foot {
 				flex-direction: column;
@@ -5711,8 +7570,15 @@ var plugins = (() => {
 		}
 
 		.tht-placeholder {
+			display: inline-flex;
+			align-items: center;
+			height: 22px;
+			box-sizing: border-box;
 			color: var(--text-muted, currentColor);
 			opacity: 0.6;
+			font-size: 0.92em;
+			line-height: 22px;
+			padding: 0;
 			white-space: nowrap;
 		}
 
@@ -5720,15 +7586,24 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			gap: 5px;
-			padding: 2px 8px;
+			height: 22px;
+			padding: 0 7px;
+			box-sizing: border-box;
 			border-radius: var(--radius-normal, 4px);
-			font-size: 0.96em;
-			line-height: 1.35;
+			font-size: 0.92em;
+			line-height: 22px;
 			font-weight: 500;
 			white-space: nowrap;
 			color: var(--text-default, currentColor);
 			background: var(--sidebar-bg-hover, rgba(128, 128, 128, 0.16));
 			box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 20%, transparent);
+		}
+
+		.tht-pill-icon {
+			display: inline-flex;
+			align-items: center;
+			line-height: 1;
+			font-size: 0.95em;
 		}
 
 		.tht-pill-remove {
@@ -5802,6 +7677,10 @@ var plugins = (() => {
 			border-top: none;
 		}
 
+		.tht-memory-row:hover {
+			background: transparent;
+		}
+
 		.tht-memory-row .tht-label {
 			padding-top: 0;
 		}
@@ -5814,66 +7693,101 @@ var plugins = (() => {
 			width: 100%;
 			height: auto;
 			min-height: 76px;
+			margin-left: 0;
 			padding: 8px 10px;
 			line-height: 1.45;
 			border-radius: var(--radius-normal, 5px);
 			border: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--input-bg-color, var(--cards-bg, rgba(128, 128, 128, 0.06)));
+			background: var(--input-bg-color, var(--cards-bg));
 			resize: none;
 			overflow: hidden;
 			white-space: pre-wrap;
 			word-wrap: break-word;
 			overflow-wrap: break-word;
 			box-sizing: border-box;
+			transition: border-color 120ms ease, background-color 120ms ease;
+		}
+
+		.tht-memory-textarea:hover {
+			border-color: var(--divider-color);
+			background: var(--cards-hover-bg, var(--input-bg-color, var(--cards-bg)));
 		}
 
 		.tht-memory-textarea:focus {
 			border-color: var(--input-border-focus, var(--color-primary-500));
+			background: var(--input-bg-color, var(--panel-bg-color));
 			outline: none;
 		}
 
-		/* ====== Select / Multiselect Floating Popover (matches Thymer's native cmdpal/choice menu) ====== */
+		.tht-time-chip {
+			display: inline-flex;
+			align-items: center;
+			gap: 3px;
+			height: 18px;
+			padding: 0 6px;
+			border-radius: var(--radius-normal, 4px);
+			background: color-mix(in srgb, var(--text-muted) 12%, transparent);
+			color: var(--text-muted);
+			font-size: 11px;
+			font-weight: 500;
+			font-variant-numeric: tabular-nums;
+			line-height: 1;
+			white-space: nowrap;
+			flex-shrink: 0;
+		}
+
+		.tht-time-chip .ti {
+			font-size: 11px;
+			opacity: 0.8;
+		}
+
+		/* ====== Select / Multiselect Floating Popover (matches Thymer's native choice menu) ====== */
 		.tht-dropdown {
 			position: fixed;
 			z-index: 10040;
-			min-width: 204px;
-			max-width: 280px;
-			padding: 5px;
-			border-radius: var(--radius-normal, 5px);
+			min-width: 220px;
+			max-width: 290px;
+			padding: 0;
+			border-radius: var(--modal-radius, 8px);
 			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
 			border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.22));
-			box-shadow: var(--color-extra-shadow-cards, 0 12px 32px color-mix(in srgb, #000 38%, transparent));
+			box-shadow: var(--color-extra-shadow-cards, 0 12px 32px color-mix(in srgb, #000 42%, transparent));
 			color: var(--text-default, inherit);
 			font-family: var(--font-sans, inherit);
-			font-size: var(--text-size-small, 14px);
+			font-size: var(--text-size-small, 13.5px);
 			box-sizing: border-box;
+			overflow: hidden;
 		}
 
 		.tht-dropdown-list {
 			display: flex;
 			flex-direction: column;
-			gap: 2px;
-			max-height: 220px;
+			gap: 1px;
+			max-height: 240px;
 			overflow-y: auto;
-			padding-right: 4px;
+			padding: 5px;
 			box-sizing: border-box;
 		}
 
 		.tht-dropdown-item {
 			display: flex;
 			align-items: center;
-			justify-content: space-between;
+			justify-content: flex-start;
 			gap: 8px;
 			width: 100%;
 			padding: 5px 8px;
 			border: none;
-			border-radius: var(--radius-normal, 4px);
+			border-radius: var(--radius-normal, 5px);
 			background: transparent;
-			color: inherit;
+			color: var(--text-default, inherit);
 			font: inherit;
 			cursor: pointer;
 			text-align: left;
 			box-sizing: border-box;
+		}
+
+		.tht-dropdown-item.is-none {
+			color: var(--text-muted, inherit);
 		}
 
 		.tht-dropdown-item:hover,
@@ -5884,20 +7798,15 @@ var plugins = (() => {
 
 		.tht-dropdown-item.is-selected,
 		.tht-dropdown-item.is-selected:hover {
-			background: var(--cmdpal-selected-bg-color, var(--color-primary-600, var(--color-primary-500)));
-			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
-		}
-
-		.tht-dropdown-item.is-selected .tht-pill {
-			color: var(--cmdpal-selected-fg-color, #ffffff);
-			background: color-mix(in srgb, var(--cmdpal-selected-fg-color, #ffffff) 16%, transparent);
-			box-shadow: none;
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 16%, transparent);
+			color: var(--text-default, inherit);
 		}
 
 		.tht-dropdown-check {
+			margin-left: auto;
 			font-size: 12px;
 			font-weight: 600;
-			color: var(--cmdpal-selected-fg-color, var(--ed-check-done-fg, #ffffff));
+			color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
 			opacity: 0;
 		}
 
@@ -5905,32 +7814,59 @@ var plugins = (() => {
 			opacity: 1;
 		}
 
+		.tht-dropdown-dot-check {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 14px;
+			height: 14px;
+			border-radius: 50%;
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, #ffffff);
+			flex-shrink: 0;
+		}
+
+		.tht-dropdown-dot-check svg {
+			width: 9px;
+			height: 9px;
+		}
+
+		.tht-dropdown-create {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			color: var(--text-default, inherit);
+		}
+
+		.tht-dropdown-create svg {
+			width: 13px;
+			height: 13px;
+			color: var(--text-muted, inherit);
+		}
+
 		.tht-dropdown-add {
 			display: flex;
 			align-items: center;
-			gap: 6px;
-			margin-top: 6px;
-			padding-top: 6px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.18)));
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.18)));
 		}
 
 		.tht-dropdown-input {
 			flex: 1;
+			width: 100%;
 			min-width: 0;
-			height: 26px;
-			padding: 0 7px;
-			border-radius: var(--radius-normal, 3px);
-			background: var(--input-bg-color, var(--panel-bg-color));
-			border: var(--input-border, 1px solid var(--divider-color, rgba(128, 128, 128, 0.22)));
+			padding: 9px 12px;
+			border: none;
+			border-radius: 0;
+			background: transparent;
 			color: var(--input-fg-color, var(--text-default, inherit));
 			font: inherit;
-			font-size: var(--text-size-small, 14px);
+			font-size: 13px;
 			outline: none;
+			box-sizing: border-box;
 		}
 
-		.tht-dropdown-input:focus {
-			border: var(--input-border-focus, 1px solid var(--color-primary-500));
-			box-shadow: var(--input-border-shadow, none);
+		.tht-dropdown-input::placeholder {
+			color: var(--text-muted, inherit);
 		}
 
 		.tht-dropdown-add-btn {
@@ -6020,14 +7956,33 @@ var plugins = (() => {
 		}
 
 		.tui-native-row:hover .tht-habit-row-meta,
-		.tui-native-row:focus-within .tht-habit-row-meta {
+		.tui-native-row:focus-within .tht-habit-row-meta,
+		.tui-native-row.is-editing .tht-habit-row-meta {
 			opacity: 0;
 			pointer-events: none;
 		}
 
 		.tui-native-row:hover .tht-habit-row-actions,
-		.tui-native-row:focus-within .tht-habit-row-actions {
+		.tui-native-row:focus-within .tht-habit-row-actions,
+		.tui-native-row.is-editing .tht-habit-row-actions {
+			opacity: 1;
 			pointer-events: auto;
+		}
+
+		.tui-native-row.has-preferred .tui-native-row-actions {
+			opacity: 1;
+		}
+
+		.tui-native-row.has-preferred:not(:hover):not(:focus-within) .tht-opt-remove-btn {
+			display: none;
+		}
+
+		.tht-opt-pref-btn.is-preferred {
+			opacity: 1;
+			color: var(--enum-yellow-fg, #eab308);
+		}
+		.tht-opt-pref-btn.is-preferred:hover {
+			color: var(--enum-yellow-fg, #eab308);
 		}
 
 		@media (hover: none) {
@@ -6108,7 +8063,10 @@ var plugins = (() => {
 
 		.tht-rep-segmented {
 			display: inline-flex;
+			align-items: center;
+			height: 30px;
 			padding: 2px;
+			box-sizing: border-box;
 			border-radius: var(--radius-normal, 6px);
 			background: var(--cards-bg, rgba(128, 128, 128, 0.08));
 			border: 1px solid var(--thin-divider-color, var(--divider-color));
@@ -6116,7 +8074,11 @@ var plugins = (() => {
 		}
 
 		.tht-rep-seg-btn {
-			padding: 4px 11px;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			height: 24px;
+			padding: 0 11px;
 			border: none;
 			border-radius: var(--radius-normal, 4px);
 			background: transparent;
@@ -6124,6 +8086,7 @@ var plugins = (() => {
 			font-family: inherit;
 			font-size: 12.5px;
 			font-weight: 500;
+			line-height: 1;
 			cursor: pointer;
 			transition: background-color 90ms ease, color 90ms ease;
 		}
@@ -7017,7 +8980,7 @@ var plugins = (() => {
 
 		/* ====== Journal Header Trigger & Clean Day Popup Modal ====== */
 		.tht-journal-trigger {
-			margin-left: auto;
+			margin-left: 2px;
 			display: inline-flex;
 			align-items: center;
 			gap: 5px;
@@ -7030,6 +8993,10 @@ var plugins = (() => {
 			font-weight: 400;
 			cursor: pointer;
 			box-sizing: border-box;
+		}
+
+		.tht-planner-trigger {
+			margin-left: auto;
 		}
 
 		.tht-journal-trigger:hover {
@@ -7439,6 +9406,892 @@ var plugins = (() => {
 			border-top: 1px solid var(--thin-divider-color, rgba(128,128,128,0.16));
 		}
 
+		.tht-filter-chip {
+			display: inline-flex;
+			align-items: center;
+			height: 24px;
+			padding: 0 9px;
+			border-radius: var(--button-radius, var(--radius-normal, 5px));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, transparent);
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 12px;
+			font-weight: 500;
+			line-height: 1;
+			cursor: pointer;
+			transition: background-color 100ms ease, color 100ms ease, border-color 100ms ease;
+		}
+		.tht-filter-chip:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--text-default);
+		}
+		.tht-filter-chip.is-active {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500, #5b8cff));
+			border-color: var(--cmdpal-selected-bg-color, var(--color-primary-500, #5b8cff));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+		}
+		.tht-filter-chip:focus-visible {
+			outline: 2px solid var(--color-primary-500, #5b8cff);
+			outline-offset: 2px;
+		}
+
+		/* ====== Schedule-style Habit Planner (full-width, theme-native, colorful) ====== */
+		:not(html):not(body):not(.panels):not(.panel):not([data-panel-id]):has(> .tht-sched),
+		:not(html):not(body):not(.panels):not(.panel):not([data-panel-id]):has(> * > .tht-sched) {
+			width: 100% !important;
+			max-width: none !important;
+			margin-left: 0 !important;
+			margin-right: 0 !important;
+			grid-column: 1 / -1 !important;
+			justify-self: stretch !important;
+		}
+		.tht-sched {
+			width: 100%;
+			max-width: none;
+			min-width: 0;
+			height: 100%;
+			overflow-y: auto;
+			overflow-x: hidden;
+			padding: 12px 16px 24px;
+			box-sizing: border-box;
+			background: var(--panel-bg-color, transparent);
+			color: var(--text-default, var(--panel-fg-color));
+			font-family: var(--font-sans, inherit);
+			font-size: var(--text-size-small, 14px);
+		}
+		.tht-sched-topbar {
+			display: flex;
+			flex-direction: row;
+			flex-wrap: wrap;
+			align-items: center;
+			justify-content: space-between;
+			gap: 10px;
+			padding-bottom: 10px;
+			margin-bottom: 12px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+		.tht-sched-top-left,
+		.tht-sched-top-right {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 10px;
+		}
+		.tht-sched-util-right {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+		}
+		.tht-sched-heading {
+			display: inline-flex;
+			align-items: baseline;
+			gap: 8px;
+			font-size: 20px;
+			line-height: 1.2;
+		}
+		.tht-sched-heading-main {
+			font-weight: 700;
+			color: var(--text-default);
+		}
+		.tht-sched-heading-year {
+			font-weight: 400;
+			color: var(--text-muted);
+		}
+		.tht-sched-day-shell {
+			display: grid;
+			grid-template-columns: 280px minmax(0, 1fr);
+			gap: 20px;
+			align-items: start;
+		}
+		.tht-sched-day-rail {
+			display: flex;
+			flex-direction: column;
+			gap: 14px;
+			min-width: 0;
+		}
+		.tht-sched-day-main {
+			min-width: 0;
+		}
+		.tht-sched-rail-sec {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+			padding-top: 10px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+		.tht-sched-rail-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			font-size: 11px;
+			font-weight: 600;
+			letter-spacing: 0.04em;
+			text-transform: uppercase;
+			color: var(--text-muted);
+		}
+		.tht-sched-prog-track {
+			width: 100%;
+			height: 4px;
+			border-radius: 2px;
+			background: color-mix(in srgb, var(--text-default) 10%, transparent);
+			overflow: hidden;
+		}
+		.tht-sched-prog-fill {
+			height: 100%;
+			background: var(--color-primary-500, #5b8cff);
+			border-radius: 2px;
+		}
+		.tht-sched-minical {
+			display: flex;
+			flex-direction: column;
+			gap: 6px;
+		}
+		.tht-sched-minical-top {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 4px;
+		}
+		.tht-sched-minical-lbl {
+			font-size: 10.5px;
+			font-weight: 600;
+			letter-spacing: 0.04em;
+			color: var(--text-muted);
+		}
+		.tht-sched-minical-arrows {
+			display: inline-flex;
+			gap: 2px;
+		}
+		.tht-sched-minical-btn {
+			width: 20px;
+			height: 20px;
+			padding: 0;
+			border: none;
+			border-radius: 4px;
+			background: transparent;
+			color: var(--text-muted);
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			font-size: 12px;
+		}
+		.tht-sched-minical-btn:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--text-default);
+		}
+		.tht-sched-minical-grid {
+			display: grid;
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+			gap: 2px;
+		}
+		.tht-sched-minical-dow {
+			font-size: 10px;
+			font-weight: 500;
+			color: var(--text-muted);
+			text-align: center;
+			padding: 2px 0;
+		}
+		.tht-sched-minical-day {
+			height: 24px;
+			padding: 0;
+			border: none;
+			border-radius: 4px;
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-variant-numeric: tabular-nums;
+			cursor: pointer;
+		}
+		.tht-sched-minical-day:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+		}
+		.tht-sched-minical-day.is-out {
+			color: var(--text-muted);
+			opacity: 0.4;
+		}
+		.tht-sched-minical-day.is-today {
+			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
+		}
+		.tht-sched-minical-day.is-selected {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+			font-weight: 600;
+		}
+		.tht-sched-habit,
+		.tht-sched-task {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			min-height: 30px;
+			padding: 4px 6px;
+			border-radius: var(--radius-normal, 5px);
+			cursor: pointer;
+			box-sizing: border-box;
+			transition: background-color 90ms ease;
+		}
+		.tht-sched-habit .tht-habit-icon {
+			color: var(--hab-fg, var(--text-muted));
+		}
+		.tht-sched-habit .tht-select-trigger {
+			justify-content: flex-end;
+			margin-left: 0;
+		}
+		.tht-sched-habit .tht-text-input {
+			max-width: 120px;
+			text-align: right;
+			margin-left: 0;
+		}
+		.tht-sched-habit:hover,
+		.tht-sched-task:hover {
+			background: var(--cmdpal-hover-bg-color, var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default) 11%, transparent)));
+		}
+		.tht-sched-task {
+			justify-content: flex-start;
+			align-items: flex-start;
+		}
+		.tht-sched-task .tht-check {
+			margin-top: 1px;
+			flex-shrink: 0;
+		}
+		.tht-sched-habit.is-complete,
+		.tht-sched-task.is-done {
+			opacity: 0.65;
+		}
+		.tht-sched-task.is-done .tht-sched-task-lbl {
+			text-decoration: line-through;
+			color: var(--text-muted);
+		}
+		.tht-sched-habit-left {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			min-width: 0;
+		}
+		.tht-sched-habit-name {
+			font-size: 13px;
+			line-height: 1.35;
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.tht-sched-task-lbl {
+			font-size: 13px;
+			line-height: 1.35;
+			flex: 1 1 auto;
+			min-width: 0;
+			white-space: normal;
+			word-break: break-word;
+		}
+		.tht-sched-task-search {
+			height: 30px;
+			font-size: 13px;
+		}
+		.tht-sched-task-chips {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 4px;
+		}
+		.tht-sched-task-list,
+		.tht-sched-rail-habits,
+		.tht-sched-anytime-list {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+		}
+		.tht-sched-anytime-list .tht-card {
+			margin: 0;
+		}
+		.tht-sched-anytime-list .tht-card-content {
+			padding: 6px 8px;
+			gap: 8px;
+			min-height: 32px;
+		}
+		.tht-sched-anytime-list .tht-habit-pill {
+			font-size: 13px;
+		}
+		.tht-sched-anytime-list .tht-card-status {
+			display: none;
+		}
+		.tht-sched-anytime-list .tht-card-text {
+			max-width: 110px;
+		}
+		.tht-sched-overdue-tag {
+			display: inline-block;
+			margin-left: 6px;
+			padding: 1px 5px;
+			border-radius: 4px;
+			font-size: 11px;
+			font-weight: 500;
+			background: var(--enum-red-bg, rgba(229, 72, 77, 0.16));
+			color: var(--enum-red-fg, #e5484d);
+			font-variant-numeric: tabular-nums;
+		}
+		.tht-sched-task.is-dragging-task {
+			opacity: 0.35;
+		}
+		.tht-sched-drop-line {
+			position: absolute;
+			left: 0;
+			right: 0;
+			height: 2px;
+			background: var(--color-primary-500, #5b8cff);
+			z-index: 6;
+			pointer-events: none;
+		}
+		.tht-sched-drop-line::after {
+			content: attr(data-time);
+			position: absolute;
+			left: 6px;
+			top: -10px;
+			padding: 1px 6px;
+			border-radius: 4px;
+			background: var(--color-primary-500, #5b8cff);
+			color: var(--button-primary-fg-color, #ffffff);
+			font-size: 11px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+			line-height: 1.3;
+		}
+		.tht-sched-task-time-btn {
+			display: inline-flex;
+			align-items: center;
+			gap: 3px;
+			padding: 2px 5px;
+			border: none;
+			border-radius: 4px;
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 11px;
+			cursor: pointer;
+			opacity: 0;
+			flex-shrink: 0;
+		}
+		.tht-sched-task:hover .tht-sched-task-time-btn,
+		.tht-sched-task:focus-within .tht-sched-task-time-btn,
+		.tht-sched-task-time-btn.has-time {
+			opacity: 1;
+		}
+		.tht-sched-task-time-btn:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--text-default);
+		}
+		.tht-sched-time-edit {
+			cursor: pointer;
+			border: none;
+			font-family: inherit;
+		}
+		.tht-sched-edit-pop {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			padding: 10px 12px;
+		}
+		.tht-sched-habit-right {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			flex-shrink: 0;
+		}
+		.tht-sched-num-lbl {
+			font-size: 11.5px;
+			color: var(--text-muted);
+			font-variant-numeric: tabular-nums;
+		}
+		.tht-sched-act-trigger {
+			width: auto;
+			max-width: 240px;
+			min-height: 24px;
+			font-size: 13px;
+		}
+		.tht-sched-mini-habit {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			padding: 2px 5px;
+			border: none;
+			border-radius: 4px;
+			background: color-mix(in srgb, var(--hab-fg, var(--text-muted)) 10%, transparent);
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 11.5px;
+			text-align: left;
+		}
+		.tht-sched-mini-habit.is-clickable {
+			cursor: pointer;
+		}
+		.tht-sched-mini-habit.is-clickable:hover {
+			background: color-mix(in srgb, var(--hab-fg, var(--text-muted)) 20%, transparent);
+		}
+		.tht-sched-mini-habit-lbl {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.tht-sched-mini-habit.is-done {
+			color: var(--text-muted);
+			text-decoration: line-through;
+			opacity: 0.65;
+		}
+		.tht-sched-tags {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 3px;
+			margin-top: 2px;
+		}
+		.tht-sched-tag {
+			font-size: 10px;
+			padding: 1px 5px;
+			border-radius: 999px;
+			color: var(--hab-fg, var(--text-muted));
+			background: var(--hab-bg, color-mix(in srgb, var(--text-muted) 12%, transparent));
+		}
+		@media (max-width: 760px) {
+			.tht-sched {
+				padding: 12px;
+			}
+			.tht-sched-day-shell {
+				grid-template-columns: 1fr;
+			}
+			.tht-sched-lane-heads {
+				display: none;
+			}
+			.tht-sched-day-grid.has-periods {
+				grid-template-columns: 52px minmax(0, 1fr);
+			}
+			.tht-sched-periods-col {
+				display: none;
+			}
+		}
+		/* ====== Real Hourly Schedule Grid (matches reference/ screenshots) ====== */
+		.tht-sched-allday {
+			display: flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 8px;
+			padding: 6px 10px;
+			margin-bottom: 8px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+		.tht-sched-allday-lbl {
+			font-size: 11px;
+			font-weight: 600;
+			color: var(--text-muted);
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+			min-width: 52px;
+		}
+		.tht-sched-allday-items {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 6px;
+			flex: 1;
+		}
+		.tht-sched-allday-items .tht-sched-event {
+			width: auto;
+			height: 32px;
+			flex-direction: row;
+			align-items: center;
+			gap: 6px;
+			padding: 0 10px;
+			font-size: 13px;
+		}
+		.tht-sched-lane-heads {
+			display: grid;
+			grid-template-columns: 52px minmax(0, 1.35fr) minmax(220px, 0.85fr);
+			align-items: center;
+			padding-bottom: 6px;
+			margin-bottom: 6px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			font-size: 11px;
+			font-weight: 600;
+			letter-spacing: 0.04em;
+			text-transform: uppercase;
+			color: var(--text-muted);
+		}
+		.tht-sched-lane-heads > span:nth-child(2),
+		.tht-sched-lane-heads > span:nth-child(3) {
+			padding-left: 10px;
+		}
+		.tht-sched-day-grid {
+			display: grid;
+			grid-template-columns: 52px minmax(0, 1fr);
+			position: relative;
+		}
+		.tht-sched-day-grid.has-periods {
+			grid-template-columns: 52px minmax(0, 1.35fr) minmax(220px, 0.85fr);
+		}
+		.tht-sched-hours {
+			position: relative;
+			user-select: none;
+		}
+		.tht-sched-hour-lbl {
+			font-size: 11px;
+			color: var(--text-muted);
+			font-variant-numeric: tabular-nums;
+			text-align: right;
+			padding-right: 10px;
+			line-height: 1;
+			transform: translateY(-5px);
+			box-sizing: border-box;
+		}
+		.tht-sched-day-col,
+		.tht-sched-week-col {
+			position: relative;
+			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
+			min-width: 0;
+		}
+		.tht-sched-week-col.is-today {
+			background: color-mix(in srgb, var(--color-primary-500, #5b8cff) 3%, transparent);
+		}
+		.tht-sched-hour-line {
+			position: absolute;
+			left: 0;
+			right: 0;
+			height: 1px;
+			background: var(--thin-divider-color, var(--divider-color));
+			pointer-events: none;
+		}
+		.tht-sched-now-line {
+			position: absolute;
+			left: 0;
+			right: 0;
+			height: 1.5px;
+			background: var(--enum-red-fg, #e5484d);
+			z-index: 4;
+			pointer-events: none;
+		}
+		.tht-sched-now-line::before {
+			content: '';
+			position: absolute;
+			left: -4px;
+			top: -3px;
+			width: 7px;
+			height: 7px;
+			border-radius: 50%;
+			background: var(--enum-red-fg, #e5484d);
+		}
+		.tht-sched-block {
+			position: absolute;
+			left: 6px;
+			right: 6px;
+			z-index: 2;
+			padding: 6px 10px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 38%, transparent);
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 72%, var(--panel-bg-color, transparent));
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			box-sizing: border-box;
+			overflow: hidden;
+			min-width: 0;
+			transition: border-color 90ms ease, background-color 90ms ease;
+		}
+		.tht-sched-block:hover {
+			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 65%, transparent);
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 90%, var(--cards-hover-bg, transparent));
+			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hab-fg, var(--divider-color)) 20%, transparent);
+		}
+		.tht-sched-block.is-habit-slot {
+			padding: 3px 6px;
+			justify-content: center;
+		}
+		.tht-sched-block.is-short-period {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+			padding: 2px 8px;
+		}
+		.tht-sched-block.is-short-period .tht-sched-block-head {
+			flex: 0 1 auto;
+			min-width: 0;
+			gap: 6px;
+		}
+		.tht-sched-block.is-short-period .tht-sched-block-time {
+			display: none;
+		}
+		.tht-sched-block.is-short-period .tht-sched-act-trigger {
+			flex: 0 1 auto;
+			min-width: 0;
+			margin-left: auto;
+		}
+		.tht-sched-event {
+			display: flex;
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 2px;
+			padding: 4px 8px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 42%, transparent);
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 82%, var(--panel-bg-color, transparent));
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 13px;
+			text-align: left;
+			cursor: pointer;
+			box-sizing: border-box;
+			width: 100%;
+			transition: border-color 90ms ease, background-color 90ms ease, box-shadow 90ms ease;
+		}
+		.tht-sched-event.is-timed {
+			position: absolute;
+			left: 6px;
+			right: 6px;
+			width: auto;
+			z-index: 3;
+			padding: 4px 8px;
+		}
+		.tht-sched-event.is-compact {
+			padding: 2px 8px;
+			font-size: 12.5px;
+		}
+		.tht-sched-event.is-compact.is-timed {
+			left: 3px;
+			right: 3px;
+			padding: 4px 6px;
+		}
+		.tht-sched-event:hover {
+			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 65%, transparent);
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 90%, var(--cards-hover-bg, transparent));
+			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hab-fg, var(--divider-color)) 20%, transparent);
+		}
+		.tht-sched-event-title {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			font-weight: 600;
+			min-width: 0;
+			max-width: 100%;
+		}
+		.tht-sched-event-title > span {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.tht-sched-event-title i {
+			color: var(--hab-fg, var(--color-primary-500));
+			flex-shrink: 0;
+		}
+		.tht-sched-event-time {
+			font-size: 10.5px;
+			color: var(--text-muted);
+			font-variant-numeric: tabular-nums;
+		}
+		.tht-sched-off-list {
+			display: flex;
+			flex-wrap: wrap;
+			gap: 4px;
+		}
+		.tht-sched-off-pill {
+			display: inline-flex;
+			align-items: center;
+			gap: 4px;
+			padding: 2px 7px;
+			border-radius: 4px;
+			font-size: 11px;
+			font-weight: 500;
+			background: var(--enum-yellow-bg, rgba(234, 179, 8, 0.16));
+			color: var(--enum-yellow-fg, #facc15);
+			border: 1px solid color-mix(in srgb, var(--enum-yellow-fg, #facc15) 30%, transparent);
+		}
+		.tht-sched-week-prog {
+			font-size: 10.5px;
+			font-weight: 600;
+			padding: 1px 5px;
+			border-radius: 999px;
+			background: var(--cards-bg, rgba(128, 128, 128, 0.12));
+			color: var(--text-muted);
+			font-variant-numeric: tabular-nums;
+		}
+		.tht-sched-week-prog.is-complete {
+			background: var(--enum-green-bg, rgba(34, 197, 94, 0.2));
+			color: var(--enum-green-fg, #4ade80);
+		}
+		.tht-sched-month-board {
+			display: flex;
+			flex-direction: column;
+			width: 100%;
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-radius: var(--radius-normal, 6px);
+			overflow: hidden;
+		}
+		.tht-sched-month-head,
+		.tht-sched-month-grid {
+			display: grid;
+			grid-template-columns: repeat(7, minmax(0, 1fr));
+		}
+		.tht-sched-month-dow {
+			padding: 6px 8px;
+			font-size: 11px;
+			font-weight: 600;
+			letter-spacing: 0.04em;
+			color: var(--text-muted);
+			text-align: center;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+		.tht-sched-month-dow:first-child {
+			border-left: none;
+		}
+		.tht-sched-month-cell {
+			min-height: 92px;
+			padding: 6px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			cursor: pointer;
+			box-sizing: border-box;
+		}
+		.tht-sched-month-cell:nth-child(7n+1) {
+			border-left: none;
+		}
+		.tht-sched-month-cell:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 4%, transparent));
+		}
+		.tht-sched-month-cell.is-out {
+			opacity: 0.42;
+		}
+		.tht-sched-month-cell.is-today {
+			background: color-mix(in srgb, var(--color-primary-500, #5b8cff) 5%, transparent);
+		}
+		.tht-sched-month-cell-top {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 4px;
+		}
+		.tht-sched-month-num {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 22px;
+			height: 22px;
+			border-radius: 50%;
+			font-size: 12px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+		}
+		.tht-sched-month-cell.is-today .tht-sched-month-num {
+			background: var(--color-primary-500, #5b8cff);
+			color: var(--button-primary-fg-color, #ffffff);
+		}
+		.tht-sched-month-cell-body {
+			display: flex;
+			flex-direction: column;
+			gap: 3px;
+			min-width: 0;
+		}
+		.tht-sched-month-more {
+			font-size: 10.5px;
+			color: var(--text-muted);
+			padding-left: 4px;
+		}
+		.tht-sched-block.is-compact {
+			left: 3px;
+			right: 3px;
+			padding: 5px 7px;
+		}
+		.tht-sched-block-head {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 8px;
+		}
+		.tht-sched-block-title {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 13px;
+			font-weight: 600;
+			color: var(--text-default);
+			min-width: 0;
+		}
+		.tht-sched-block-time {
+			font-size: 11px;
+			color: var(--text-muted);
+			font-variant-numeric: tabular-nums;
+			flex-shrink: 0;
+		}
+		.tht-sched-week-board {
+			display: flex;
+			flex-direction: column;
+			overflow-x: auto;
+		}
+		.tht-sched-week-head,
+		.tht-sched-week-anyrow,
+		.tht-sched-week-body {
+			display: grid;
+			grid-template-columns: 52px repeat(var(--tht-wk-cols, 7), minmax(120px, 1fr));
+		}
+		.tht-sched-week-head {
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			padding-bottom: 6px;
+			margin-bottom: 4px;
+		}
+		.tht-sched-week-anyrow {
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			margin-bottom: 6px;
+		}
+		.tht-sched-week-corner {
+			font-size: 10.5px;
+			color: var(--text-muted);
+			display: flex;
+			align-items: center;
+			justify-content: flex-end;
+			padding-right: 10px;
+		}
+		.tht-sched-week-anycell {
+			padding: 4px 6px;
+			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
+			display: flex;
+			flex-direction: column;
+			gap: 3px;
+		}
+		.tht-sched-week-dayhead {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			gap: 6px;
+			padding: 5px 6px;
+			border: none;
+			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 600;
+			letter-spacing: 0.04em;
+			cursor: pointer;
+		}
+		.tht-sched-week-dayhead:hover {
+			color: var(--text-default);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 5%, transparent));
+		}
+		.tht-sched-week-daynum {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 20px;
+			height: 20px;
+			border-radius: 50%;
+			font-variant-numeric: tabular-nums;
+		}
+		.tht-sched-week-dayhead.is-today {
+			color: var(--color-primary-500, #5b8cff);
+		}
+		.tht-sched-week-dayhead.is-today .tht-sched-week-daynum {
+			background: var(--color-primary-500, #5b8cff);
+			color: var(--button-primary-fg-color, #ffffff);
+		}
+
 		@media (prefers-reduced-motion: reduce) {
 			.tht-caret,
 			.tht-header-actions,
@@ -7465,7 +10318,14 @@ var plugins = (() => {
 			.tht-rep-week-cell,
 			.tht-rep-progress-fill,
 			.tht-extra-btn,
-			.tht-off-habit-chip {
+			.tht-off-habit-chip,
+			.tht-filter-chip,
+			.tht-planner-habit,
+			.tht-planner-task,
+			.tht-sched-block,
+			.tht-sched-event,
+			.tht-sched-habit,
+			.tht-sched-task {
 				transition: none !important;
 			}
 		}
@@ -7475,6 +10335,7 @@ var plugins = (() => {
   __name(buildStyles, "buildStyles");
 
   // plugins/habit-tracker/src/dom-sync.js
+  init_schema();
   var JOURNAL_PROPERTIES_SELECTOR = ".page-props-pills, .page-props-inline-button, .page-props-view-trigger, .tht-journal-trigger";
   function containsJournalProperties(node) {
     return Boolean(
@@ -7491,57 +10352,154 @@ var plugins = (() => {
     return false;
   }
   __name(shouldSyncTrackerForMutation, "shouldSyncTrackerForMutation");
-  function shouldSyncTrackerForRecordUpdate(record, isJournalRecord2) {
-    return typeof isJournalRecord2 === "function" && isJournalRecord2(record);
+  function findPropsBarTarget(panelEl) {
+    if (!panelEl) return null;
+    const pills = panelEl.querySelector(".page-props-pills");
+    if (pills) return pills;
+    const fallbackBtn = panelEl.querySelector(".page-props-inline-button, .page-props-view-trigger");
+    return fallbackBtn?.parentElement || null;
   }
-  __name(shouldSyncTrackerForRecordUpdate, "shouldSyncTrackerForRecordUpdate");
+  __name(findPropsBarTarget, "findPropsBarTarget");
+  function createJournalTriggerController({
+    ui,
+    getCatalog,
+    getCatalogVersion,
+    isJournalRecord: isJournalRecord2,
+    onOpenTracker,
+    onOpenPlanner,
+    onSyncActiveModal
+  }) {
+    let observer = null;
+    let unloaded = false;
+    const rafIds = /* @__PURE__ */ new Set();
+    const updateProgress = /* @__PURE__ */ __name((record, dayIso) => {
+      if (!record || typeof document === "undefined") return;
+      const entry = readDayEntry(record);
+      const { done, total } = computeDayProgress(getCatalog(), entry.values, dayIso, entry.extraHabits);
+      document.querySelectorAll(`.tht-journal-trigger[data-record-guid="${record.guid}"]`).forEach((btn) => {
+        const badge = btn.querySelector(".tht-journal-trigger-badge");
+        if (badge) {
+          badge.textContent = `${done}/${total}`;
+          badge.classList.toggle("is-complete", total > 0 && done === total);
+        }
+      });
+    }, "updateProgress");
+    const syncAllPanels = /* @__PURE__ */ __name((forceRerender = false) => {
+      if (unloaded || typeof document === "undefined") return false;
+      const panels = [...ui.getPanels?.() || []];
+      const active = ui.getActivePanel?.();
+      if (active && !panels.includes(active)) panels.push(active);
+      let needsRetry = false;
+      const catalog = getCatalog();
+      const verStr = String(getCatalogVersion());
+      for (const panel of panels) {
+        const panelEl = panel?.getElement?.();
+        if (!panelEl) continue;
+        panelEl.querySelectorAll(".tht-container").forEach((el) => el.remove());
+        const record = panel.getActiveRecord?.();
+        const existingBtn = panelEl.querySelector(".tht-journal-trigger");
+        const existingPlannerBtn = panelEl.querySelector(".tht-planner-trigger");
+        if (!record || !isJournalRecord2(record)) {
+          if (existingBtn) existingBtn.remove();
+          if (existingPlannerBtn) existingPlannerBtn.remove();
+          continue;
+        }
+        const bar = findPropsBarTarget(panelEl);
+        if (!bar) {
+          needsRetry = true;
+          continue;
+        }
+        if (!forceRerender && existingBtn && existingPlannerBtn && existingBtn.dataset.recordGuid === record.guid && existingBtn.dataset.catalogVersion === verStr && existingBtn.parentElement === bar && existingPlannerBtn.parentElement === bar) {
+          continue;
+        }
+        if (existingBtn) existingBtn.remove();
+        if (existingPlannerBtn) existingPlannerBtn.remove();
+        const dayEntry = readDayEntry(record);
+        const dayIso = extractIsoDateFromRecord(record);
+        const { done, total } = computeDayProgress(catalog, dayEntry.values, dayIso, dayEntry.extraHabits);
+        const triggerBtn = document.createElement("button");
+        triggerBtn.type = "button";
+        triggerBtn.className = "tht-journal-trigger button-none button-small button-minimal-hover";
+        triggerBtn.dataset.recordGuid = record.guid;
+        triggerBtn.dataset.catalogVersion = verStr;
+        triggerBtn.title = "Open Habit Tracker & Activities";
+        triggerBtn.setAttribute("aria-label", "Open Habit Tracker & Activities");
+        triggerBtn.innerHTML = `
+				<span class="ti ti-checkbox" aria-hidden="true"></span>
+				<span class="tht-journal-trigger-label">Tracker</span>
+				<span class="tht-journal-trigger-badge${total > 0 && done === total ? " is-complete" : ""}">${done}/${total}</span>
+			`;
+        triggerBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          onOpenTracker?.(record);
+        });
+        const plannerBtn = document.createElement("button");
+        plannerBtn.type = "button";
+        plannerBtn.className = "tht-planner-trigger tht-journal-trigger button-none button-small button-minimal-hover";
+        plannerBtn.dataset.recordGuid = record.guid;
+        plannerBtn.dataset.catalogVersion = verStr;
+        plannerBtn.title = "Open Habit Planner";
+        plannerBtn.setAttribute("aria-label", "Open Habit Planner");
+        plannerBtn.innerHTML = `
+				<span class="ti ti-calendar-event" aria-hidden="true"></span>
+				<span class="tht-journal-trigger-label">Planner</span>
+			`;
+        plannerBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          onOpenPlanner?.(dayIso);
+        });
+        bar.append(plannerBtn, triggerBtn);
+      }
+      if (forceRerender) onSyncActiveModal?.();
+      return needsRetry;
+    }, "syncAllPanels");
+    const scheduleSync = /* @__PURE__ */ __name((attempt = 0) => {
+      if (unloaded || typeof requestAnimationFrame !== "function") return;
+      const id = requestAnimationFrame(() => {
+        rafIds.delete(id);
+        if (unloaded) return;
+        const needsRetry = syncAllPanels(false);
+        if (needsRetry && attempt < 8) {
+          scheduleSync(attempt + 1);
+        }
+      });
+      rafIds.add(id);
+    }, "scheduleSync");
+    const startObserver = /* @__PURE__ */ __name(() => {
+      if (observer || typeof MutationObserver !== "function" || typeof document === "undefined" || !document.body) return;
+      observer = new MutationObserver((mutations) => {
+        if (mutations.some(shouldSyncTrackerForMutation)) scheduleSync(0);
+      });
+      observer.observe(document.body, { childList: true, subtree: true });
+    }, "startObserver");
+    const dispose = /* @__PURE__ */ __name(() => {
+      unloaded = true;
+      observer?.disconnect();
+      observer = null;
+      for (const id of rafIds) {
+        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
+      }
+      rafIds.clear();
+      if (typeof document !== "undefined") {
+        document.querySelectorAll(".tht-container, .tht-journal-trigger, .tht-planner-trigger").forEach((el) => el.remove());
+      }
+    }, "dispose");
+    return {
+      startObserver,
+      scheduleSync,
+      syncAllPanels,
+      updateProgress,
+      dispose
+    };
+  }
+  __name(createJournalTriggerController, "createJournalTriggerController");
 
   // plugins/habit-tracker/src/tracker-section.js
+  init_schema();
+
+  // plugins/habit-tracker/src/pill-select.js
   var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   var PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
-  var BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>';
-  var RESET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>';
-  var quitTickers = /* @__PURE__ */ new Set();
-  var quitIntervalId = null;
-  function registerQuitTicker(el, fn) {
-    const entry = { el, fn };
-    quitTickers.add(entry);
-    if (!quitIntervalId && typeof setInterval === "function") {
-      quitIntervalId = setInterval(() => {
-        for (const item of [...quitTickers]) {
-          if (!item.el?.isConnected) {
-            quitTickers.delete(item);
-          } else {
-            item.fn();
-          }
-        }
-        if (quitTickers.size === 0) {
-          clearInterval(quitIntervalId);
-          quitIntervalId = null;
-        }
-      }, 1e3);
-    }
-  }
-  __name(registerQuitTicker, "registerQuitTicker");
-  function stopQuitTimers() {
-    quitTickers.clear();
-    if (quitIntervalId) {
-      clearInterval(quitIntervalId);
-      quitIntervalId = null;
-    }
-  }
-  __name(stopQuitTimers, "stopQuitTimers");
-  function buildProgressRingSvg(pct) {
-    const clamped = Math.max(0, Math.min(100, pct));
-    const perimeter = 92;
-    const offset = perimeter - perimeter * clamped / 100;
-    return `<svg class="tht-ring-svg" viewBox="0 0 28 28" aria-hidden="true">
-		<rect class="tht-ring-track" x="1.5" y="1.5" width="25" height="25" rx="6" fill="none" stroke-width="2"/>
-		<rect class="tht-ring-bar" x="1.5" y="1.5" width="25" height="25" rx="6" fill="none" stroke-width="2" stroke-dasharray="${perimeter}" stroke-dashoffset="${offset.toFixed(1)}"/>
-	</svg>`;
-  }
-  __name(buildProgressRingSvg, "buildProgressRingSvg");
-  var closeActiveTrackerDropdown = closeActivePopover;
   function resolveOption(habit, optId) {
     const found = (habit.options || []).find((o) => o.id === optId);
     if (found) return found;
@@ -7589,13 +10547,21 @@ var plugins = (() => {
   }
   __name(renderSelectTriggerContent, "renderSelectTriggerContent");
   function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption, onClose }) {
-    closeActiveTrackerDropdown();
+    closeActivePopover();
     const menu = document.createElement("div");
     menu.className = "tht-dropdown";
     menu.setAttribute("role", "listbox");
+    const addRow = document.createElement("div");
+    addRow.className = "tht-dropdown-add";
+    const addInput = document.createElement("input");
+    addInput.type = "text";
+    addInput.className = "tht-dropdown-input";
+    addInput.placeholder = "Search option\u2026";
+    addInput.autocomplete = "off";
     const list = document.createElement("div");
     list.className = "tht-dropdown-list tui-scroll";
     let hiIndex = -1;
+    let filteredOptions = [];
     let optionButtons = [];
     const toggleOption = /* @__PURE__ */ __name((opt) => {
       const currentVal = getValue();
@@ -7611,7 +10577,7 @@ var plugins = (() => {
       } else {
         const next = selectedSet.has(opt.id) ? "" : opt.id;
         onChangeValue(next);
-        closeActiveTrackerDropdown();
+        closeActivePopover();
       }
     }, "toggleOption");
     const syncHighlight = /* @__PURE__ */ __name(() => {
@@ -7622,70 +10588,10 @@ var plugins = (() => {
         optionButtons[hiIndex].scrollIntoView?.({ block: "nearest" });
       }
     }, "syncHighlight");
-    const renderOptions = /* @__PURE__ */ __name(() => {
-      list.innerHTML = "";
-      optionButtons = [];
-      const currentVal = getValue();
-      const selectedSet = new Set(
-        habit.type === "multiselect" ? Array.isArray(currentVal) ? currentVal : [] : typeof currentVal === "string" && currentVal ? [currentVal] : []
-      );
-      const options = habit.options || [];
-      if (hiIndex >= options.length) hiIndex = options.length - 1;
-      if (options.length === 0) {
-        const empty = document.createElement("div");
-        empty.className = "tht-empty-hint";
-        empty.style.padding = "6px 8px";
-        empty.textContent = "No options yet. Add one below.";
-        list.appendChild(empty);
-      }
-      options.forEach((opt, idx) => {
-        const btn = document.createElement("button");
-        btn.type = "button";
-        btn.className = "tht-dropdown-item";
-        if (selectedSet.has(opt.id)) btn.classList.add("is-selected");
-        if (idx === hiIndex) btn.classList.add("is-highlighted");
-        const pill = document.createElement("span");
-        pill.className = "tht-pill";
-        pill.dataset.color = opt.color;
-        if (opt.icon) {
-          const ic = document.createElement("span");
-          ic.className = "tht-pill-icon";
-          ic.innerHTML = renderIconHtml(opt.icon);
-          pill.appendChild(ic);
-        }
-        const lbl = document.createElement("span");
-        lbl.textContent = opt.label;
-        pill.appendChild(lbl);
-        const check = document.createElement("span");
-        check.className = "tht-dropdown-check";
-        check.textContent = "\u2713";
-        btn.append(pill, check);
-        btn.addEventListener("click", (ev) => {
-          ev.preventDefault();
-          ev.stopPropagation();
-          toggleOption(opt);
-        });
-        list.appendChild(btn);
-        optionButtons.push(btn);
-      });
-    }, "renderOptions");
-    const addRow = document.createElement("div");
-    addRow.className = "tht-dropdown-add";
-    const addInput = document.createElement("input");
-    addInput.type = "text";
-    addInput.className = "tht-dropdown-input";
-    addInput.placeholder = "Add option\u2026";
-    addInput.autocomplete = "off";
-    const addBtn = document.createElement("button");
-    addBtn.type = "button";
-    addBtn.className = "tht-dropdown-add-btn";
-    addBtn.title = "Add option";
-    addBtn.setAttribute("aria-label", "Add option");
-    addBtn.innerHTML = PLUS_SVG;
     let adding = false;
-    const commitAdd = /* @__PURE__ */ __name(async () => {
+    const commitAdd = /* @__PURE__ */ __name(async (explicitLabel = null) => {
       if (adding) return;
-      const label = addInput.value.trim();
+      const label = (explicitLabel !== null ? String(explicitLabel) : addInput.value).trim();
       if (!label) return;
       adding = true;
       try {
@@ -7702,67 +10608,137 @@ var plugins = (() => {
           renderOptions();
         } else {
           onChangeValue(created.id);
-          closeActiveTrackerDropdown();
+          closeActivePopover();
         }
       } finally {
         adding = false;
       }
     }, "commitAdd");
-    addBtn.addEventListener("click", (ev) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      commitAdd();
+    const renderOptions = /* @__PURE__ */ __name(() => {
+      list.innerHTML = "";
+      optionButtons = [];
+      const currentVal = getValue();
+      const selectedSet = new Set(
+        habit.type === "multiselect" ? Array.isArray(currentVal) ? currentVal : [] : typeof currentVal === "string" && currentVal ? [currentVal] : []
+      );
+      const allOptions = habit.options || [];
+      const rawQ = addInput.value.trim();
+      const q = rawQ.toLowerCase();
+      const matching = q ? allOptions.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...allOptions];
+      filteredOptions = [
+        ...matching.filter((o) => selectedSet.has(o.id)),
+        ...matching.filter((o) => !selectedSet.has(o.id))
+      ];
+      if (hiIndex >= filteredOptions.length) hiIndex = filteredOptions.length - 1;
+      if (q && filteredOptions.length > 0 && hiIndex < 0) hiIndex = 0;
+      const hasExact = q && allOptions.some((o) => String(o.label || "").trim().toLowerCase() === q);
+      const canCreate = Boolean(q && !hasExact && typeof onAddOption === "function");
+      if (filteredOptions.length === 0 && !canCreate) {
+        const empty = document.createElement("div");
+        empty.className = "tht-empty-hint";
+        empty.style.padding = "6px 8px";
+        empty.textContent = allOptions.length === 0 ? "No options yet. Type to create one." : "No matching options.";
+        list.appendChild(empty);
+      }
+      filteredOptions.forEach((opt, idx) => {
+        const isSel = selectedSet.has(opt.id);
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tht-dropdown-item";
+        if (isSel) btn.classList.add("is-selected");
+        if (idx === hiIndex) btn.classList.add("is-highlighted");
+        if (isSel) {
+          const dotCheck = document.createElement("span");
+          dotCheck.className = "tht-dropdown-dot-check";
+          dotCheck.innerHTML = CHECK_SVG;
+          btn.appendChild(dotCheck);
+        }
+        const pill = document.createElement("span");
+        pill.className = "tht-pill";
+        pill.dataset.color = opt.color;
+        if (opt.icon) {
+          const ic = document.createElement("span");
+          ic.className = "tht-pill-icon";
+          ic.innerHTML = renderIconHtml(opt.icon);
+          pill.appendChild(ic);
+        }
+        const lbl = document.createElement("span");
+        lbl.textContent = opt.label;
+        pill.appendChild(lbl);
+        btn.appendChild(pill);
+        btn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          toggleOption(opt);
+        });
+        list.appendChild(btn);
+        optionButtons.push(btn);
+      });
+      if (canCreate) {
+        const createBtn = document.createElement("button");
+        createBtn.type = "button";
+        createBtn.className = `tht-dropdown-item${filteredOptions.length === 0 ? " is-highlighted" : ""}`;
+        createBtn.innerHTML = `<span class="tht-dropdown-create">${PLUS_SVG}<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span></span>`;
+        createBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          commitAdd(rawQ);
+        });
+        list.appendChild(createBtn);
+      }
+    }, "renderOptions");
+    addInput.addEventListener("input", () => {
+      hiIndex = 0;
+      renderOptions();
     });
     addInput.addEventListener("keydown", (ev) => {
       ev.stopPropagation();
-      const options = habit.options || [];
-      if (ev.key === "ArrowDown" && options.length > 0) {
+      if (ev.key === "ArrowDown" && filteredOptions.length > 0) {
         ev.preventDefault();
-        hiIndex = (hiIndex + 1) % options.length;
+        hiIndex = (hiIndex + 1) % filteredOptions.length;
         syncHighlight();
-      } else if (ev.key === "ArrowUp" && options.length > 0) {
+      } else if (ev.key === "ArrowUp" && filteredOptions.length > 0) {
         ev.preventDefault();
-        hiIndex = hiIndex <= 0 ? options.length - 1 : hiIndex - 1;
+        hiIndex = hiIndex <= 0 ? filteredOptions.length - 1 : hiIndex - 1;
         syncHighlight();
       } else if (ev.key === "Enter") {
         ev.preventDefault();
-        if (addInput.value.trim()) {
+        if (filteredOptions[hiIndex]) {
+          toggleOption(filteredOptions[hiIndex]);
+        } else if (addInput.value.trim()) {
           commitAdd();
-        } else if (hiIndex >= 0 && options[hiIndex]) {
-          toggleOption(options[hiIndex]);
         }
       } else if (ev.key === "Escape") {
         ev.preventDefault();
-        closeActiveTrackerDropdown();
+        closeActivePopover();
         try {
           triggerEl.focus?.();
         } catch {
         }
       }
     });
-    addRow.append(addInput, addBtn);
-    menu.append(list, addRow);
+    addRow.appendChild(addInput);
+    menu.append(addRow, list);
     renderOptions();
     const onMenuKeyDown = /* @__PURE__ */ __name((ev) => {
-      const options = habit.options || [];
-      if (ev.key === "ArrowDown" && options.length > 0) {
+      if (ev.key === "ArrowDown" && filteredOptions.length > 0) {
         ev.preventDefault();
         ev.stopPropagation();
-        hiIndex = (hiIndex + 1) % options.length;
+        hiIndex = (hiIndex + 1) % filteredOptions.length;
         syncHighlight();
         return true;
       }
-      if (ev.key === "ArrowUp" && options.length > 0) {
+      if (ev.key === "ArrowUp" && filteredOptions.length > 0) {
         ev.preventDefault();
         ev.stopPropagation();
-        hiIndex = hiIndex <= 0 ? options.length - 1 : hiIndex - 1;
+        hiIndex = hiIndex <= 0 ? filteredOptions.length - 1 : hiIndex - 1;
         syncHighlight();
         return true;
       }
-      if (ev.key === "Enter" && ev.target !== addInput && hiIndex >= 0 && options[hiIndex]) {
+      if (ev.key === "Enter" && ev.target !== addInput && filteredOptions[hiIndex]) {
         ev.preventDefault();
         ev.stopPropagation();
-        toggleOption(options[hiIndex]);
+        toggleOption(filteredOptions[hiIndex]);
         return true;
       }
       return false;
@@ -7772,8 +10748,28 @@ var plugins = (() => {
       closeOnScroll: true,
       onKeyDown: onMenuKeyDown
     });
+    const isCoarse = Boolean(window.matchMedia?.("(pointer: coarse)")?.matches || window.innerWidth <= 640);
+    if (!isCoarse) {
+      requestAnimationFrame(() => addInput.focus());
+    }
   }
   __name(openSelectDropdown, "openSelectDropdown");
+
+  // plugins/habit-tracker/src/tracker-section.js
+  var CHECK_SVG2 = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var PLUS_SVG2 = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>';
+  var RESET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>';
+  var quitTickers = /* @__PURE__ */ new Set();
+  var quitIntervalId = null;
+  function stopQuitTimers() {
+    quitTickers.clear();
+    if (quitIntervalId) {
+      clearInterval(quitIntervalId);
+      quitIntervalId = null;
+    }
+  }
+  __name(stopQuitTimers, "stopQuitTimers");
   function openExtraHabitDropdown(triggerEl, habits, onSelectHabit) {
     const menu = document.createElement("div");
     menu.className = "tht-dropdown";
@@ -7856,6 +10852,13 @@ var plugins = (() => {
     });
     const actions = document.createElement("div");
     actions.className = "tht-header-actions";
+    let statusFilter = "all";
+    const filterBtn = document.createElement("button");
+    filterBtn.type = "button";
+    filterBtn.className = "tht-filter-chip";
+    filterBtn.textContent = "All";
+    filterBtn.title = "Filter habits: All / Pending / Done";
+    actions.appendChild(filterBtn);
     if (typeof onOpenReports === "function") {
       const reportsBtn = document.createElement("button");
       reportsBtn.type = "button";
@@ -7892,89 +10895,110 @@ var plugins = (() => {
       for (const fn of groupRefreshers) fn();
       onValueChange(habitId, nextVal);
     }, "emitChange");
-    const visibleGroups = getVisibleGroupsForDay(catalog, values, dayIso, extraHabits);
-    if (visibleGroups.length === 0) {
-      const empty = document.createElement("div");
-      empty.className = "tht-empty-hint";
-      empty.textContent = "No habits scheduled for this day.";
-      body.appendChild(empty);
-    } else {
-      for (const { group, habits } of visibleGroups) {
-        const groupEl = document.createElement("div");
-        groupEl.className = "tht-group";
-        if (collapsedGroups.has(group.id)) groupEl.classList.add("is-collapsed");
-        const groupBtn = document.createElement("button");
-        groupBtn.type = "button";
-        groupBtn.className = "tht-group-toggle";
-        const gLeft = document.createElement("span");
-        gLeft.className = "tht-group-left";
-        const gIcon = document.createElement("span");
-        gIcon.className = "tht-group-icon";
-        setIconContent(gIcon, group.icon);
-        const gName = document.createElement("span");
-        gName.textContent = group.name;
-        gLeft.append(gIcon, gName);
-        const gRight = document.createElement("span");
-        gRight.className = "tht-group-right";
-        const gCount = document.createElement("span");
-        gCount.className = "tht-group-count";
-        const gRingWrap = document.createElement("span");
-        gRingWrap.className = "tht-group-ring";
-        const gCaret = document.createElement("span");
-        gCaret.className = "tht-caret";
-        gCaret.setAttribute("aria-hidden", "true");
-        const refreshGroupProgress = /* @__PURE__ */ __name(() => {
-          const activeInGroup = habits.filter((h) => h.active);
-          const gTotal = activeInGroup.length;
-          const gDone = activeInGroup.filter((h) => isHabitCompleted(h, values[h.id])).length;
-          gCount.textContent = gTotal > 0 ? `${gDone}/${gTotal}` : "";
-          const pct = gTotal > 0 ? Math.round(gDone / gTotal * 100) : 0;
-          const circ = 50.3;
-          const off = circ - circ * pct / 100;
-          gRingWrap.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-track" stroke-width="2"/><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-bar${pct === 100 ? " is-complete" : ""}" stroke-width="2" stroke-dasharray="${circ}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 10 10)"/></svg>`;
-          gRingWrap.appendChild(gCaret);
-        }, "refreshGroupProgress");
-        refreshGroupProgress();
-        groupRefreshers.push(refreshGroupProgress);
-        gRight.append(gCount, gRingWrap);
-        groupBtn.append(gLeft, gRight);
-        groupBtn.addEventListener("click", (ev) => {
+    const renderBody = /* @__PURE__ */ __name(() => {
+      body.innerHTML = "";
+      groupRefreshers.length = 0;
+      const rawGroups = getVisibleGroupsForDay(catalog, values, dayIso, extraHabits);
+      const visibleGroups = rawGroups.map(({ group, habits }) => {
+        const filtered = habits.filter((h) => {
+          if (statusFilter === "all") return true;
+          const done = isHabitCompleted(h, values[h.id]);
+          return statusFilter === "done" ? done : !done;
+        });
+        return { group, habits: filtered };
+      }).filter(({ habits }) => habits.length > 0);
+      if (visibleGroups.length === 0) {
+        const empty = document.createElement("div");
+        empty.className = "tht-empty-hint";
+        empty.textContent = statusFilter === "all" ? "No habits scheduled for this day." : `No ${statusFilter === "done" ? "completed" : "pending"} habits for this day.`;
+        body.appendChild(empty);
+      } else {
+        for (const { group, habits } of visibleGroups) {
+          const groupEl = document.createElement("div");
+          groupEl.className = "tht-group";
+          if (collapsedGroups.has(group.id)) groupEl.classList.add("is-collapsed");
+          const groupBtn = document.createElement("button");
+          groupBtn.type = "button";
+          groupBtn.className = "tht-group-toggle";
+          const gLeft = document.createElement("span");
+          gLeft.className = "tht-group-left";
+          const gIcon = document.createElement("span");
+          gIcon.className = "tht-group-icon";
+          setIconContent(gIcon, group.icon);
+          const gName = document.createElement("span");
+          gName.textContent = group.name;
+          gLeft.append(gIcon, gName);
+          const gRight = document.createElement("span");
+          gRight.className = "tht-group-right";
+          const gCount = document.createElement("span");
+          gCount.className = "tht-group-count";
+          const gRingWrap = document.createElement("span");
+          gRingWrap.className = "tht-group-ring";
+          const gCaret = document.createElement("span");
+          gCaret.className = "tht-caret";
+          gCaret.setAttribute("aria-hidden", "true");
+          const refreshGroupProgress = /* @__PURE__ */ __name(() => {
+            const activeInGroup = habits.filter((h) => h.active);
+            const gTotal = activeInGroup.length;
+            const gDone = activeInGroup.filter((h) => isHabitCompleted(h, values[h.id])).length;
+            gCount.textContent = gTotal > 0 ? `${gDone}/${gTotal}` : "";
+            const pct = gTotal > 0 ? Math.round(gDone / gTotal * 100) : 0;
+            const circ = 50.3;
+            const off = circ - circ * pct / 100;
+            gRingWrap.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-track" stroke-width="2"/><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-bar${pct === 100 ? " is-complete" : ""}" stroke-width="2" stroke-dasharray="${circ}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 10 10)"/></svg>`;
+            gRingWrap.appendChild(gCaret);
+          }, "refreshGroupProgress");
+          refreshGroupProgress();
+          groupRefreshers.push(refreshGroupProgress);
+          gRight.append(gCount, gRingWrap);
+          groupBtn.append(gLeft, gRight);
+          groupBtn.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            groupEl.classList.toggle("is-collapsed");
+            onToggleGroup(group.id);
+          });
+          const rowsEl = document.createElement("div");
+          rowsEl.className = "tht-group-rows";
+          for (const habit of habits) {
+            rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose, streaks[habit.id] || 0, onResetQuit, extraHabits.includes(habit.id), onRemoveExtraHabit, dayIso));
+          }
+          groupEl.append(groupBtn, rowsEl);
+          body.appendChild(groupEl);
+        }
+      }
+      const unscheduled = getUnscheduledActiveHabitsForDay(catalog, values, dayIso, extraHabits);
+      if (unscheduled.length > 0 && typeof onAddExtraHabit === "function") {
+        const extraRow = document.createElement("div");
+        extraRow.className = "tht-extra-row";
+        const extraBtn = document.createElement("button");
+        extraBtn.type = "button";
+        extraBtn.className = "tht-extra-btn";
+        extraBtn.innerHTML = `${PLUS_SVG2}<span>Add extra</span>`;
+        extraBtn.title = "Add an unscheduled or paused habit for this day";
+        extraBtn.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          groupEl.classList.toggle("is-collapsed");
-          onToggleGroup(group.id);
+          openExtraHabitDropdown(extraBtn, unscheduled, onAddExtraHabit);
         });
-        const rowsEl = document.createElement("div");
-        rowsEl.className = "tht-group-rows";
-        for (const habit of habits) {
-          rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose, streaks[habit.id] || 0, onResetQuit, extraHabits.includes(habit.id), onRemoveExtraHabit));
-        }
-        groupEl.append(groupBtn, rowsEl);
-        body.appendChild(groupEl);
+        extraRow.appendChild(extraBtn);
+        body.appendChild(extraRow);
       }
-    }
-    const unscheduled = getUnscheduledActiveHabitsForDay(catalog, values, dayIso, extraHabits);
-    if (unscheduled.length > 0 && typeof onAddExtraHabit === "function") {
-      const extraRow = document.createElement("div");
-      extraRow.className = "tht-extra-row";
-      const extraBtn = document.createElement("button");
-      extraBtn.type = "button";
-      extraBtn.className = "tht-extra-btn";
-      extraBtn.innerHTML = `${PLUS_SVG}<span>Extraordinary</span>`;
-      extraBtn.title = "Add an unscheduled or paused habit for this extraordinary day";
-      extraBtn.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        ev.stopPropagation();
-        openExtraHabitDropdown(extraBtn, unscheduled, onAddExtraHabit);
-      });
-      extraRow.appendChild(extraBtn);
-      body.appendChild(extraRow);
-    }
+    }, "renderBody");
+    filterBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      statusFilter = statusFilter === "all" ? "pending" : statusFilter === "pending" ? "done" : "all";
+      filterBtn.textContent = statusFilter === "all" ? "All" : statusFilter === "pending" ? "Pending" : "Done";
+      filterBtn.classList.toggle("is-active", statusFilter !== "all");
+      renderBody();
+    });
+    renderBody();
     container.append(header, body);
     return container;
   }
   __name(createTrackerSection, "createTrackerSection");
-  function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose = null, streakCount = 0, onResetQuit = null, isExtra = false, onRemoveExtraHabit = null) {
+  function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose = null, streakCount = 0, onResetQuit = null, isExtra = false, onRemoveExtraHabit = null, dayIso = null) {
     const card = document.createElement("div");
     card.className = "tht-card";
     card.dataset.color = habit.color || "blue";
@@ -7997,6 +11021,13 @@ var plugins = (() => {
     name.title = habit.name;
     pill.append(icon, name);
     left.appendChild(pill);
+    const timeRange = formatHabitTimeRange(resolveScheduleForDate(habit, dayIso));
+    if (timeRange) {
+      const timeTag = document.createElement("span");
+      timeTag.className = "tht-time-chip";
+      timeTag.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeRange)}</span>`;
+      left.appendChild(timeTag);
+    }
     if (habit.type === "quit") {
       const banBadge = document.createElement("span");
       banBadge.className = "tht-card-quit-badge";
@@ -8021,13 +11052,13 @@ var plugins = (() => {
       const extraTag = document.createElement("span");
       extraTag.className = "tht-extra-tag";
       extraTag.textContent = "extra";
-      extraTag.title = "Added for extraordinary day";
+      extraTag.title = "Added for this day";
       if (!hasRecordedValue(habit, values[habit.id]) && typeof onRemoveExtraHabit === "function") {
         const rm = document.createElement("button");
         rm.type = "button";
         rm.className = "tht-extra-tag-rm";
         rm.textContent = "\xD7";
-        rm.title = "Remove extraordinary habit";
+        rm.title = "Remove extra habit";
         rm.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -8055,7 +11086,7 @@ var plugins = (() => {
       btn.setAttribute("role", "checkbox");
       btn.setAttribute("aria-checked", String(isChecked));
       btn.setAttribute("aria-label", habit.name);
-      btn.innerHTML = CHECK_SVG;
+      btn.innerHTML = CHECK_SVG2;
       const syncCheckbox = /* @__PURE__ */ __name((checked) => {
         btn.setAttribute("aria-checked", String(checked));
         statusSpan.textContent = checked ? "1 / 1" : "0 / 1";
@@ -8108,7 +11139,7 @@ var plugins = (() => {
         const pct = target > 0 ? Math.min(100, Math.round(cleanVal / target * 100)) : cleanVal > 0 ? 100 : 0;
         applyProgress(pct, complete);
         ringBtn.classList.toggle("is-complete", complete);
-        ringBtn.innerHTML = complete ? `<span class="tht-ring-glyph">${CHECK_SVG}</span>` : `${buildProgressRingSvg(pct)}<span class="tht-ring-glyph">${PLUS_SVG}</span>`;
+        ringBtn.innerHTML = `<span class="tht-ring-glyph">${complete ? CHECK_SVG2 : PLUS_SVG2}</span>`;
       }, "syncNumberUI");
       syncNumberUI(initialNum);
       let numTimer = null;
@@ -8126,7 +11157,7 @@ var plugins = (() => {
           commitNumber(input.value);
         }, 180);
       });
-      input.addEventListener("blur", () => {
+      const flushNumber = /* @__PURE__ */ __name(() => {
         if (numTimer) {
           clearTimeout(numTimer);
           numTimer = null;
@@ -8135,7 +11166,9 @@ var plugins = (() => {
         const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
         input.value = String(clean);
         commitNumber(clean);
-      });
+      }, "flushNumber");
+      input.addEventListener("blur", flushNumber);
+      input.addEventListener("tht:flush", flushNumber);
       input.addEventListener("keydown", (ev) => {
         ev.stopPropagation();
         if (ev.key === "Enter") input.blur();
@@ -8148,42 +11181,65 @@ var plugins = (() => {
         input.value = String(next);
         commitNumber(next);
       });
-      ringBtn.addEventListener("click", (ev) => {
+      const incrementNumber = /* @__PURE__ */ __name((ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         const cur = Number(input.value) || 0;
         const next = cur + 1;
         input.value = String(next);
         commitNumber(next);
+      }, "incrementNumber");
+      ringBtn.addEventListener("click", incrementNumber);
+      card.style.cursor = "pointer";
+      card.addEventListener("click", (ev) => {
+        const targetEl = (
+          /** @type {HTMLElement|null} */
+          ev.target
+        );
+        if (targetEl?.closest("input, button")) return;
+        incrementNumber(ev);
       });
       wrap.append(decBtn, input);
       if (goalSpan.textContent) wrap.appendChild(goalSpan);
       right.append(wrap, ringBtn);
     } else if (habit.type === "quit") {
-      let startIso = habit.quitStartedAt || (/* @__PURE__ */ new Date()).toISOString();
       const targetDays = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
       const timerEl = document.createElement("div");
       timerEl.className = "tht-quit-timer";
       const line1El = document.createElement("div");
       line1El.className = "tht-quit-line1";
-      const line2El = document.createElement("div");
-      line2El.className = "tht-quit-line2";
-      timerEl.append(line1El, line2El);
-      const syncTimer = /* @__PURE__ */ __name(() => {
-        const info = formatQuitElapsed(startIso, targetDays, Date.now());
-        line1El.textContent = info.line1;
-        line2El.textContent = info.line2;
-        line2El.style.display = info.line2 ? "" : "none";
-        applyProgress(info.pct, false);
-      }, "syncTimer");
-      syncTimer();
-      registerQuitTicker(card, syncTimer);
+      timerEl.appendChild(line1El);
+      const syncQuitState = /* @__PURE__ */ __name((days) => {
+        const todayIso = getLocalIsoDate();
+        const startIso = normalizeQuitStartDate(habit.quitStartedAt);
+        if (dayIso && dayIso > todayIso) {
+          line1El.textContent = "Future";
+          applyProgress(0, false);
+          return;
+        }
+        if (dayIso && dayIso < startIso) {
+          line1El.textContent = "Not started";
+          applyProgress(0, false);
+          return;
+        }
+        const slippedToday = values[habit.id] === "slipped" || values[habit.id]?.slipped === true;
+        const info = formatQuitDaysSummary(slippedToday ? 0 : days, targetDays);
+        if (slippedToday) {
+          line1El.textContent = "Reset today";
+        } else if (targetDays > 0) {
+          line1El.innerHTML = `${info.days} <span class="tht-card-goal">/ ${targetDays}d</span>`;
+        } else {
+          line1El.textContent = info.label;
+        }
+        applyProgress(slippedToday ? 0 : info.pct, !slippedToday && (targetDays > 0 ? info.days >= targetDays : info.days > 0));
+      }, "syncQuitState");
+      syncQuitState(streakCount);
       let confirmResetTimer = null;
       const resetBtn = document.createElement("button");
       resetBtn.type = "button";
       resetBtn.className = "tht-card-reset-btn";
-      resetBtn.title = "Reset timer (log slip)";
-      resetBtn.setAttribute("aria-label", `Reset ${habit.name} timer`);
+      resetBtn.title = "Reset streak (log slip)";
+      resetBtn.setAttribute("aria-label", `Reset ${habit.name} streak`);
       resetBtn.innerHTML = RESET_SVG;
       resetBtn.addEventListener("click", (ev) => {
         ev.preventDefault();
@@ -8195,7 +11251,7 @@ var plugins = (() => {
           confirmResetTimer = setTimeout(() => {
             confirmResetTimer = null;
             resetBtn.classList.remove("is-confirming");
-            resetBtn.title = "Reset timer (log slip)";
+            resetBtn.title = "Reset streak (log slip)";
             resetBtn.innerHTML = RESET_SVG;
           }, 3e3);
           return;
@@ -8205,13 +11261,13 @@ var plugins = (() => {
           confirmResetTimer = null;
         }
         resetBtn.classList.remove("is-confirming");
-        resetBtn.title = "Reset timer (log slip)";
+        resetBtn.title = "Reset streak (log slip)";
         resetBtn.innerHTML = RESET_SVG;
-        startIso = (/* @__PURE__ */ new Date()).toISOString();
-        habit.quitStartedAt = startIso;
-        syncTimer();
+        const resetDate = dayIso || getLocalIsoDate();
+        habit.quitStartedAt = resetDate;
         emitChange(habit.id, "slipped");
-        if (typeof onResetQuit === "function") onResetQuit(habit.id, startIso);
+        syncQuitState(0);
+        if (typeof onResetQuit === "function") onResetQuit(habit.id, resetDate);
       });
       right.append(timerEl, resetBtn);
     } else if (habit.type === "select" || habit.type === "multiselect") {
@@ -8268,6 +11324,14 @@ var plugins = (() => {
       }, "syncTextState");
       syncTextState(initialTxt);
       let txtTimer = null;
+      const flushText = /* @__PURE__ */ __name(() => {
+        if (txtTimer) {
+          clearTimeout(txtTimer);
+          txtTimer = null;
+        }
+        syncTextState(input.value);
+        emitChange(habit.id, input.value);
+      }, "flushText");
       input.addEventListener("input", () => {
         syncTextState(input.value);
         if (txtTimer) clearTimeout(txtTimer);
@@ -8276,14 +11340,8 @@ var plugins = (() => {
           emitChange(habit.id, input.value);
         }, 250);
       });
-      input.addEventListener("blur", () => {
-        if (txtTimer) {
-          clearTimeout(txtTimer);
-          txtTimer = null;
-        }
-        syncTextState(input.value);
-        emitChange(habit.id, input.value);
-      });
+      input.addEventListener("blur", flushText);
+      input.addEventListener("tht:flush", flushText);
       input.addEventListener("keydown", (ev) => {
         ev.stopPropagation();
         if (ev.key === "Enter") input.blur();
@@ -8297,6 +11355,7 @@ var plugins = (() => {
   __name(buildHabitRow, "buildHabitRow");
 
   // plugins/habit-tracker/src/tracker-session.js
+  init_schema();
   function createTrackerSession({
     initialRecord,
     initialDayIso,
@@ -8313,7 +11372,24 @@ var plugins = (() => {
   }) {
     let activeRecord = initialRecord;
     let activeDayIso = initialDayIso || todayIso();
+    let activeEntry = readEntry(activeRecord);
+    let pendingWrite = Promise.resolve();
     const completionIndexes = /* @__PURE__ */ new Map();
+    const persistEntry = /* @__PURE__ */ __name((rec, entry) => {
+      const snapshot = {
+        ...entry,
+        values: { ...entry?.values || {} },
+        activities: { ...entry?.activities || {} },
+        extraHabits: Array.isArray(entry?.extraHabits) ? [...entry.extraHabits] : []
+      };
+      const p = Promise.resolve(writeEntry(rec, snapshot)).catch(() => {
+      });
+      pendingWrite = pendingWrite.then(() => p, () => p);
+      return p;
+    }, "persistEntry");
+    const flush = /* @__PURE__ */ __name(async () => {
+      await pendingWrite;
+    }, "flush");
     const getCompletionIndex = /* @__PURE__ */ __name((habit) => {
       let index = completionIndexes.get(habit.id);
       if (index) return index;
@@ -8350,11 +11426,11 @@ var plugins = (() => {
       onProgressChange?.(activeRecord, activeDayIso, progress);
       return progress;
     }, "notifyProgress");
-    const getEntry = /* @__PURE__ */ __name(() => readEntry(activeRecord), "getEntry");
+    const getEntry = /* @__PURE__ */ __name(() => activeEntry, "getEntry");
     const setHabitValue = /* @__PURE__ */ __name((habitId, nextVal) => {
-      const entry = readEntry(activeRecord);
+      const entry = activeEntry;
       entry.values[habitId] = nextVal;
-      writeEntry(activeRecord, entry);
+      persistEntry(activeRecord, entry);
       syncHistory(entry);
       const catalog = getCatalog();
       const habit = catalog.habits.find((h) => h.id === habitId);
@@ -8369,45 +11445,47 @@ var plugins = (() => {
       return { entry, progress, streak };
     }, "setHabitValue");
     const addExtraHabit = /* @__PURE__ */ __name((habitId) => {
-      const entry = readEntry(activeRecord);
+      const entry = activeEntry;
       if (entry.extraHabits.includes(habitId)) return { entry, changed: false };
       entry.extraHabits = [...entry.extraHabits, habitId];
-      writeEntry(activeRecord, entry);
+      persistEntry(activeRecord, entry);
       syncHistory(entry);
       const progress = notifyProgress(entry);
       onRerender?.();
       return { entry, progress, changed: true };
     }, "addExtraHabit");
     const removeExtraHabit = /* @__PURE__ */ __name((habitId) => {
-      const entry = readEntry(activeRecord);
+      const entry = activeEntry;
       if (!entry.extraHabits.includes(habitId)) return { entry, changed: false };
       entry.extraHabits = entry.extraHabits.filter((id) => id !== habitId);
-      writeEntry(activeRecord, entry);
+      persistEntry(activeRecord, entry);
       syncHistory(entry);
       const progress = notifyProgress(entry);
       onRerender?.();
       return { entry, progress, changed: true };
     }, "removeExtraHabit");
     const setPeriodTags = /* @__PURE__ */ __name((periodId, tagIds) => {
-      const entry = readEntry(activeRecord);
+      const entry = activeEntry;
       entry.activities[periodId] = tagIds;
-      writeEntry(activeRecord, entry);
+      persistEntry(activeRecord, entry);
       syncHistory(entry);
       return entry;
     }, "setPeriodTags");
     const setMemory = /* @__PURE__ */ __name((nextMemory) => {
-      const entry = readEntry(activeRecord);
+      const entry = activeEntry;
       entry.memory = nextMemory;
-      writeEntry(activeRecord, entry);
+      persistEntry(activeRecord, entry);
       syncHistory(entry);
       return entry;
     }, "setMemory");
     const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
       if (!nextIso || typeof resolveRecordByIso !== "function") return null;
+      await flush();
       const nextRec = await resolveRecordByIso(nextIso);
       if (!nextRec) return null;
       activeRecord = nextRec;
       activeDayIso = nextIso;
+      activeEntry = readEntry(activeRecord);
       return { recordGuid: nextRec.guid, dayIso: nextIso };
     }, "selectDate");
     const getState = /* @__PURE__ */ __name(() => ({ record: activeRecord, dayIso: activeDayIso }), "getState");
@@ -8419,15 +11497,429 @@ var plugins = (() => {
       removeExtraHabit,
       setPeriodTags,
       setMemory,
-      selectDate
+      selectDate,
+      flush
     };
   }
   __name(createTrackerSession, "createTrackerSession");
 
+  // plugins/habit-tracker/src/planner-layout.js
+  init_schema();
+  var GRID_START_HOUR = 0;
+  var GRID_END_HOUR = 23;
+  var HOUR_HEIGHT = 64;
+  var BASE_UNIT_PX = 16;
+  function snapTopPx(px) {
+    return Math.max(0, Math.round(px / BASE_UNIT_PX) * BASE_UNIT_PX);
+  }
+  __name(snapTopPx, "snapTopPx");
+  function snapSlotPx(px) {
+    return Math.max(BASE_UNIT_PX * 2, Math.round(px / BASE_UNIT_PX) * BASE_UNIT_PX);
+  }
+  __name(snapSlotPx, "snapSlotPx");
+  function getIsoWeekNumber(d) {
+    const tmp = new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()));
+    const dayNum = tmp.getUTCDay() || 7;
+    tmp.setUTCDate(tmp.getUTCDate() + 4 - dayNum);
+    const yearStart = new Date(Date.UTC(tmp.getUTCFullYear(), 0, 1));
+    return Math.ceil(((tmp - yearStart) / 864e5 + 1) / 7);
+  }
+  __name(getIsoWeekNumber, "getIsoWeekNumber");
+  function getWeekStartIso(iso) {
+    const d = fromIsoDate(iso);
+    const dow = d.getDay();
+    const diffToMon = dow === 0 ? -6 : 1 - dow;
+    return addDaysIso(iso, diffToMon);
+  }
+  __name(getWeekStartIso, "getWeekStartIso");
+  function parsePeriodSlot(period, idx = 0, isoDate = null) {
+    const resolved = isoDate ? resolveScheduleForDate(period, isoDate) : period;
+    const raw = formatHabitTimeRange(resolved) || String(period?.time || "").trim();
+    const rangeMatch = raw.match(/(\d{1,2}):(\d{2})\s*[-–—]\s*(\d{1,2}):(\d{2})/);
+    if (rangeMatch) {
+      const sMin2 = Math.min(23, Number(rangeMatch[1])) * 60 + Math.min(59, Number(rangeMatch[2]));
+      const eMin2 = Math.min(24, Number(rangeMatch[3])) * 60 + Math.min(59, Number(rangeMatch[4]));
+      const safeEnd = Math.max(sMin2 + 30, eMin2);
+      return {
+        startMin: sMin2,
+        endMin: safeEnd,
+        label: `${String(Math.floor(sMin2 / 60)).padStart(2, "0")}:${String(sMin2 % 60).padStart(2, "0")} \u2013 ${String(Math.floor(safeEnd / 60)).padStart(2, "0")}:${String(safeEnd % 60).padStart(2, "0")}`
+      };
+    }
+    const singleMatch = raw.match(/(\d{1,2}):(\d{2})/);
+    if (singleMatch) {
+      const sMin2 = Math.min(23, Number(singleMatch[1])) * 60 + Math.min(59, Number(singleMatch[2]));
+      const eMin2 = Math.min(24 * 60, sMin2 + 30);
+      return {
+        startMin: sMin2,
+        endMin: eMin2,
+        label: `${String(Math.floor(sMin2 / 60)).padStart(2, "0")}:${String(sMin2 % 60).padStart(2, "0")}`
+      };
+    }
+    const id = String(period?.id || "").toLowerCase();
+    let defaultHour = 8 + idx * 2;
+    if (id.includes("morning")) defaultHour = 8;
+    else if (id.includes("lunch") || id.includes("afternoon")) defaultHour = 13;
+    else if (id.includes("evening") || id.includes("before_night")) defaultHour = 17;
+    else if (id.includes("night")) defaultHour = 20;
+    defaultHour = Math.max(GRID_START_HOUR, Math.min(GRID_END_HOUR - 1, defaultHour));
+    const sMin = defaultHour * 60;
+    const eMin = sMin + 60;
+    return {
+      startMin: sMin,
+      endMin: eMin,
+      label: `${String(defaultHour).padStart(2, "0")}:00 \u2013 ${String(defaultHour + 1).padStart(2, "0")}:00`
+    };
+  }
+  __name(parsePeriodSlot, "parsePeriodSlot");
+  function computeOverlapColumns(items) {
+    if (!Array.isArray(items) || items.length === 0) return [];
+    const normalized = items.map((it) => ({
+      ...it,
+      startMin: Number(it.startMin) || 0,
+      endMin: Math.max((Number(it.startMin) || 0) + 30, Number(it.endMin) || 0)
+    })).sort((a, b) => a.startMin - b.startMin || b.endMin - b.startMin - (a.endMin - a.startMin));
+    const clusters = [];
+    let curCluster = [];
+    let clusterEnd = -Infinity;
+    for (const item of normalized) {
+      if (curCluster.length === 0 || item.startMin < clusterEnd) {
+        curCluster.push(item);
+        if (item.endMin > clusterEnd) clusterEnd = item.endMin;
+      } else {
+        clusters.push(curCluster);
+        curCluster = [item];
+        clusterEnd = item.endMin;
+      }
+    }
+    if (curCluster.length > 0) clusters.push(curCluster);
+    const out = [];
+    for (const cluster of clusters) {
+      const colEnds = [];
+      for (const item of cluster) {
+        let placed = -1;
+        for (let c = 0; c < colEnds.length; c++) {
+          if (colEnds[c] <= item.startMin) {
+            placed = c;
+            colEnds[c] = item.endMin;
+            break;
+          }
+        }
+        if (placed === -1) {
+          placed = colEnds.length;
+          colEnds.push(item.endMin);
+        }
+        item.col = placed;
+      }
+      const totalCols = Math.max(1, colEnds.length);
+      for (const item of cluster) {
+        item.totalCols = totalCols;
+        out.push(item);
+      }
+    }
+    return out;
+  }
+  __name(computeOverlapColumns, "computeOverlapColumns");
+  function parseTaskMeta(task, currentIso) {
+    const isDone = task?.isTaskCompleted?.() === true || task?.props?.done === "done" || task?.status === "done";
+    const textParts = [];
+    const linkTags = [];
+    for (const s of task?.segments || []) {
+      if (typeof s.text === "string") {
+        textParts.push(s.text);
+      } else if (s.text?.title) {
+        textParts.push(s.text.title);
+        linkTags.push(String(s.text.title).trim());
+      }
+    }
+    const label = textParts.join(" ").replace(/\s+/g, " ").trim() || "Untitled task";
+    const dtSeg = (task?.segments || []).find((s) => s.type === "datetime");
+    const rawD = String(dtSeg?.text?.d || "").trim();
+    const taskIso = /^\d{8}$/.test(rawD) ? `${rawD.slice(0, 4)}-${rawD.slice(4, 6)}-${rawD.slice(6, 8)}` : /^\d{4}-\d{2}-\d{2}$/.test(rawD) ? rawD : "";
+    const isOverdue = Boolean(taskIso && currentIso && taskIso < currentIso && !isDone);
+    const rawStart = dtSeg?.text?.t?.t || (typeof task?.props?.time === "string" ? task.props.time : "");
+    const rawEnd = dtSeg?.text?.r?.t?.t || "";
+    const normTime = /* @__PURE__ */ __name((raw) => {
+      const s = String(raw || "").trim();
+      if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
+      const m = s.match(/^(\d{1,2}):(\d{2})$/);
+      return m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
+    }, "normTime");
+    let startTime = "";
+    let endTime = normTime(rawEnd);
+    const mRange = String(rawStart || "").match(/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/);
+    if (mRange) {
+      startTime = mRange[1].padStart(5, "0");
+      endTime = mRange[2].padStart(5, "0");
+    } else {
+      startTime = normTime(rawStart);
+    }
+    return { task, isDone, isOverdue, taskIso, label, linkTags, startTime, endTime };
+  }
+  __name(parseTaskMeta, "parseTaskMeta");
+
+  // plugins/habit-tracker/src/planner-repo.js
+  var COLOR_PALETTE = ["blue", "green", "orange", "purple", "pink", "cyan", "yellow", "red"];
+  function compactToIso(dStr) {
+    const s = String(dStr || "").trim();
+    if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+    return "";
+  }
+  __name(compactToIso, "compactToIso");
+  function compactToTime(tObj) {
+    const t = typeof tObj === "string" ? tObj : tObj?.t || "";
+    const s = String(t || "").trim();
+    if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
+    if (/^\d{1,2}:\d{2}$/.test(s)) return s.padStart(5, "0");
+    return "";
+  }
+  __name(compactToTime, "compactToTime");
+  function createPlannerRepository(dataApi, getCatalog) {
+    const getCollectionsMeta = /* @__PURE__ */ __name(async () => {
+      if (!dataApi || typeof dataApi.getAllCollections !== "function") return [];
+      try {
+        const cols = await dataApi.getAllCollections();
+        return (cols || []).map((col) => {
+          const cfg = col.getConfiguration?.() || {};
+          const fields = Array.isArray(cfg.fields) ? cfg.fields.filter((f) => f && f.active !== false) : [];
+          const views = Array.isArray(cfg.views) ? cfg.views : [];
+          const dateFields = fields.filter((f) => f.type === "datetime" && f.id !== "created_at" && f.id !== "updated_at").map((f) => ({ id: f.id, label: f.label || f.id, icon: f.icon || "ti-calendar-event" }));
+          const choiceFields = fields.filter((f) => f.type === "choice" && f.id !== "collection").map((f) => ({ id: f.id, label: f.label || f.id, icon: f.icon || "ti-tag", choices: f.choices || [] }));
+          return {
+            guid: col.guid,
+            name: col.getName?.() || cfg.name || "Collection",
+            icon: cfg.icon || "ti-folder",
+            isJournal: typeof col.isJournalPlugin === "function" && col.isJournalPlugin(),
+            hasCalendarView: views.some((v) => v?.type === "calendar"),
+            dateFields,
+            choiceFields,
+            _col: col
+          };
+        });
+      } catch {
+        return [];
+      }
+    }, "getCollectionsMeta");
+    const getEventsForRange = /* @__PURE__ */ __name(async (startIso, endIso) => {
+      const integ = getCatalog()?.calendarIntegration;
+      if (integ?.enabled === false) return [];
+      const cols = await getCollectionsMeta();
+      const eligible = cols.filter((c) => !c.isJournal);
+      const sources = Array.isArray(integ?.sources) && integ.sources.length > 0 ? integ.sources.filter((s) => s && s.enabled !== false) : [{
+        collectionGuid: integ?.collectionGuid || "",
+        dateFieldId: integ?.dateFieldId || "",
+        colorFieldId: integ?.colorFieldId || "",
+        enabled: true
+      }];
+      const events = [];
+      const seenEventKeys = /* @__PURE__ */ new Set();
+      for (const src of sources) {
+        const targetColMeta = src.collectionGuid && eligible.find((c) => c.guid === src.collectionGuid) || !src.collectionGuid && (eligible.find((c) => c.name.toLowerCase() === "calendar") || eligible.find((c) => c.hasCalendarView) || eligible.find((c) => c.dateFields.length > 0)) || null;
+        if (!targetColMeta || !targetColMeta._col) continue;
+        const dateField = src.dateFieldId && targetColMeta.dateFields.find((f) => f.id === src.dateFieldId) || targetColMeta.dateFields[0] || null;
+        if (!dateField) continue;
+        const colorField = src.colorFieldId && targetColMeta.choiceFields.find((f) => f.id === src.colorFieldId) || targetColMeta.choiceFields[0] || null;
+        const choiceColorMap = /* @__PURE__ */ new Map();
+        if (colorField && Array.isArray(colorField.choices)) {
+          colorField.choices.forEach((ch, idx) => {
+            if (!ch?.id) return;
+            const rawC = String(ch.color || "").toLowerCase();
+            const mapped = COLOR_PALETTE.includes(rawC) ? rawC : COLOR_PALETTE[(Number.isFinite(Number(ch.color)) ? Math.abs(Number(ch.color)) : idx) % COLOR_PALETTE.length];
+            choiceColorMap.set(ch.id, mapped);
+          });
+        }
+        try {
+          const records = await targetColMeta._col.getAllRecords?.();
+          for (const rec of records || []) {
+            const prop = rec?.prop?.(dateField.id) || rec?.prop?.(dateField.label);
+            if (!prop) continue;
+            const dtList = [];
+            if (typeof prop.datetimes === "function") {
+              for (const dt of prop.datetimes() || []) {
+                const v = typeof dt?.value === "function" ? dt.value() : dt;
+                if (v && typeof v === "object") dtList.push(v);
+              }
+            }
+            if (dtList.length === 0 && typeof prop.datetime === "function") {
+              const dt = prop.datetime();
+              const v = typeof dt?.value === "function" ? dt.value() : dt;
+              if (v && typeof v === "object") dtList.push(v);
+            }
+            if (dtList.length === 0 && typeof prop.val === "function") {
+              const rawVal = prop.val();
+              if (Array.isArray(rawVal)) {
+                for (const item of rawVal) {
+                  if (item && typeof item === "object" && item.d) dtList.push(item);
+                }
+              } else if (rawVal && typeof rawVal === "object" && rawVal.d) {
+                dtList.push(rawVal);
+              }
+            }
+            if (dtList.length === 0) continue;
+            let color = "blue";
+            if (colorField) {
+              const cProp = rec.prop?.(colorField.id) || rec.prop?.(colorField.label);
+              const cid = (typeof cProp?.choice === "function" ? cProp.choice() : null) || (typeof cProp?.selectedChoices === "function" ? cProp.selectedChoices()[0] : null) || (typeof cProp?.val === "function" ? Array.isArray(cProp.val()) ? cProp.val()[0] : cProp.val() : null);
+              if (cid && choiceColorMap.has(cid)) color = choiceColorMap.get(cid);
+            }
+            const title = (typeof rec.getName === "function" ? rec.getName() : rec.name) || "Event";
+            dtList.forEach((dtObj, dtIdx) => {
+              if (!dtObj || !dtObj.d) return;
+              const evStart = compactToIso(dtObj.d);
+              if (!evStart) return;
+              const evEnd = dtObj.r?.d ? compactToIso(dtObj.r.d) || evStart : evStart;
+              if (evEnd < startIso || evStart > endIso) return;
+              const dedupKey = `${rec.guid}|${dateField.id}|${dtIdx}`;
+              if (seenEventKeys.has(dedupKey)) return;
+              seenEventKeys.add(dedupKey);
+              events.push({
+                guid: rec.guid,
+                title,
+                collectionName: targetColMeta.name,
+                dateFieldId: dateField.id,
+                startIso: evStart,
+                endIso: evEnd,
+                startTime: compactToTime(dtObj.t),
+                endTime: compactToTime(dtObj.r?.t),
+                color,
+                record: rec
+              });
+            });
+          }
+        } catch (err) {
+          console.error("[Habit Tracker] Failed to load events for Planner:", err);
+        }
+      }
+      return events;
+    }, "getEventsForRange");
+    const updateEvent = /* @__PURE__ */ __name(async (ev, patch) => {
+      const rec = ev?.record;
+      if (!rec || !patch) return false;
+      try {
+        if (typeof patch.title === "string" && patch.title.trim() && patch.title.trim() !== ev.title) {
+          const cleanTitle = patch.title.trim();
+          if (typeof rec.setName === "function") {
+            await rec.setName(cleanTitle);
+          } else {
+            const tProp = rec.prop?.("title");
+            if (typeof tProp?.set === "function") await tProp.set(cleanTitle);
+          }
+        }
+        if (patch.startIso) {
+          const prop = rec.prop?.(ev.dateFieldId || "when") || rec.prop?.("When") || rec.prop?.("Date");
+          if (prop && typeof prop.set === "function") {
+            const toCompact = /* @__PURE__ */ __name((iso) => String(iso).replace(/-/g, ""), "toCompact");
+            const toTimeCompact = /* @__PURE__ */ __name((hhmm) => hhmm ? String(hhmm).replace(":", "") : "", "toTimeCompact");
+            const nextVal = { d: toCompact(patch.startIso) };
+            if (patch.startTime) nextVal.t = { t: toTimeCompact(patch.startTime) };
+            if (patch.endIso && patch.endIso !== patch.startIso || patch.endTime) {
+              nextVal.r = { d: toCompact(patch.endIso || patch.startIso) };
+              if (patch.endTime) nextVal.r.t = { t: toTimeCompact(patch.endTime) };
+            }
+            await prop.set(nextVal);
+          }
+        }
+        return true;
+      } catch (err) {
+        console.error("[Habit Tracker] Failed to update event:", err);
+        return false;
+      }
+    }, "updateEvent");
+    const getTasksForDay = /* @__PURE__ */ __name(async (iso, dayRecord = null) => {
+      const seen = /* @__PURE__ */ new Set();
+      const metas = [];
+      const addTask = /* @__PURE__ */ __name((item, sourceKind = "journal") => {
+        if (!item || item.type !== "task") return null;
+        const id = item.guid || `${sourceKind}:${metas.length}`;
+        if (seen.has(id)) return null;
+        seen.add(id);
+        const meta = parseTaskMeta(item, iso);
+        metas.push(meta);
+        return meta;
+      }, "addTask");
+      if (dayRecord && typeof dayRecord.getLineItems === "function") {
+        try {
+          const items = await dayRecord.getLineItems(false);
+          for (const it of items || []) addTask(it, "journal");
+        } catch {
+        }
+      }
+      if (dataApi && typeof dataApi.searchByQuery === "function") {
+        try {
+          const res = await dataApi.searchByQuery("@task", 250);
+          for (const item of res?.lines || []) {
+            if (!item || item.type !== "task") continue;
+            const meta = parseTaskMeta(item, iso);
+            if (!meta.taskIso) continue;
+            if (meta.taskIso === iso || meta.isOverdue) {
+              addTask(item, "upcoming");
+            }
+          }
+        } catch {
+        }
+      }
+      return metas.sort((a, b) => {
+        if (a.isDone !== b.isDone) return a.isDone ? 1 : -1;
+        if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
+        return 0;
+      });
+    }, "getTasksForDay");
+    const updateTaskTime = /* @__PURE__ */ __name(async (pt, startTime, endTime, fallbackIso) => {
+      const task = pt?.task;
+      if (!task) return false;
+      const nextVal = startTime ? endTime ? `${startTime}-${endTime}` : startTime : "";
+      try {
+        await task.setMetaProperty?.("time", nextVal || null);
+        if (Array.isArray(task.segments) && typeof task.setSegments === "function") {
+          const segs = task.segments.map((seg) => seg && typeof seg.text === "object" && seg.text !== null ? { ...seg, text: { ...seg.text } } : { ...seg });
+          const dtIdx = segs.findIndex((seg) => seg?.type === "datetime");
+          const compactDate = (pt.taskIso || fallbackIso).replace(/-/g, "");
+          const toT = /* @__PURE__ */ __name((hhmm) => hhmm ? { t: `${hhmm.replace(":", "")}00` } : null, "toT");
+          if (dtIdx !== -1) {
+            const curDt = { ...segs[dtIdx].text || {}, d: segs[dtIdx].text?.d || compactDate };
+            if (startTime) {
+              curDt.t = toT(startTime);
+              if (endTime) curDt.r = { d: curDt.r?.d || curDt.d, t: toT(endTime) };
+              else if (curDt.r && !curDt.r.d) delete curDt.r;
+              else if (curDt.r) delete curDt.r.t;
+            } else {
+              delete curDt.t;
+              if (curDt.r) delete curDt.r.t;
+            }
+            segs[dtIdx].text = curDt;
+            await task.setSegments(segs);
+          } else if (startTime) {
+            const newDt = { d: compactDate, t: toT(startTime) };
+            if (endTime) newDt.r = { d: compactDate, t: toT(endTime) };
+            segs.push({ type: "datetime", text: newDt });
+            await task.setSegments(segs);
+          }
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    }, "updateTaskTime");
+    return {
+      getCollectionsMeta,
+      getEventsForRange,
+      updateEvent,
+      getTasksForDay,
+      updateTaskTime
+    };
+  }
+  __name(createPlannerRepository, "createPlannerRepository");
+
+  // plugins/habit-tracker/src/day-modal.js
+  init_schema();
+
   // plugins/habit-tracker/src/activities-section.js
+  init_schema();
   function createActivitiesSection(opts) {
     const {
       recordGuid,
+      dayIso = null,
       catalog,
       collapsed,
       onToggleSection,
@@ -8438,6 +11930,8 @@ var plugins = (() => {
       onOpenManage,
       onOpenReports
     } = opts;
+    let showAllDays = false;
+    let currentMemory = typeof opts.memory === "string" ? opts.memory : "";
     const activitiesMap = {};
     for (const [k, v] of Object.entries(opts.activities || {})) {
       if (Array.isArray(v)) activitiesMap[k] = [...v];
@@ -8459,7 +11953,7 @@ var plugins = (() => {
     const badge = document.createElement("span");
     badge.className = "tht-badge";
     const refreshBadge = /* @__PURE__ */ __name(() => {
-      const { filled, total } = computeActivitiesProgress(catalog, activitiesMap);
+      const { filled, total } = computeActivitiesProgress(catalog, activitiesMap, dayIso);
       if (total === 0) {
         badge.style.display = "none";
         return;
@@ -8478,6 +11972,12 @@ var plugins = (() => {
     });
     const actions = document.createElement("div");
     actions.className = "tht-header-actions";
+    const filterBtn = document.createElement("button");
+    filterBtn.type = "button";
+    filterBtn.className = "tht-filter-chip";
+    filterBtn.textContent = "Scheduled";
+    filterBtn.title = "Toggle between periods scheduled for this day and all active periods";
+    actions.appendChild(filterBtn);
     if (typeof onOpenReports === "function") {
       const reportsBtn = document.createElement("button");
       reportsBtn.type = "button";
@@ -8507,15 +12007,18 @@ var plugins = (() => {
     header.append(toggleBtn, actions);
     const body = document.createElement("div");
     body.className = "tht-body";
-    const periods = getVisiblePeriodsForDay(catalog, activitiesMap);
     const allTags = catalog?.activities?.tags || [];
     const getActiveTags = /* @__PURE__ */ __name(() => allTags.filter((t) => t.active !== false), "getActiveTags");
-    if (periods.length === 0 && !catalog?.activities?.showMemory) {
-      const empty = document.createElement("div");
-      empty.className = "tht-empty-hint";
-      empty.textContent = "No active periods.";
-      body.appendChild(empty);
-    } else {
+    const renderBody = /* @__PURE__ */ __name(() => {
+      body.innerHTML = "";
+      const periods = getVisiblePeriodsForDay(catalog, activitiesMap, dayIso, showAllDays);
+      if (periods.length === 0 && !catalog?.activities?.showMemory) {
+        const empty = document.createElement("div");
+        empty.className = "tht-empty-hint";
+        empty.textContent = showAllDays ? "No active periods." : "No periods scheduled for this day.";
+        body.appendChild(empty);
+        return;
+      }
       const rowsWrap = document.createElement("div");
       rowsWrap.className = "tht-group-rows";
       rowsWrap.style.paddingLeft = "6px";
@@ -8535,6 +12038,12 @@ var plugins = (() => {
         name.textContent = period.name;
         name.title = period.name;
         label.append(icon, name);
+        if (period.time) {
+          const timeTag = document.createElement("span");
+          timeTag.className = "tht-time-chip";
+          timeTag.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${period.time}</span>`;
+          label.appendChild(timeTag);
+        }
         if (!period.active) {
           const archived = document.createElement("span");
           archived.className = "tht-archived-tag";
@@ -8576,8 +12085,10 @@ var plugins = (() => {
             }, "onChangeValue"),
             onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => {
               const created = await onAddActivityTag(labelText);
-              if (created && !allTags.some((t) => t.id === created.id)) {
-                allTags.push(created);
+              if (created) {
+                const idx = allTags.findIndex((t) => t.id === created.id);
+                if (idx >= 0) allTags[idx] = created;
+                else allTags.push(created);
               }
               return created;
             }, "onAddOption"),
@@ -8600,7 +12111,7 @@ var plugins = (() => {
         textarea.className = "tht-text-input tht-memory-textarea";
         textarea.rows = 1;
         textarea.placeholder = "Add a memory\u2026";
-        textarea.value = typeof opts.memory === "string" ? opts.memory : "";
+        textarea.value = currentMemory;
         textarea.setAttribute("aria-label", "Memory");
         const autoResize = /* @__PURE__ */ __name(() => {
           textarea.style.height = "auto";
@@ -8609,21 +12120,25 @@ var plugins = (() => {
           }
         }, "autoResize");
         let memTimer = null;
-        textarea.addEventListener("input", () => {
-          autoResize();
-          if (memTimer) clearTimeout(memTimer);
-          memTimer = setTimeout(() => {
-            memTimer = null;
-            onMemoryChange(textarea.value);
-          }, 250);
-        });
-        textarea.addEventListener("blur", () => {
+        const flushMemory = /* @__PURE__ */ __name(() => {
           if (memTimer) {
             clearTimeout(memTimer);
             memTimer = null;
           }
-          onMemoryChange(textarea.value);
+          currentMemory = textarea.value;
+          onMemoryChange(currentMemory);
+        }, "flushMemory");
+        textarea.addEventListener("input", () => {
+          currentMemory = textarea.value;
+          autoResize();
+          if (memTimer) clearTimeout(memTimer);
+          memTimer = setTimeout(() => {
+            memTimer = null;
+            onMemoryChange(currentMemory);
+          }, 250);
         });
+        textarea.addEventListener("blur", flushMemory);
+        textarea.addEventListener("tht:flush", flushMemory);
         textarea.addEventListener("keydown", (ev) => {
           ev.stopPropagation();
           if (ev.key === "Escape") textarea.blur();
@@ -8636,7 +12151,16 @@ var plugins = (() => {
         }
       }
       body.appendChild(rowsWrap);
-    }
+    }, "renderBody");
+    filterBtn.addEventListener("click", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      showAllDays = !showAllDays;
+      filterBtn.textContent = showAllDays ? "All days" : "Scheduled";
+      filterBtn.classList.toggle("is-active", showAllDays);
+      renderBody();
+    });
+    renderBody();
     container.append(header, body);
     return container;
   }
@@ -8662,10 +12186,12 @@ var plugins = (() => {
       return d.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
     }, "formatShortDate");
     const renderTitle = /* @__PURE__ */ __name(() => {
+      const formatted = formatShortDate(currentDayIso);
+      shell.setAttribute("aria-label", `Habit Tracker \u2014 ${formatted}`);
       titleWrap.innerHTML = `
 			<i class="ti ti-checkbox" aria-hidden="true"></i>
 			<span class="tht-day-head-brand">Habit Tracker</span>
-			<span class="tht-day-head-date">${escapeHtml(formatShortDate(currentDayIso))}</span>
+			<span class="tht-day-head-date">${escapeHtml(formatted)}</span>
 		`;
     }, "renderTitle");
     renderTitle();
@@ -8678,11 +12204,32 @@ var plugins = (() => {
     closeBtn.textContent = "\u2715";
     header.append(titleWrap, dayNav);
     shell.appendChild(closeBtn);
+    const body = document.createElement("div");
+    body.className = "tht-day-body tui-scroll";
+    const flushPendingInputs = /* @__PURE__ */ __name(() => {
+      body.querySelectorAll("input, textarea").forEach((el) => {
+        try {
+          el.dispatchEvent(new CustomEvent("tht:flush"));
+        } catch {
+        }
+      });
+      if (document.activeElement && body.contains(document.activeElement)) {
+        try {
+          document.activeElement.blur();
+        } catch {
+        }
+      }
+      opts.actions.flushEntry?.();
+    }, "flushPendingInputs");
     let modal = null;
-    const close = /* @__PURE__ */ __name(() => modal?.close(), "close");
+    const close = /* @__PURE__ */ __name(() => {
+      flushPendingInputs();
+      modal?.close();
+    }, "close");
     const selectDate = /* @__PURE__ */ __name(async (nextIso) => {
       if (!nextIso || nextIso === currentDayIso || switchingDate || modal?.isClosed()) return;
       if (typeof opts.actions?.selectDate !== "function") return;
+      flushPendingInputs();
       switchingDate = true;
       try {
         const nextState = await opts.actions.selectDate(nextIso);
@@ -8714,10 +12261,18 @@ var plugins = (() => {
       });
       dayNav.appendChild(nav);
     }, "renderDayNav");
-    const body = document.createElement("div");
-    body.className = "tht-day-body tui-scroll";
     const footer = document.createElement("div");
     footer.className = "tui-settings-foot tht-day-foot";
+    const plannerBtn = createButton({
+      label: "Planner",
+      icon: "ti-calendar-event",
+      title: "Open Daily & Weekly Planner",
+      variant: "default",
+      onClick: /* @__PURE__ */ __name(() => {
+        close();
+        opts.actions.openPlanner?.();
+      }, "onClick")
+    });
     const reportsBtn = createButton({
       label: "Reports",
       icon: "ti-chart-bar",
@@ -8734,7 +12289,7 @@ var plugins = (() => {
       title: "Habit Tracker Settings",
       variant: "default",
       onClick: /* @__PURE__ */ __name(() => {
-        close();
+        flushPendingInputs();
         opts.actions.openManage?.("active");
       }, "onClick")
     });
@@ -8743,18 +12298,19 @@ var plugins = (() => {
       variant: "primary",
       onClick: /* @__PURE__ */ __name(() => close(), "onClick")
     });
-    footer.append(reportsBtn, settingsBtn, doneBtn);
+    footer.append(plannerBtn, reportsBtn, settingsBtn, doneBtn);
     shell.append(header, body, footer);
     const renderContent = /* @__PURE__ */ __name(() => {
       closeActivePopover();
       stopQuitTimers();
       body.innerHTML = "";
       const entry = opts.getEntry();
+      const activeCatalog = typeof opts.getCatalog === "function" ? opts.getCatalog() : opts.catalog;
       const trackerEl = createTrackerSection({
         recordGuid: currentRecordGuid,
         dayIso: currentDayIso,
         sectionTitle: "Habits",
-        catalog: opts.catalog,
+        catalog: activeCatalog,
         values: entry.values,
         extraHabits: entry.extraHabits || [],
         streaks: opts.streaks,
@@ -8767,10 +12323,10 @@ var plugins = (() => {
         onAddOption: opts.actions.addOption,
         onAddExtraHabit: opts.actions.addExtraHabit,
         onRemoveExtraHabit: opts.actions.removeExtraHabit,
-        onDropdownClose: opts.actions.flushCatalog,
+        onDropdownClose: null,
         onResetQuit: opts.actions.resetQuit,
         onOpenManage: /* @__PURE__ */ __name(() => {
-          close();
+          flushPendingInputs();
           opts.actions.openManage?.("active");
         }, "onOpenManage"),
         onOpenReports: /* @__PURE__ */ __name(() => {
@@ -8780,7 +12336,8 @@ var plugins = (() => {
       });
       const activitiesEl = createActivitiesSection({
         recordGuid: currentRecordGuid,
-        catalog: opts.catalog,
+        dayIso: currentDayIso,
+        catalog: activeCatalog,
         activities: entry.activities,
         memory: entry.memory,
         collapsed: false,
@@ -8789,9 +12346,9 @@ var plugins = (() => {
         onPeriodChange: opts.actions.setPeriodTags,
         onMemoryChange: opts.actions.setMemory,
         onAddActivityTag: opts.actions.addActivityTag,
-        onDropdownClose: opts.actions.flushCatalog,
+        onDropdownClose: null,
         onOpenManage: /* @__PURE__ */ __name(() => {
-          close();
+          flushPendingInputs();
           opts.actions.openManage?.("activities");
         }, "onOpenManage"),
         onOpenReports: /* @__PURE__ */ __name(() => {
@@ -8807,6 +12364,7 @@ var plugins = (() => {
       backdropClass: "tht-day-modal",
       replaceGroup: "habit-tracker",
       onClose: /* @__PURE__ */ __name(() => {
+        flushPendingInputs();
         stopQuitTimers();
         opts.actions.onClose?.();
       }, "onClose"),
@@ -8831,6 +12389,7 @@ var plugins = (() => {
   __name(openDayTrackerModal, "openDayTrackerModal");
 
   // plugins/habit-tracker/src/manage-modal.js
+  init_schema();
   var RESTORE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.05 11a8 8 0 1 1 .5 4m-.5 5v-5h5"/></svg>';
   function createInlineRenameInput({ getValue, onCommit, placeholder = "" }) {
     const input = document.createElement("input");
@@ -8857,6 +12416,118 @@ var plugins = (() => {
     return input;
   }
   __name(createInlineRenameInput, "createInlineRenameInput");
+  var WEEKDAY_ITEMS = [
+    { d: 1, label: "M", title: "Monday" },
+    { d: 2, label: "T", title: "Tuesday" },
+    { d: 3, label: "W", title: "Wednesday" },
+    { d: 4, label: "T", title: "Thursday" },
+    { d: 5, label: "F", title: "Friday" },
+    { d: 6, label: "S", title: "Saturday" },
+    { d: 0, label: "S", title: "Sunday" }
+  ];
+  function createWeekdayPills(initialDays, onChange, { stacked = false } = {}) {
+    const selectedDays = new Set(normalizeDaysOfWeek(initialDays));
+    const daysRow = document.createElement("div");
+    daysRow.className = stacked ? "tht-sched-col" : "tht-days-row";
+    const daysLbl = document.createElement("span");
+    daysLbl.className = "tht-options-label";
+    daysLbl.textContent = "Active days";
+    daysRow.appendChild(daysLbl);
+    const dayBtnsWrap = document.createElement("div");
+    dayBtnsWrap.className = "tht-days-pills";
+    for (const item of WEEKDAY_ITEMS) {
+      const dBtn = document.createElement("button");
+      dBtn.type = "button";
+      dBtn.className = `tht-day-pill${selectedDays.has(item.d) ? " is-active" : ""}`;
+      dBtn.textContent = item.label;
+      dBtn.title = item.title;
+      dBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        if (selectedDays.has(item.d)) {
+          if (selectedDays.size <= 1) return;
+          selectedDays.delete(item.d);
+        } else {
+          selectedDays.add(item.d);
+        }
+        dBtn.classList.toggle("is-active", selectedDays.has(item.d));
+        if (typeof onChange === "function") onChange([...selectedDays]);
+      });
+      dayBtnsWrap.appendChild(dBtn);
+    }
+    daysRow.appendChild(dayBtnsWrap);
+    return { el: daysRow, getDays: /* @__PURE__ */ __name(() => [...selectedDays], "getDays") };
+  }
+  __name(createWeekdayPills, "createWeekdayPills");
+  function createScheduleApplyControl(item, onRemoveSnapshot) {
+    const todayIso = getLocalIsoDate();
+    let mode = "today";
+    let customIso = todayIso;
+    const row = document.createElement("div");
+    row.className = "tui-row-wrap tht-sched-apply-row";
+    const lbl = document.createElement("span");
+    lbl.className = "tht-options-label";
+    lbl.textContent = "Apply changes:";
+    const datePicker = createDateTimePicker({
+      value: customIso,
+      includeTime: false,
+      allowTimeToggle: false,
+      title: "Effective from date",
+      onChange: /* @__PURE__ */ __name((iso) => {
+        const d = new Date(iso);
+        if (!Number.isNaN(d.getTime())) customIso = getLocalIsoDate(d);
+      }, "onChange")
+    });
+    datePicker.el.style.display = "none";
+    const modeSel = createSelect({
+      value: mode,
+      options: [
+        { value: "today", label: `From today (${todayIso})`, icon: "ti-calendar-event" },
+        { value: "custom", label: "From specific date\u2026", icon: "ti-calendar" },
+        { value: "all", label: "All history (overwrite)", icon: "ti-refresh" }
+      ],
+      title: "When should schedule/time changes take effect?",
+      minWidth: 185,
+      onChange: /* @__PURE__ */ __name((val) => {
+        mode = val;
+        datePicker.el.style.display = mode === "custom" ? "" : "none";
+      }, "onChange")
+    });
+    row.append(lbl, modeSel.el, datePicker.el);
+    let historyEl = null;
+    const history = Array.isArray(item?.scheduleHistory) ? item.scheduleHistory : [];
+    if (history.length > 1) {
+      historyEl = document.createElement("div");
+      historyEl.className = "tht-sched-history-list";
+      for (let i = 0; i < history.length; i++) {
+        const snap = history[i];
+        const chip = document.createElement("span");
+        chip.className = "tht-type-chip";
+        const timePart = formatHabitTimeRange(snap);
+        const effLabel = snap.effectiveFrom === "1970-01-01" ? "Initial" : `From ${snap.effectiveFrom}`;
+        chip.textContent = `${effLabel}: ${formatScheduleLabel(snap.daysOfWeek)}${timePart ? ` \xB7 ${timePart}` : ""}`;
+        if (i > 0 && typeof onRemoveSnapshot === "function") {
+          const rm = document.createElement("button");
+          rm.type = "button";
+          rm.className = "tht-extra-tag-rm";
+          rm.textContent = "\xD7";
+          rm.title = `Remove snapshot (${snap.effectiveFrom})`;
+          rm.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            ev.stopPropagation();
+            onRemoveSnapshot(snap.effectiveFrom);
+          });
+          chip.appendChild(rm);
+        }
+        historyEl.appendChild(chip);
+      }
+    }
+    return {
+      el: row,
+      historyEl,
+      getEffectiveFrom: /* @__PURE__ */ __name(() => mode === "today" ? todayIso : mode === "custom" ? customIso : null, "getEffectiveFrom")
+    };
+  }
+  __name(createScheduleApplyControl, "createScheduleApplyControl");
   var TYPE_META = {
     checkbox: { label: "Checkbox", icon: "ti-check" },
     number: { label: "Number", icon: "ti-hash" },
@@ -8867,25 +12538,48 @@ var plugins = (() => {
   };
   function openManageHabitsModal({
     catalog: initialCatalog,
+    collections = [],
     initialTab = "active",
     ui = null,
     onChangeCatalog,
     onSaveCatalog,
     onOpenTracker,
+    onOpenPlanner,
     onOpenReports,
     onClose
   }) {
     const notifyChange = onChangeCatalog || onSaveCatalog;
     let catalog = initialCatalog;
     let editingHabitId = null;
+    let editingPeriodId = null;
     let editingOffId = null;
+    let editingSnapshot = null;
     let focusEditName = false;
     let pendingDeleteKey = null;
+    const startEditSnapshot = /* @__PURE__ */ __name(() => {
+      editingSnapshot = JSON.parse(JSON.stringify(catalog));
+    }, "startEditSnapshot");
+    const discardEditSnapshot = /* @__PURE__ */ __name(async () => {
+      if (editingSnapshot) {
+        const prev = editingSnapshot;
+        editingSnapshot = null;
+        editingHabitId = null;
+        editingPeriodId = null;
+        editingOffId = null;
+        await commitCatalog(prev, true);
+      } else {
+        editingHabitId = null;
+        editingPeriodId = null;
+        editingOffId = null;
+        handle?.rerender();
+      }
+    }, "discardEditSnapshot");
     let draftOffName = "";
     let draftOffStart = getLocalIsoDate();
     let draftOffEnd = getLocalIsoDate();
     let draftOffScope = "all";
     let draftOffHabitIds = [];
+    let draftOffPeriodIds = [];
     const navItems = [
       {
         id: "active",
@@ -8926,6 +12620,14 @@ var plugins = (() => {
         icon: "ti-archive",
         keywords: "archived deactivated inactive history restore reactivate delete",
         badge: /* @__PURE__ */ __name(() => catalog.habits.filter((h) => !h.active).length, "badge")
+      },
+      {
+        id: "planner",
+        group: "Organization",
+        label: "Planner & Events",
+        icon: "ti-calendar-event",
+        keywords: "planner calendar events integration collection date",
+        badge: /* @__PURE__ */ __name(() => catalog.calendarIntegration?.enabled !== false ? "On" : "Off", "badge")
       }
     ];
     let handle = null;
@@ -8963,7 +12665,7 @@ var plugins = (() => {
           "Tracked daily in your Journal. Renaming keeps past entries intact."
         )
       );
-      const editing = editingHabitId ? catalog.habits.find((h) => h.id === editingHabitId) : null;
+      const editing = null;
       const form = document.createElement("div");
       form.className = "tui-section-card";
       const row1 = document.createElement("div");
@@ -8984,8 +12686,14 @@ var plugins = (() => {
         value: editing ? editing.groupId : catalog.groups[0]?.id,
         options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
         title: "Group",
-        header: "Select group",
-        minWidth: 130
+        header: "Select or create group",
+        minWidth: 130,
+        onCreateOption: /* @__PURE__ */ __name((label) => {
+          const next = addGroup(catalog, { name: label, icon: "ti-folder" });
+          const created = next.groups[next.groups.length - 1];
+          commitCatalog(next, false);
+          return created ? { value: created.id, label: created.name, icon: created.icon } : null;
+        }, "onCreateOption")
       });
       groupSelect.el.classList.add("tht-hab-select");
       const typeSelect = createSelect({
@@ -8999,6 +12707,18 @@ var plugins = (() => {
       });
       typeSelect.el.classList.add("tht-hab-select");
       row1.append(colorIconPicker.el, nameInput, groupSelect.el, typeSelect.el);
+      const schedSplitRow = document.createElement("div");
+      schedSplitRow.className = "tht-sched-split-row";
+      const timeCol = document.createElement("div");
+      timeCol.className = "tht-sched-col";
+      const timeLbl = document.createElement("span");
+      timeLbl.className = "tht-options-label";
+      timeLbl.textContent = "Planned time (optional)";
+      const timeRangeInput = createTimeRangeInput({
+        startTime: editing?.startTime || "",
+        endTime: editing?.endTime || ""
+      });
+      timeCol.append(timeLbl, timeRangeInput.el);
       const numGoalRow = document.createElement("div");
       numGoalRow.className = "tui-row-wrap tht-hab-meta-row";
       const targetInput = document.createElement("input");
@@ -9016,28 +12736,33 @@ var plugins = (() => {
       numGoalRow.append(targetInput, unitInput);
       const quitRow = document.createElement("div");
       quitRow.className = "tui-row-wrap tht-hab-meta-row";
+      const quitStartLbl = document.createElement("span");
+      quitStartLbl.className = "tht-options-label";
+      quitStartLbl.textContent = "Started:";
       const quitStartPicker = createDateTimePicker({
-        value: editing?.quitStartedAt || (/* @__PURE__ */ new Date()).toISOString(),
-        title: "Abstinence start date & time"
+        value: editing?.quitStartedAt || getLocalIsoDate(),
+        includeTime: false,
+        allowTimeToggle: false,
+        title: "Start date"
       });
       const quitGoalInput = document.createElement("input");
       quitGoalInput.type = "number";
       quitGoalInput.min = "0";
       quitGoalInput.step = "1";
       quitGoalInput.className = "tui-input";
-      quitGoalInput.placeholder = "Goal days (optional)";
+      quitGoalInput.placeholder = "Milestone (e.g. 30 days, optional)";
       quitGoalInput.value = editing?.type === "quit" && editing?.target ? String(editing.target) : "";
-      quitRow.append(quitStartPicker.el, quitGoalInput);
+      quitRow.append(quitStartLbl, quitStartPicker.el, quitGoalInput);
       const selectedDays = new Set(normalizeDaysOfWeek(editing?.daysOfWeek));
       const daysRow = document.createElement("div");
-      daysRow.className = "tht-days-row";
+      daysRow.className = "tht-sched-col";
       const daysLbl = document.createElement("span");
       daysLbl.className = "tht-options-label";
-      daysLbl.textContent = "Active days:";
+      daysLbl.textContent = "Active days";
       daysRow.appendChild(daysLbl);
       const dayBtnsWrap = document.createElement("div");
       dayBtnsWrap.className = "tht-days-pills";
-      const WEEKDAY_ITEMS = [
+      const WEEKDAY_ITEMS2 = [
         { d: 1, label: "M", title: "Monday" },
         { d: 2, label: "T", title: "Tuesday" },
         { d: 3, label: "W", title: "Wednesday" },
@@ -9046,7 +12771,7 @@ var plugins = (() => {
         { d: 6, label: "S", title: "Saturday" },
         { d: 0, label: "S", title: "Sunday" }
       ];
-      for (const item of WEEKDAY_ITEMS) {
+      for (const item of WEEKDAY_ITEMS2) {
         const dBtn = document.createElement("button");
         dBtn.type = "button";
         dBtn.className = `tht-day-pill${selectedDays.has(item.d) ? " is-active" : ""}`;
@@ -9064,6 +12789,7 @@ var plugins = (() => {
         dayBtnsWrap.appendChild(dBtn);
       }
       daysRow.appendChild(dayBtnsWrap);
+      schedSplitRow.append(daysRow, timeCol);
       const draftOptions = editing && Array.isArray(editing.options) ? editing.options.map((o) => ({ id: o.id, label: o.label, color: o.color, icon: o.icon || "" })) : [];
       const draftPreferred = new Set(
         editing && Array.isArray(editing.preferredOptionIds) ? editing.preferredOptionIds : []
@@ -9081,14 +12807,15 @@ var plugins = (() => {
         for (let idx = 0; idx < draftOptions.length; idx++) {
           const opt = draftOptions[idx];
           const optRow = document.createElement("div");
-          optRow.className = "tui-native-row";
-          const grip = createDragHandle("Drag to reorder choice");
+          const isPref = draftPreferred.has(opt.id);
+          optRow.className = `tui-native-row${isPref ? " has-preferred" : ""}`;
+          const grip = createDragHandle("Drag to reorder option");
           const ciPicker = createColorIconPicker({
             color: opt.color,
             icon: opt.icon || "ti-circle",
             colors: OPTION_COLORS,
             fallbackIcon: "ti-circle",
-            title: "Choice color & icon",
+            title: "Option color & icon",
             onChange: /* @__PURE__ */ __name(({ color: nextColor, icon: nextIcon }) => {
               opt.color = nextColor;
               opt.icon = nextIcon === "ti-circle" ? "" : nextIcon;
@@ -9098,15 +12825,14 @@ var plugins = (() => {
           lblIn.type = "text";
           lblIn.className = "tui-input tui-input-inline";
           lblIn.value = opt.label;
-          lblIn.placeholder = "Choice name";
+          lblIn.placeholder = "Option name";
           lblIn.addEventListener("input", () => {
             opt.label = lblIn.value;
           });
-          const isPref = draftPreferred.has(opt.id);
           const prefBtn = createIconButton({
             icon: "ti-star",
             variant: "ghost",
-            title: isPref ? "Preferred choice (counts toward completion & streaks)" : "Mark as preferred choice",
+            title: isPref ? "Preferred option (counts toward completion & streaks)" : "Mark as preferred option",
             onClick: /* @__PURE__ */ __name(() => {
               if (draftPreferred.has(opt.id)) draftPreferred.delete(opt.id);
               else draftPreferred.add(opt.id);
@@ -9116,22 +12842,21 @@ var plugins = (() => {
           prefBtn.classList.add("tht-opt-pref-btn");
           if (isPref) prefBtn.classList.add("is-preferred");
           prefBtn.setAttribute("aria-pressed", String(isPref));
-          prefBtn.setAttribute("aria-label", isPref ? "Preferred choice" : "Mark as preferred choice");
+          prefBtn.setAttribute("aria-label", isPref ? "Preferred option" : "Mark as preferred option");
+          const rmBtn = createIconButton({
+            icon: "ti-circle-minus",
+            variant: "ghost",
+            title: "Remove option",
+            onClick: /* @__PURE__ */ __name(() => {
+              draftPreferred.delete(opt.id);
+              draftOptions.splice(idx, 1);
+              renderOptionRows();
+            }, "onClick")
+          });
+          rmBtn.classList.add("tht-opt-remove-btn");
           const acts = document.createElement("div");
           acts.className = "tui-native-row-actions";
-          acts.append(
-            prefBtn,
-            createIconButton({
-              icon: "ti-circle-minus",
-              variant: "ghost",
-              title: "Remove choice",
-              onClick: /* @__PURE__ */ __name(() => {
-                draftPreferred.delete(opt.id);
-                draftOptions.splice(idx, 1);
-                renderOptionRows();
-              }, "onClick")
-            })
-          );
+          acts.append(rmBtn, prefBtn);
           optRow.append(grip, ciPicker.el, lblIn, acts);
           optionRowsWrap.appendChild(optRow);
           optRowEls.push(optRow);
@@ -9155,7 +12880,7 @@ var plugins = (() => {
       const newOptInput = document.createElement("input");
       newOptInput.type = "text";
       newOptInput.className = "tui-input tui-input-inline";
-      newOptInput.placeholder = "Add a choice\u2026";
+      newOptInput.placeholder = "Add an option\u2026";
       const enterHint = document.createElement("span");
       enterHint.className = "tui-enter-hint";
       enterHint.textContent = "\u21B5";
@@ -9178,7 +12903,7 @@ var plugins = (() => {
       });
       const prefHint = document.createElement("div");
       prefHint.className = "tht-options-hint";
-      prefHint.textContent = "Starred choices count toward completion & streaks (if none are starred, any choice counts).";
+      prefHint.textContent = "Starred options count toward completion & streaks (if none are starred, any option counts).";
       addOptRow.append(dashedSpacer, dashedBox, newOptInput, enterHint);
       optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow, prefHint);
       renderOptionRows();
@@ -9188,7 +12913,7 @@ var plugins = (() => {
         optionsEditor.style.display = needsOpts ? "" : "none";
         numGoalRow.style.display = curType === "number" ? "" : "none";
         quitRow.style.display = curType === "quit" ? "" : "none";
-        daysRow.style.display = curType === "quit" ? "none" : "";
+        daysRow.style.display = "";
       }, "syncTypeFields");
       syncTypeFields();
       const submitHabit = /* @__PURE__ */ __name(() => {
@@ -9207,6 +12932,8 @@ var plugins = (() => {
           groupId: groupSelect.getValue(),
           type: resolvedType,
           daysOfWeek: [...selectedDays],
+          startTime: timeRangeInput.getStartTime(),
+          endTime: timeRangeInput.getEndTime(),
           options: cleanOpts,
           preferredOptionIds: [...draftPreferred]
         };
@@ -9216,7 +12943,7 @@ var plugins = (() => {
           payload.unit = unitInput.value.trim();
         } else if (resolvedType === "quit") {
           const parsedDate = new Date(quitStartPicker.getValue());
-          payload.quitStartedAt = !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : (/* @__PURE__ */ new Date()).toISOString();
+          payload.quitStartedAt = !Number.isNaN(parsedDate.getTime()) ? getLocalIsoDate(parsedDate) : getLocalIsoDate();
           const parsedGoalDays = Number(quitGoalInput.value);
           payload.target = Number.isFinite(parsedGoalDays) && parsedGoalDays > 0 ? parsedGoalDays : 0;
         }
@@ -9257,8 +12984,8 @@ var plugins = (() => {
         );
       }
       formActions.appendChild(saveBtn);
-      formFoot.append(daysRow, formActions);
-      form.append(row1, numGoalRow, quitRow, optionsEditor, formFoot);
+      formFoot.append(formActions);
+      form.append(row1, schedSplitRow, numGoalRow, quitRow, optionsEditor, formFoot);
       pane.appendChild(form);
       if (focusEditName && editing) {
         focusEditName = false;
@@ -9314,23 +13041,34 @@ var plugins = (() => {
           const metaWrap = document.createElement("div");
           metaWrap.className = "tht-habit-row-meta";
           const typeLbl = TYPE_META[h.type]?.label || h.type;
-          const schedLbl = h.type === "quit" ? "Continuous" : formatScheduleLabel(h.daysOfWeek);
-          const goalLbl = h.type === "number" && h.target > 0 ? `${h.target}${h.unit ? ` ${h.unit}` : ""}/day` : "";
+          const schedLbl = formatScheduleLabel(h.daysOfWeek);
+          const timeLbl2 = formatHabitTimeRange(h);
+          const goalLbl = h.type === "number" && h.target > 0 ? `${h.target}${h.unit ? ` ${h.unit}` : ""}/day` : h.type === "quit" && h.target > 0 ? `${h.target}d milestone` : "";
           metaWrap.innerHTML = `
 					<span class="tht-type-chip">${escapeHtml(typeLbl)}</span>
 					<span class="tht-type-chip tht-sched-chip">${escapeHtml(schedLbl)}</span>
+					${timeLbl2 ? `<span class="tht-type-chip">${escapeHtml(timeLbl2)}</span>` : ""}
 					${goalLbl ? `<span class="tht-type-chip">${escapeHtml(goalLbl)}</span>` : ""}
 				`;
           const acts = document.createElement("div");
           acts.className = "tui-native-row-actions tht-habit-row-actions";
+          const isEditingHabit = editingHabitId === h.id;
+          item.classList.toggle("is-editing", isEditingHabit);
           acts.append(
             createIconButton({
-              icon: "ti-pencil",
+              icon: isEditingHabit ? "ti-chevron-up" : "ti-pencil",
               variant: "ghost",
-              title: "Edit habit details",
+              title: isEditingHabit ? "Collapse editor" : "Edit habit details",
               onClick: /* @__PURE__ */ __name(() => {
-                editingHabitId = h.id;
-                focusEditName = true;
+                if (isEditingHabit) {
+                  editingHabitId = null;
+                  editingSnapshot = null;
+                } else {
+                  startEditSnapshot();
+                  editingHabitId = h.id;
+                  editingPeriodId = null;
+                  editingOffId = null;
+                }
                 handle?.rerender();
               }, "onClick")
             }),
@@ -9339,7 +13077,10 @@ var plugins = (() => {
               variant: "ghost",
               title: "Archive habit (preserves history)",
               onClick: /* @__PURE__ */ __name(() => {
-                if (editingHabitId === h.id) editingHabitId = null;
+                if (editingHabitId === h.id) {
+                  editingHabitId = null;
+                  editingSnapshot = null;
+                }
                 commitCatalog(setHabitActive(catalog, h.id, false));
               }, "onClick")
             })
@@ -9348,6 +13089,242 @@ var plugins = (() => {
           item.append(grip, rowCi.el, rowNameIn, rowTail);
           gList.appendChild(item);
           itemEls.push(item);
+          if (isEditingHabit) {
+            const editBox = document.createElement("div");
+            editBox.className = "tht-off-edit tht-hab-edit-box";
+            const eMetaRow = document.createElement("div");
+            eMetaRow.className = "tui-row-wrap tht-hab-meta-row tht-edit-top-row";
+            const eGroupSelect = createSelect({
+              value: h.groupId,
+              options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
+              title: "Group",
+              header: "Select group",
+              minWidth: 130,
+              onChange: /* @__PURE__ */ __name((nextGroupId) => commitCatalog(updateHabit(catalog, h.id, { groupId: nextGroupId })), "onChange")
+            });
+            eMetaRow.appendChild(eGroupSelect.el);
+            editBox.appendChild(eMetaRow);
+            let eApplyCtrl = null;
+            const eSchedSplitRow = document.createElement("div");
+            eSchedSplitRow.className = "tht-sched-split-row";
+            const eDaysCtrl = createWeekdayPills(h.daysOfWeek, (nextDays) => {
+              commitCatalog(updateHabit(catalog, h.id, {
+                daysOfWeek: nextDays,
+                effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
+              }), false);
+            }, { stacked: true });
+            const eTimeCol = document.createElement("div");
+            eTimeCol.className = "tht-sched-col";
+            const eTimeLbl = document.createElement("span");
+            eTimeLbl.className = "tht-options-label";
+            eTimeLbl.textContent = "Planned time (optional)";
+            const eTimeRange = createTimeRangeInput({
+              startTime: h.startTime || "",
+              endTime: h.endTime || "",
+              onChange: /* @__PURE__ */ __name(({ startTime: nextStart, endTime: nextEnd }) => {
+                commitCatalog(updateHabit(catalog, h.id, {
+                  startTime: nextStart,
+                  endTime: nextEnd,
+                  effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
+                }), false);
+              }, "onChange")
+            });
+            eTimeCol.append(eTimeLbl, eTimeRange.el);
+            eSchedSplitRow.append(eDaysCtrl.el, eTimeCol);
+            editBox.appendChild(eSchedSplitRow);
+            if (h.type === "number") {
+              const eNumRow = document.createElement("div");
+              eNumRow.className = "tui-row-wrap tht-hab-meta-row";
+              const eTarget = document.createElement("input");
+              eTarget.type = "number";
+              eTarget.min = "0";
+              eTarget.className = "tui-input tht-edit-goal-in";
+              eTarget.placeholder = "Daily goal";
+              eTarget.value = h.target ? String(h.target) : "";
+              const eUnit = document.createElement("input");
+              eUnit.type = "text";
+              eUnit.className = "tui-input tht-edit-unit-in";
+              eUnit.placeholder = "Unit (e.g. pages, min)";
+              eUnit.value = h.unit || "";
+              const saveNum = /* @__PURE__ */ __name(() => {
+                const tNum = Number(eTarget.value);
+                commitCatalog(updateHabit(catalog, h.id, {
+                  target: Number.isFinite(tNum) && tNum > 0 ? tNum : 0,
+                  unit: eUnit.value.trim()
+                }), false);
+              }, "saveNum");
+              eTarget.addEventListener("blur", saveNum);
+              eUnit.addEventListener("blur", saveNum);
+              eNumRow.append(eTarget, eUnit);
+              editBox.appendChild(eNumRow);
+            } else if (h.type === "quit") {
+              const eQuitRow = document.createElement("div");
+              eQuitRow.className = "tui-row-wrap tht-hab-meta-row";
+              const eQuitLbl = document.createElement("span");
+              eQuitLbl.className = "tht-options-label";
+              eQuitLbl.textContent = "Started:";
+              const eQuitStart = createDateTimePicker({
+                value: h.quitStartedAt || getLocalIsoDate(),
+                includeTime: false,
+                allowTimeToggle: false,
+                title: "Start date",
+                onChange: /* @__PURE__ */ __name((iso) => {
+                  const d = new Date(iso);
+                  if (!Number.isNaN(d.getTime())) {
+                    commitCatalog(updateHabit(catalog, h.id, { quitStartedAt: getLocalIsoDate(d) }), false);
+                  }
+                }, "onChange")
+              });
+              const eQuitGoal = document.createElement("input");
+              eQuitGoal.type = "number";
+              eQuitGoal.min = "0";
+              eQuitGoal.className = "tui-input tht-edit-goal-in";
+              eQuitGoal.placeholder = "Milestone (days, optional)";
+              eQuitGoal.value = h.target ? String(h.target) : "";
+              eQuitGoal.addEventListener("blur", () => {
+                const dNum = Number(eQuitGoal.value);
+                commitCatalog(updateHabit(catalog, h.id, {
+                  target: Number.isFinite(dNum) && dNum > 0 ? dNum : 0
+                }), false);
+              });
+              eQuitRow.append(eQuitLbl, eQuitStart.el, eQuitGoal);
+              editBox.appendChild(eQuitRow);
+            } else if (h.type === "select" || h.type === "multiselect") {
+              const eOptsWrap = document.createElement("div");
+              eOptsWrap.className = "tht-options-editor tht-edit-options-sec";
+              const eOptsLbl = document.createElement("div");
+              eOptsLbl.className = "tht-options-label";
+              eOptsLbl.textContent = "Options";
+              const eOptsList = document.createElement("div");
+              eOptsList.className = "tui-native-list";
+              const curOpts = Array.isArray(h.options) ? h.options.map((o) => ({ ...o })) : [];
+              const prefSet = new Set(Array.isArray(h.preferredOptionIds) ? h.preferredOptionIds : []);
+              const eOptRowEls = [];
+              for (let oi = 0; oi < curOpts.length; oi++) {
+                const opt = curOpts[oi];
+                const isStar = prefSet.has(opt.id);
+                const oRow = document.createElement("div");
+                oRow.className = `tui-native-row${isStar ? " has-preferred" : ""}`;
+                const oGrip = createDragHandle("Drag to reorder option");
+                const oCi = createColorIconPicker({
+                  color: opt.color || OPTION_COLORS[oi % OPTION_COLORS.length],
+                  icon: opt.icon || "",
+                  colors: OPTION_COLORS,
+                  fallbackIcon: "ti-tag",
+                  title: "Option color & icon",
+                  onChange: /* @__PURE__ */ __name(({ color: c, icon: ic }) => {
+                    opt.color = c;
+                    opt.icon = ic;
+                    commitCatalog(updateHabit(catalog, h.id, { options: curOpts }), false);
+                  }, "onChange")
+                });
+                const oLbl = createInlineRenameInput({
+                  getValue: /* @__PURE__ */ __name(() => opt.label, "getValue"),
+                  onCommit: /* @__PURE__ */ __name((trimmed) => {
+                    opt.label = trimmed;
+                    commitCatalog(updateHabit(catalog, h.id, { options: curOpts }), false);
+                  }, "onCommit")
+                });
+                const oActs = document.createElement("div");
+                oActs.className = "tui-native-row-actions";
+                const starBtn = createIconButton({
+                  icon: "ti-star",
+                  variant: "ghost",
+                  title: isStar ? "Preferred option (counts as completed)" : "Mark as preferred option",
+                  onClick: /* @__PURE__ */ __name(() => {
+                    if (prefSet.has(opt.id)) prefSet.delete(opt.id);
+                    else prefSet.add(opt.id);
+                    commitCatalog(updateHabit(catalog, h.id, { preferredOptionIds: [...prefSet] }));
+                  }, "onClick")
+                });
+                starBtn.classList.add("tht-opt-pref-btn");
+                if (isStar) starBtn.classList.add("is-preferred");
+                const rmBtn = createIconButton({
+                  icon: "ti-trash",
+                  variant: "ghost",
+                  title: "Remove option",
+                  onClick: /* @__PURE__ */ __name(() => {
+                    curOpts.splice(oi, 1);
+                    prefSet.delete(opt.id);
+                    commitCatalog(updateHabit(catalog, h.id, { options: curOpts, preferredOptionIds: [...prefSet] }));
+                  }, "onClick")
+                });
+                rmBtn.classList.add("tht-opt-remove-btn");
+                oActs.append(rmBtn, starBtn);
+                oRow.append(oGrip, oCi.el, oLbl, oActs);
+                eOptsList.appendChild(oRow);
+                eOptRowEls.push(oRow);
+              }
+              makeSortableList(eOptsList, {
+                items: eOptRowEls,
+                onReorder: /* @__PURE__ */ __name((from, to) => {
+                  const [moved] = curOpts.splice(from, 1);
+                  curOpts.splice(to, 0, moved);
+                  commitCatalog(updateHabit(catalog, h.id, { options: curOpts }));
+                }, "onReorder")
+              });
+              const eAddRow = document.createElement("div");
+              eAddRow.className = "tui-add-inline-row";
+              const eDashedSpacer = document.createElement("span");
+              eDashedSpacer.className = "tui-drag-handle";
+              eDashedSpacer.style.visibility = "hidden";
+              const eDashed = document.createElement("span");
+              eDashed.className = "tui-dashed-swatch";
+              const eAddOpt = document.createElement("input");
+              eAddOpt.type = "text";
+              eAddOpt.className = "tui-input tui-input-inline";
+              eAddOpt.placeholder = "Add an option\u2026";
+              const eEnterHint = document.createElement("span");
+              eEnterHint.className = "tui-enter-hint";
+              eEnterHint.textContent = "\u21B5";
+              eAddOpt.addEventListener("keydown", (ev) => {
+                if (ev.key === "Enter") {
+                  ev.preventDefault();
+                  const lbl = eAddOpt.value.trim();
+                  if (!lbl) return;
+                  const id = generateUniqueId(lbl, curOpts.map((o) => o.id), "opt");
+                  curOpts.push({ id, label: lbl, color: OPTION_COLORS[curOpts.length % OPTION_COLORS.length], icon: "" });
+                  commitCatalog(updateHabit(catalog, h.id, { options: curOpts }));
+                }
+              });
+              eAddRow.append(eDashedSpacer, eDashed, eAddOpt, eEnterHint);
+              const ePrefHint = document.createElement("div");
+              ePrefHint.className = "tht-options-hint";
+              ePrefHint.textContent = "Starred options count toward completion & streaks (if none are starred, any option counts).";
+              eOptsWrap.append(eOptsLbl, eOptsList, eAddRow, ePrefHint);
+              editBox.appendChild(eOptsWrap);
+            }
+            eApplyCtrl = createScheduleApplyControl(h, (eff) => {
+              commitCatalog(updateHabit(catalog, h.id, { removeScheduleFrom: eff }));
+            });
+            const eFooterRow = document.createElement("div");
+            eFooterRow.className = "tht-edit-footer-row";
+            const eFooterActs = document.createElement("div");
+            eFooterActs.className = "tht-edit-footer-actions";
+            eFooterActs.append(
+              createButton({
+                label: "Discard",
+                variant: "ghost",
+                title: "Discard changes",
+                onClick: /* @__PURE__ */ __name(() => discardEditSnapshot(), "onClick")
+              }),
+              createIconButton({
+                icon: "ti-check",
+                label: "Finish editing",
+                variant: "primary",
+                title: "Finish editing",
+                onClick: /* @__PURE__ */ __name(() => {
+                  editingHabitId = null;
+                  editingSnapshot = null;
+                  handle?.rerender();
+                }, "onClick")
+              })
+            );
+            eFooterRow.append(eApplyCtrl.el, eFooterActs);
+            editBox.appendChild(eFooterRow);
+            if (eApplyCtrl.historyEl) editBox.appendChild(eApplyCtrl.historyEl);
+            gList.appendChild(editBox);
+          }
         }
         makeSortableList(gList, {
           items: itemEls,
@@ -9381,7 +13358,7 @@ var plugins = (() => {
       const pForm = document.createElement("div");
       pForm.className = "tui-section-card";
       const pRow = document.createElement("div");
-      pRow.className = "tui-row";
+      pRow.className = "tui-row-wrap tht-hab-row1";
       const pColorIconPicker = createColorIconPicker({
         color: OPTION_COLORS[periods.length % OPTION_COLORS.length],
         icon: "ti-clock",
@@ -9391,8 +13368,19 @@ var plugins = (() => {
       });
       const pName = document.createElement("input");
       pName.type = "text";
-      pName.className = "tui-input";
-      pName.placeholder = "New period\u2026";
+      pName.className = "tui-input tht-hab-name-input";
+      pName.placeholder = "New period name\u2026";
+      const pSchedSplit = document.createElement("div");
+      pSchedSplit.className = "tht-sched-split-row";
+      const pDaysCtrl = createWeekdayPills(ALL_DAYS_OF_WEEK, null, { stacked: true });
+      const pTimeCol = document.createElement("div");
+      pTimeCol.className = "tht-sched-col";
+      const pTimeLbl = document.createElement("span");
+      pTimeLbl.className = "tht-options-label";
+      pTimeLbl.textContent = "Planned time (optional)";
+      const pTimeRange = createTimeRangeInput();
+      pTimeCol.append(pTimeLbl, pTimeRange.el);
+      pSchedSplit.append(pDaysCtrl.el, pTimeCol);
       const submitPeriod = /* @__PURE__ */ __name(() => {
         const clean = pName.value.trim();
         if (!clean) {
@@ -9402,7 +13390,10 @@ var plugins = (() => {
         commitCatalog(addActivityPeriod(catalog, {
           name: clean,
           icon: pColorIconPicker.getIcon() || "ti-clock",
-          color: pColorIconPicker.getColor()
+          color: pColorIconPicker.getColor(),
+          daysOfWeek: pDaysCtrl.getDays(),
+          startTime: pTimeRange.getStartTime(),
+          endTime: pTimeRange.getEndTime()
         }));
       }, "submitPeriod");
       pName.addEventListener("keydown", (ev) => {
@@ -9411,12 +13402,16 @@ var plugins = (() => {
           submitPeriod();
         }
       });
-      pRow.append(
-        pColorIconPicker.el,
-        pName,
-        createIconButton({ icon: "ti-plus", variant: "primary", title: "Add period", onClick: submitPeriod })
+      pRow.append(pColorIconPicker.el, pName);
+      const pFoot = document.createElement("div");
+      pFoot.className = "tht-hab-form-foot";
+      const pFootActions = document.createElement("div");
+      pFootActions.className = "tht-hab-form-actions";
+      pFootActions.appendChild(
+        createIconButton({ icon: "ti-plus", label: "Add Period", variant: "primary", title: "Add period", onClick: submitPeriod })
       );
-      pForm.appendChild(pRow);
+      pFoot.append(pFootActions);
+      pForm.append(pRow, pSchedSplit, pFoot);
       pane.appendChild(pForm);
       const pList = document.createElement("div");
       pList.className = "tui-native-list";
@@ -9448,14 +13443,102 @@ var plugins = (() => {
             commitCatalog(updateActivityPeriod(catalog, p.id, { name: trimmed }), false);
           }, "onCommit")
         });
+        const rowTail = document.createElement("div");
+        rowTail.className = "tht-habit-row-tail";
+        const metaWrap = document.createElement("div");
+        metaWrap.className = "tht-habit-row-meta";
+        const schedLbl = formatScheduleLabel(p.daysOfWeek);
+        const timeLbl = formatHabitTimeRange(p);
+        metaWrap.innerHTML = `<span class="tht-type-chip tht-sched-chip">${escapeHtml(schedLbl)}</span>${timeLbl ? `<span class="tht-type-chip">${escapeHtml(timeLbl)}</span>` : ""}`;
         const acts = document.createElement("div");
-        acts.className = "tui-native-row-actions";
+        acts.className = "tui-native-row-actions tht-habit-row-actions";
+        const isEditingPeriod = editingPeriodId === p.id;
+        item.classList.toggle("is-editing", isEditingPeriod);
         acts.append(
+          createIconButton({
+            icon: isEditingPeriod ? "ti-chevron-up" : "ti-pencil",
+            variant: "ghost",
+            title: isEditingPeriod ? "Collapse editor" : "Edit days & time",
+            onClick: /* @__PURE__ */ __name(() => {
+              if (isEditingPeriod) {
+                editingPeriodId = null;
+                editingSnapshot = null;
+              } else {
+                startEditSnapshot();
+                editingPeriodId = p.id;
+                editingHabitId = null;
+                editingOffId = null;
+              }
+              handle?.rerender();
+            }, "onClick")
+          }),
           createIconButton({ icon: "ti-archive", variant: "ghost", title: "Archive period", onClick: /* @__PURE__ */ __name(() => commitCatalog(setActivityPeriodActive(catalog, p.id, false)), "onClick") })
         );
-        item.append(grip, icPicker.el, nm, acts);
+        rowTail.append(metaWrap, acts);
+        item.append(grip, icPicker.el, nm, rowTail);
         pList.appendChild(item);
         activePeriodEls.push(item);
+        if (isEditingPeriod) {
+          const editBox = document.createElement("div");
+          editBox.className = "tht-off-edit tht-hab-edit-box";
+          let pApplyCtrl = null;
+          const pSchedSplit2 = document.createElement("div");
+          pSchedSplit2.className = "tht-sched-split-row";
+          const eDaysCtrl = createWeekdayPills(p.daysOfWeek, (nextDays) => {
+            commitCatalog(updateActivityPeriod(catalog, p.id, {
+              daysOfWeek: nextDays,
+              effectiveFrom: pApplyCtrl?.getEffectiveFrom() ?? null
+            }), false);
+          }, { stacked: true });
+          const eTimeCol = document.createElement("div");
+          eTimeCol.className = "tht-sched-col";
+          const eTimeLbl = document.createElement("span");
+          eTimeLbl.className = "tht-options-label";
+          eTimeLbl.textContent = "Planned time (optional)";
+          const eTimeRange = createTimeRangeInput({
+            startTime: p.startTime || "",
+            endTime: p.endTime || "",
+            onChange: /* @__PURE__ */ __name(({ startTime: nextStart, endTime: nextEnd }) => {
+              commitCatalog(updateActivityPeriod(catalog, p.id, {
+                startTime: nextStart,
+                endTime: nextEnd,
+                effectiveFrom: pApplyCtrl?.getEffectiveFrom() ?? null
+              }), false);
+            }, "onChange")
+          });
+          eTimeCol.append(eTimeLbl, eTimeRange.el);
+          pSchedSplit2.append(eDaysCtrl.el, eTimeCol);
+          pApplyCtrl = createScheduleApplyControl(p, (eff) => {
+            commitCatalog(updateActivityPeriod(catalog, p.id, { removeScheduleFrom: eff }));
+          });
+          const pFooterRow = document.createElement("div");
+          pFooterRow.className = "tht-edit-footer-row";
+          const pFooterActs = document.createElement("div");
+          pFooterActs.className = "tht-edit-footer-actions";
+          pFooterActs.append(
+            createButton({
+              label: "Discard",
+              variant: "ghost",
+              title: "Discard changes",
+              onClick: /* @__PURE__ */ __name(() => discardEditSnapshot(), "onClick")
+            }),
+            createIconButton({
+              icon: "ti-check",
+              label: "Finish editing",
+              variant: "primary",
+              title: "Finish editing",
+              onClick: /* @__PURE__ */ __name(() => {
+                editingPeriodId = null;
+                editingSnapshot = null;
+                handle?.rerender();
+              }, "onClick")
+            })
+          );
+          pFooterRow.append(pApplyCtrl.el, pFooterActs);
+          editBox.append(pSchedSplit2, pFooterRow);
+          if (pApplyCtrl.historyEl) editBox.appendChild(pApplyCtrl.historyEl);
+          pList.appendChild(editBox);
+        }
       }
       makeSortableList(pList, {
         items: activePeriodEls,
@@ -9515,7 +13598,7 @@ var plugins = (() => {
       tRow.append(
         tColorPicker.el,
         tLabel,
-        createIconButton({ icon: "ti-plus", variant: "primary", title: "Add tag", onClick: submitTag })
+        createIconButton({ icon: "ti-plus", label: "Add Tag", variant: "primary", title: "Add tag", onClick: submitTag })
       );
       tForm.appendChild(tRow);
       pane.appendChild(tForm);
@@ -9701,12 +13784,13 @@ var plugins = (() => {
       }
       pane.appendChild(list);
     }, "renderArchivedTab");
-    const renderHabitScopePicker = /* @__PURE__ */ __name((selectedIds, onChange) => {
+    const renderHabitScopePicker = /* @__PURE__ */ __name((selectedHabitIds, onHabitChange, selectedPeriodIds = [], onPeriodChange = null) => {
       const wrap = document.createElement("div");
       wrap.className = "tht-off-habits-wrap";
       const activeHabits = catalog.habits.filter((h) => h.active).sort((a, b) => a.order - b.order);
-      if (activeHabits.length === 0) {
-        wrap.appendChild(createEmptyHint("No active habits available."));
+      const activePeriods = (catalog.activities?.periods || []).filter((p) => p.active).sort((a, b) => a.order - b.order);
+      if (activeHabits.length === 0 && activePeriods.length === 0) {
+        wrap.appendChild(createEmptyHint("No active habits or periods available."));
         return wrap;
       }
       for (const h of activeHabits) {
@@ -9714,15 +13798,30 @@ var plugins = (() => {
         chip.type = "button";
         chip.className = "tht-off-habit-chip";
         chip.dataset.color = h.color || "blue";
-        const active = selectedIds.includes(h.id);
-        if (active) chip.classList.add("is-selected");
+        if (selectedHabitIds.includes(h.id)) chip.classList.add("is-selected");
         chip.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span>${escapeHtml(h.name)}</span>`;
         chip.addEventListener("click", (ev) => {
           ev.preventDefault();
-          const next = selectedIds.includes(h.id) ? selectedIds.filter((id) => id !== h.id) : [...selectedIds, h.id];
-          onChange(next);
+          const next = selectedHabitIds.includes(h.id) ? selectedHabitIds.filter((id) => id !== h.id) : [...selectedHabitIds, h.id];
+          onHabitChange(next);
         });
         wrap.appendChild(chip);
+      }
+      if (typeof onPeriodChange === "function") {
+        for (const p of activePeriods) {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "tht-off-habit-chip";
+          chip.dataset.color = p.color || "blue";
+          if (selectedPeriodIds.includes(p.id)) chip.classList.add("is-selected");
+          chip.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(p.icon)}</span><span>${escapeHtml(p.name)}</span>`;
+          chip.addEventListener("click", (ev) => {
+            ev.preventDefault();
+            const next = selectedPeriodIds.includes(p.id) ? selectedPeriodIds.filter((id) => id !== p.id) : [...selectedPeriodIds, p.id];
+            onPeriodChange(next);
+          });
+          wrap.appendChild(chip);
+        }
       }
       return wrap;
     }, "renderHabitScopePicker");
@@ -9748,8 +13847,8 @@ var plugins = (() => {
       const scopeSel = createSelect({
         value: draftOffScope,
         options: [
-          { value: "all", label: "All habits" },
-          { value: "selected", label: "Selected habits" }
+          { value: "all", label: "All habits & periods" },
+          { value: "selected", label: "Selected items" }
         ],
         onChange: /* @__PURE__ */ __name((val) => {
           draftOffScope = val;
@@ -9759,23 +13858,20 @@ var plugins = (() => {
       row1.append(nameInput, scopeSel.el);
       const row2 = document.createElement("div");
       row2.className = "tht-off-row";
-      const startPicker = createDateTimePicker({
+      const rangePicker = createDateTimePicker({
         value: draftOffStart,
+        endValue: draftOffEnd && draftOffEnd !== draftOffStart ? draftOffEnd : null,
+        allowRange: true,
+        allowTimeToggle: false,
         includeTime: false,
-        title: "Start date",
-        onChange: /* @__PURE__ */ __name((iso) => {
-          if (iso) draftOffStart = iso.slice(0, 10);
-        }, "onChange")
-      });
-      const sep = document.createElement("span");
-      sep.className = "tht-off-sep";
-      sep.textContent = "\u2192";
-      const endPicker = createDateTimePicker({
-        value: draftOffEnd,
-        includeTime: false,
-        title: "End date",
-        onChange: /* @__PURE__ */ __name((iso) => {
-          if (iso) draftOffEnd = iso.slice(0, 10);
+        title: "Period dates",
+        onChange: /* @__PURE__ */ __name((iso, range) => {
+          const startDt = range?.start ? new Date(range.start) : iso ? new Date(iso) : null;
+          if (startDt && !Number.isNaN(startDt.getTime())) {
+            draftOffStart = getLocalIsoDate(startDt);
+          }
+          const endDt = range?.end ? new Date(range.end) : null;
+          draftOffEnd = endDt && !Number.isNaN(endDt.getTime()) ? getLocalIsoDate(endDt) : draftOffStart;
         }, "onChange")
       });
       const addBtn = createButton({
@@ -9790,21 +13886,31 @@ var plugins = (() => {
             startDate,
             endDate,
             scope: draftOffScope,
-            habitIds: draftOffScope === "selected" ? draftOffHabitIds : []
+            habitIds: draftOffScope === "selected" ? draftOffHabitIds : [],
+            periodIds: draftOffScope === "selected" ? draftOffPeriodIds : []
           });
           draftOffName = "";
           draftOffHabitIds = [];
+          draftOffPeriodIds = [];
           draftOffScope = "all";
           commitCatalog(next);
         }, "onClick")
       });
-      row2.append(startPicker.el, sep, endPicker.el, addBtn);
+      row2.append(rangePicker.el, addBtn);
       form.append(row1, row2);
       if (draftOffScope === "selected") {
-        form.appendChild(renderHabitScopePicker(draftOffHabitIds, (nextIds) => {
-          draftOffHabitIds = nextIds;
-          handle?.rerender();
-        }));
+        form.appendChild(renderHabitScopePicker(
+          draftOffHabitIds,
+          (nextIds) => {
+            draftOffHabitIds = nextIds;
+            handle?.rerender();
+          },
+          draftOffPeriodIds,
+          (nextPids) => {
+            draftOffPeriodIds = nextPids;
+            handle?.rerender();
+          }
+        ));
       }
       pane.appendChild(form);
       const periods = catalog.offPeriods || [];
@@ -9829,7 +13935,9 @@ var plugins = (() => {
           onCommit: /* @__PURE__ */ __name((nextName) => commitCatalog(updateOffPeriod(catalog, p.id, { name: nextName })), "onCommit")
         });
         const dateText = p.startDate === p.endDate ? p.startDate : `${p.startDate} \u2192 ${p.endDate}`;
-        const scopeText = p.scope === "selected" ? `${(p.habitIds || []).length} habit${(p.habitIds || []).length === 1 ? "" : "s"}` : "All habits";
+        const hCount = (p.habitIds || []).length;
+        const pCount = (p.periodIds || []).length;
+        const scopeText = p.scope === "selected" ? `${hCount} habit${hCount === 1 ? "" : "s"}${pCount > 0 ? `, ${pCount} period${pCount === 1 ? "" : "s"}` : ""}` : "All habits & periods";
         const meta = document.createElement("span");
         meta.className = "tht-type-chip";
         meta.textContent = `${dateText} \xB7 ${scopeText}`;
@@ -9837,18 +13945,31 @@ var plugins = (() => {
         const acts = document.createElement("div");
         acts.className = "tht-list-actions";
         const isEditing = editingOffId === p.id;
+        item.classList.toggle("is-editing", isEditing);
         acts.append(
           createIconButton({
             icon: isEditing ? "ti-check" : "ti-pencil",
-            variant: "ghost",
+            label: isEditing ? "Finish editing" : "",
+            variant: isEditing ? "primary" : "ghost",
             title: isEditing ? "Finish editing" : "Edit period",
             onClick: /* @__PURE__ */ __name(() => {
-              editingOffId = isEditing ? null : p.id;
+              if (isEditing) {
+                editingOffId = null;
+                editingSnapshot = null;
+              } else {
+                startEditSnapshot();
+                editingOffId = p.id;
+                editingHabitId = null;
+                editingPeriodId = null;
+              }
               handle?.rerender();
             }, "onClick")
           }),
           createDeleteButton(`off:${p.id}`, () => {
-            if (editingOffId === p.id) editingOffId = null;
+            if (editingOffId === p.id) {
+              editingOffId = null;
+              editingSnapshot = null;
+            }
             commitCatalog(deleteOffPeriod(catalog, p.id));
           })
         );
@@ -9856,49 +13977,240 @@ var plugins = (() => {
         wrap.appendChild(item);
         if (isEditing) {
           const editBox = document.createElement("div");
-          editBox.className = "tht-off-edit";
+          editBox.className = "tht-off-edit tht-hab-edit-box";
           const eRow = document.createElement("div");
           eRow.className = "tht-off-row";
-          const eStart = createDateTimePicker({
+          const eRange = createDateTimePicker({
             value: p.startDate,
+            endValue: p.endDate && p.endDate !== p.startDate ? p.endDate : null,
+            allowRange: true,
+            allowTimeToggle: false,
             includeTime: false,
-            title: "Start date",
-            onChange: /* @__PURE__ */ __name((iso) => {
-              if (iso) commitCatalog(updateOffPeriod(catalog, p.id, { startDate: iso.slice(0, 10) }));
-            }, "onChange")
-          });
-          const eSep = document.createElement("span");
-          eSep.className = "tht-off-sep";
-          eSep.textContent = "\u2192";
-          const eEnd = createDateTimePicker({
-            value: p.endDate,
-            includeTime: false,
-            title: "End date",
-            onChange: /* @__PURE__ */ __name((iso) => {
-              if (iso) commitCatalog(updateOffPeriod(catalog, p.id, { endDate: iso.slice(0, 10) }));
+            title: "Period dates",
+            onChange: /* @__PURE__ */ __name((iso, range) => {
+              const startDt = range?.start ? new Date(range.start) : iso ? new Date(iso) : null;
+              const nextStart = startDt && !Number.isNaN(startDt.getTime()) ? getLocalIsoDate(startDt) : p.startDate;
+              const endDt = range?.end ? new Date(range.end) : null;
+              const nextEnd = endDt && !Number.isNaN(endDt.getTime()) ? getLocalIsoDate(endDt) : nextStart;
+              p.startDate = nextStart;
+              p.endDate = nextEnd;
+              const nextDateText = nextStart === nextEnd ? nextStart : `${nextStart} \u2192 ${nextEnd}`;
+              meta.textContent = `${nextDateText} \xB7 ${scopeText}`;
+              commitCatalog(updateOffPeriod(catalog, p.id, { startDate: nextStart, endDate: nextEnd }), false);
             }, "onChange")
           });
           const eScope = createSelect({
             value: p.scope || "all",
             options: [
-              { value: "all", label: "All habits" },
-              { value: "selected", label: "Selected habits" }
+              { value: "all", label: "All habits & periods" },
+              { value: "selected", label: "Selected items" }
             ],
             onChange: /* @__PURE__ */ __name((val) => commitCatalog(updateOffPeriod(catalog, p.id, { scope: val })), "onChange")
           });
-          eRow.append(eStart.el, eSep, eEnd.el, eScope.el);
+          eRow.append(eRange.el, eScope.el);
           editBox.appendChild(eRow);
           if (p.scope === "selected") {
-            editBox.appendChild(renderHabitScopePicker(p.habitIds || [], (nextIds) => {
-              commitCatalog(updateOffPeriod(catalog, p.id, { habitIds: nextIds }));
-            }));
+            editBox.appendChild(renderHabitScopePicker(
+              p.habitIds || [],
+              (nextIds) => commitCatalog(updateOffPeriod(catalog, p.id, { habitIds: nextIds })),
+              p.periodIds || [],
+              (nextPids) => commitCatalog(updateOffPeriod(catalog, p.id, { periodIds: nextPids }))
+            ));
           }
+          const offFooter = document.createElement("div");
+          offFooter.className = "tht-edit-footer-row";
+          const offActs = document.createElement("div");
+          offActs.className = "tht-edit-footer-actions";
+          offActs.append(
+            createButton({
+              label: "Discard",
+              variant: "ghost",
+              title: "Discard changes",
+              onClick: /* @__PURE__ */ __name(() => discardEditSnapshot(), "onClick")
+            }),
+            createIconButton({
+              icon: "ti-check",
+              label: "Finish editing",
+              variant: "primary",
+              title: "Finish editing",
+              onClick: /* @__PURE__ */ __name(() => {
+                editingOffId = null;
+                editingSnapshot = null;
+                handle?.rerender();
+              }, "onClick")
+            })
+          );
+          offFooter.appendChild(offActs);
+          editBox.appendChild(offFooter);
           wrap.appendChild(editBox);
         }
         list.appendChild(wrap);
       }
       pane.appendChild(list);
     }, "renderTimeOffTab");
+    const renderPlannerTab = /* @__PURE__ */ __name((pane) => {
+      pane.appendChild(
+        createPageHeader(
+          "Planner & Events",
+          "Connect one or more Thymer collections with a date property (such as Calendar, Classes, or Deadlines) to centralize everything in your Planner."
+        )
+      );
+      const cfg = catalog.calendarIntegration || { enabled: true, sources: [{ collectionGuid: "", dateFieldId: "", colorFieldId: "", enabled: true }] };
+      const sources = Array.isArray(cfg.sources) && cfg.sources.length > 0 ? cfg.sources.map((s) => ({ ...s })) : [{ collectionGuid: cfg.collectionGuid || "", dateFieldId: cfg.dateFieldId || "", colorFieldId: cfg.colorFieldId || "", enabled: true }];
+      pane.appendChild(
+        createToggleRow({
+          title: "Show collection events in Planner",
+          description: "Display timed and all-day events alongside your habits and periods.",
+          checked: cfg.enabled !== false,
+          onChange: /* @__PURE__ */ __name((val) => commitCatalog(updateCalendarIntegration(catalog, { enabled: val })), "onChange")
+        })
+      );
+      const eligibleCollections = (Array.isArray(collections) ? collections : []).filter((c) => !c.isJournal);
+      const autoCol = eligibleCollections.find((c) => c.name.toLowerCase() === "calendar") || eligibleCollections.find((c) => c.hasCalendarView) || eligibleCollections.find((c) => c.dateFields.length > 0) || null;
+      const saveSources = /* @__PURE__ */ __name((nextSources, rerender = true) => {
+        commitCatalog(updateCalendarIntegration(catalog, {
+          sources: nextSources,
+          collectionGuid: nextSources[0]?.collectionGuid || "",
+          dateFieldId: nextSources[0]?.dateFieldId || "",
+          colorFieldId: nextSources[0]?.colorFieldId || ""
+        }), rerender);
+      }, "saveSources");
+      sources.forEach((src, idx) => {
+        const resolvedCol = src.collectionGuid ? eligibleCollections.find((c) => c.guid === src.collectionGuid) || autoCol : autoCol;
+        const card = document.createElement("div");
+        card.className = "tui-section-card";
+        const colRow = document.createElement("div");
+        colRow.className = "tui-row-wrap";
+        colRow.style.justifyContent = "space-between";
+        const colLbl = document.createElement("span");
+        colLbl.className = "tht-setting-row-label";
+        colLbl.textContent = idx === 0 ? "Primary collection:" : `Collection #${idx + 1}:`;
+        const colRight = document.createElement("div");
+        colRight.className = "tui-row";
+        const colSel = createSelect({
+          value: src.collectionGuid || "",
+          options: [
+            ...idx === 0 ? [{
+              value: "",
+              label: autoCol ? `Auto-detect (${autoCol.name})` : "Auto-detect (Calendar)",
+              icon: "ti-calendar-event"
+            }] : [],
+            ...eligibleCollections.map((c) => ({
+              value: c.guid,
+              label: c.name,
+              icon: c.icon || "ti-folder"
+            }))
+          ],
+          minWidth: 200,
+          onChange: /* @__PURE__ */ __name((val) => {
+            sources[idx] = { ...src, collectionGuid: val, dateFieldId: "", colorFieldId: "" };
+            saveSources(sources, true);
+          }, "onChange")
+        });
+        colRight.appendChild(colSel.el);
+        if (sources.length > 1) {
+          colRight.appendChild(
+            createIconButton({
+              icon: "ti-trash",
+              variant: "ghost",
+              title: "Remove collection",
+              onClick: /* @__PURE__ */ __name(() => {
+                const next = sources.filter((_, si) => si !== idx);
+                saveSources(next, true);
+              }, "onClick")
+            })
+          );
+        }
+        colRow.append(colLbl, colRight);
+        card.appendChild(colRow);
+        const dateFields = resolvedCol?.dateFields || [];
+        const dateRow = document.createElement("div");
+        dateRow.className = "tui-row-wrap";
+        dateRow.style.justifyContent = "space-between";
+        const dateLbl = document.createElement("span");
+        dateLbl.className = "tht-setting-row-label";
+        dateLbl.textContent = "Date property:";
+        const dateSel = createSelect({
+          value: src.dateFieldId || "",
+          options: [
+            {
+              value: "",
+              label: dateFields[0] ? `Auto-detect (${dateFields[0].label})` : "Auto-detect",
+              icon: "ti-clock"
+            },
+            ...dateFields.map((f) => ({ value: f.id, label: f.label, icon: f.icon || "ti-calendar-event" }))
+          ],
+          minWidth: 200,
+          disabled: dateFields.length === 0,
+          onChange: /* @__PURE__ */ __name((val) => {
+            sources[idx] = { ...src, dateFieldId: val };
+            saveSources(sources, false);
+          }, "onChange")
+        });
+        dateRow.append(dateLbl, dateSel.el);
+        card.appendChild(dateRow);
+        const choiceFields = resolvedCol?.choiceFields || [];
+        const colorRow = document.createElement("div");
+        colorRow.className = "tui-row-wrap";
+        colorRow.style.justifyContent = "space-between";
+        const colorLbl = document.createElement("span");
+        colorLbl.className = "tht-setting-row-label";
+        colorLbl.textContent = "Color / category property:";
+        const colorSel = createSelect({
+          value: src.colorFieldId || "",
+          options: [
+            {
+              value: "",
+              label: choiceFields[0] ? `Auto-detect (${choiceFields[0].label})` : "None (default color)",
+              icon: "ti-tag"
+            },
+            ...choiceFields.map((f) => ({ value: f.id, label: f.label, icon: f.icon || "ti-tag" }))
+          ],
+          minWidth: 200,
+          disabled: choiceFields.length === 0,
+          onChange: /* @__PURE__ */ __name((val) => {
+            sources[idx] = { ...src, colorFieldId: val };
+            saveSources(sources, false);
+          }, "onChange")
+        });
+        colorRow.append(colorLbl, colorSel.el);
+        card.appendChild(colorRow);
+        pane.appendChild(card);
+      });
+      if (eligibleCollections.length > 0) {
+        const addWrap = document.createElement("div");
+        addWrap.style.marginTop = "4px";
+        addWrap.appendChild(
+          createButton({
+            label: "Add Collection",
+            icon: "ti-plus",
+            variant: "default",
+            onClick: /* @__PURE__ */ __name(() => {
+              const firstCol = eligibleCollections.find((c) => c.dateFields.length > 0) || eligibleCollections[0];
+              sources.push({
+                collectionGuid: firstCol?.guid || "",
+                dateFieldId: "",
+                colorFieldId: "",
+                enabled: true
+              });
+              saveSources(sources, true);
+            }, "onClick")
+          })
+        );
+        pane.appendChild(addWrap);
+      } else {
+        pane.appendChild(createEmptyHint("No collections with date properties were found in this workspace."));
+      }
+    }, "renderPlannerTab");
+    const flushFocusedInput = /* @__PURE__ */ __name(() => {
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      if (active && typeof active.blur === "function" && (active.tagName === "INPUT" || active.tagName === "TEXTAREA")) {
+        try {
+          active.blur();
+        } catch {
+        }
+      }
+    }, "flushFocusedInput");
     const footerActions = [];
     if (typeof onOpenTracker === "function") {
       footerActions.push({
@@ -9906,8 +14218,21 @@ var plugins = (() => {
         icon: "ti-checkbox",
         variant: "default",
         onClick: /* @__PURE__ */ __name(({ close }) => {
+          flushFocusedInput();
           close();
           onOpenTracker();
+        }, "onClick")
+      });
+    }
+    if (typeof onOpenPlanner === "function") {
+      footerActions.push({
+        label: "Planner",
+        icon: "ti-calendar-event",
+        variant: "default",
+        onClick: /* @__PURE__ */ __name(({ close }) => {
+          flushFocusedInput();
+          close();
+          onOpenPlanner();
         }, "onClick")
       });
     }
@@ -9917,6 +14242,7 @@ var plugins = (() => {
         icon: "ti-chart-bar",
         variant: "default",
         onClick: /* @__PURE__ */ __name(({ close }) => {
+          flushFocusedInput();
           close();
           onOpenReports();
         }, "onClick")
@@ -9925,7 +14251,10 @@ var plugins = (() => {
     footerActions.push({
       label: "Done",
       variant: "primary",
-      onClick: /* @__PURE__ */ __name(({ close }) => close(), "onClick")
+      onClick: /* @__PURE__ */ __name(({ close }) => {
+        flushFocusedInput();
+        close();
+      }, "onClick")
     });
     handle = openSettingsModal({
       title: "Habit Tracker",
@@ -9940,11 +14269,19 @@ var plugins = (() => {
       onBeforeEscape: /* @__PURE__ */ __name(() => {
         if (editingHabitId) {
           editingHabitId = null;
+          editingSnapshot = null;
+          handle?.rerender();
+          return true;
+        }
+        if (editingPeriodId) {
+          editingPeriodId = null;
+          editingSnapshot = null;
           handle?.rerender();
           return true;
         }
         if (editingOffId) {
           editingOffId = null;
+          editingSnapshot = null;
           handle?.rerender();
           return true;
         }
@@ -9958,6 +14295,7 @@ var plugins = (() => {
         else if (tabId === "activities") renderActivitiesTab(pane);
         else if (tabId === "timeoff") renderTimeOffTab(pane);
         else if (tabId === "groups") renderGroupsTab(pane);
+        else if (tabId === "planner") renderPlannerTab(pane);
         else renderArchivedTab(pane);
       }, "renderPage")
     });
@@ -9965,6 +14303,7 @@ var plugins = (() => {
   __name(openManageHabitsModal, "openManageHabitsModal");
 
   // plugins/habit-tracker/src/reports-modal.js
+  init_schema();
   function openReportsModal({
     catalog,
     entriesByDate = {},
@@ -9973,6 +14312,7 @@ var plugins = (() => {
     ui = null,
     onOpenRecord = null,
     onOpenTracker = null,
+    onOpenPlanner = null,
     onOpenSettings = null
   }) {
     const todayIso = getLocalIsoDate();
@@ -9997,6 +14337,19 @@ var plugins = (() => {
       }
     }, "openDayFromReport");
     const canOpenDay = /* @__PURE__ */ __name((iso) => typeof onOpenTracker === "function" || Boolean(recordsByDate[iso]) && typeof onOpenRecord === "function", "canOpenDay");
+    const hasAnyMemory = Object.values(entriesByDate || {}).some(
+      (e) => typeof e?.memory === "string" && e.memory.trim().length > 0
+    );
+    const showMemoriesTab = catalog.activities?.showMemory !== false || hasAnyMemory;
+    const isHabitVisibleInPeriod = /* @__PURE__ */ __name((habit, dates) => {
+      const startQuit = habit.type === "quit" ? normalizeQuitStartDate(habit.quitStartedAt) : null;
+      return (dates || []).some((iso) => {
+        if (hasRecordedValue(habit, entriesByDate[iso]?.values?.[habit.id])) return true;
+        if (!isHabitActiveOnDate(habit, iso)) return false;
+        if (startQuit && (iso < startQuit || iso > todayIso)) return false;
+        return true;
+      });
+    }, "isHabitVisibleInPeriod");
     const navItems = [
       {
         id: "overview",
@@ -10015,9 +14368,24 @@ var plugins = (() => {
       {
         id: "activities",
         group: "Reports",
-        label: "Activities & Memories",
+        label: "Activities",
         icon: "ti-clock",
-        keywords: "activities tags periods memory journal log"
+        keywords: "activities tags periods journal log"
+      },
+      ...showMemoriesTab ? [{
+        id: "memories",
+        group: "Reports",
+        label: "Memories",
+        icon: "ti-sparkles",
+        keywords: "memories highlights bullet journal diary notes"
+      }] : [],
+      {
+        id: "archived",
+        group: "History",
+        label: "Archived & Changes",
+        icon: "ti-archive",
+        keywords: "archived old habits periods history routine changes schedule",
+        badge: /* @__PURE__ */ __name(() => catalog.habits.filter((h) => !h.active).length + (catalog.activities?.periods || []).filter((p) => !p.active).length, "badge")
       }
     ];
     const createPeriodToolbar = /* @__PURE__ */ __name(({ allowModeSwitch = true } = {}) => {
@@ -10085,9 +14453,7 @@ var plugins = (() => {
       );
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
       pane.appendChild(bar);
-      const visibleHabits = catalog.habits.filter(
-        (h) => h.active || period.dates.some((iso) => hasRecordedValue(h, entriesByDate[iso]?.values?.[h.id]))
-      );
+      const visibleHabits = catalog.habits.filter((h) => isHabitVisibleInPeriod(h, period.dates));
       if (visibleHabits.length === 0) {
         pane.appendChild(createEmptyHint("No habits in this period."));
         return;
@@ -10129,7 +14495,7 @@ var plugins = (() => {
         head.className = "tht-rep-card-head";
         const titlePart = document.createElement("div");
         titlePart.className = "tht-rep-card-title";
-        const goalMeta = habit.type === "number" && stats.target > 0 ? `<span class="tht-rep-meta">\xB7 ${stats.target}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ""}/day</span>` : "";
+        const goalMeta = habit.type === "number" && stats.target > 0 ? `<span class="tht-rep-meta">\xB7 ${stats.target}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ""}/day</span>` : habit.type === "quit" && stats.target > 0 ? `<span class="tht-rep-meta">\xB7 ${stats.currentStreak}/${stats.target}d goal</span>` : "";
         const archivedBadge = !habit.active ? '<span class="tht-badge-archived">archived</span>' : "";
         titlePart.innerHTML = `
 				<span class="tht-rep-card-icon">${renderIconHtml(habit.icon)}</span>
@@ -10155,7 +14521,7 @@ var plugins = (() => {
         const avgNumStr = habit.type === "number" && stats.completedDays > 0 ? ` \xB7 avg ${Math.round(stats.totalValue / stats.completedDays * 10) / 10}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ""}` : "";
         subRow.innerHTML = `
 				<span>${stats.completedDays}/${scheduledDays} days${avgNumStr}</span>
-				<span>Best streak: ${stats.bestStreak || 0}d</span>
+				<span title="Best streak in this period (All-time best: ${stats.allTimeBestStreak || 0}d)">Best streak: ${stats.bestStreak || 0}d</span>
 			`;
         card.appendChild(subRow);
         const progBar = document.createElement("div");
@@ -10171,10 +14537,17 @@ var plugins = (() => {
           return Array.isArray(pt.value) ? pt.value.filter(Boolean) : [];
         }, "getSelectedIds");
         const formatCellTitle = /* @__PURE__ */ __name((pt) => {
+          if (pt.isBeforeStart) return `${pt.iso} \xB7 Before start`;
+          if (pt.isFuture) return `${pt.iso} \xB7 Future`;
           if (isChoiceHabit) {
             const ids = getSelectedIds(pt);
             const labels = ids.map((id) => optionLabelMap.get(id) || id);
             if (labels.length > 0) return `${pt.iso} \xB7 ${labels.join(", ")}`;
+            return `${pt.iso}${!pt.scheduled ? " \xB7 Rest day" : ""}`;
+          }
+          if (habit.type === "quit") {
+            if (pt.value === "slipped" || pt.value?.slipped === true) return `${pt.iso} \xB7 Slipped`;
+            if (pt.done) return `${pt.iso} \xB7 Clean`;
             return `${pt.iso}${!pt.scheduled ? " \xB7 Rest day" : ""}`;
           }
           return `${pt.iso}${pt.done ? habit.type === "number" ? `: ${pt.numVal}` : " \xB7 Done" : !pt.scheduled ? " \xB7 Rest day" : ""}`;
@@ -10301,7 +14674,7 @@ var plugins = (() => {
           const weekdaysEl = document.createElement("div");
           weekdaysEl.className = "tht-rep-year-weekdays";
           weekdaysEl.setAttribute("aria-hidden", "true");
-          const wdLabels = ["Mon", "", "Wed", "", "Fri", "", ""];
+          const wdLabels = ["Mon", "", "Wed", "", "Fri", "", "Sun"];
           for (const lbl of wdLabels) {
             const sp = document.createElement("span");
             sp.textContent = lbl;
@@ -10520,9 +14893,7 @@ var plugins = (() => {
       );
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: false });
       pane.appendChild(bar);
-      const visibleHabits = catalog.habits.filter(
-        (h) => h.active || period.dates.some((iso) => hasRecordedValue(h, entriesByDate[iso]?.values?.[h.id]))
-      );
+      const visibleHabits = catalog.habits.filter((h) => isHabitVisibleInPeriod(h, period.dates));
       if (visibleHabits.length === 0) {
         pane.appendChild(createEmptyHint("No habits in this period."));
         return;
@@ -10538,8 +14909,10 @@ var plugins = (() => {
       corner.textContent = "Habit";
       hRow.appendChild(corner);
       for (const iso of period.dates) {
+        const dow = fromIsoDate(iso).getDay();
+        const isWeekend = dow === 0 || dow === 6;
         const th = document.createElement("th");
-        th.className = `tht-matrix-day-col${iso === todayIso ? " is-today" : ""}`;
+        th.className = `tht-matrix-day-col${isWeekend ? " is-weekend" : ""}${iso === todayIso ? " is-today" : ""}`;
         th.textContent = iso.slice(8).replace(/^0/, "");
         th.title = iso;
         if (canOpenDay(iso)) {
@@ -10548,6 +14921,11 @@ var plugins = (() => {
         }
         hRow.appendChild(th);
       }
+      const rateTh = document.createElement("th");
+      rateTh.className = "tht-matrix-rate-col";
+      rateTh.textContent = "%";
+      rateTh.title = "Completion rate in this month";
+      hRow.appendChild(rateTh);
       thead.appendChild(hRow);
       table.appendChild(thead);
       const tbody = document.createElement("tbody");
@@ -10573,6 +14951,11 @@ var plugins = (() => {
           }
           tr.appendChild(td);
         }
+        const rateTd = document.createElement("td");
+        rateTd.className = "tht-matrix-rate-col";
+        rateTd.textContent = `${stats.rate}%`;
+        rateTd.title = `${stats.completedDays}/${stats.elapsedDays} days`;
+        tr.appendChild(rateTd);
         tbody.appendChild(tr);
       }
       table.appendChild(tbody);
@@ -10582,13 +14965,13 @@ var plugins = (() => {
     const renderActivitiesTab = /* @__PURE__ */ __name((pane) => {
       pane.appendChild(
         createPageHeader(
-          "Activities & Memories",
-          "Activity breakdown and daily memories."
+          "Activities",
+          "Activity tag breakdown and period coverage."
         )
       );
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
       pane.appendChild(bar);
-      const { tags, periods, memories } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
+      const { tags, periods } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
       const totalTagLogs = tags.reduce((s, t) => s + (t.count || 0), 0);
       const topTagLabel = tags[0]?.label || "\u2014";
       const activeActivityDays = period.dates.filter((iso) => {
@@ -10601,7 +14984,7 @@ var plugins = (() => {
         { label: "Activities Logged", value: String(totalTagLogs) },
         { label: "Top Activity", value: topTagLabel },
         { label: "Active Days", value: `${activeActivityDays}/${period.dates.length}` },
-        { label: "Memories", value: String(memories.length) }
+        { label: "Unique Tags", value: String(tags.length) }
       ]) {
         const c = document.createElement("div");
         c.className = "tht-rep-kpi";
@@ -10656,29 +15039,44 @@ var plugins = (() => {
         }
         pane.appendChild(pGrid);
       }
-      const mHeading = document.createElement("div");
-      mHeading.className = "tui-field-label";
-      mHeading.style.marginTop = "18px";
-      mHeading.textContent = "Memories";
-      pane.appendChild(mHeading);
-      if (memories.length === 0) {
-        pane.appendChild(createEmptyHint("No memories in this period."));
-      } else {
-        const mList = document.createElement("div");
-        mList.className = "tui-list";
-        for (const m of memories) {
-          const item = document.createElement("div");
-          item.className = "tui-list-item tht-memory-item";
-          item.innerHTML = `<span class="tht-memory-date">${escapeHtml(m.iso)}</span><span class="tht-memory-text">${escapeHtml(m.text)}</span>`;
-          if (canOpenDay(m.iso)) {
-            item.style.cursor = "pointer";
-            item.addEventListener("click", () => openDayFromReport(m.iso));
-          }
-          mList.appendChild(item);
-        }
-        pane.appendChild(mList);
-      }
     }, "renderActivitiesTab");
+    const renderMemoriesTab = /* @__PURE__ */ __name((pane) => {
+      pane.appendChild(
+        createPageHeader(
+          "Memories",
+          "Daily highlights listed in bullet-journal order. Click any entry to open that day."
+        )
+      );
+      const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
+      pane.appendChild(bar);
+      const { memories } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
+      if (memories.length === 0) {
+        pane.appendChild(createEmptyHint("No memories logged in this period."));
+        return;
+      }
+      const summary = document.createElement("div");
+      summary.className = "tui-field-label";
+      summary.textContent = `${memories.length} memor${memories.length === 1 ? "y" : "ies"} in ${period.label}`;
+      pane.appendChild(summary);
+      const mList = document.createElement("div");
+      mList.className = "tui-list tht-memories-bujo";
+      for (const m of memories) {
+        const dObj = fromIsoDate(m.iso);
+        const dateBadge = dObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+        const item = document.createElement("div");
+        item.className = "tui-list-item tht-memory-item";
+        item.innerHTML = `
+				<span class="tht-memory-date" title="${escapeHtml(m.iso)}">${escapeHtml(dateBadge)}</span>
+				<span class="tht-memory-text">${escapeHtml(m.text)}</span>
+			`;
+        if (canOpenDay(m.iso)) {
+          item.style.cursor = "pointer";
+          item.addEventListener("click", () => openDayFromReport(m.iso));
+        }
+        mList.appendChild(item);
+      }
+      pane.appendChild(mList);
+    }, "renderMemoriesTab");
     const downloadTextFile = /* @__PURE__ */ __name((filename, content, mimeType) => {
       try {
         const blob = new Blob([content], { type: mimeType });
@@ -10694,6 +15092,177 @@ var plugins = (() => {
         console.error("[Habit Tracker] Failed to export report:", err);
       }
     }, "downloadTextFile");
+    const renderArchivedTab = /* @__PURE__ */ __name((pane) => {
+      pane.appendChild(
+        createPageHeader(
+          "Archived & Routine History",
+          "Historical performance for archived habits and periods, plus all scheduled routine changes."
+        )
+      );
+      const allEntryDates = Object.keys(entriesByDate || {}).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+      const earliestEntryIso = allEntryDates[0] || todayIso;
+      const buildRangeDates = /* @__PURE__ */ __name((startIso, endIso) => {
+        const out = [];
+        if (!startIso || !endIso || startIso > endIso) return out;
+        let cur = startIso;
+        let safety = 0;
+        while (cur <= endIso && safety < 4e3) {
+          safety++;
+          out.push(cur);
+          cur = addDaysIso(cur, 1);
+        }
+        return out;
+      }, "buildRangeDates");
+      const renderScheduleTimeline = /* @__PURE__ */ __name((item) => {
+        const hist = Array.isArray(item?.scheduleHistory) ? item.scheduleHistory : [];
+        if (hist.length === 0) return null;
+        const wrap = document.createElement("div");
+        wrap.className = "tht-sched-history-list";
+        wrap.style.marginTop = "8px";
+        for (const snap of hist) {
+          const chip = document.createElement("span");
+          chip.className = "tht-type-chip";
+          const t = formatHabitTimeRange(snap);
+          const eff = snap.effectiveFrom === "1970-01-01" ? "Initial" : `From ${snap.effectiveFrom}`;
+          chip.textContent = `${eff}: ${formatScheduleLabel(snap.daysOfWeek)}${t ? ` \xB7 ${t}` : ""}`;
+          wrap.appendChild(chip);
+        }
+        return wrap;
+      }, "renderScheduleTimeline");
+      const archivedHabits = (catalog.habits || []).filter((h) => !h.active);
+      const hHeading = document.createElement("div");
+      hHeading.className = "tui-field-label";
+      hHeading.textContent = `Archived Habits (${archivedHabits.length})`;
+      pane.appendChild(hHeading);
+      if (archivedHabits.length === 0) {
+        pane.appendChild(createEmptyHint("No archived habits yet."));
+      } else {
+        const cardsWrap = document.createElement("div");
+        cardsWrap.className = "tht-rep-cards";
+        cardsWrap.style.marginBottom = "18px";
+        for (const habit of archivedHabits) {
+          const startIso = habit.createdAt || earliestEntryIso;
+          const endIso = habit.archivedAt && habit.archivedAt > startIso ? addDaysIso(habit.archivedAt, -1) : habit.archivedAt || todayIso;
+          const spanDates = buildRangeDates(startIso, endIso <= todayIso ? endIso : todayIso);
+          const stats = computeHabitStats(habit, entriesByDate, spanDates, todayIso, catalog);
+          const card = document.createElement("div");
+          card.className = "tht-rep-card";
+          card.dataset.color = habit.color || "blue";
+          const head = document.createElement("div");
+          head.className = "tht-rep-card-head";
+          const titlePart = document.createElement("div");
+          titlePart.className = "tht-rep-card-title";
+          const lifeStr = `${startIso} \u2192 ${habit.archivedAt || "archived"}`;
+          titlePart.innerHTML = `
+					<span class="tht-rep-card-icon">${renderIconHtml(habit.icon)}</span>
+					<span class="tht-rep-card-name">${escapeHtml(habit.name)}</span>
+					<span class="tht-rep-meta">\xB7 ${escapeHtml(lifeStr)}</span>
+				`;
+          const rightPart = document.createElement("div");
+          rightPart.className = "tht-rep-card-stats";
+          if (habit.type === "number" && stats.totalValue > 0) {
+            const unitStr = habit.unit ? ` ${escapeHtml(habit.unit)}` : "";
+            rightPart.innerHTML += `<span class="tht-rep-meta">${stats.totalValue}${unitStr}</span>`;
+          }
+          rightPart.innerHTML += `<span class="tht-rep-rate">${stats.rate}%</span>`;
+          head.append(titlePart, rightPart);
+          card.appendChild(head);
+          const subRow = document.createElement("div");
+          subRow.className = "tht-rep-card-sub";
+          subRow.innerHTML = `
+					<span>${stats.completedDays}/${stats.elapsedDays} scheduled days</span>
+					<span>Best streak: ${stats.bestStreak || 0}d</span>
+				`;
+          card.appendChild(subRow);
+          const progBar = document.createElement("div");
+          progBar.className = "tht-rep-progress-bar";
+          progBar.innerHTML = `<div class="tht-rep-progress-fill" style="width:${Math.max(0, Math.min(100, stats.rate))}%"></div>`;
+          card.appendChild(progBar);
+          const timeline = renderScheduleTimeline(habit);
+          if (timeline) card.appendChild(timeline);
+          cardsWrap.appendChild(card);
+        }
+        pane.appendChild(cardsWrap);
+      }
+      const archivedPeriods = (catalog.activities?.periods || []).filter((p) => !p.active);
+      const pHeading = document.createElement("div");
+      pHeading.className = "tui-field-label";
+      pHeading.textContent = `Archived Activity Periods (${archivedPeriods.length})`;
+      pane.appendChild(pHeading);
+      if (archivedPeriods.length === 0) {
+        pane.appendChild(createEmptyHint("No archived activity periods yet."));
+      } else {
+        const pCards = document.createElement("div");
+        pCards.className = "tht-rep-cards";
+        pCards.style.marginBottom = "18px";
+        const tagsMap = new Map((catalog.activities?.tags || []).map((t) => [t.id, t]));
+        for (const p of archivedPeriods) {
+          let loggedDays = 0;
+          const tagCounts = /* @__PURE__ */ new Map();
+          for (const iso of allEntryDates) {
+            const arr = entriesByDate[iso]?.activities?.[p.id];
+            if (Array.isArray(arr) && arr.length > 0) {
+              loggedDays++;
+              for (const tid of arr) {
+                tagCounts.set(tid, (tagCounts.get(tid) || 0) + 1);
+              }
+            }
+          }
+          const topTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([tid, cnt]) => `${tagsMap.get(tid)?.label || tid} (${cnt})`).join(", ");
+          const card = document.createElement("div");
+          card.className = "tht-rep-card";
+          card.dataset.color = p.color || "blue";
+          const lifeStr = `${p.createdAt || earliestEntryIso} \u2192 ${p.archivedAt || "archived"}`;
+          card.innerHTML = `
+					<div class="tht-rep-card-head">
+						<div class="tht-rep-card-title">
+							<span class="tht-rep-card-icon">${renderIconHtml(p.icon)}</span>
+							<span class="tht-rep-card-name">${escapeHtml(p.name)}</span>
+							<span class="tht-rep-meta">\xB7 ${escapeHtml(lifeStr)}</span>
+						</div>
+						<div class="tht-rep-card-stats">
+							<span class="tht-rep-rate">${loggedDays}d logged</span>
+						</div>
+					</div>
+					${topTags ? `<div class="tht-rep-card-sub"><span>Top activities: ${escapeHtml(topTags)}</span></div>` : ""}
+				`;
+          const timeline = renderScheduleTimeline(p);
+          if (timeline) card.appendChild(timeline);
+          pCards.appendChild(card);
+        }
+        pane.appendChild(pCards);
+      }
+      const activeChanged = [
+        ...(catalog.habits || []).filter((h) => h.active && Array.isArray(h.scheduleHistory) && h.scheduleHistory.length > 1).map((h) => ({ kind: "Habit", item: h })),
+        ...(catalog.activities?.periods || []).filter((p) => p.active && Array.isArray(p.scheduleHistory) && p.scheduleHistory.length > 1).map((p) => ({ kind: "Period", item: p }))
+      ];
+      if (activeChanged.length > 0) {
+        const cHeading = document.createElement("div");
+        cHeading.className = "tui-field-label";
+        cHeading.textContent = `Active Routine Transitions (${activeChanged.length})`;
+        pane.appendChild(cHeading);
+        const cCards = document.createElement("div");
+        cCards.className = "tht-rep-cards";
+        for (const { kind, item } of activeChanged) {
+          const card = document.createElement("div");
+          card.className = "tht-rep-card";
+          card.dataset.color = item.color || "blue";
+          card.innerHTML = `
+					<div class="tht-rep-card-head">
+						<div class="tht-rep-card-title">
+							<span class="tht-rep-card-icon">${renderIconHtml(item.icon)}</span>
+							<span class="tht-rep-card-name">${escapeHtml(item.name)}</span>
+							<span class="tht-rep-meta">\xB7 ${kind}</span>
+						</div>
+					</div>
+				`;
+          const timeline = renderScheduleTimeline(item);
+          if (timeline) card.appendChild(timeline);
+          cCards.appendChild(card);
+        }
+        pane.appendChild(cCards);
+      }
+    }, "renderArchivedTab");
     const footerActions = [
       {
         label: "Export CSV",
@@ -10722,6 +15291,17 @@ var plugins = (() => {
         onClick: /* @__PURE__ */ __name(({ close }) => {
           close();
           onOpenTracker();
+        }, "onClick")
+      });
+    }
+    if (typeof onOpenPlanner === "function") {
+      footerActions.push({
+        label: "Planner",
+        icon: "ti-calendar-event",
+        variant: "default",
+        onClick: /* @__PURE__ */ __name(({ close }) => {
+          close();
+          onOpenPlanner();
         }, "onClick")
       });
     }
@@ -10756,11 +15336,1154 @@ var plugins = (() => {
         activeTab = tabId;
         if (tabId === "overview") renderOverviewTab(pane);
         else if (tabId === "matrix") renderMatrixTab(pane);
+        else if (tabId === "memories") renderMemoriesTab(pane);
+        else if (tabId === "archived") renderArchivedTab(pane);
         else renderActivitiesTab(pane);
       }, "renderPage")
     });
   }
   __name(openReportsModal, "openReportsModal");
+
+  // plugins/habit-tracker/src/planner-panel.js
+  init_schema();
+  function mountPlannerPanel(panel, ctx) {
+    const root = panel?.getElement?.();
+    if (!root) return () => {
+    };
+    let destroyed = false;
+    let loadSeq = 0;
+    let currentIso = ctx.initialIso || getLocalIsoDate();
+    let viewMode = "day";
+    let activeRecord = null;
+    let activeSession = null;
+    let activeEntry = { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
+    let dayTaskMetas = [];
+    let cachedEvents = [];
+    let taskQuery = "";
+    let taskFilter = "all";
+    let didInitialScroll = false;
+    panel.setTitle?.("Habit Planner");
+    root.innerHTML = "";
+    const container = document.createElement("div");
+    container.className = "tht-sched tui-scroll";
+    root.appendChild(container);
+    const getVisibleRange = /* @__PURE__ */ __name(() => {
+      if (viewMode === "month") {
+        const p = buildPeriodDates("month", currentIso);
+        return { startIso: p.startIso, endIso: p.endIso };
+      }
+      if (viewMode === "week") {
+        const s = getWeekStartIso(currentIso);
+        return { startIso: s, endIso: addDaysIso(s, 6) };
+      }
+      if (viewMode === "3days") {
+        return { startIso: currentIso, endIso: addDaysIso(currentIso, 2) };
+      }
+      return { startIso: currentIso, endIso: currentIso };
+    }, "getVisibleRange");
+    const loadDayData = /* @__PURE__ */ __name(async (iso) => {
+      const seq = ++loadSeq;
+      const targetIso = iso || getLocalIsoDate();
+      if (activeSession) {
+        await activeSession.flush().catch(() => {
+        });
+      }
+      const rec = await ctx.getRecordByIso(targetIso);
+      if (destroyed || seq !== loadSeq) return false;
+      currentIso = targetIso;
+      activeRecord = rec;
+      if (activeRecord && typeof ctx.createSession === "function") {
+        activeSession = ctx.createSession(activeRecord, currentIso);
+        activeEntry = activeSession.getEntry();
+      } else {
+        activeSession = null;
+        activeEntry = activeRecord ? ctx.readEntry(activeRecord) : { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
+      }
+      dayTaskMetas = ctx.plannerRepo ? await ctx.plannerRepo.getTasksForDay(currentIso, activeRecord) : [];
+      if (destroyed || seq !== loadSeq) return false;
+      const { startIso, endIso } = getVisibleRange();
+      cachedEvents = ctx.plannerRepo ? await ctx.plannerRepo.getEventsForRange(startIso, endIso) : [];
+      if (destroyed || seq !== loadSeq) return false;
+      return true;
+    }, "loadDayData");
+    const switchDate = /* @__PURE__ */ __name(async (iso) => {
+      const ok = await loadDayData(iso);
+      if (ok) await render();
+    }, "switchDate");
+    const flushInputs = /* @__PURE__ */ __name(() => {
+      const active = typeof document !== "undefined" ? document.activeElement : null;
+      if (active && root.contains(active) && typeof active.blur === "function") {
+        try {
+          active.blur();
+        } catch {
+        }
+      }
+      activeSession?.flush?.();
+      ctx.onFlushCatalog?.();
+    }, "flushInputs");
+    const getEventsForDay = /* @__PURE__ */ __name((iso) => (cachedEvents || []).filter((ev) => ev.startIso <= iso && ev.endIso >= iso), "getEventsForDay");
+    const getOffPeriodsForDay = /* @__PURE__ */ __name((catalog, iso) => (catalog?.offPeriods || []).filter(
+      (op) => op?.startDate && op?.endDate && iso >= op.startDate && iso <= op.endDate
+    ), "getOffPeriodsForDay");
+    const renderTopBar = /* @__PURE__ */ __name(() => {
+      const dObj = fromIsoDate(currentIso);
+      const isToday = currentIso === getLocalIsoDate();
+      const yearStr = String(dObj.getFullYear());
+      let mainTitle = "";
+      if (viewMode === "day") {
+        mainTitle = dObj.toLocaleDateString("en-US", { weekday: "short", day: "numeric", month: "long" });
+      } else if (viewMode === "3days") {
+        const endObj = fromIsoDate(addDaysIso(currentIso, 2));
+        const m1 = dObj.toLocaleDateString("en-US", { month: "short" });
+        const m2 = endObj.toLocaleDateString("en-US", { month: "short" });
+        mainTitle = m1 === m2 ? `${m1} ${dObj.getDate()} \u2013 ${endObj.getDate()},` : `${m1} ${dObj.getDate()} \u2013 ${m2} ${endObj.getDate()},`;
+      } else if (viewMode === "month") {
+        mainTitle = `${dObj.toLocaleDateString("en-US", { month: "long" })},`;
+      } else {
+        mainTitle = `W${getIsoWeekNumber(dObj)}, ${dObj.toLocaleDateString("en-US", { month: "long" })}`;
+      }
+      const wrap = document.createElement("div");
+      wrap.className = "tht-sched-topbar";
+      const leftGroup = document.createElement("div");
+      leftGroup.className = "tht-sched-top-left";
+      const heading = document.createElement("div");
+      heading.className = "tht-sched-heading";
+      heading.innerHTML = `<span class="tht-sched-heading-main">${escapeHtml(mainTitle)}</span><span class="tht-sched-heading-year">${escapeHtml(yearStr)}</span>`;
+      leftGroup.appendChild(heading);
+      if (viewMode !== "day") {
+        const stepIso = /* @__PURE__ */ __name((delta) => viewMode === "month" ? shiftPeriodAnchor("month", currentIso, delta) : addDaysIso(currentIso, delta * (viewMode === "week" ? 7 : 3)), "stepIso");
+        leftGroup.appendChild(
+          createDateNavigator({
+            value: currentIso,
+            label: viewMode === "month" ? "This Month" : viewMode === "week" ? "This Week" : "Today",
+            title: "Jump to Today",
+            isCurrent: isToday,
+            onPrev: /* @__PURE__ */ __name(() => switchDate(stepIso(-1)), "onPrev"),
+            onToday: /* @__PURE__ */ __name(() => switchDate(getLocalIsoDate()), "onToday"),
+            onNext: /* @__PURE__ */ __name(() => switchDate(stepIso(1)), "onNext"),
+            onSelectDate: /* @__PURE__ */ __name((iso) => switchDate(iso), "onSelectDate")
+          })
+        );
+      }
+      const rightGroup = document.createElement("div");
+      rightGroup.className = "tht-sched-top-right";
+      const utilRight = document.createElement("div");
+      utilRight.className = "tht-sched-util-right";
+      utilRight.append(
+        createButton({
+          label: "Tracker",
+          icon: "ti-checkbox",
+          variant: "ghost",
+          title: "Habit Tracker: Tracker",
+          onClick: /* @__PURE__ */ __name(() => {
+            flushInputs();
+            ctx.onOpenTracker?.(currentIso);
+          }, "onClick")
+        }),
+        createButton({
+          label: "Reports",
+          icon: "ti-chart-bar",
+          variant: "ghost",
+          title: "Habit Tracker: Reports",
+          onClick: /* @__PURE__ */ __name(() => {
+            flushInputs();
+            ctx.onOpenReports?.();
+          }, "onClick")
+        }),
+        createButton({
+          label: "Settings",
+          icon: "ti-settings",
+          variant: "ghost",
+          title: "Habit Tracker: Settings",
+          onClick: /* @__PURE__ */ __name(() => {
+            flushInputs();
+            ctx.onOpenSettings?.();
+          }, "onClick")
+        })
+      );
+      const seg = document.createElement("div");
+      seg.className = "tht-rep-segmented";
+      for (const m of [
+        { id: "day", label: "Day" },
+        { id: "3days", label: "3 Days" },
+        { id: "week", label: "Week" },
+        { id: "month", label: "Month" }
+      ]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = `tht-rep-seg-btn${viewMode === m.id ? " is-active" : ""}`;
+        b.setAttribute("aria-pressed", String(viewMode === m.id));
+        b.textContent = m.label;
+        b.addEventListener("click", () => {
+          if (viewMode === m.id) return;
+          viewMode = m.id;
+          loadDayData(currentIso).then((ok) => {
+            if (ok) render();
+          });
+        });
+        seg.appendChild(b);
+      }
+      rightGroup.append(utilRight, seg);
+      wrap.append(leftGroup, rightGroup);
+      return wrap;
+    }, "renderTopBar");
+    const openTimeEditPopover = /* @__PURE__ */ __name((title, initialStart, initialEnd, anchorEl, onSave) => {
+      closeActivePopover();
+      const pop = document.createElement("div");
+      pop.className = "tui-popover tht-sched-edit-pop";
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-label", title);
+      const head = document.createElement("div");
+      head.className = "tht-options-label";
+      head.textContent = title;
+      const tr = createTimeRangeInput({ startTime: initialStart || "", endTime: initialEnd || "" });
+      const acts = document.createElement("div");
+      acts.className = "tui-row";
+      acts.style.justifyContent = "flex-end";
+      acts.style.marginTop = "4px";
+      acts.appendChild(
+        createButton({
+          label: "Apply",
+          icon: "ti-check",
+          variant: "primary",
+          onClick: /* @__PURE__ */ __name(async () => {
+            const vals = tr.getValues();
+            closeActivePopover();
+            await onSave(vals.startTime, vals.endTime);
+          }, "onClick")
+        })
+      );
+      pop.append(head, tr.el, acts);
+      mountPopover(pop, anchorEl, { minWidth: 240 });
+    }, "openTimeEditPopover");
+    const openEventEditPopover = /* @__PURE__ */ __name((ev, anchorEl) => {
+      closeActivePopover();
+      const pop = document.createElement("div");
+      pop.className = "tui-popover tht-sched-edit-pop";
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-label", `Edit ${ev.title}`);
+      const titleIn = document.createElement("input");
+      titleIn.type = "text";
+      titleIn.className = "tui-input";
+      titleIn.value = ev.title || "";
+      titleIn.placeholder = "Event title\u2026";
+      let draftStartIso = ev.startIso;
+      let draftEndIso = ev.endIso || ev.startIso;
+      let draftStartTime = ev.startTime || "";
+      let draftEndTime = ev.endTime || "";
+      const startVal = ev.startTime ? `${ev.startIso}T${ev.startTime}:00` : ev.startIso;
+      const endVal = ev.endIso && (ev.endIso !== ev.startIso || ev.endTime) ? ev.endTime ? `${ev.endIso}T${ev.endTime}:00` : ev.endIso : null;
+      const dtPicker = createDateTimePicker({
+        value: startVal,
+        endValue: endVal,
+        allowRange: true,
+        allowTimeToggle: true,
+        includeTime: Boolean(ev.startTime),
+        title: "Event date & time",
+        onChange: /* @__PURE__ */ __name((iso, range) => {
+          const sDt = range?.start ? new Date(range.start) : new Date(iso);
+          if (!Number.isNaN(sDt.getTime())) {
+            draftStartIso = getLocalIsoDate(sDt);
+            draftStartTime = range?.includeTime ? `${String(sDt.getHours()).padStart(2, "0")}:${String(sDt.getMinutes()).padStart(2, "0")}` : "";
+          }
+          if (range?.end) {
+            const eDt = new Date(range.end);
+            if (!Number.isNaN(eDt.getTime())) {
+              draftEndIso = getLocalIsoDate(eDt);
+              draftEndTime = range?.includeTime ? `${String(eDt.getHours()).padStart(2, "0")}:${String(eDt.getMinutes()).padStart(2, "0")}` : "";
+            }
+          } else {
+            draftEndIso = draftStartIso;
+            draftEndTime = "";
+          }
+        }, "onChange")
+      });
+      const actions = document.createElement("div");
+      actions.className = "tui-row";
+      actions.style.justifyContent = "space-between";
+      actions.style.marginTop = "4px";
+      actions.append(
+        createButton({
+          label: "Open page",
+          icon: "ti-external-link",
+          variant: "ghost",
+          onClick: /* @__PURE__ */ __name(() => {
+            closeActivePopover();
+            ctx.onOpenRecord?.(ev.record);
+          }, "onClick")
+        }),
+        createButton({
+          label: "Save",
+          icon: "ti-check",
+          variant: "primary",
+          onClick: /* @__PURE__ */ __name(async () => {
+            closeActivePopover();
+            if (ctx.plannerRepo) {
+              await ctx.plannerRepo.updateEvent(ev, {
+                title: titleIn.value.trim() || ev.title,
+                startIso: draftStartIso,
+                endIso: draftEndIso,
+                startTime: draftStartTime,
+                endTime: draftEndTime
+              });
+              await loadDayData(currentIso);
+              render();
+            }
+          }, "onClick")
+        })
+      );
+      pop.append(titleIn, dtPicker.el, actions);
+      mountPopover(pop, anchorEl, { minWidth: 280 });
+      requestAnimationFrame(() => titleIn.focus());
+    }, "openEventEditPopover");
+    const renderEventCard = /* @__PURE__ */ __name((ev, { compact = false, timed = false } = {}) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = `tht-sched-event${compact ? " is-compact" : ""}${timed ? " is-timed" : ""}`;
+      card.dataset.color = ev.color || "blue";
+      const timeLabel = ev.startTime ? ev.endTime ? `${ev.startTime} \u2013 ${ev.endTime}` : ev.startTime : "All day";
+      card.title = `${ev.title} (${timeLabel}) \u2014 Click to edit`;
+      card.innerHTML = `
+			<span class="tht-sched-event-title">
+				<i class="ti ti-calendar-event" aria-hidden="true"></i>
+				<span>${escapeHtml(ev.title)}</span>
+			</span>
+			${timed ? `<span class="tht-sched-event-time">${escapeHtml(timeLabel)}</span>` : ""}
+		`;
+      card.addEventListener("click", (clickEv) => {
+        clickEv.stopPropagation();
+        if (ctx.plannerRepo) openEventEditPopover(ev, card);
+        else ctx.onOpenRecord?.(ev.record);
+      });
+      return card;
+    }, "renderEventCard");
+    const renderTimedHabitRow = /* @__PURE__ */ __name((habit) => {
+      const row = document.createElement("div");
+      row.className = "tht-sched-habit";
+      row.dataset.color = habit.color || "blue";
+      const val = activeEntry.values[habit.id];
+      if (isHabitCompleted(habit, val)) row.classList.add("is-complete");
+      const left = document.createElement("div");
+      left.className = "tht-sched-habit-left";
+      const resolvedSched = resolveScheduleForDate(habit, currentIso);
+      const timeRange = formatHabitTimeRange(resolvedSched);
+      left.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span class="tht-sched-habit-name">${escapeHtml(habit.name)}</span>`;
+      if (timeRange) {
+        const timeBtn = document.createElement("button");
+        timeBtn.type = "button";
+        timeBtn.className = "tht-time-chip tht-sched-time-edit";
+        timeBtn.title = "Edit planned time";
+        timeBtn.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeRange)}</span>`;
+        timeBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openTimeEditPopover(`Time \u2014 ${habit.name}`, resolvedSched.startTime, resolvedSched.endTime, timeBtn, async (s, e) => {
+            await ctx.onUpdateHabitTime?.(habit.id, s, e);
+            render();
+          });
+        });
+        left.appendChild(timeBtn);
+      }
+      const right = document.createElement("div");
+      right.className = "tht-sched-habit-right";
+      const commitHabitVal = /* @__PURE__ */ __name((nextVal) => {
+        if (activeSession) activeSession.setHabitValue(habit.id, nextVal);
+        else activeEntry.values[habit.id] = nextVal;
+      }, "commitHabitVal");
+      if (habit.type === "checkbox") {
+        const box = document.createElement("button");
+        box.type = "button";
+        box.className = `tht-check${val === true ? " is-checked" : ""}`;
+        box.setAttribute("aria-label", habit.name);
+        box.innerHTML = '<svg viewBox="0 0 12 12" fill="none"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        const toggle = /* @__PURE__ */ __name(() => {
+          commitHabitVal(activeEntry.values[habit.id] !== true);
+          render();
+        }, "toggle");
+        box.addEventListener("click", toggle);
+        row.addEventListener("click", (ev) => {
+          if (ev.target !== box && !box.contains(ev.target)) toggle();
+        });
+        right.appendChild(box);
+      } else if (habit.type === "number") {
+        const cur = typeof val === "number" ? val : 0;
+        const target = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
+        const lbl = document.createElement("span");
+        lbl.className = "tht-sched-num-lbl";
+        lbl.textContent = target > 0 ? `${cur}/${target}${habit.unit ? ` ${habit.unit}` : ""}` : String(cur);
+        const plus = document.createElement("button");
+        plus.type = "button";
+        plus.className = "tht-num-step";
+        plus.style.opacity = "1";
+        plus.textContent = "+";
+        plus.addEventListener("click", () => {
+          commitHabitVal(cur + 1);
+          render();
+        });
+        right.append(lbl, plus);
+      } else if (habit.type === "select" || habit.type === "multiselect") {
+        const trigger = document.createElement("button");
+        trigger.type = "button";
+        trigger.className = "tht-select-trigger";
+        renderSelectTriggerContent(trigger, habit, val);
+        trigger.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openSelectDropdown({
+            triggerEl: trigger,
+            habit,
+            getValue: /* @__PURE__ */ __name(() => activeEntry.values[habit.id], "getValue"),
+            onChangeValue: /* @__PURE__ */ __name((nextVal) => {
+              commitHabitVal(nextVal);
+              render();
+            }, "onChangeValue"),
+            onAddOption: ctx.onAddOption,
+            onClose: ctx.onFlushCatalog
+          });
+        });
+        right.appendChild(trigger);
+      } else if (habit.type === "quit") {
+        const lbl = document.createElement("span");
+        lbl.className = "tht-sched-num-lbl";
+        const startIso = normalizeQuitStartDate(habit.quitStartedAt);
+        const todayIso = getLocalIsoDate();
+        if (currentIso > todayIso) lbl.textContent = "Future";
+        else if (currentIso < startIso) lbl.textContent = "Not started";
+        else if (val === "slipped" || val?.slipped === true) lbl.textContent = "Reset";
+        else {
+          const diffDays = Math.max(1, Math.floor((fromIsoDate(currentIso) - fromIsoDate(startIso)) / 864e5) + 1);
+          lbl.textContent = formatQuitDaysSummary(diffDays, habit.target || 0).label;
+        }
+        right.appendChild(lbl);
+      } else {
+        const inp = document.createElement("input");
+        inp.type = "text";
+        inp.className = "tht-text-input";
+        inp.placeholder = "Note\u2026";
+        inp.value = typeof val === "string" ? val : "";
+        inp.addEventListener("blur", () => {
+          if (inp.value !== (activeEntry.values[habit.id] || "")) commitHabitVal(inp.value);
+        });
+        right.appendChild(inp);
+      }
+      row.append(left, right);
+      return row;
+    }, "renderTimedHabitRow");
+    const renderHourGutter = /* @__PURE__ */ __name(() => {
+      const gutter = document.createElement("div");
+      gutter.className = "tht-sched-hours";
+      gutter.style.height = `${(GRID_END_HOUR - GRID_START_HOUR + 1) * HOUR_HEIGHT}px`;
+      for (let h = GRID_START_HOUR; h <= GRID_END_HOUR; h++) {
+        const lbl = document.createElement("div");
+        lbl.className = "tht-sched-hour-lbl";
+        lbl.style.height = `${HOUR_HEIGHT}px`;
+        lbl.textContent = `${String(h).padStart(2, "0")}:00`;
+        gutter.appendChild(lbl);
+      }
+      return gutter;
+    }, "renderHourGutter");
+    const createHourColumn = /* @__PURE__ */ __name((className) => {
+      const col = document.createElement("div");
+      col.className = className;
+      col.style.height = `${(GRID_END_HOUR - GRID_START_HOUR + 1) * HOUR_HEIGHT}px`;
+      for (let h = GRID_START_HOUR; h <= GRID_END_HOUR; h++) {
+        const line = document.createElement("div");
+        line.className = "tht-sched-hour-line";
+        line.style.top = `${(h - GRID_START_HOUR) * HOUR_HEIGHT}px`;
+        col.appendChild(line);
+      }
+      return col;
+    }, "createHourColumn");
+    const appendNowLine = /* @__PURE__ */ __name((colEl) => {
+      const now = /* @__PURE__ */ new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      if (nowMin < GRID_START_HOUR * 60 || nowMin > (GRID_END_HOUR + 1) * 60) return;
+      const line = document.createElement("div");
+      line.className = "tht-sched-now-line";
+      line.style.top = `${Math.round((nowMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
+      colEl.appendChild(line);
+    }, "appendNowLine");
+    const layoutTimedBlocks = /* @__PURE__ */ __name((colEl, items, padPx = 4) => {
+      for (const item of computeOverlapColumns(items)) {
+        const leftPct = item.col / item.totalCols * 100;
+        const widthPct = 1 / item.totalCols * 100;
+        item.el.style.left = `calc(${leftPct}% + ${padPx}px)`;
+        item.el.style.width = `calc(${widthPct}% - ${padPx * 2}px)`;
+        item.el.style.right = "auto";
+        colEl.appendChild(item.el);
+      }
+    }, "layoutTimedBlocks");
+    const renderDayView = /* @__PURE__ */ __name(() => {
+      const catalog = ctx.getCatalog();
+      const streaks = typeof ctx.getStreaks === "function" ? ctx.getStreaks() || {} : {};
+      const shell = document.createElement("div");
+      shell.className = "tht-sched-day-shell";
+      const rail = document.createElement("div");
+      rail.className = "tht-sched-day-rail";
+      rail.appendChild(
+        createInlineCalendar({
+          value: currentIso,
+          onSelectDate: /* @__PURE__ */ __name((iso) => switchDate(iso), "onSelectDate"),
+          onPrevDay: /* @__PURE__ */ __name(() => switchDate(addDaysIso(currentIso, -1)), "onPrevDay"),
+          onNextDay: /* @__PURE__ */ __name(() => switchDate(addDaysIso(currentIso, 1)), "onNextDay"),
+          onToday: /* @__PURE__ */ __name(() => switchDate(getLocalIsoDate()), "onToday")
+        }).el
+      );
+      const dayOffs = getOffPeriodsForDay(catalog, currentIso);
+      if (dayOffs.length > 0) {
+        const offWrap = document.createElement("div");
+        offWrap.className = "tht-sched-off-list";
+        for (const op of dayOffs) {
+          const pill = document.createElement("span");
+          pill.className = "tht-sched-off-pill";
+          pill.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(op.name)}</span>`;
+          offWrap.appendChild(pill);
+        }
+        rail.appendChild(offWrap);
+      }
+      const scheduledHabits = (catalog.habits || []).filter((h) => (isHabitActiveOnDate(h, currentIso) || hasRecordedValue(h, activeEntry.values?.[h.id])) && isHabitScheduledForDate(h, currentIso, catalog, activeEntry)).sort((a, b) => a.order - b.order);
+      const anytimeHabits = scheduledHabits.filter((h) => !formatHabitTimeRange(resolveScheduleForDate(h, currentIso)));
+      const timedHabits = scheduledHabits.filter((h) => Boolean(formatHabitTimeRange(resolveScheduleForDate(h, currentIso))));
+      if (anytimeHabits.length > 0) {
+        const habSec = document.createElement("div");
+        habSec.className = "tht-sched-rail-sec";
+        habSec.innerHTML = `<div class="tht-sched-rail-head"><span>Anytime Habits</span><span>${anytimeHabits.length}</span></div>`;
+        const habList = document.createElement("div");
+        habList.className = "tht-sched-anytime-list";
+        for (const h of anytimeHabits) {
+          habList.appendChild(
+            buildHabitRow(
+              h,
+              activeEntry.values,
+              (habitId, nextVal) => {
+                if (activeSession) activeSession.setHabitValue(habitId, nextVal);
+                else activeEntry.values[habitId] = nextVal;
+              },
+              ctx.onAddOption,
+              ctx.onFlushCatalog,
+              streaks[h.id] || 0,
+              null,
+              activeEntry.extraHabits.includes(h.id),
+              null,
+              currentIso
+            )
+          );
+        }
+        habSec.appendChild(habList);
+        rail.appendChild(habSec);
+      }
+      const main = document.createElement("div");
+      main.className = "tht-sched-day-main";
+      const periods = (catalog.activities?.periods || []).filter((p) => (isPeriodActiveOnDate(p, currentIso) || activeEntry.activities?.[p.id]?.length > 0) && isPeriodScheduledForDate(p, currentIso, catalog)).sort((a, b) => a.order - b.order);
+      const allTags = catalog.activities?.tags || [];
+      const dayEvents = getEventsForDay(currentIso);
+      const allDayEvents = dayEvents.filter((ev) => !ev.startTime);
+      const timedEvents = dayEvents.filter((ev) => Boolean(ev.startTime));
+      if (allDayEvents.length > 0) {
+        const anyBar = document.createElement("div");
+        anyBar.className = "tht-sched-allday";
+        anyBar.innerHTML = `<span class="tht-sched-allday-lbl">All day</span>`;
+        const anyItems = document.createElement("div");
+        anyItems.className = "tht-sched-allday-items";
+        for (const ev of allDayEvents) anyItems.appendChild(renderEventCard(ev, { compact: true }));
+        anyBar.appendChild(anyItems);
+        main.appendChild(anyBar);
+      }
+      const hasPeriods = periods.length > 0;
+      if (hasPeriods) {
+        const laneHeads = document.createElement("div");
+        laneHeads.className = "tht-sched-lane-heads";
+        laneHeads.innerHTML = `<span></span><span>Schedule</span><span>Periods</span>`;
+        main.appendChild(laneHeads);
+      }
+      const grid = document.createElement("div");
+      grid.className = `tht-sched-day-grid${hasPeriods ? " has-periods" : ""}`;
+      grid.appendChild(renderHourGutter());
+      const dayCol = createHourColumn("tht-sched-day-col");
+      if (currentIso === getLocalIsoDate()) appendNowLine(dayCol);
+      const startTaskGridDrag = /* @__PURE__ */ __name((pt, rowEl, downEv) => {
+        if (downEv.button !== 0 && downEv.pointerType === "mouse") return;
+        const startX = downEv.clientX;
+        const startY = downEv.clientY;
+        let dragging = false;
+        let ghost = null;
+        let dropLine = null;
+        let dropMin = null;
+        const cleanup = /* @__PURE__ */ __name(() => {
+          document.removeEventListener("pointermove", onMove, true);
+          document.removeEventListener("pointerup", onUp, true);
+          document.removeEventListener("pointercancel", onCancel, true);
+          ghost?.remove();
+          dropLine?.remove();
+          rowEl.classList.remove("is-dragging-task");
+          document.body.classList.remove("tui-is-dragging");
+        }, "cleanup");
+        const onMove = /* @__PURE__ */ __name((mvEv) => {
+          if (!dragging) {
+            if (Math.hypot(mvEv.clientX - startX, mvEv.clientY - startY) < 6) return;
+            dragging = true;
+            const rect = rowEl.getBoundingClientRect();
+            ghost = rowEl.cloneNode(true);
+            ghost.classList.add("tui-drag-ghost");
+            ghost.style.width = `${Math.round(rect.width)}px`;
+            ghost.style.left = `${Math.round(rect.left)}px`;
+            ghost.style.top = `${Math.round(rect.top)}px`;
+            document.body.appendChild(ghost);
+            rowEl.classList.add("is-dragging-task");
+            document.body.classList.add("tui-is-dragging");
+            dropLine = document.createElement("div");
+            dropLine.className = "tht-sched-drop-line";
+          }
+          mvEv.preventDefault();
+          ghost.style.left = `${Math.round(mvEv.clientX - 18)}px`;
+          ghost.style.top = `${Math.round(mvEv.clientY - 14)}px`;
+          const colRect = dayCol.getBoundingClientRect();
+          if (mvEv.clientX >= colRect.left && mvEv.clientX <= colRect.right && mvEv.clientY >= colRect.top && mvEv.clientY <= colRect.bottom) {
+            const rawMin = GRID_START_HOUR * 60 + (mvEv.clientY - colRect.top) / HOUR_HEIGHT * 60;
+            const snappedMin = Math.max(0, Math.min(23 * 60 + 45, Math.round(rawMin / 15) * 15));
+            dropMin = snappedMin;
+            dropLine.style.top = `${snapTopPx((snappedMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
+            dropLine.dataset.time = `${String(Math.floor(snappedMin / 60)).padStart(2, "0")}:${String(snappedMin % 60).padStart(2, "0")}`;
+            if (!dropLine.parentElement) dayCol.appendChild(dropLine);
+          } else {
+            dropMin = null;
+            dropLine.remove();
+          }
+        }, "onMove");
+        const onUp = /* @__PURE__ */ __name(async () => {
+          const targetMin = dropMin;
+          const wasDragging = dragging;
+          cleanup();
+          if (wasDragging && targetMin !== null && ctx.plannerRepo) {
+            const sStr = `${String(Math.floor(targetMin / 60)).padStart(2, "0")}:${String(targetMin % 60).padStart(2, "0")}`;
+            const dur = pt.startTime && pt.endTime ? Math.max(30, parsePeriodSlot({ startTime: pt.startTime, endTime: pt.endTime }, 0).endMin - parsePeriodSlot({ startTime: pt.startTime, endTime: pt.endTime }, 0).startMin) : 30;
+            const eMin = Math.min(24 * 60, targetMin + dur);
+            const eStr = `${String(Math.floor(eMin / 60)).padStart(2, "0")}:${String(eMin % 60).padStart(2, "0")}`;
+            await ctx.plannerRepo.updateTaskTime(pt, sStr, eStr, currentIso);
+            await loadDayData(currentIso);
+            render();
+          }
+        }, "onUp");
+        document.addEventListener("pointermove", onMove, true);
+        document.addEventListener("pointerup", onUp, true);
+        document.addEventListener("pointercancel", cleanup, true);
+      }, "startTaskGridDrag");
+      const tagCounts = /* @__PURE__ */ new Map();
+      for (const pt of dayTaskMetas) {
+        for (const tag of pt.linkTags) {
+          if (tag) tagCounts.set(tag, (tagCounts.get(tag) || 0) + 1);
+        }
+      }
+      const topTaskTags = [...tagCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 4).map(([t]) => t);
+      const tasksSec = document.createElement("div");
+      tasksSec.className = "tht-sched-rail-sec";
+      tasksSec.innerHTML = `<div class="tht-sched-rail-head"><span>Tasks</span><span>${dayTaskMetas.length}</span></div>`;
+      if (dayTaskMetas.length === 0) {
+        tasksSec.appendChild(createEmptyHint("No due or overdue tasks."));
+      } else {
+        const searchIn = document.createElement("input");
+        searchIn.type = "search";
+        searchIn.className = "tui-input tht-sched-task-search";
+        searchIn.placeholder = "Filter tasks (e.g. Tapaj\xF3s)\u2026";
+        searchIn.value = taskQuery;
+        const chipsBar = document.createElement("div");
+        chipsBar.className = "tht-sched-task-chips";
+        const listEl = document.createElement("div");
+        listEl.className = "tht-sched-task-list";
+        const drawTasksList = /* @__PURE__ */ __name(() => {
+          chipsBar.innerHTML = "";
+          for (const pr of [
+            { id: "all", label: "All" },
+            { id: "pending", label: "Pending" },
+            { id: "done", label: "Done" },
+            { id: "scheduled", label: "Timed" },
+            ...topTaskTags.map((t) => ({ id: `tag:${t}`, label: t }))
+          ]) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = `tht-filter-chip${taskFilter === pr.id ? " is-active" : ""}`;
+            b.textContent = pr.label;
+            b.addEventListener("click", () => {
+              taskFilter = pr.id;
+              drawTasksList();
+            });
+            chipsBar.appendChild(b);
+          }
+          listEl.innerHTML = "";
+          const q = taskQuery.trim().toLowerCase();
+          const filtered = dayTaskMetas.filter((pt) => {
+            if (q && !pt.label.toLowerCase().includes(q)) return false;
+            if (taskFilter === "pending" && pt.isDone) return false;
+            if (taskFilter === "done" && !pt.isDone) return false;
+            if (taskFilter === "scheduled" && !pt.startTime) return false;
+            if (taskFilter.startsWith("tag:") && !pt.linkTags.includes(taskFilter.slice(4))) return false;
+            return true;
+          });
+          if (filtered.length === 0) {
+            listEl.appendChild(createEmptyHint("No matching tasks."));
+            return;
+          }
+          for (const pt of filtered.slice(0, 20)) {
+            const row = document.createElement("div");
+            row.className = `tht-sched-task${pt.isDone ? " is-done" : ""}${pt.isOverdue ? " is-overdue" : ""}`;
+            row.title = "Drag onto Schedule to set time";
+            const checkBtn = document.createElement("button");
+            checkBtn.type = "button";
+            checkBtn.className = `tht-check${pt.isDone ? " is-checked" : ""}`;
+            checkBtn.setAttribute("aria-label", pt.label);
+            checkBtn.innerHTML = '<svg viewBox="0 0 12 12" fill="none"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+            const lblEl = document.createElement("span");
+            lblEl.className = "tht-sched-task-lbl";
+            lblEl.textContent = pt.label;
+            if (pt.isOverdue) {
+              const od = document.createElement("span");
+              od.className = "tht-sched-overdue-tag";
+              od.textContent = pt.taskIso.slice(5);
+              lblEl.appendChild(od);
+            }
+            const timeBtn = document.createElement("button");
+            timeBtn.type = "button";
+            timeBtn.className = `tht-sched-task-time-btn${pt.startTime ? " has-time" : ""}`;
+            timeBtn.title = pt.startTime ? `Scheduled ${pt.startTime}${pt.endTime ? `\u2013${pt.endTime}` : ""} (click to edit)` : "Schedule time on grid";
+            timeBtn.innerHTML = pt.startTime ? `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(pt.startTime)}</span>` : `<i class="ti ti-clock" aria-hidden="true"></i>`;
+            timeBtn.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              openTimeEditPopover("Schedule task", pt.startTime, pt.endTime, timeBtn, async (s, e) => {
+                await ctx.plannerRepo?.updateTaskTime(pt, s, e, currentIso);
+                await loadDayData(currentIso);
+                render();
+              });
+            });
+            const toggleTask = /* @__PURE__ */ __name(async () => {
+              try {
+                await pt.task.setMetaProperty?.("done", pt.isDone ? "none" : "done");
+                await loadDayData(currentIso);
+                render();
+              } catch {
+              }
+            }, "toggleTask");
+            checkBtn.addEventListener("click", (ev) => {
+              ev.stopPropagation();
+              toggleTask();
+            });
+            lblEl.addEventListener("click", toggleTask);
+            row.addEventListener("pointerdown", (ev) => {
+              if (checkBtn.contains(ev.target) || timeBtn.contains(ev.target)) return;
+              startTaskGridDrag(pt, row, ev);
+            });
+            row.append(checkBtn, lblEl, timeBtn);
+            listEl.appendChild(row);
+          }
+          if (filtered.length > 20) {
+            const capNote = document.createElement("div");
+            capNote.className = "tht-empty-hint";
+            capNote.textContent = `Showing 20 of ${filtered.length} tasks \u2014 filter to narrow down.`;
+            listEl.appendChild(capNote);
+          }
+        }, "drawTasksList");
+        searchIn.addEventListener("input", () => {
+          taskQuery = searchIn.value;
+          drawTasksList();
+        });
+        drawTasksList();
+        tasksSec.append(searchIn, chipsBar, listEl);
+      }
+      rail.appendChild(tasksSec);
+      if (catalog.activities?.showMemory !== false) {
+        const memSec = document.createElement("div");
+        memSec.className = "tht-sched-rail-sec";
+        memSec.innerHTML = `<div class="tht-sched-rail-head"><span>Memory</span></div>`;
+        const ta = document.createElement("textarea");
+        ta.className = "tht-text-input tht-memory-textarea";
+        ta.rows = 1;
+        ta.placeholder = "Highlight of the day\u2026";
+        ta.value = activeEntry.memory || "";
+        const autoGrow = /* @__PURE__ */ __name(() => {
+          ta.style.height = "auto";
+          if (ta.scrollHeight > 0) ta.style.height = `${ta.scrollHeight}px`;
+        }, "autoGrow");
+        let memTimer = null;
+        const flushMem = /* @__PURE__ */ __name(() => {
+          if (memTimer) {
+            clearTimeout(memTimer);
+            memTimer = null;
+          }
+          if (ta.value !== (activeEntry.memory || "")) {
+            if (activeSession) activeSession.setMemory(ta.value);
+            else activeEntry.memory = ta.value;
+          }
+        }, "flushMem");
+        ta.addEventListener("input", () => {
+          autoGrow();
+          if (memTimer) clearTimeout(memTimer);
+          memTimer = setTimeout(flushMem, 250);
+        });
+        ta.addEventListener("blur", flushMem);
+        memSec.appendChild(ta);
+        requestAnimationFrame(autoGrow);
+        rail.appendChild(memSec);
+      }
+      const unscheduled = getUnscheduledActiveHabitsForDay(catalog, activeEntry.values, currentIso, activeEntry.extraHabits);
+      if (unscheduled.length > 0) {
+        const exSec = document.createElement("div");
+        exSec.className = "tht-sched-rail-sec";
+        exSec.innerHTML = `<div class="tht-sched-rail-head"><span>Add extra</span></div>`;
+        const chips = document.createElement("div");
+        chips.className = "tht-off-habits-wrap";
+        for (const h of unscheduled) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "tht-off-habit-chip";
+          btn.dataset.color = h.color || "blue";
+          btn.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span>${escapeHtml(h.name)}</span>`;
+          btn.addEventListener("click", () => {
+            if (activeSession) activeSession.addExtraHabit(h.id);
+            else if (!activeEntry.extraHabits.includes(h.id)) activeEntry.extraHabits = [...activeEntry.extraHabits, h.id];
+            render();
+          });
+          chips.appendChild(btn);
+        }
+        exSec.appendChild(chips);
+        rail.appendChild(exSec);
+      }
+      const dayTimedItems = [];
+      for (const pt of dayTaskMetas.filter((t) => Boolean(t.startTime))) {
+        const slot = parsePeriodSlot({ startTime: pt.startTime, endTime: pt.endTime }, 0);
+        const tBlock = document.createElement("div");
+        tBlock.className = `tht-sched-event is-timed tht-sched-task-slot${pt.isDone ? " is-done" : ""}`;
+        tBlock.dataset.color = pt.isDone ? "green" : "purple";
+        tBlock.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
+        tBlock.style.height = `${snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT)}px`;
+        tBlock.innerHTML = `
+				<span class="tht-sched-event-title">
+					<i class="ti ${pt.isDone ? "ti-check" : "ti-checkbox"}" aria-hidden="true"></i>
+					<span>${escapeHtml(pt.label)}</span>
+				</span>
+				<span class="tht-sched-event-time">${escapeHtml(slot.label)}</span>
+			`;
+        tBlock.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          openTimeEditPopover("Task time", pt.startTime, pt.endTime, tBlock, async (s, e) => {
+            await ctx.plannerRepo?.updateTaskTime(pt, s, e, currentIso);
+            await loadDayData(currentIso);
+            render();
+          });
+        });
+        dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: tBlock });
+      }
+      for (const ev of timedEvents) {
+        const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
+        const evCard = renderEventCard(ev, { timed: true });
+        evCard.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
+        evCard.style.height = `${snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT)}px`;
+        dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
+      }
+      timedHabits.forEach((h, idx) => {
+        const slot = parsePeriodSlot(h, idx, currentIso);
+        const block = document.createElement("div");
+        block.className = "tht-sched-block is-habit-slot";
+        block.dataset.color = h.color || "blue";
+        block.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
+        block.style.height = `${snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT)}px`;
+        block.appendChild(renderTimedHabitRow(h));
+        dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
+      });
+      layoutTimedBlocks(dayCol, dayTimedItems, 5);
+      grid.appendChild(dayCol);
+      if (hasPeriods) {
+        const periodsCol = createHourColumn("tht-sched-day-col tht-sched-periods-col");
+        if (currentIso === getLocalIsoDate()) appendNowLine(periodsCol);
+        const periodTimedItems = [];
+        periods.forEach((period, idx) => {
+          const slot = parsePeriodSlot(period, idx, currentIso);
+          const durMin = Math.max(30, slot.endMin - slot.startMin);
+          const block = document.createElement("div");
+          block.className = `tht-sched-block${durMin <= 45 ? " is-short-period" : ""}`;
+          block.dataset.color = period.color || "blue";
+          block.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
+          block.style.height = `${snapSlotPx(durMin / 60 * HOUR_HEIGHT)}px`;
+          const bHead = document.createElement("div");
+          bHead.className = "tht-sched-block-head";
+          bHead.innerHTML = `
+					<span class="tht-sched-block-title">
+						<span class="tht-period-icon" data-color="${escapeHtml(period.color || "blue")}">${renderIconHtml(period.icon)}</span>
+						<span>${escapeHtml(period.name)}</span>
+					</span>
+					<span class="tht-sched-block-time">${escapeHtml(slot.label)}</span>
+				`;
+          block.appendChild(bHead);
+          const trigger = document.createElement("button");
+          trigger.type = "button";
+          trigger.className = "tht-select-trigger tht-sched-act-trigger";
+          renderSelectTriggerContent(trigger, { type: "multiselect", options: allTags }, activeEntry.activities[period.id] || []);
+          trigger.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            openSelectDropdown({
+              triggerEl: trigger,
+              habit: { id: period.id, type: "multiselect", options: allTags.filter((t) => t.active !== false) },
+              getValue: /* @__PURE__ */ __name(() => activeEntry.activities[period.id] || [], "getValue"),
+              onChangeValue: /* @__PURE__ */ __name((nextIds) => {
+                if (activeSession) activeSession.setPeriodTags(period.id, nextIds);
+                else activeEntry.activities[period.id] = nextIds;
+                render();
+              }, "onChangeValue"),
+              onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => {
+                const created = await ctx.onAddActivityTag(labelText);
+                if (created && !allTags.some((t) => t.id === created.id)) allTags.push(created);
+                return created;
+              }, "onAddOption"),
+              onClose: ctx.onFlushCatalog
+            });
+          });
+          block.appendChild(trigger);
+          periodTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
+        });
+        layoutTimedBlocks(periodsCol, periodTimedItems, 5);
+        grid.appendChild(periodsCol);
+      }
+      main.appendChild(grid);
+      shell.append(rail, main);
+      return shell;
+    }, "renderDayView");
+    const renderMultiDayView = /* @__PURE__ */ __name(async () => {
+      const catalog = ctx.getCatalog();
+      const numDays = viewMode === "3days" ? 3 : 7;
+      const startIso = viewMode === "3days" ? currentIso : getWeekStartIso(currentIso);
+      const todayIso = getLocalIsoDate();
+      const board = document.createElement("div");
+      board.className = "tht-sched-week-board";
+      board.style.setProperty("--tht-wk-cols", String(numDays));
+      const days = [];
+      for (let i = 0; i < numDays; i++) {
+        const iso = addDaysIso(startIso, i);
+        const rec = iso === currentIso ? activeRecord : await ctx.getRecordByIso(iso);
+        if (destroyed) return board;
+        const entry = rec ? ctx.readEntry(rec) : { values: {}, activities: {}, extraHabits: [] };
+        days.push({ iso, rec, entry });
+      }
+      const headRow = document.createElement("div");
+      headRow.className = "tht-sched-week-head";
+      const corner = document.createElement("div");
+      corner.className = "tht-sched-week-corner";
+      headRow.appendChild(corner);
+      for (const day of days) {
+        const dObj = fromIsoDate(day.iso);
+        const dowLbl = dObj.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase();
+        const prog = computeDayProgress(catalog, day.entry.values, day.iso, day.entry.extraHabits);
+        const progHtml = prog.total > 0 ? `<span class="tht-sched-week-prog${prog.done === prog.total ? " is-complete" : ""}">${prog.done}/${prog.total}</span>` : "";
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = `tht-sched-week-dayhead${day.iso === todayIso ? " is-today" : ""}`;
+        btn.title = `Open ${day.iso} in Day view`;
+        btn.innerHTML = `<span class="tht-sched-week-daynum">${dObj.getDate()}</span><span>${escapeHtml(dowLbl)}</span>${progHtml}`;
+        btn.addEventListener("click", () => {
+          viewMode = "day";
+          switchDate(day.iso);
+        });
+        headRow.appendChild(btn);
+      }
+      board.appendChild(headRow);
+      const activePeriods = (catalog.activities?.periods || []).filter((p) => p.active).sort((a, b) => a.order - b.order);
+      const allTags = catalog.activities?.tags || [];
+      const renderMiniHabit = /* @__PURE__ */ __name((day, h) => {
+        const ok = isHabitCompleted(h, day.entry.values?.[h.id]);
+        const item = document.createElement(h.type === "checkbox" ? "button" : "div");
+        if (h.type === "checkbox") item.type = "button";
+        item.className = `tht-sched-mini-habit${ok ? " is-done" : ""}${h.type === "checkbox" ? " is-clickable" : ""}`;
+        item.dataset.color = h.color || "blue";
+        item.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-sched-mini-habit-lbl">${escapeHtml(h.name)}</span>`;
+        if (h.type === "checkbox" && day.rec) {
+          item.addEventListener("click", async (ev) => {
+            ev.stopPropagation();
+            const nextVal = day.entry.values[h.id] !== true;
+            if (day.iso === currentIso && activeSession) {
+              activeSession.setHabitValue(h.id, nextVal);
+            } else {
+              day.entry.values[h.id] = nextVal;
+              await ctx.writeEntry(day.rec, day.entry);
+            }
+            render();
+          });
+        }
+        return item;
+      }, "renderMiniHabit");
+      const anytimeCols = days.map((day) => ({
+        habits: (catalog.habits || []).filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog, day.entry)).sort((a, b) => a.order - b.order),
+        events: getEventsForDay(day.iso).filter((ev) => !ev.startTime),
+        offs: getOffPeriodsForDay(catalog, day.iso)
+      }));
+      if (anytimeCols.some((c) => c.habits.length > 0 || c.events.length > 0 || c.offs.length > 0)) {
+        const anyRow = document.createElement("div");
+        anyRow.className = "tht-sched-week-anyrow";
+        const anyCorner = document.createElement("div");
+        anyCorner.className = "tht-sched-week-corner";
+        anyCorner.textContent = "Anytime";
+        anyRow.appendChild(anyCorner);
+        days.forEach((day, di) => {
+          const cell = document.createElement("div");
+          cell.className = "tht-sched-week-anycell";
+          for (const op of anytimeCols[di].offs) {
+            const pill = document.createElement("span");
+            pill.className = "tht-sched-off-pill";
+            pill.textContent = op.name;
+            cell.appendChild(pill);
+          }
+          for (const ev of anytimeCols[di].events) cell.appendChild(renderEventCard(ev, { compact: true }));
+          for (const h of anytimeCols[di].habits) cell.appendChild(renderMiniHabit(day, h));
+          anyRow.appendChild(cell);
+        });
+        board.appendChild(anyRow);
+      }
+      const gridBody = document.createElement("div");
+      gridBody.className = "tht-sched-week-body";
+      gridBody.appendChild(renderHourGutter());
+      for (const day of days) {
+        const col = createHourColumn(`tht-sched-week-col${day.iso === todayIso ? " is-today" : ""}`);
+        if (day.iso === todayIso) appendNowLine(col);
+        const colTimedItems = [];
+        for (const ev of getEventsForDay(day.iso).filter((e) => Boolean(e.startTime))) {
+          const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
+          const evCard = renderEventCard(ev, { compact: true, timed: true });
+          evCard.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
+          evCard.style.height = `${snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT)}px`;
+          colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
+        }
+        const dayTimedHabits = (catalog.habits || []).filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog, day.entry) && Boolean(formatHabitTimeRange(resolveScheduleForDate(h, day.iso)))).sort((a, b) => a.order - b.order);
+        dayTimedHabits.forEach((h, idx) => {
+          const slot = parsePeriodSlot(h, idx, day.iso);
+          const block = document.createElement("div");
+          block.className = "tht-sched-block is-compact is-habit-slot";
+          block.dataset.color = h.color || "blue";
+          block.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
+          block.style.height = `${snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT)}px`;
+          block.appendChild(renderMiniHabit(day, h));
+          colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
+        });
+        activePeriods.forEach((p, idx) => {
+          if (!isPeriodActiveOnDate(p, day.iso) || !isPeriodScheduledForDate(p, day.iso, catalog)) return;
+          const slot = parsePeriodSlot(p, idx, day.iso);
+          const block = document.createElement("div");
+          block.className = "tht-sched-block is-compact";
+          block.dataset.color = p.color || "blue";
+          block.style.top = `${snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * HOUR_HEIGHT)}px`;
+          block.style.height = `${snapSlotPx((slot.endMin - slot.startMin) / 60 * HOUR_HEIGHT)}px`;
+          block.innerHTML = `
+					<div class="tht-sched-block-title">
+						<span class="tht-period-icon" data-color="${escapeHtml(p.color || "blue")}">${renderIconHtml(p.icon)}</span>
+						<span>${escapeHtml(p.name)}</span>
+					</div>
+					<div class="tht-sched-block-time">${escapeHtml(slot.label)}</div>
+				`;
+          const pTags = (day.entry.activities?.[p.id] || []).map((tid) => allTags.find((t) => t.id === tid)).filter(Boolean);
+          if (pTags.length > 0) {
+            const tagsWrap = document.createElement("div");
+            tagsWrap.className = "tht-sched-tags";
+            for (const t of pTags) {
+              const chip = document.createElement("span");
+              chip.className = "tht-sched-tag";
+              chip.dataset.color = t.color || "blue";
+              chip.textContent = t.label;
+              tagsWrap.appendChild(chip);
+            }
+            block.appendChild(tagsWrap);
+          }
+          colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
+        });
+        layoutTimedBlocks(col, colTimedItems, 3);
+        gridBody.appendChild(col);
+      }
+      board.appendChild(gridBody);
+      return board;
+    }, "renderMultiDayView");
+    const renderMonthView = /* @__PURE__ */ __name(async () => {
+      const catalog = ctx.getCatalog();
+      const anchor = fromIsoDate(currentIso);
+      const viewYear = anchor.getFullYear();
+      const viewMonth = anchor.getMonth();
+      const todayIso = getLocalIsoDate();
+      const firstOfMonth = new Date(viewYear, viewMonth, 1, 12, 0, 0);
+      const startCell = new Date(viewYear, viewMonth, 1 - (firstOfMonth.getDay() + 6) % 7, 12, 0, 0);
+      const grid = document.createElement("div");
+      grid.className = "tht-sched-month-board";
+      const dowHead = document.createElement("div");
+      dowHead.className = "tht-sched-month-head";
+      for (const wd of ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]) {
+        const h = document.createElement("div");
+        h.className = "tht-sched-month-dow";
+        h.textContent = wd;
+        dowHead.appendChild(h);
+      }
+      grid.appendChild(dowHead);
+      const cellsGrid = document.createElement("div");
+      cellsGrid.className = "tht-sched-month-grid";
+      for (let i = 0; i < 42; i++) {
+        const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i, 12, 0, 0);
+        const iso = `${cellDate.getFullYear()}-${String(cellDate.getMonth() + 1).padStart(2, "0")}-${String(cellDate.getDate()).padStart(2, "0")}`;
+        const rec = iso === currentIso ? activeRecord : await ctx.getRecordByIso(iso);
+        if (destroyed) return grid;
+        const entry = rec ? ctx.readEntry(rec) : { values: {}, activities: {}, extraHabits: [] };
+        const prog = computeDayProgress(catalog, entry.values, iso, entry.extraHabits);
+        const events = getEventsForDay(iso);
+        const offs = getOffPeriodsForDay(catalog, iso);
+        const cell = document.createElement("div");
+        cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? " is-out" : ""}${iso === todayIso ? " is-today" : ""}`;
+        cell.addEventListener("click", () => {
+          viewMode = "day";
+          switchDate(iso);
+        });
+        const top = document.createElement("div");
+        top.className = "tht-sched-month-cell-top";
+        top.innerHTML = `<span class="tht-sched-month-num">${cellDate.getDate()}</span>${prog.total > 0 ? `<span class="tht-sched-week-prog${prog.done === prog.total ? " is-complete" : ""}">${prog.done}/${prog.total}</span>` : ""}`;
+        cell.appendChild(top);
+        const body = document.createElement("div");
+        body.className = "tht-sched-month-cell-body";
+        for (const op of offs.slice(0, 1)) {
+          const opEl = document.createElement("span");
+          opEl.className = "tht-sched-off-pill";
+          opEl.textContent = op.name;
+          body.appendChild(opEl);
+        }
+        for (const ev of events.slice(0, 3)) body.appendChild(renderEventCard(ev, { compact: true }));
+        if (events.length > 3) {
+          const more = document.createElement("span");
+          more.className = "tht-sched-month-more";
+          more.textContent = `+${events.length - 3} more`;
+          body.appendChild(more);
+        }
+        cell.appendChild(body);
+        cellsGrid.appendChild(cell);
+      }
+      grid.appendChild(cellsGrid);
+      return grid;
+    }, "renderMonthView");
+    const render = /* @__PURE__ */ __name(async () => {
+      if (destroyed) return;
+      const seq = loadSeq;
+      closeActivePopover();
+      container.innerHTML = "";
+      container.appendChild(renderTopBar());
+      if (viewMode === "month") {
+        const mo = await renderMonthView();
+        if (!destroyed && seq === loadSeq) container.appendChild(mo);
+      } else if (viewMode === "week" || viewMode === "3days") {
+        const wk = await renderMultiDayView();
+        if (!destroyed && seq === loadSeq) container.appendChild(wk);
+      } else {
+        container.appendChild(renderDayView());
+      }
+      if (!didInitialScroll && viewMode !== "month") {
+        didInitialScroll = true;
+        requestAnimationFrame(() => {
+          if (!destroyed) container.scrollTop = 6 * HOUR_HEIGHT - 16;
+        });
+      }
+    }, "render");
+    loadDayData(currentIso).then(render);
+    return () => {
+      destroyed = true;
+      activeSession?.flush?.();
+      closeActivePopover();
+    };
+  }
+  __name(mountPlannerPanel, "mountPlannerPanel");
 
   // plugins/habit-tracker/src/plugin.js
   var Plugin = class extends AppPlugin {
@@ -10771,18 +16494,16 @@ var plugins = (() => {
       this._unloaded = false;
       this._eventIds = [];
       this._uiHandles = [];
-      this._rafIds = /* @__PURE__ */ new Set();
       this._journalCol = null;
       this._catalogVersion = 0;
       this._streaksByHabitId = {};
       this._historyByDate = {};
-      this._catalogStore = createThymerCustomConfigStore({
-        plugin: this,
-        customKey: "tracker",
-        cachePrefix: "dreisss.habitTracker.catalog.v1",
-        guardMs: 4e3,
-        normalize: normalizeCatalog,
-        readLegacyLocal: readLegacyCatalogCache,
+      this._catalogStore = createHabitCatalogStore(this, {
+        getJournalCol: /* @__PURE__ */ __name(() => this._journalCol, "getJournalCol"),
+        ensureJournalCol: /* @__PURE__ */ __name(async () => {
+          if (!this._journalCol) this._journalCol = await findJournalCollection(this.data);
+          return this._journalCol;
+        }, "ensureJournalCol"),
         onUpdate: /* @__PURE__ */ __name((nextCatalog) => {
           this._catalog = nextCatalog;
           this._catalogVersion++;
@@ -10791,29 +16512,42 @@ var plugins = (() => {
       this._catalog = this._catalogStore.load();
       this._collapsedGroups = loadCollapsedGroups();
       this._activeDayModal = null;
-      this._journalDomObserver = null;
+      this._plannerCleanup = null;
+      this._plannerRepo = createPlannerRepository(this.data, () => this._catalog);
+      this._triggerCtrl = createJournalTriggerController({
+        ui: this.ui,
+        getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
+        getCatalogVersion: /* @__PURE__ */ __name(() => this._catalogVersion, "getCatalogVersion"),
+        isJournalRecord: /* @__PURE__ */ __name((rec) => isJournalRecord(rec), "isJournalRecord"),
+        onOpenTracker: /* @__PURE__ */ __name((rec) => this._openDayModal(rec), "onOpenTracker"),
+        onOpenPlanner: /* @__PURE__ */ __name((dayIso) => this._openPlannerPanel(dayIso), "onOpenPlanner"),
+        onSyncActiveModal: /* @__PURE__ */ __name(() => {
+          if (this._activeDayModal && this._activeDayModal.recordGuid) {
+            this._activeDayModal.rerender(this._catalog);
+          }
+        }, "onSyncActiveModal")
+      });
       this.ui.injectCSS(buildStyles());
+      this._registerPlannerPanel();
       this._registerCommands();
       this._registerEvents();
+      this._triggerCtrl.startObserver();
       this._initJournal().then(() => {
         if (!this._unloaded) {
           this._refreshStreaks().then(() => {
-            if (!this._unloaded) this._syncAllPanels(true);
+            if (!this._unloaded) this._triggerCtrl.syncAllPanels(true);
           });
         }
       });
     }
     onUnload() {
       this._unloaded = true;
-      this._journalDomObserver?.disconnect();
-      this._journalDomObserver = null;
-      closeActiveTrackerDropdown();
+      this._plannerCleanup?.();
+      this._plannerCleanup = null;
+      this._triggerCtrl?.dispose();
+      closeActivePopover();
       closeModalGroup("habit-tracker");
       stopQuitTimers();
-      for (const id of this._rafIds || []) {
-        if (typeof cancelAnimationFrame === "function") cancelAnimationFrame(id);
-      }
-      this._rafIds?.clear?.();
       for (const id of this._eventIds || []) {
         try {
           this.events.off(id);
@@ -10828,22 +16562,112 @@ var plugins = (() => {
         }
       }
       this._uiHandles = [];
-      if (typeof document !== "undefined") {
-        document.querySelectorAll(".tht-container, .tht-journal-trigger").forEach((el) => el.remove());
-      }
     }
     async _initJournal() {
       this._journalCol = await findJournalCollection(this.data);
       if (this._journalCol) {
         await ensureTrackerField(this._journalCol);
+        const existingInJournal = readCatalogFromJournal(this._journalCol);
+        if (existingInJournal) {
+          if (!this._catalogStore.isDirty() && !this._catalogStore.isEditing()) {
+            this._catalog = this._catalogStore.handleReload();
+          }
+        } else if (this._catalog) {
+          await writeCatalogToJournal(this._journalCol, this._catalog);
+        }
       }
+    }
+    _createDaySession(initialRecord, initialDayIso, onRerender = null) {
+      return createTrackerSession({
+        initialRecord,
+        initialDayIso,
+        getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
+        historyByDate: this._historyByDate,
+        streaksByHabitId: this._streaksByHabitId,
+        readEntry: /* @__PURE__ */ __name((rec) => readDayEntry(rec), "readEntry"),
+        writeEntry: /* @__PURE__ */ __name((rec, entry) => writeDayEntry(rec, entry, this._journalCol), "writeEntry"),
+        resolveRecordByIso: /* @__PURE__ */ __name((iso) => this._getJournalRecordByIso(iso), "resolveRecordByIso"),
+        onProgressChange: /* @__PURE__ */ __name((rec, dayIso) => this._triggerCtrl.updateProgress(rec, dayIso), "onProgressChange"),
+        onStreakChange: /* @__PURE__ */ __name((habitId, count) => {
+          if (typeof document !== "undefined") {
+            document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
+              el.style.display = count > 0 ? "" : "none";
+              el.title = `${count}-day streak`;
+              const num = el.querySelector("span");
+              if (num) num.textContent = String(count);
+            });
+          }
+        }, "onStreakChange"),
+        onRerender
+      });
+    }
+    _registerPlannerPanel() {
+      if (typeof this.ui?.registerCustomPanelType !== "function") return;
+      this.ui.registerCustomPanelType("habit-planner", (panel) => {
+        this._plannerCleanup?.();
+        const initialIso = this._pendingPlannerIso || getLocalIsoDate();
+        this._pendingPlannerIso = null;
+        this._plannerCleanup = mountPlannerPanel(panel, {
+          initialIso,
+          getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
+          getStreaks: /* @__PURE__ */ __name(() => this._streaksByHabitId || {}, "getStreaks"),
+          getRecordByIso: /* @__PURE__ */ __name((iso) => this._getJournalRecordByIso(iso), "getRecordByIso"),
+          createSession: /* @__PURE__ */ __name((rec, iso) => this._createDaySession(rec, iso), "createSession"),
+          plannerRepo: this._plannerRepo,
+          onUpdateHabitTime: /* @__PURE__ */ __name(async (habitId, startTime, endTime) => {
+            const { updateHabit: updateHabit2 } = await Promise.resolve().then(() => (init_schema(), schema_exports));
+            await this._catalogStore.commit(updateHabit2(this._catalog, habitId, { startTime, endTime }));
+          }, "onUpdateHabitTime"),
+          onOpenRecord: /* @__PURE__ */ __name((rec) => {
+            if (!rec) return;
+            const panelTarget = this.ui?.getActivePanel?.();
+            if (panelTarget && typeof panelTarget.navigateToRecord === "function") {
+              panelTarget.navigateToRecord(rec);
+            }
+          }, "onOpenRecord"),
+          readEntry: /* @__PURE__ */ __name((rec) => readDayEntry(rec), "readEntry"),
+          writeEntry: /* @__PURE__ */ __name((rec, entry) => writeDayEntry(rec, entry, this._journalCol), "writeEntry"),
+          onAddOption: /* @__PURE__ */ __name(async (habitId, label) => {
+            const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
+            if (!option) return null;
+            this._catalogStore.stage(nextCatalog);
+            return option;
+          }, "onAddOption"),
+          onAddActivityTag: /* @__PURE__ */ __name(async (label) => {
+            const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
+            if (!tag) return null;
+            this._catalogStore.stage(nextCatalog);
+            return tag;
+          }, "onAddActivityTag"),
+          onFlushCatalog: /* @__PURE__ */ __name(() => {
+            if (!this._unloaded) this._catalogStore.flush();
+          }, "onFlushCatalog"),
+          onOpenTracker: /* @__PURE__ */ __name((iso) => this._openTrackerForIso(iso || null), "onOpenTracker"),
+          onOpenSettings: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenSettings"),
+          onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports")
+        });
+      });
+    }
+    async _openPlannerPanel(targetIso = null) {
+      await this._catalogStore.flush();
+      this._pendingPlannerIso = targetIso || null;
+      let panel = this.ui?.getActivePanel?.();
+      if (!panel && typeof this.ui?.createPanel === "function") {
+        panel = await this.ui.createPanel();
+      }
+      panel?.navigateToCustomType?.("habit-planner");
     }
     _registerCommands() {
       this._uiHandles.push(
         this.ui.addCommandPaletteCommand({
-          label: "Habit Tracker: Open Tracker",
+          label: "Habit Tracker: Tracker",
           icon: "checkbox",
           onSelected: /* @__PURE__ */ __name(() => this._openTrackerForIso(), "onSelected")
+        }),
+        this.ui.addCommandPaletteCommand({
+          label: "Habit Tracker: Planner",
+          icon: "calendar-event",
+          onSelected: /* @__PURE__ */ __name(() => this._openPlannerPanel(), "onSelected")
         }),
         this.ui.addCommandPaletteCommand({
           label: "Habit Tracker: Settings",
@@ -10858,7 +16682,7 @@ var plugins = (() => {
       );
     }
     _registerEvents() {
-      const scheduleSync = /* @__PURE__ */ __name(() => this._schedulePanelSync(0), "scheduleSync");
+      const scheduleSync = /* @__PURE__ */ __name(() => this._triggerCtrl.scheduleSync(0), "scheduleSync");
       this._eventIds.push(
         this.events.on("panel.navigated", scheduleSync),
         this.events.on("panel.focused", scheduleSync),
@@ -10871,32 +16695,11 @@ var plugins = (() => {
         }),
         this.events.on("record.updated", (ev) => {
           const rec = ev?.getRecord?.();
-          if (!shouldSyncTrackerForRecordUpdate(rec, this._isJournalRecord.bind(this))) return;
+          if (!isJournalRecord(rec)) return;
           if (ev?.source?.isLocal) scheduleSync();
-          else this._syncAllPanels(true);
+          else this._triggerCtrl.syncAllPanels(true);
         })
       );
-      if (typeof MutationObserver === "function" && typeof document !== "undefined" && document.body) {
-        this._journalDomObserver = new MutationObserver((mutations) => {
-          if (mutations.some(shouldSyncTrackerForMutation)) this._schedulePanelSync(0);
-        });
-        this._journalDomObserver.observe(document.body, { childList: true, subtree: true });
-      }
-    }
-    _schedulePanelSync(attempt = 0) {
-      if (this._unloaded || typeof requestAnimationFrame !== "function") return;
-      const id = requestAnimationFrame(() => {
-        this._rafIds.delete(id);
-        if (this._unloaded) return;
-        const needsRetry = this._syncAllPanels(false);
-        if (needsRetry && attempt < 8) {
-          this._schedulePanelSync(attempt + 1);
-        }
-      });
-      this._rafIds.add(id);
-    }
-    _isJournalRecord(record) {
-      return isJournalRecord(record);
     }
     async _collectJournalHistory() {
       if (!this._journalCol) {
@@ -10933,77 +16736,6 @@ var plugins = (() => {
         streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, this._catalog).current;
       }
       this._streaksByHabitId = streaks;
-    }
-    _findPropsBarTarget(panelEl) {
-      if (!panelEl) return null;
-      const pills = panelEl.querySelector(".page-props-pills");
-      if (pills) return pills;
-      const fallbackBtn = panelEl.querySelector(".page-props-inline-button, .page-props-view-trigger");
-      return fallbackBtn?.parentElement || null;
-    }
-    _updateTriggerProgress(record, dayIso) {
-      if (!record || typeof document === "undefined") return;
-      const entry = readDayEntry(record);
-      const { done, total } = computeDayProgress(this._catalog, entry.values, dayIso, entry.extraHabits);
-      document.querySelectorAll(`.tht-journal-trigger[data-record-guid="${record.guid}"]`).forEach((btn) => {
-        const badge = btn.querySelector(".tht-journal-trigger-badge");
-        if (badge) {
-          badge.textContent = `${done}/${total}`;
-          badge.classList.toggle("is-complete", total > 0 && done === total);
-        }
-      });
-    }
-    _syncAllPanels(forceRerender = false) {
-      if (this._unloaded || typeof document === "undefined") return false;
-      const panels = [...this.ui.getPanels?.() || []];
-      const active = this.ui.getActivePanel?.();
-      if (active && !panels.includes(active)) panels.push(active);
-      let needsRetry = false;
-      for (const panel of panels) {
-        const panelEl = panel?.getElement?.();
-        if (!panelEl) continue;
-        panelEl.querySelectorAll(".tht-container").forEach((el) => el.remove());
-        const record = panel.getActiveRecord?.();
-        const existingBtn = panelEl.querySelector(".tht-journal-trigger");
-        if (!record || !this._isJournalRecord(record)) {
-          if (existingBtn) existingBtn.remove();
-          continue;
-        }
-        const bar = this._findPropsBarTarget(panelEl);
-        if (!bar) {
-          needsRetry = true;
-          continue;
-        }
-        const verStr = String(this._catalogVersion);
-        if (!forceRerender && existingBtn && existingBtn.dataset.recordGuid === record.guid && existingBtn.dataset.catalogVersion === verStr && existingBtn.parentElement === bar) {
-          continue;
-        }
-        if (existingBtn) existingBtn.remove();
-        const dayEntry = readDayEntry(record);
-        const dayIso = extractIsoDateFromRecord(record);
-        const { done, total } = computeDayProgress(this._catalog, dayEntry.values, dayIso, dayEntry.extraHabits);
-        const triggerBtn = document.createElement("button");
-        triggerBtn.type = "button";
-        triggerBtn.className = "tht-journal-trigger button-none button-small button-minimal-hover";
-        triggerBtn.dataset.recordGuid = record.guid;
-        triggerBtn.dataset.catalogVersion = verStr;
-        triggerBtn.title = "Open Habit Tracker & Activities";
-        triggerBtn.setAttribute("aria-label", "Open Habit Tracker & Activities");
-        triggerBtn.innerHTML = `
-				<span class="ti ti-checkbox" aria-hidden="true"></span>
-				<span class="tht-journal-trigger-label">Tracker</span>
-				<span class="tht-journal-trigger-badge${total > 0 && done === total ? " is-complete" : ""}">${done}/${total}</span>
-			`;
-        triggerBtn.addEventListener("click", (ev) => {
-          ev.stopPropagation();
-          this._openDayModal(record);
-        });
-        bar.appendChild(triggerBtn);
-      }
-      if (this._activeDayModal && this._activeDayModal.recordGuid && forceRerender) {
-        this._activeDayModal.rerender(this._catalog);
-      }
-      return needsRetry;
     }
     async _getJournalRecordByIso(iso) {
       if (!iso) return null;
@@ -11053,33 +16785,13 @@ var plugins = (() => {
       this._closeAllModals();
       const initialDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
       const dayLabel = (typeof record.getName === "function" ? record.getName() : record.name) || initialDayIso || "Today";
-      const session = createTrackerSession({
-        initialRecord: record,
-        initialDayIso,
-        getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
-        historyByDate: this._historyByDate,
-        streaksByHabitId: this._streaksByHabitId,
-        readEntry: /* @__PURE__ */ __name((rec) => readDayEntry(rec), "readEntry"),
-        writeEntry: /* @__PURE__ */ __name((rec, entry) => writeDayEntry(rec, entry, this._journalCol), "writeEntry"),
-        resolveRecordByIso: /* @__PURE__ */ __name((iso) => this._getJournalRecordByIso(iso), "resolveRecordByIso"),
-        onProgressChange: /* @__PURE__ */ __name((rec, dayIso) => this._updateTriggerProgress(rec, dayIso), "onProgressChange"),
-        onStreakChange: /* @__PURE__ */ __name((habitId, count) => {
-          if (typeof document !== "undefined") {
-            document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
-              el.style.display = count > 0 ? "" : "none";
-              el.title = `${count}-day streak`;
-              const num = el.querySelector("span");
-              if (num) num.textContent = String(count);
-            });
-          }
-        }, "onStreakChange"),
-        onRerender: /* @__PURE__ */ __name(() => this._activeDayModal?.rerender(this._catalog), "onRerender")
-      });
+      const session = this._createDaySession(record, initialDayIso, () => this._activeDayModal?.rerender(this._catalog));
       this._activeDayModal = openDayTrackerModal({
         recordGuid: record.guid,
         dayIso: initialDayIso,
         dayLabel,
         catalog: this._catalog,
+        getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
         getEntry: /* @__PURE__ */ __name(() => session.getEntry(), "getEntry"),
         streaks: this._streaksByHabitId,
         collapsedGroups: this._collapsedGroups,
@@ -11104,6 +16816,7 @@ var plugins = (() => {
             this._catalogStore.stage(nextCatalog);
             return tag;
           }, "addActivityTag"),
+          flushEntry: /* @__PURE__ */ __name(() => session.flush(), "flushEntry"),
           flushCatalog: /* @__PURE__ */ __name(() => {
             if (!this._unloaded) this._catalogStore.flush();
           }, "flushCatalog"),
@@ -11112,11 +16825,15 @@ var plugins = (() => {
           }, "resetQuit"),
           openManage: /* @__PURE__ */ __name((tab = "active") => this._openManageModal(tab), "openManage"),
           openReports: /* @__PURE__ */ __name((tab = "overview") => this._openReportsModal(tab), "openReports"),
-          onClose: /* @__PURE__ */ __name(() => {
+          openPlanner: /* @__PURE__ */ __name(() => this._openPlannerPanel(), "openPlanner"),
+          onClose: /* @__PURE__ */ __name(async () => {
             this._activeDayModal = null;
-            if (!this._unloaded) this._catalogStore.flush();
+            await session.flush();
+            if (!this._unloaded && !this._catalogStore.isEditing()) {
+              this._catalogStore.flush();
+            }
             const { record: activeRec, dayIso } = session.getState();
-            this._updateTriggerProgress(activeRec, dayIso);
+            this._triggerCtrl.updateProgress(activeRec, dayIso);
           }, "onClose")
         }
       });
@@ -11129,26 +16846,44 @@ var plugins = (() => {
       }
       saveCollapsedGroups(this._collapsedGroups);
     }
-    _openManageModal(initialTab = "active") {
-      this._closeAllModals();
+    async _openManageModal(initialTab = "active") {
       this._catalogStore.beginEdit();
+      this._closeAllModals();
+      await this._catalogStore.flush();
+      const collections = await this._plannerRepo.getCollectionsMeta();
+      if (this._unloaded) return;
       openManageHabitsModal({
         catalog: this._catalog,
+        collections,
         initialTab,
         ui: this.ui,
         onChangeCatalog: /* @__PURE__ */ __name((nextCatalog) => {
           this._catalogStore.stage(nextCatalog);
-          this._syncAllPanels(true);
+          this._triggerCtrl.syncAllPanels(true);
         }, "onChangeCatalog"),
-        onOpenTracker: /* @__PURE__ */ __name(() => this._openTrackerForIso(), "onOpenTracker"),
-        onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports"),
-        onClose: /* @__PURE__ */ __name(() => {
-          if (!this._unloaded) this._catalogStore.endEdit();
+        onOpenTracker: /* @__PURE__ */ __name(async () => {
+          await this._catalogStore.flush();
+          if (!this._unloaded) this._openTrackerForIso();
+        }, "onOpenTracker"),
+        onOpenPlanner: /* @__PURE__ */ __name(async () => {
+          await this._catalogStore.flush();
+          if (!this._unloaded) this._openPlannerPanel();
+        }, "onOpenPlanner"),
+        onOpenReports: /* @__PURE__ */ __name(async () => {
+          await this._catalogStore.flush();
+          if (!this._unloaded) this._openReportsModal("overview");
+        }, "onOpenReports"),
+        onClose: /* @__PURE__ */ __name(async () => {
+          if (!this._unloaded) {
+            await this._catalogStore.endEdit();
+            this._triggerCtrl.syncAllPanels(true);
+          }
         }, "onClose")
       });
     }
     async _openReportsModal(initialTab = "overview") {
       this._closeAllModals();
+      await this._catalogStore.flush();
       const { entriesByDate, recordsByDate } = await this._collectJournalHistory();
       if (this._unloaded) return;
       openReportsModal({
@@ -11158,6 +16893,7 @@ var plugins = (() => {
         initialTab,
         ui: this.ui,
         onOpenTracker: /* @__PURE__ */ __name((iso) => this._openTrackerForIso(iso), "onOpenTracker"),
+        onOpenPlanner: /* @__PURE__ */ __name(() => this._openPlannerPanel(), "onOpenPlanner"),
         onOpenSettings: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenSettings")
       });
     }

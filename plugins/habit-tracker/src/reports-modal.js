@@ -5,7 +5,14 @@
  * adapted 100% to Thymer's native theme tokens.
  */
 
-import { getLocalIsoDate, hasRecordedValue } from './schema.js';
+import {
+	getLocalIsoDate,
+	hasRecordedValue,
+	isHabitActiveOnDate,
+	normalizeQuitStartDate,
+	formatScheduleLabel,
+	formatHabitTimeRange
+} from './schema.js';
 import {
 	buildPeriodDates,
 	shiftPeriodAnchor,
@@ -14,6 +21,7 @@ import {
 	computeActivitiesBreakdown,
 	exportReportAsCsv,
 	exportReportAsJson,
+	addDaysIso,
 	fromIsoDate
 } from './analytics.js';
 import {
@@ -51,6 +59,7 @@ export function openReportsModal({
 	ui = null,
 	onOpenRecord = null,
 	onOpenTracker = null,
+	onOpenPlanner = null,
 	onOpenSettings = null
 }) {
 	const todayIso = getLocalIsoDate();
@@ -78,6 +87,21 @@ export function openReportsModal({
 
 	const canOpenDay = (iso) => typeof onOpenTracker === 'function' || (Boolean(recordsByDate[iso]) && typeof onOpenRecord === 'function');
 
+	const hasAnyMemory = Object.values(entriesByDate || {}).some(
+		(e) => typeof e?.memory === 'string' && e.memory.trim().length > 0
+	);
+	const showMemoriesTab = catalog.activities?.showMemory !== false || hasAnyMemory;
+
+	const isHabitVisibleInPeriod = (habit, dates) => {
+		const startQuit = habit.type === 'quit' ? normalizeQuitStartDate(habit.quitStartedAt) : null;
+		return (dates || []).some((iso) => {
+			if (hasRecordedValue(habit, entriesByDate[iso]?.values?.[habit.id])) return true;
+			if (!isHabitActiveOnDate(habit, iso)) return false;
+			if (startQuit && (iso < startQuit || iso > todayIso)) return false;
+			return true;
+		});
+	};
+
 	const navItems = [
 		{
 			id: 'overview',
@@ -96,9 +120,24 @@ export function openReportsModal({
 		{
 			id: 'activities',
 			group: 'Reports',
-			label: 'Activities & Memories',
+			label: 'Activities',
 			icon: 'ti-clock',
-			keywords: 'activities tags periods memory journal log'
+			keywords: 'activities tags periods journal log'
+		},
+		...(showMemoriesTab ? [{
+			id: 'memories',
+			group: 'Reports',
+			label: 'Memories',
+			icon: 'ti-sparkles',
+			keywords: 'memories highlights bullet journal diary notes'
+		}] : []),
+		{
+			id: 'archived',
+			group: 'History',
+			label: 'Archived & Changes',
+			icon: 'ti-archive',
+			keywords: 'archived old habits periods history routine changes schedule',
+			badge: () => catalog.habits.filter((h) => !h.active).length + (catalog.activities?.periods || []).filter((p) => !p.active).length
 		}
 	];
 
@@ -174,9 +213,7 @@ export function openReportsModal({
 		const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
 		pane.appendChild(bar);
 
-		const visibleHabits = catalog.habits.filter(
-			(h) => h.active || period.dates.some((iso) => hasRecordedValue(h, entriesByDate[iso]?.values?.[h.id]))
-		);
+		const visibleHabits = catalog.habits.filter((h) => isHabitVisibleInPeriod(h, period.dates));
 		if (visibleHabits.length === 0) {
 			pane.appendChild(createEmptyHint('No habits in this period.'));
 			return;
@@ -230,7 +267,9 @@ export function openReportsModal({
 			titlePart.className = 'tht-rep-card-title';
 			const goalMeta = habit.type === 'number' && stats.target > 0
 				? `<span class="tht-rep-meta">· ${stats.target}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ''}/day</span>`
-				: '';
+				: (habit.type === 'quit' && stats.target > 0
+					? `<span class="tht-rep-meta">· ${stats.currentStreak}/${stats.target}d goal</span>`
+					: '');
 			const archivedBadge = !habit.active ? '<span class="tht-badge-archived">archived</span>' : '';
 			titlePart.innerHTML = `
 				<span class="tht-rep-card-icon">${renderIconHtml(habit.icon)}</span>
@@ -262,7 +301,7 @@ export function openReportsModal({
 				: '';
 			subRow.innerHTML = `
 				<span>${stats.completedDays}/${scheduledDays} days${avgNumStr}</span>
-				<span>Best streak: ${stats.bestStreak || 0}d</span>
+				<span title="Best streak in this period (All-time best: ${stats.allTimeBestStreak || 0}d)">Best streak: ${stats.bestStreak || 0}d</span>
 			`;
 			card.appendChild(subRow);
 
@@ -280,10 +319,17 @@ export function openReportsModal({
 				return Array.isArray(pt.value) ? pt.value.filter(Boolean) : [];
 			};
 			const formatCellTitle = (pt) => {
+				if (pt.isBeforeStart) return `${pt.iso} · Before start`;
+				if (pt.isFuture) return `${pt.iso} · Future`;
 				if (isChoiceHabit) {
 					const ids = getSelectedIds(pt);
 					const labels = ids.map((id) => optionLabelMap.get(id) || id);
 					if (labels.length > 0) return `${pt.iso} · ${labels.join(', ')}`;
+					return `${pt.iso}${!pt.scheduled ? ' · Rest day' : ''}`;
+				}
+				if (habit.type === 'quit') {
+					if (pt.value === 'slipped' || pt.value?.slipped === true) return `${pt.iso} · Slipped`;
+					if (pt.done) return `${pt.iso} · Clean`;
 					return `${pt.iso}${!pt.scheduled ? ' · Rest day' : ''}`;
 				}
 				return `${pt.iso}${pt.done ? (habit.type === 'number' ? `: ${pt.numVal}` : ' · Done') : (!pt.scheduled ? ' · Rest day' : '')}`;
@@ -423,7 +469,7 @@ export function openReportsModal({
 				const weekdaysEl = document.createElement('div');
 				weekdaysEl.className = 'tht-rep-year-weekdays';
 				weekdaysEl.setAttribute('aria-hidden', 'true');
-				const wdLabels = ['Mon', '', 'Wed', '', 'Fri', '', ''];
+				const wdLabels = ['Mon', '', 'Wed', '', 'Fri', '', 'Sun'];
 				for (const lbl of wdLabels) {
 					const sp = document.createElement('span');
 					sp.textContent = lbl;
@@ -668,9 +714,7 @@ export function openReportsModal({
 		const { bar, period } = createPeriodToolbar({ allowModeSwitch: false });
 		pane.appendChild(bar);
 
-		const visibleHabits = catalog.habits.filter(
-			(h) => h.active || period.dates.some((iso) => hasRecordedValue(h, entriesByDate[iso]?.values?.[h.id]))
-		);
+		const visibleHabits = catalog.habits.filter((h) => isHabitVisibleInPeriod(h, period.dates));
 		if (visibleHabits.length === 0) {
 			pane.appendChild(createEmptyHint('No habits in this period.'));
 			return;
@@ -690,8 +734,10 @@ export function openReportsModal({
 		hRow.appendChild(corner);
 
 		for (const iso of period.dates) {
+			const dow = fromIsoDate(iso).getDay();
+			const isWeekend = dow === 0 || dow === 6;
 			const th = document.createElement('th');
-			th.className = `tht-matrix-day-col${iso === todayIso ? ' is-today' : ''}`;
+			th.className = `tht-matrix-day-col${isWeekend ? ' is-weekend' : ''}${iso === todayIso ? ' is-today' : ''}`;
 			th.textContent = iso.slice(8).replace(/^0/, '');
 			th.title = iso;
 			if (canOpenDay(iso)) {
@@ -700,6 +746,11 @@ export function openReportsModal({
 			}
 			hRow.appendChild(th);
 		}
+		const rateTh = document.createElement('th');
+		rateTh.className = 'tht-matrix-rate-col';
+		rateTh.textContent = '%';
+		rateTh.title = 'Completion rate in this month';
+		hRow.appendChild(rateTh);
 		thead.appendChild(hRow);
 		table.appendChild(thead);
 
@@ -728,6 +779,11 @@ export function openReportsModal({
 				}
 				tr.appendChild(td);
 			}
+			const rateTd = document.createElement('td');
+			rateTd.className = 'tht-matrix-rate-col';
+			rateTd.textContent = `${stats.rate}%`;
+			rateTd.title = `${stats.completedDays}/${stats.elapsedDays} days`;
+			tr.appendChild(rateTd);
 			tbody.appendChild(tr);
 		}
 		table.appendChild(tbody);
@@ -738,15 +794,15 @@ export function openReportsModal({
 	const renderActivitiesTab = (pane) => {
 		pane.appendChild(
 			createPageHeader(
-				'Activities & Memories',
-				'Activity breakdown and daily memories.'
+				'Activities',
+				'Activity tag breakdown and period coverage.'
 			)
 		);
 
 		const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
 		pane.appendChild(bar);
 
-		const { tags, periods, memories } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
+		const { tags, periods } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
 
 		// Activities KPI summary strip
 		const totalTagLogs = tags.reduce((s, t) => s + (t.count || 0), 0);
@@ -762,7 +818,7 @@ export function openReportsModal({
 			{ label: 'Activities Logged', value: String(totalTagLogs) },
 			{ label: 'Top Activity', value: topTagLabel },
 			{ label: 'Active Days', value: `${activeActivityDays}/${period.dates.length}` },
-			{ label: 'Memories', value: String(memories.length) }
+			{ label: 'Unique Tags', value: String(tags.length) }
 		]) {
 			const c = document.createElement('div');
 			c.className = 'tht-rep-kpi';
@@ -823,31 +879,49 @@ export function openReportsModal({
 			}
 			pane.appendChild(pGrid);
 		}
+	};
 
-		// Daily Memories timeline
-		const mHeading = document.createElement('div');
-		mHeading.className = 'tui-field-label';
-		mHeading.style.marginTop = '18px';
-		mHeading.textContent = 'Memories';
-		pane.appendChild(mHeading);
+	const renderMemoriesTab = (pane) => {
+		pane.appendChild(
+			createPageHeader(
+				'Memories',
+				'Daily highlights listed in bullet-journal order. Click any entry to open that day.'
+			)
+		);
+
+		const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
+		pane.appendChild(bar);
+
+		const { memories } = computeActivitiesBreakdown(catalog, entriesByDate, period.dates);
 
 		if (memories.length === 0) {
-			pane.appendChild(createEmptyHint('No memories in this period.'));
-		} else {
-			const mList = document.createElement('div');
-			mList.className = 'tui-list';
-			for (const m of memories) {
-				const item = document.createElement('div');
-				item.className = 'tui-list-item tht-memory-item';
-				item.innerHTML = `<span class="tht-memory-date">${escapeHtml(m.iso)}</span><span class="tht-memory-text">${escapeHtml(m.text)}</span>`;
-				if (canOpenDay(m.iso)) {
-					item.style.cursor = 'pointer';
-					item.addEventListener('click', () => openDayFromReport(m.iso));
-				}
-				mList.appendChild(item);
-			}
-			pane.appendChild(mList);
+			pane.appendChild(createEmptyHint('No memories logged in this period.'));
+			return;
 		}
+
+		const summary = document.createElement('div');
+		summary.className = 'tui-field-label';
+		summary.textContent = `${memories.length} memor${memories.length === 1 ? 'y' : 'ies'} in ${period.label}`;
+		pane.appendChild(summary);
+
+		const mList = document.createElement('div');
+		mList.className = 'tui-list tht-memories-bujo';
+		for (const m of memories) {
+			const dObj = fromIsoDate(m.iso);
+			const dateBadge = dObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+			const item = document.createElement('div');
+			item.className = 'tui-list-item tht-memory-item';
+			item.innerHTML = `
+				<span class="tht-memory-date" title="${escapeHtml(m.iso)}">${escapeHtml(dateBadge)}</span>
+				<span class="tht-memory-text">${escapeHtml(m.text)}</span>
+			`;
+			if (canOpenDay(m.iso)) {
+				item.style.cursor = 'pointer';
+				item.addEventListener('click', () => openDayFromReport(m.iso));
+			}
+			mList.appendChild(item);
+		}
+		pane.appendChild(mList);
 	};
 
 	const downloadTextFile = (filename, content, mimeType) => {
@@ -863,6 +937,207 @@ export function openReportsModal({
 			setTimeout(() => URL.revokeObjectURL(url), 1000);
 		} catch (err) {
 			console.error('[Habit Tracker] Failed to export report:', err);
+		}
+	};
+
+	const renderArchivedTab = (pane) => {
+		pane.appendChild(
+			createPageHeader(
+				'Archived & Routine History',
+				'Historical performance for archived habits and periods, plus all scheduled routine changes.'
+			)
+		);
+
+		const allEntryDates = Object.keys(entriesByDate || {}).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+		const earliestEntryIso = allEntryDates[0] || todayIso;
+
+		const buildRangeDates = (startIso, endIso) => {
+			const out = [];
+			if (!startIso || !endIso || startIso > endIso) return out;
+			let cur = startIso;
+			let safety = 0;
+			while (cur <= endIso && safety < 4000) {
+				safety++;
+				out.push(cur);
+				cur = addDaysIso(cur, 1);
+			}
+			return out;
+		};
+
+		const renderScheduleTimeline = (item) => {
+			const hist = Array.isArray(item?.scheduleHistory) ? item.scheduleHistory : [];
+			if (hist.length === 0) return null;
+			const wrap = document.createElement('div');
+			wrap.className = 'tht-sched-history-list';
+			wrap.style.marginTop = '8px';
+			for (const snap of hist) {
+				const chip = document.createElement('span');
+				chip.className = 'tht-type-chip';
+				const t = formatHabitTimeRange(snap);
+				const eff = snap.effectiveFrom === '1970-01-01' ? 'Initial' : `From ${snap.effectiveFrom}`;
+				chip.textContent = `${eff}: ${formatScheduleLabel(snap.daysOfWeek)}${t ? ` · ${t}` : ''}`;
+				wrap.appendChild(chip);
+			}
+			return wrap;
+		};
+
+		const archivedHabits = (catalog.habits || []).filter((h) => !h.active);
+		const hHeading = document.createElement('div');
+		hHeading.className = 'tui-field-label';
+		hHeading.textContent = `Archived Habits (${archivedHabits.length})`;
+		pane.appendChild(hHeading);
+
+		if (archivedHabits.length === 0) {
+			pane.appendChild(createEmptyHint('No archived habits yet.'));
+		} else {
+			const cardsWrap = document.createElement('div');
+			cardsWrap.className = 'tht-rep-cards';
+			cardsWrap.style.marginBottom = '18px';
+
+			for (const habit of archivedHabits) {
+				const startIso = habit.createdAt || earliestEntryIso;
+				const endIso = habit.archivedAt && habit.archivedAt > startIso
+					? addDaysIso(habit.archivedAt, -1)
+					: (habit.archivedAt || todayIso);
+				const spanDates = buildRangeDates(startIso, endIso <= todayIso ? endIso : todayIso);
+				const stats = computeHabitStats(habit, entriesByDate, spanDates, todayIso, catalog);
+
+				const card = document.createElement('div');
+				card.className = 'tht-rep-card';
+				card.dataset.color = habit.color || 'blue';
+
+				const head = document.createElement('div');
+				head.className = 'tht-rep-card-head';
+
+				const titlePart = document.createElement('div');
+				titlePart.className = 'tht-rep-card-title';
+				const lifeStr = `${startIso} → ${habit.archivedAt || 'archived'}`;
+				titlePart.innerHTML = `
+					<span class="tht-rep-card-icon">${renderIconHtml(habit.icon)}</span>
+					<span class="tht-rep-card-name">${escapeHtml(habit.name)}</span>
+					<span class="tht-rep-meta">· ${escapeHtml(lifeStr)}</span>
+				`;
+
+				const rightPart = document.createElement('div');
+				rightPart.className = 'tht-rep-card-stats';
+				if (habit.type === 'number' && stats.totalValue > 0) {
+					const unitStr = habit.unit ? ` ${escapeHtml(habit.unit)}` : '';
+					rightPart.innerHTML += `<span class="tht-rep-meta">${stats.totalValue}${unitStr}</span>`;
+				}
+				rightPart.innerHTML += `<span class="tht-rep-rate">${stats.rate}%</span>`;
+
+				head.append(titlePart, rightPart);
+				card.appendChild(head);
+
+				const subRow = document.createElement('div');
+				subRow.className = 'tht-rep-card-sub';
+				subRow.innerHTML = `
+					<span>${stats.completedDays}/${stats.elapsedDays} scheduled days</span>
+					<span>Best streak: ${stats.bestStreak || 0}d</span>
+				`;
+				card.appendChild(subRow);
+
+				const progBar = document.createElement('div');
+				progBar.className = 'tht-rep-progress-bar';
+				progBar.innerHTML = `<div class="tht-rep-progress-fill" style="width:${Math.max(0, Math.min(100, stats.rate))}%"></div>`;
+				card.appendChild(progBar);
+
+				const timeline = renderScheduleTimeline(habit);
+				if (timeline) card.appendChild(timeline);
+
+				cardsWrap.appendChild(card);
+			}
+			pane.appendChild(cardsWrap);
+		}
+
+		const archivedPeriods = (catalog.activities?.periods || []).filter((p) => !p.active);
+		const pHeading = document.createElement('div');
+		pHeading.className = 'tui-field-label';
+		pHeading.textContent = `Archived Activity Periods (${archivedPeriods.length})`;
+		pane.appendChild(pHeading);
+
+		if (archivedPeriods.length === 0) {
+			pane.appendChild(createEmptyHint('No archived activity periods yet.'));
+		} else {
+			const pCards = document.createElement('div');
+			pCards.className = 'tht-rep-cards';
+			pCards.style.marginBottom = '18px';
+			const tagsMap = new Map((catalog.activities?.tags || []).map((t) => [t.id, t]));
+
+			for (const p of archivedPeriods) {
+				let loggedDays = 0;
+				const tagCounts = new Map();
+				for (const iso of allEntryDates) {
+					const arr = entriesByDate[iso]?.activities?.[p.id];
+					if (Array.isArray(arr) && arr.length > 0) {
+						loggedDays++;
+						for (const tid of arr) {
+							tagCounts.set(tid, (tagCounts.get(tid) || 0) + 1);
+						}
+					}
+				}
+				const topTags = [...tagCounts.entries()]
+					.sort((a, b) => b[1] - a[1])
+					.slice(0, 5)
+					.map(([tid, cnt]) => `${tagsMap.get(tid)?.label || tid} (${cnt})`)
+					.join(', ');
+
+				const card = document.createElement('div');
+				card.className = 'tht-rep-card';
+				card.dataset.color = p.color || 'blue';
+				const lifeStr = `${p.createdAt || earliestEntryIso} → ${p.archivedAt || 'archived'}`;
+				card.innerHTML = `
+					<div class="tht-rep-card-head">
+						<div class="tht-rep-card-title">
+							<span class="tht-rep-card-icon">${renderIconHtml(p.icon)}</span>
+							<span class="tht-rep-card-name">${escapeHtml(p.name)}</span>
+							<span class="tht-rep-meta">· ${escapeHtml(lifeStr)}</span>
+						</div>
+						<div class="tht-rep-card-stats">
+							<span class="tht-rep-rate">${loggedDays}d logged</span>
+						</div>
+					</div>
+					${topTags ? `<div class="tht-rep-card-sub"><span>Top activities: ${escapeHtml(topTags)}</span></div>` : ''}
+				`;
+				const timeline = renderScheduleTimeline(p);
+				if (timeline) card.appendChild(timeline);
+				pCards.appendChild(card);
+			}
+			pane.appendChild(pCards);
+		}
+
+		const activeChanged = [
+			...(catalog.habits || []).filter((h) => h.active && Array.isArray(h.scheduleHistory) && h.scheduleHistory.length > 1)
+				.map((h) => ({ kind: 'Habit', item: h })),
+			...(catalog.activities?.periods || []).filter((p) => p.active && Array.isArray(p.scheduleHistory) && p.scheduleHistory.length > 1)
+				.map((p) => ({ kind: 'Period', item: p }))
+		];
+		if (activeChanged.length > 0) {
+			const cHeading = document.createElement('div');
+			cHeading.className = 'tui-field-label';
+			cHeading.textContent = `Active Routine Transitions (${activeChanged.length})`;
+			pane.appendChild(cHeading);
+
+			const cCards = document.createElement('div');
+			cCards.className = 'tht-rep-cards';
+			for (const { kind, item } of activeChanged) {
+				const card = document.createElement('div');
+				card.className = 'tht-rep-card';
+				card.dataset.color = item.color || 'blue';
+				card.innerHTML = `
+					<div class="tht-rep-card-head">
+						<div class="tht-rep-card-title">
+							<span class="tht-rep-card-icon">${renderIconHtml(item.icon)}</span>
+							<span class="tht-rep-card-name">${escapeHtml(item.name)}</span>
+							<span class="tht-rep-meta">· ${kind}</span>
+						</div>
+					</div>
+				`;
+				const timeline = renderScheduleTimeline(item);
+				if (timeline) card.appendChild(timeline);
+				cCards.appendChild(card);
+			}
+			pane.appendChild(cCards);
 		}
 	};
 
@@ -894,6 +1169,17 @@ export function openReportsModal({
 			onClick: ({ close }) => {
 				close();
 				onOpenTracker();
+			}
+		});
+	}
+	if (typeof onOpenPlanner === 'function') {
+		footerActions.push({
+			label: 'Planner',
+			icon: 'ti-calendar-event',
+			variant: 'default',
+			onClick: ({ close }) => {
+				close();
+				onOpenPlanner();
 			}
 		});
 	}
@@ -929,6 +1215,8 @@ export function openReportsModal({
 			activeTab = tabId;
 			if (tabId === 'overview') renderOverviewTab(pane);
 			else if (tabId === 'matrix') renderMatrixTab(pane);
+			else if (tabId === 'memories') renderMemoriesTab(pane);
+			else if (tabId === 'archived') renderArchivedTab(pane);
 			else renderActivitiesTab(pane);
 		}
 	});

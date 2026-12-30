@@ -30,9 +30,11 @@ import {
 	deleteActivityTag,
 	setActivitiesShowMemory,
 	getLocalIsoDate,
+	formatHabitTimeRange,
 	addOffPeriod,
 	updateOffPeriod,
-	deleteOffPeriod
+	deleteOffPeriod,
+	updateCalendarIntegration
 } from './schema.js';
 import {
 	openSettingsModal,
@@ -44,6 +46,7 @@ import {
 	createSelect,
 	createColorIconPicker,
 	createDateTimePicker,
+	createTimeRangeInput,
 	createDragHandle,
 	makeSortableList,
 	renderIconHtml,
@@ -83,6 +86,129 @@ function createInlineRenameInput({ getValue, onCommit, placeholder = '' }) {
 	return input;
 }
 
+const WEEKDAY_ITEMS = [
+	{ d: 1, label: 'M', title: 'Monday' },
+	{ d: 2, label: 'T', title: 'Tuesday' },
+	{ d: 3, label: 'W', title: 'Wednesday' },
+	{ d: 4, label: 'T', title: 'Thursday' },
+	{ d: 5, label: 'F', title: 'Friday' },
+	{ d: 6, label: 'S', title: 'Saturday' },
+	{ d: 0, label: 'S', title: 'Sunday' }
+];
+
+function createWeekdayPills(initialDays, onChange, { stacked = false } = {}) {
+	const selectedDays = new Set(normalizeDaysOfWeek(initialDays));
+	const daysRow = document.createElement('div');
+	daysRow.className = stacked ? 'tht-sched-col' : 'tht-days-row';
+
+	const daysLbl = document.createElement('span');
+	daysLbl.className = 'tht-options-label';
+	daysLbl.textContent = 'Active days';
+	daysRow.appendChild(daysLbl);
+
+	const dayBtnsWrap = document.createElement('div');
+	dayBtnsWrap.className = 'tht-days-pills';
+
+	for (const item of WEEKDAY_ITEMS) {
+		const dBtn = document.createElement('button');
+		dBtn.type = 'button';
+		dBtn.className = `tht-day-pill${selectedDays.has(item.d) ? ' is-active' : ''}`;
+		dBtn.textContent = item.label;
+		dBtn.title = item.title;
+		dBtn.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			if (selectedDays.has(item.d)) {
+				if (selectedDays.size <= 1) return;
+				selectedDays.delete(item.d);
+			} else {
+				selectedDays.add(item.d);
+			}
+			dBtn.classList.toggle('is-active', selectedDays.has(item.d));
+			if (typeof onChange === 'function') onChange([...selectedDays]);
+		});
+		dayBtnsWrap.appendChild(dBtn);
+	}
+	daysRow.appendChild(dayBtnsWrap);
+	return { el: daysRow, getDays: () => [...selectedDays] };
+}
+
+function createScheduleApplyControl(item, onRemoveSnapshot) {
+	const todayIso = getLocalIsoDate();
+	let mode = 'today'; // 'today' | 'custom' | 'all'
+	let customIso = todayIso;
+
+	const row = document.createElement('div');
+	row.className = 'tui-row-wrap tht-sched-apply-row';
+
+	const lbl = document.createElement('span');
+	lbl.className = 'tht-options-label';
+	lbl.textContent = 'Apply changes:';
+
+	const datePicker = createDateTimePicker({
+		value: customIso,
+		includeTime: false,
+		allowTimeToggle: false,
+		title: 'Effective from date',
+		onChange: (iso) => {
+			const d = new Date(iso);
+			if (!Number.isNaN(d.getTime())) customIso = getLocalIsoDate(d);
+		}
+	});
+	datePicker.el.style.display = 'none';
+
+	const modeSel = createSelect({
+		value: mode,
+		options: [
+			{ value: 'today', label: `From today (${todayIso})`, icon: 'ti-calendar-event' },
+			{ value: 'custom', label: 'From specific date…', icon: 'ti-calendar' },
+			{ value: 'all', label: 'All history (overwrite)', icon: 'ti-refresh' }
+		],
+		title: 'When should schedule/time changes take effect?',
+		minWidth: 185,
+		onChange: (val) => {
+			mode = val;
+			datePicker.el.style.display = mode === 'custom' ? '' : 'none';
+		}
+	});
+
+	row.append(lbl, modeSel.el, datePicker.el);
+
+	let historyEl = null;
+	const history = Array.isArray(item?.scheduleHistory) ? item.scheduleHistory : [];
+	if (history.length > 1) {
+		historyEl = document.createElement('div');
+		historyEl.className = 'tht-sched-history-list';
+		for (let i = 0; i < history.length; i++) {
+			const snap = history[i];
+			const chip = document.createElement('span');
+			chip.className = 'tht-type-chip';
+			const timePart = formatHabitTimeRange(snap);
+			const effLabel = snap.effectiveFrom === '1970-01-01' ? 'Initial' : `From ${snap.effectiveFrom}`;
+			chip.textContent = `${effLabel}: ${formatScheduleLabel(snap.daysOfWeek)}${timePart ? ` · ${timePart}` : ''}`;
+			if (i > 0 && typeof onRemoveSnapshot === 'function') {
+				const rm = document.createElement('button');
+				rm.type = 'button';
+				rm.className = 'tht-extra-tag-rm';
+				rm.textContent = '×';
+				rm.title = `Remove snapshot (${snap.effectiveFrom})`;
+				rm.addEventListener('click', (ev) => {
+					ev.preventDefault();
+					ev.stopPropagation();
+					onRemoveSnapshot(snap.effectiveFrom);
+				});
+				chip.appendChild(rm);
+			}
+			historyEl.appendChild(chip);
+		}
+	}
+
+	return {
+		el: row,
+		historyEl,
+		getEffectiveFrom: () => (mode === 'today' ? todayIso : (mode === 'custom' ? customIso : null))
+	};
+}
+
 const TYPE_META = {
 	checkbox: { label: 'Checkbox', icon: 'ti-check' },
 	number: { label: 'Number', icon: 'ti-hash' },
@@ -109,26 +235,50 @@ export function closeActiveManageModal() {
  */
 export function openManageHabitsModal({
 	catalog: initialCatalog,
+	collections = [],
 	initialTab = 'active',
 	ui = null,
 	onChangeCatalog,
 	onSaveCatalog,
 	onOpenTracker,
+	onOpenPlanner,
 	onOpenReports,
 	onClose
 }) {
 	const notifyChange = onChangeCatalog || onSaveCatalog;
 	let catalog = initialCatalog;
 	let editingHabitId = null;
+	let editingPeriodId = null;
 	let editingOffId = null;
+	let editingSnapshot = null;
 	let focusEditName = false;
 	let pendingDeleteKey = null;
+
+	const startEditSnapshot = () => {
+		editingSnapshot = JSON.parse(JSON.stringify(catalog));
+	};
+	const discardEditSnapshot = async () => {
+		if (editingSnapshot) {
+			const prev = editingSnapshot;
+			editingSnapshot = null;
+			editingHabitId = null;
+			editingPeriodId = null;
+			editingOffId = null;
+			await commitCatalog(prev, true);
+		} else {
+			editingHabitId = null;
+			editingPeriodId = null;
+			editingOffId = null;
+			handle?.rerender();
+		}
+	};
 
 	let draftOffName = '';
 	let draftOffStart = getLocalIsoDate();
 	let draftOffEnd = getLocalIsoDate();
 	let draftOffScope = 'all';
 	let draftOffHabitIds = [];
+	let draftOffPeriodIds = [];
 
 	const navItems = [
 		{
@@ -170,6 +320,14 @@ export function openManageHabitsModal({
 			icon: 'ti-archive',
 			keywords: 'archived deactivated inactive history restore reactivate delete',
 			badge: () => catalog.habits.filter((h) => !h.active).length
+		},
+		{
+			id: 'planner',
+			group: 'Organization',
+			label: 'Planner & Events',
+			icon: 'ti-calendar-event',
+			keywords: 'planner calendar events integration collection date',
+			badge: () => (catalog.calendarIntegration?.enabled !== false ? 'On' : 'Off')
 		}
 	];
 
@@ -215,7 +373,8 @@ export function openManageHabitsModal({
 			)
 		);
 
-		const editing = editingHabitId ? catalog.habits.find((h) => h.id === editingHabitId) : null;
+		// Top creator card is always for adding new habits; existing habits are edited inline below each row
+		const editing = null;
 
 		const form = document.createElement('div');
 		form.className = 'tui-section-card';
@@ -241,8 +400,14 @@ export function openManageHabitsModal({
 			value: editing ? editing.groupId : catalog.groups[0]?.id,
 			options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
 			title: 'Group',
-			header: 'Select group',
-			minWidth: 130
+			header: 'Select or create group',
+			minWidth: 130,
+			onCreateOption: (label) => {
+				const next = addGroup(catalog, { name: label, icon: 'ti-folder' });
+				const created = next.groups[next.groups.length - 1];
+				commitCatalog(next, false);
+				return created ? { value: created.id, label: created.name, icon: created.icon } : null;
+			}
 		});
 		groupSelect.el.classList.add('tht-hab-select');
 
@@ -260,6 +425,23 @@ export function openManageHabitsModal({
 		typeSelect.el.classList.add('tht-hab-select');
 
 		row1.append(colorIconPicker.el, nameInput, groupSelect.el, typeSelect.el);
+
+		// Schedule row: Active days (left) + Planned time (right)
+		const schedSplitRow = document.createElement('div');
+		schedSplitRow.className = 'tht-sched-split-row';
+
+		const timeCol = document.createElement('div');
+		timeCol.className = 'tht-sched-col';
+		const timeLbl = document.createElement('span');
+		timeLbl.className = 'tht-options-label';
+		timeLbl.textContent = 'Planned time (optional)';
+
+		const timeRangeInput = createTimeRangeInput({
+			startTime: editing?.startTime || '',
+			endTime: editing?.endTime || ''
+		});
+
+		timeCol.append(timeLbl, timeRangeInput.el);
 
 		// Optional daily target & unit for Number habits
 		const numGoalRow = document.createElement('div');
@@ -281,13 +463,19 @@ export function openManageHabitsModal({
 
 		numGoalRow.append(targetInput, unitInput);
 
-		// Quit / Limit habit start date & goal days (100% theme-native date+time popover)
+		// Quit / Limit habit start date & optional milestone days (no time needed; supports Active days)
 		const quitRow = document.createElement('div');
 		quitRow.className = 'tui-row-wrap tht-hab-meta-row';
 
+		const quitStartLbl = document.createElement('span');
+		quitStartLbl.className = 'tht-options-label';
+		quitStartLbl.textContent = 'Started:';
+
 		const quitStartPicker = createDateTimePicker({
-			value: editing?.quitStartedAt || new Date().toISOString(),
-			title: 'Abstinence start date & time'
+			value: editing?.quitStartedAt || getLocalIsoDate(),
+			includeTime: false,
+			allowTimeToggle: false,
+			title: 'Start date'
 		});
 
 		const quitGoalInput = document.createElement('input');
@@ -295,19 +483,19 @@ export function openManageHabitsModal({
 		quitGoalInput.min = '0';
 		quitGoalInput.step = '1';
 		quitGoalInput.className = 'tui-input';
-		quitGoalInput.placeholder = 'Goal days (optional)';
+		quitGoalInput.placeholder = 'Milestone (e.g. 30 days, optional)';
 		quitGoalInput.value = editing?.type === 'quit' && editing?.target ? String(editing.target) : '';
 
-		quitRow.append(quitStartPicker.el, quitGoalInput);
+		quitRow.append(quitStartLbl, quitStartPicker.el, quitGoalInput);
 
 		// Active days of the week selector (rest days don't break streaks)
 		const selectedDays = new Set(normalizeDaysOfWeek(editing?.daysOfWeek));
 		const daysRow = document.createElement('div');
-		daysRow.className = 'tht-days-row';
+		daysRow.className = 'tht-sched-col';
 
 		const daysLbl = document.createElement('span');
 		daysLbl.className = 'tht-options-label';
-		daysLbl.textContent = 'Active days:';
+		daysLbl.textContent = 'Active days';
 		daysRow.appendChild(daysLbl);
 
 		const dayBtnsWrap = document.createElement('div');
@@ -340,6 +528,7 @@ export function openManageHabitsModal({
 			dayBtnsWrap.appendChild(dBtn);
 		}
 		daysRow.appendChild(dayBtnsWrap);
+		schedSplitRow.append(daysRow, timeCol);
 
 		// Per-option editor with native square color swatch in front of each option
 		const draftOptions = editing && Array.isArray(editing.options)
@@ -365,16 +554,17 @@ export function openManageHabitsModal({
 			for (let idx = 0; idx < draftOptions.length; idx++) {
 				const opt = draftOptions[idx];
 				const optRow = document.createElement('div');
-				optRow.className = 'tui-native-row';
+				const isPref = draftPreferred.has(opt.id);
+				optRow.className = `tui-native-row${isPref ? ' has-preferred' : ''}`;
 
-				const grip = createDragHandle('Drag to reorder choice');
+				const grip = createDragHandle('Drag to reorder option');
 
 				const ciPicker = createColorIconPicker({
 					color: opt.color,
 					icon: opt.icon || 'ti-circle',
 					colors: OPTION_COLORS,
 					fallbackIcon: 'ti-circle',
-					title: 'Choice color & icon',
+					title: 'Option color & icon',
 					onChange: ({ color: nextColor, icon: nextIcon }) => {
 						opt.color = nextColor;
 						opt.icon = nextIcon === 'ti-circle' ? '' : nextIcon;
@@ -385,16 +575,15 @@ export function openManageHabitsModal({
 				lblIn.type = 'text';
 				lblIn.className = 'tui-input tui-input-inline';
 				lblIn.value = opt.label;
-				lblIn.placeholder = 'Choice name';
+				lblIn.placeholder = 'Option name';
 				lblIn.addEventListener('input', () => { opt.label = lblIn.value; });
 
-				const isPref = draftPreferred.has(opt.id);
 				const prefBtn = createIconButton({
 					icon: 'ti-star',
 					variant: 'ghost',
 					title: isPref
-						? 'Preferred choice (counts toward completion & streaks)'
-						: 'Mark as preferred choice',
+						? 'Preferred option (counts toward completion & streaks)'
+						: 'Mark as preferred option',
 					onClick: () => {
 						if (draftPreferred.has(opt.id)) draftPreferred.delete(opt.id);
 						else draftPreferred.add(opt.id);
@@ -404,23 +593,23 @@ export function openManageHabitsModal({
 				prefBtn.classList.add('tht-opt-pref-btn');
 				if (isPref) prefBtn.classList.add('is-preferred');
 				prefBtn.setAttribute('aria-pressed', String(isPref));
-				prefBtn.setAttribute('aria-label', isPref ? 'Preferred choice' : 'Mark as preferred choice');
+				prefBtn.setAttribute('aria-label', isPref ? 'Preferred option' : 'Mark as preferred option');
+
+				const rmBtn = createIconButton({
+					icon: 'ti-circle-minus',
+					variant: 'ghost',
+					title: 'Remove option',
+					onClick: () => {
+						draftPreferred.delete(opt.id);
+						draftOptions.splice(idx, 1);
+						renderOptionRows();
+					}
+				});
+				rmBtn.classList.add('tht-opt-remove-btn');
 
 				const acts = document.createElement('div');
 				acts.className = 'tui-native-row-actions';
-				acts.append(
-					prefBtn,
-					createIconButton({
-						icon: 'ti-circle-minus',
-						variant: 'ghost',
-						title: 'Remove choice',
-						onClick: () => {
-							draftPreferred.delete(opt.id);
-							draftOptions.splice(idx, 1);
-							renderOptionRows();
-						}
-					})
-				);
+				acts.append(rmBtn, prefBtn);
 
 				optRow.append(grip, ciPicker.el, lblIn, acts);
 				optionRowsWrap.appendChild(optRow);
@@ -449,7 +638,7 @@ export function openManageHabitsModal({
 		const newOptInput = document.createElement('input');
 		newOptInput.type = 'text';
 		newOptInput.className = 'tui-input tui-input-inline';
-		newOptInput.placeholder = 'Add a choice…';
+		newOptInput.placeholder = 'Add an option…';
 
 		const enterHint = document.createElement('span');
 		enterHint.className = 'tui-enter-hint';
@@ -476,7 +665,7 @@ export function openManageHabitsModal({
 
 		const prefHint = document.createElement('div');
 		prefHint.className = 'tht-options-hint';
-		prefHint.textContent = 'Starred choices count toward completion & streaks (if none are starred, any choice counts).';
+		prefHint.textContent = 'Starred options count toward completion & streaks (if none are starred, any option counts).';
 
 		addOptRow.append(dashedSpacer, dashedBox, newOptInput, enterHint);
 		optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow, prefHint);
@@ -488,7 +677,7 @@ export function openManageHabitsModal({
 			optionsEditor.style.display = needsOpts ? '' : 'none';
 			numGoalRow.style.display = curType === 'number' ? '' : 'none';
 			quitRow.style.display = curType === 'quit' ? '' : 'none';
-			daysRow.style.display = curType === 'quit' ? 'none' : '';
+			daysRow.style.display = '';
 		};
 		syncTypeFields();
 
@@ -512,6 +701,8 @@ export function openManageHabitsModal({
 				groupId: groupSelect.getValue(),
 				type: resolvedType,
 				daysOfWeek: [...selectedDays],
+				startTime: timeRangeInput.getStartTime(),
+				endTime: timeRangeInput.getEndTime(),
 				options: cleanOpts,
 				preferredOptionIds: [...draftPreferred]
 			};
@@ -521,7 +712,7 @@ export function openManageHabitsModal({
 				payload.unit = unitInput.value.trim();
 			} else if (resolvedType === 'quit') {
 				const parsedDate = new Date(quitStartPicker.getValue());
-				payload.quitStartedAt = !Number.isNaN(parsedDate.getTime()) ? parsedDate.toISOString() : new Date().toISOString();
+				payload.quitStartedAt = !Number.isNaN(parsedDate.getTime()) ? getLocalIsoDate(parsedDate) : getLocalIsoDate();
 				const parsedGoalDays = Number(quitGoalInput.value);
 				payload.target = Number.isFinite(parsedGoalDays) && parsedGoalDays > 0 ? parsedGoalDays : 0;
 			}
@@ -564,9 +755,9 @@ export function openManageHabitsModal({
 			);
 		}
 		formActions.appendChild(saveBtn);
-		formFoot.append(daysRow, formActions);
+		formFoot.append(formActions);
 
-		form.append(row1, numGoalRow, quitRow, optionsEditor, formFoot);
+		form.append(row1, schedSplitRow, numGoalRow, quitRow, optionsEditor, formFoot);
 		pane.appendChild(form);
 
 		if (focusEditName && editing) {
@@ -635,27 +826,38 @@ export function openManageHabitsModal({
 				const metaWrap = document.createElement('div');
 				metaWrap.className = 'tht-habit-row-meta';
 				const typeLbl = TYPE_META[h.type]?.label || h.type;
-				const schedLbl = h.type === 'quit' ? 'Continuous' : formatScheduleLabel(h.daysOfWeek);
+				const schedLbl = formatScheduleLabel(h.daysOfWeek);
+				const timeLbl = formatHabitTimeRange(h);
 				const goalLbl = h.type === 'number' && h.target > 0
 					? `${h.target}${h.unit ? ` ${h.unit}` : ''}/day`
-					: '';
+					: (h.type === 'quit' && h.target > 0 ? `${h.target}d milestone` : '');
 				metaWrap.innerHTML = `
 					<span class="tht-type-chip">${escapeHtml(typeLbl)}</span>
 					<span class="tht-type-chip tht-sched-chip">${escapeHtml(schedLbl)}</span>
+					${timeLbl ? `<span class="tht-type-chip">${escapeHtml(timeLbl)}</span>` : ''}
 					${goalLbl ? `<span class="tht-type-chip">${escapeHtml(goalLbl)}</span>` : ''}
 				`;
 
 				const acts = document.createElement('div');
 				acts.className = 'tui-native-row-actions tht-habit-row-actions';
+				const isEditingHabit = editingHabitId === h.id;
+				item.classList.toggle('is-editing', isEditingHabit);
 
 				acts.append(
 					createIconButton({
-						icon: 'ti-pencil',
+						icon: isEditingHabit ? 'ti-chevron-up' : 'ti-pencil',
 						variant: 'ghost',
-						title: 'Edit habit details',
+						title: isEditingHabit ? 'Collapse editor' : 'Edit habit details',
 						onClick: () => {
-							editingHabitId = h.id;
-							focusEditName = true;
+							if (isEditingHabit) {
+								editingHabitId = null;
+								editingSnapshot = null;
+							} else {
+								startEditSnapshot();
+								editingHabitId = h.id;
+								editingPeriodId = null;
+								editingOffId = null;
+							}
 							handle?.rerender();
 						}
 					}),
@@ -664,7 +866,10 @@ export function openManageHabitsModal({
 						variant: 'ghost',
 						title: 'Archive habit (preserves history)',
 						onClick: () => {
-							if (editingHabitId === h.id) editingHabitId = null;
+							if (editingHabitId === h.id) {
+								editingHabitId = null;
+								editingSnapshot = null;
+							}
 							commitCatalog(setHabitActive(catalog, h.id, false));
 						}
 					})
@@ -674,6 +879,257 @@ export function openManageHabitsModal({
 				item.append(grip, rowCi.el, rowNameIn, rowTail);
 				gList.appendChild(item);
 				itemEls.push(item);
+
+				if (isEditingHabit) {
+					const editBox = document.createElement('div');
+					editBox.className = 'tht-off-edit tht-hab-edit-box';
+
+					const eMetaRow = document.createElement('div');
+					eMetaRow.className = 'tui-row-wrap tht-hab-meta-row tht-edit-top-row';
+
+					const eGroupSelect = createSelect({
+						value: h.groupId,
+						options: catalog.groups.map((g) => ({ value: g.id, label: g.name, icon: g.icon })),
+						title: 'Group',
+						header: 'Select group',
+						minWidth: 130,
+						onChange: (nextGroupId) => commitCatalog(updateHabit(catalog, h.id, { groupId: nextGroupId }))
+					});
+
+					eMetaRow.appendChild(eGroupSelect.el);
+					editBox.appendChild(eMetaRow);
+
+					let eApplyCtrl = null;
+					const eSchedSplitRow = document.createElement('div');
+					eSchedSplitRow.className = 'tht-sched-split-row';
+
+					const eDaysCtrl = createWeekdayPills(h.daysOfWeek, (nextDays) => {
+						commitCatalog(updateHabit(catalog, h.id, {
+							daysOfWeek: nextDays,
+							effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
+						}), false);
+					}, { stacked: true });
+
+					const eTimeCol = document.createElement('div');
+					eTimeCol.className = 'tht-sched-col';
+					const eTimeLbl = document.createElement('span');
+					eTimeLbl.className = 'tht-options-label';
+					eTimeLbl.textContent = 'Planned time (optional)';
+					const eTimeRange = createTimeRangeInput({
+						startTime: h.startTime || '',
+						endTime: h.endTime || '',
+						onChange: ({ startTime: nextStart, endTime: nextEnd }) => {
+							commitCatalog(updateHabit(catalog, h.id, {
+								startTime: nextStart,
+								endTime: nextEnd,
+								effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
+							}), false);
+						}
+					});
+					eTimeCol.append(eTimeLbl, eTimeRange.el);
+
+					eSchedSplitRow.append(eDaysCtrl.el, eTimeCol);
+					editBox.appendChild(eSchedSplitRow);
+
+					if (h.type === 'number') {
+						const eNumRow = document.createElement('div');
+						eNumRow.className = 'tui-row-wrap tht-hab-meta-row';
+						const eTarget = document.createElement('input');
+						eTarget.type = 'number';
+						eTarget.min = '0';
+						eTarget.className = 'tui-input tht-edit-goal-in';
+						eTarget.placeholder = 'Daily goal';
+						eTarget.value = h.target ? String(h.target) : '';
+						const eUnit = document.createElement('input');
+						eUnit.type = 'text';
+						eUnit.className = 'tui-input tht-edit-unit-in';
+						eUnit.placeholder = 'Unit (e.g. pages, min)';
+						eUnit.value = h.unit || '';
+						const saveNum = () => {
+							const tNum = Number(eTarget.value);
+							commitCatalog(updateHabit(catalog, h.id, {
+								target: Number.isFinite(tNum) && tNum > 0 ? tNum : 0,
+								unit: eUnit.value.trim()
+							}), false);
+						};
+						eTarget.addEventListener('blur', saveNum);
+						eUnit.addEventListener('blur', saveNum);
+						eNumRow.append(eTarget, eUnit);
+						editBox.appendChild(eNumRow);
+					} else if (h.type === 'quit') {
+						const eQuitRow = document.createElement('div');
+						eQuitRow.className = 'tui-row-wrap tht-hab-meta-row';
+						const eQuitLbl = document.createElement('span');
+						eQuitLbl.className = 'tht-options-label';
+						eQuitLbl.textContent = 'Started:';
+						const eQuitStart = createDateTimePicker({
+							value: h.quitStartedAt || getLocalIsoDate(),
+							includeTime: false,
+							allowTimeToggle: false,
+							title: 'Start date',
+							onChange: (iso) => {
+								const d = new Date(iso);
+								if (!Number.isNaN(d.getTime())) {
+									commitCatalog(updateHabit(catalog, h.id, { quitStartedAt: getLocalIsoDate(d) }), false);
+								}
+							}
+						});
+						const eQuitGoal = document.createElement('input');
+						eQuitGoal.type = 'number';
+						eQuitGoal.min = '0';
+						eQuitGoal.className = 'tui-input tht-edit-goal-in';
+						eQuitGoal.placeholder = 'Milestone (days, optional)';
+						eQuitGoal.value = h.target ? String(h.target) : '';
+						eQuitGoal.addEventListener('blur', () => {
+							const dNum = Number(eQuitGoal.value);
+							commitCatalog(updateHabit(catalog, h.id, {
+								target: Number.isFinite(dNum) && dNum > 0 ? dNum : 0
+							}), false);
+						});
+						eQuitRow.append(eQuitLbl, eQuitStart.el, eQuitGoal);
+						editBox.appendChild(eQuitRow);
+					} else if (h.type === 'select' || h.type === 'multiselect') {
+						const eOptsWrap = document.createElement('div');
+						eOptsWrap.className = 'tht-options-editor tht-edit-options-sec';
+						const eOptsLbl = document.createElement('div');
+						eOptsLbl.className = 'tht-options-label';
+						eOptsLbl.textContent = 'Options';
+						const eOptsList = document.createElement('div');
+						eOptsList.className = 'tui-native-list';
+
+						const curOpts = Array.isArray(h.options) ? h.options.map((o) => ({ ...o })) : [];
+						const prefSet = new Set(Array.isArray(h.preferredOptionIds) ? h.preferredOptionIds : []);
+						const eOptRowEls = [];
+						for (let oi = 0; oi < curOpts.length; oi++) {
+							const opt = curOpts[oi];
+							const isStar = prefSet.has(opt.id);
+							const oRow = document.createElement('div');
+							oRow.className = `tui-native-row${isStar ? ' has-preferred' : ''}`;
+							const oGrip = createDragHandle('Drag to reorder option');
+							const oCi = createColorIconPicker({
+								color: opt.color || OPTION_COLORS[oi % OPTION_COLORS.length],
+								icon: opt.icon || '',
+								colors: OPTION_COLORS,
+								fallbackIcon: 'ti-tag',
+								title: 'Option color & icon',
+								onChange: ({ color: c, icon: ic }) => {
+									opt.color = c;
+									opt.icon = ic;
+									commitCatalog(updateHabit(catalog, h.id, { options: curOpts }), false);
+								}
+							});
+							const oLbl = createInlineRenameInput({
+								getValue: () => opt.label,
+								onCommit: (trimmed) => {
+									opt.label = trimmed;
+									commitCatalog(updateHabit(catalog, h.id, { options: curOpts }), false);
+								}
+							});
+							const oActs = document.createElement('div');
+							oActs.className = 'tui-native-row-actions';
+							const starBtn = createIconButton({
+								icon: 'ti-star',
+								variant: 'ghost',
+								title: isStar ? 'Preferred option (counts as completed)' : 'Mark as preferred option',
+								onClick: () => {
+									if (prefSet.has(opt.id)) prefSet.delete(opt.id);
+									else prefSet.add(opt.id);
+									commitCatalog(updateHabit(catalog, h.id, { preferredOptionIds: [...prefSet] }));
+								}
+							});
+							starBtn.classList.add('tht-opt-pref-btn');
+							if (isStar) starBtn.classList.add('is-preferred');
+
+							const rmBtn = createIconButton({
+								icon: 'ti-trash',
+								variant: 'ghost',
+								title: 'Remove option',
+								onClick: () => {
+									curOpts.splice(oi, 1);
+									prefSet.delete(opt.id);
+									commitCatalog(updateHabit(catalog, h.id, { options: curOpts, preferredOptionIds: [...prefSet] }));
+								}
+							});
+							rmBtn.classList.add('tht-opt-remove-btn');
+							oActs.append(rmBtn, starBtn);
+							oRow.append(oGrip, oCi.el, oLbl, oActs);
+							eOptsList.appendChild(oRow);
+							eOptRowEls.push(oRow);
+						}
+						makeSortableList(eOptsList, {
+							items: eOptRowEls,
+							onReorder: (from, to) => {
+								const [moved] = curOpts.splice(from, 1);
+								curOpts.splice(to, 0, moved);
+								commitCatalog(updateHabit(catalog, h.id, { options: curOpts }));
+							}
+						});
+
+						const eAddRow = document.createElement('div');
+						eAddRow.className = 'tui-add-inline-row';
+						const eDashedSpacer = document.createElement('span');
+						eDashedSpacer.className = 'tui-drag-handle';
+						eDashedSpacer.style.visibility = 'hidden';
+						const eDashed = document.createElement('span');
+						eDashed.className = 'tui-dashed-swatch';
+						const eAddOpt = document.createElement('input');
+						eAddOpt.type = 'text';
+						eAddOpt.className = 'tui-input tui-input-inline';
+						eAddOpt.placeholder = 'Add an option…';
+						const eEnterHint = document.createElement('span');
+						eEnterHint.className = 'tui-enter-hint';
+						eEnterHint.textContent = '↵';
+						eAddOpt.addEventListener('keydown', (ev) => {
+							if (ev.key === 'Enter') {
+								ev.preventDefault();
+								const lbl = eAddOpt.value.trim();
+								if (!lbl) return;
+								const id = generateUniqueId(lbl, curOpts.map((o) => o.id), 'opt');
+								curOpts.push({ id, label: lbl, color: OPTION_COLORS[curOpts.length % OPTION_COLORS.length], icon: '' });
+								commitCatalog(updateHabit(catalog, h.id, { options: curOpts }));
+							}
+						});
+						eAddRow.append(eDashedSpacer, eDashed, eAddOpt, eEnterHint);
+						const ePrefHint = document.createElement('div');
+						ePrefHint.className = 'tht-options-hint';
+						ePrefHint.textContent = 'Starred options count toward completion & streaks (if none are starred, any option counts).';
+
+						eOptsWrap.append(eOptsLbl, eOptsList, eAddRow, ePrefHint);
+						editBox.appendChild(eOptsWrap);
+					}
+
+					eApplyCtrl = createScheduleApplyControl(h, (eff) => {
+						commitCatalog(updateHabit(catalog, h.id, { removeScheduleFrom: eff }));
+					});
+					const eFooterRow = document.createElement('div');
+					eFooterRow.className = 'tht-edit-footer-row';
+					const eFooterActs = document.createElement('div');
+					eFooterActs.className = 'tht-edit-footer-actions';
+					eFooterActs.append(
+						createButton({
+							label: 'Discard',
+							variant: 'ghost',
+							title: 'Discard changes',
+							onClick: () => discardEditSnapshot()
+						}),
+						createIconButton({
+							icon: 'ti-check',
+							label: 'Finish editing',
+							variant: 'primary',
+							title: 'Finish editing',
+							onClick: () => {
+								editingHabitId = null;
+								editingSnapshot = null;
+								handle?.rerender();
+							}
+						})
+					);
+					eFooterRow.append(eApplyCtrl.el, eFooterActs);
+					editBox.appendChild(eFooterRow);
+					if (eApplyCtrl.historyEl) editBox.appendChild(eApplyCtrl.historyEl);
+
+					gList.appendChild(editBox);
+				}
 			}
 
 			makeSortableList(gList, {
@@ -715,7 +1171,7 @@ export function openManageHabitsModal({
 		const pForm = document.createElement('div');
 		pForm.className = 'tui-section-card';
 		const pRow = document.createElement('div');
-		pRow.className = 'tui-row';
+		pRow.className = 'tui-row-wrap tht-hab-row1';
 
 		const pColorIconPicker = createColorIconPicker({
 			color: OPTION_COLORS[periods.length % OPTION_COLORS.length],
@@ -727,8 +1183,23 @@ export function openManageHabitsModal({
 
 		const pName = document.createElement('input');
 		pName.type = 'text';
-		pName.className = 'tui-input';
-		pName.placeholder = 'New period…';
+		pName.className = 'tui-input tht-hab-name-input';
+		pName.placeholder = 'New period name…';
+
+		const pSchedSplit = document.createElement('div');
+		pSchedSplit.className = 'tht-sched-split-row';
+
+		const pDaysCtrl = createWeekdayPills(ALL_DAYS_OF_WEEK, null, { stacked: true });
+
+		const pTimeCol = document.createElement('div');
+		pTimeCol.className = 'tht-sched-col';
+		const pTimeLbl = document.createElement('span');
+		pTimeLbl.className = 'tht-options-label';
+		pTimeLbl.textContent = 'Planned time (optional)';
+		const pTimeRange = createTimeRangeInput();
+		pTimeCol.append(pTimeLbl, pTimeRange.el);
+
+		pSchedSplit.append(pDaysCtrl.el, pTimeCol);
 
 		const submitPeriod = () => {
 			const clean = pName.value.trim();
@@ -736,19 +1207,28 @@ export function openManageHabitsModal({
 			commitCatalog(addActivityPeriod(catalog, {
 				name: clean,
 				icon: pColorIconPicker.getIcon() || 'ti-clock',
-				color: pColorIconPicker.getColor()
+				color: pColorIconPicker.getColor(),
+				daysOfWeek: pDaysCtrl.getDays(),
+				startTime: pTimeRange.getStartTime(),
+				endTime: pTimeRange.getEndTime()
 			}));
 		};
 		pName.addEventListener('keydown', (ev) => {
 			if (ev.key === 'Enter') { ev.preventDefault(); submitPeriod(); }
 		});
 
-		pRow.append(
-			pColorIconPicker.el,
-			pName,
-			createIconButton({ icon: 'ti-plus', variant: 'primary', title: 'Add period', onClick: submitPeriod })
+		pRow.append(pColorIconPicker.el, pName);
+
+		const pFoot = document.createElement('div');
+		pFoot.className = 'tht-hab-form-foot';
+		const pFootActions = document.createElement('div');
+		pFootActions.className = 'tht-hab-form-actions';
+		pFootActions.appendChild(
+			createIconButton({ icon: 'ti-plus', label: 'Add Period', variant: 'primary', title: 'Add period', onClick: submitPeriod })
 		);
-		pForm.appendChild(pRow);
+		pFoot.append(pFootActions);
+
+		pForm.append(pRow, pSchedSplit, pFoot);
 		pane.appendChild(pForm);
 
 		const pList = document.createElement('div');
@@ -787,15 +1267,112 @@ export function openManageHabitsModal({
 				}
 			});
 
+			const rowTail = document.createElement('div');
+			rowTail.className = 'tht-habit-row-tail';
+			const metaWrap = document.createElement('div');
+			metaWrap.className = 'tht-habit-row-meta';
+			const schedLbl = formatScheduleLabel(p.daysOfWeek);
+			const timeLbl = formatHabitTimeRange(p);
+			metaWrap.innerHTML = `<span class="tht-type-chip tht-sched-chip">${escapeHtml(schedLbl)}</span>${timeLbl ? `<span class="tht-type-chip">${escapeHtml(timeLbl)}</span>` : ''}`;
+
 			const acts = document.createElement('div');
-			acts.className = 'tui-native-row-actions';
+			acts.className = 'tui-native-row-actions tht-habit-row-actions';
+			const isEditingPeriod = editingPeriodId === p.id;
+			item.classList.toggle('is-editing', isEditingPeriod);
 			acts.append(
+				createIconButton({
+					icon: isEditingPeriod ? 'ti-chevron-up' : 'ti-pencil',
+					variant: 'ghost',
+					title: isEditingPeriod ? 'Collapse editor' : 'Edit days & time',
+					onClick: () => {
+						if (isEditingPeriod) {
+							editingPeriodId = null;
+							editingSnapshot = null;
+						} else {
+							startEditSnapshot();
+							editingPeriodId = p.id;
+							editingHabitId = null;
+							editingOffId = null;
+						}
+						handle?.rerender();
+					}
+				}),
 				createIconButton({ icon: 'ti-archive', variant: 'ghost', title: 'Archive period', onClick: () => commitCatalog(setActivityPeriodActive(catalog, p.id, false)) })
 			);
 
-			item.append(grip, icPicker.el, nm, acts);
+			rowTail.append(metaWrap, acts);
+			item.append(grip, icPicker.el, nm, rowTail);
 			pList.appendChild(item);
 			activePeriodEls.push(item);
+
+			if (isEditingPeriod) {
+				const editBox = document.createElement('div');
+				editBox.className = 'tht-off-edit tht-hab-edit-box';
+
+				let pApplyCtrl = null;
+				const pSchedSplit = document.createElement('div');
+				pSchedSplit.className = 'tht-sched-split-row';
+
+				const eDaysCtrl = createWeekdayPills(p.daysOfWeek, (nextDays) => {
+					commitCatalog(updateActivityPeriod(catalog, p.id, {
+						daysOfWeek: nextDays,
+						effectiveFrom: pApplyCtrl?.getEffectiveFrom() ?? null
+					}), false);
+				}, { stacked: true });
+
+				const eTimeCol = document.createElement('div');
+				eTimeCol.className = 'tht-sched-col';
+				const eTimeLbl = document.createElement('span');
+				eTimeLbl.className = 'tht-options-label';
+				eTimeLbl.textContent = 'Planned time (optional)';
+				const eTimeRange = createTimeRangeInput({
+					startTime: p.startTime || '',
+					endTime: p.endTime || '',
+					onChange: ({ startTime: nextStart, endTime: nextEnd }) => {
+						commitCatalog(updateActivityPeriod(catalog, p.id, {
+							startTime: nextStart,
+							endTime: nextEnd,
+							effectiveFrom: pApplyCtrl?.getEffectiveFrom() ?? null
+						}), false);
+					}
+				});
+				eTimeCol.append(eTimeLbl, eTimeRange.el);
+
+				pSchedSplit.append(eDaysCtrl.el, eTimeCol);
+
+				pApplyCtrl = createScheduleApplyControl(p, (eff) => {
+					commitCatalog(updateActivityPeriod(catalog, p.id, { removeScheduleFrom: eff }));
+				});
+
+				const pFooterRow = document.createElement('div');
+				pFooterRow.className = 'tht-edit-footer-row';
+				const pFooterActs = document.createElement('div');
+				pFooterActs.className = 'tht-edit-footer-actions';
+				pFooterActs.append(
+					createButton({
+						label: 'Discard',
+						variant: 'ghost',
+						title: 'Discard changes',
+						onClick: () => discardEditSnapshot()
+					}),
+					createIconButton({
+						icon: 'ti-check',
+						label: 'Finish editing',
+						variant: 'primary',
+						title: 'Finish editing',
+						onClick: () => {
+							editingPeriodId = null;
+							editingSnapshot = null;
+							handle?.rerender();
+						}
+					})
+				);
+				pFooterRow.append(pApplyCtrl.el, pFooterActs);
+
+				editBox.append(pSchedSplit, pFooterRow);
+				if (pApplyCtrl.historyEl) editBox.appendChild(pApplyCtrl.historyEl);
+				pList.appendChild(editBox);
+			}
 		}
 		makeSortableList(pList, {
 			items: activePeriodEls,
@@ -857,7 +1434,7 @@ export function openManageHabitsModal({
 		tRow.append(
 			tColorPicker.el,
 			tLabel,
-			createIconButton({ icon: 'ti-plus', variant: 'primary', title: 'Add tag', onClick: submitTag })
+			createIconButton({ icon: 'ti-plus', label: 'Add Tag', variant: 'primary', title: 'Add tag', onClick: submitTag })
 		);
 		tForm.appendChild(tRow);
 		pane.appendChild(tForm);
@@ -1069,12 +1646,13 @@ export function openManageHabitsModal({
 		pane.appendChild(list);
 	};
 
-	const renderHabitScopePicker = (selectedIds, onChange) => {
+	const renderHabitScopePicker = (selectedHabitIds, onHabitChange, selectedPeriodIds = [], onPeriodChange = null) => {
 		const wrap = document.createElement('div');
 		wrap.className = 'tht-off-habits-wrap';
 		const activeHabits = catalog.habits.filter((h) => h.active).sort((a, b) => a.order - b.order);
-		if (activeHabits.length === 0) {
-			wrap.appendChild(createEmptyHint('No active habits available.'));
+		const activePeriods = (catalog.activities?.periods || []).filter((p) => p.active).sort((a, b) => a.order - b.order);
+		if (activeHabits.length === 0 && activePeriods.length === 0) {
+			wrap.appendChild(createEmptyHint('No active habits or periods available.'));
 			return wrap;
 		}
 		for (const h of activeHabits) {
@@ -1082,17 +1660,34 @@ export function openManageHabitsModal({
 			chip.type = 'button';
 			chip.className = 'tht-off-habit-chip';
 			chip.dataset.color = h.color || 'blue';
-			const active = selectedIds.includes(h.id);
-			if (active) chip.classList.add('is-selected');
+			if (selectedHabitIds.includes(h.id)) chip.classList.add('is-selected');
 			chip.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span>${escapeHtml(h.name)}</span>`;
 			chip.addEventListener('click', (ev) => {
 				ev.preventDefault();
-				const next = selectedIds.includes(h.id)
-					? selectedIds.filter((id) => id !== h.id)
-					: [...selectedIds, h.id];
-				onChange(next);
+				const next = selectedHabitIds.includes(h.id)
+					? selectedHabitIds.filter((id) => id !== h.id)
+					: [...selectedHabitIds, h.id];
+				onHabitChange(next);
 			});
 			wrap.appendChild(chip);
+		}
+		if (typeof onPeriodChange === 'function') {
+			for (const p of activePeriods) {
+				const chip = document.createElement('button');
+				chip.type = 'button';
+				chip.className = 'tht-off-habit-chip';
+				chip.dataset.color = p.color || 'blue';
+				if (selectedPeriodIds.includes(p.id)) chip.classList.add('is-selected');
+				chip.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(p.icon)}</span><span>${escapeHtml(p.name)}</span>`;
+				chip.addEventListener('click', (ev) => {
+					ev.preventDefault();
+					const next = selectedPeriodIds.includes(p.id)
+						? selectedPeriodIds.filter((id) => id !== p.id)
+						: [...selectedPeriodIds, p.id];
+					onPeriodChange(next);
+				});
+				wrap.appendChild(chip);
+			}
 		}
 		return wrap;
 	};
@@ -1121,8 +1716,8 @@ export function openManageHabitsModal({
 		const scopeSel = createSelect({
 			value: draftOffScope,
 			options: [
-				{ value: 'all', label: 'All habits' },
-				{ value: 'selected', label: 'Selected habits' }
+				{ value: 'all', label: 'All habits & periods' },
+				{ value: 'selected', label: 'Selected items' }
 			],
 			onChange: (val) => {
 				draftOffScope = val;
@@ -1135,23 +1730,20 @@ export function openManageHabitsModal({
 		const row2 = document.createElement('div');
 		row2.className = 'tht-off-row';
 
-		const startPicker = createDateTimePicker({
+		const rangePicker = createDateTimePicker({
 			value: draftOffStart,
+			endValue: draftOffEnd && draftOffEnd !== draftOffStart ? draftOffEnd : null,
+			allowRange: true,
+			allowTimeToggle: false,
 			includeTime: false,
-			title: 'Start date',
-			onChange: (iso) => {
-				if (iso) draftOffStart = iso.slice(0, 10);
-			}
-		});
-		const sep = document.createElement('span');
-		sep.className = 'tht-off-sep';
-		sep.textContent = '→';
-		const endPicker = createDateTimePicker({
-			value: draftOffEnd,
-			includeTime: false,
-			title: 'End date',
-			onChange: (iso) => {
-				if (iso) draftOffEnd = iso.slice(0, 10);
+			title: 'Period dates',
+			onChange: (iso, range) => {
+				const startDt = range?.start ? new Date(range.start) : (iso ? new Date(iso) : null);
+				if (startDt && !Number.isNaN(startDt.getTime())) {
+					draftOffStart = getLocalIsoDate(startDt);
+				}
+				const endDt = range?.end ? new Date(range.end) : null;
+				draftOffEnd = endDt && !Number.isNaN(endDt.getTime()) ? getLocalIsoDate(endDt) : draftOffStart;
 			}
 		});
 
@@ -1167,23 +1759,33 @@ export function openManageHabitsModal({
 					startDate,
 					endDate,
 					scope: draftOffScope,
-					habitIds: draftOffScope === 'selected' ? draftOffHabitIds : []
+					habitIds: draftOffScope === 'selected' ? draftOffHabitIds : [],
+					periodIds: draftOffScope === 'selected' ? draftOffPeriodIds : []
 				});
 				draftOffName = '';
 				draftOffHabitIds = [];
+				draftOffPeriodIds = [];
 				draftOffScope = 'all';
 				commitCatalog(next);
 			}
 		});
 
-		row2.append(startPicker.el, sep, endPicker.el, addBtn);
+		row2.append(rangePicker.el, addBtn);
 		form.append(row1, row2);
 
 		if (draftOffScope === 'selected') {
-			form.appendChild(renderHabitScopePicker(draftOffHabitIds, (nextIds) => {
-				draftOffHabitIds = nextIds;
-				handle?.rerender();
-			}));
+			form.appendChild(renderHabitScopePicker(
+				draftOffHabitIds,
+				(nextIds) => {
+					draftOffHabitIds = nextIds;
+					handle?.rerender();
+				},
+				draftOffPeriodIds,
+				(nextPids) => {
+					draftOffPeriodIds = nextPids;
+					handle?.rerender();
+				}
+			));
 		}
 
 		pane.appendChild(form);
@@ -1217,9 +1819,11 @@ export function openManageHabitsModal({
 			});
 
 			const dateText = p.startDate === p.endDate ? p.startDate : `${p.startDate} → ${p.endDate}`;
+			const hCount = (p.habitIds || []).length;
+			const pCount = (p.periodIds || []).length;
 			const scopeText = p.scope === 'selected'
-				? `${(p.habitIds || []).length} habit${(p.habitIds || []).length === 1 ? '' : 's'}`
-				: 'All habits';
+				? `${hCount} habit${hCount === 1 ? '' : 's'}${pCount > 0 ? `, ${pCount} period${pCount === 1 ? '' : 's'}` : ''}`
+				: 'All habits & periods';
 			const meta = document.createElement('span');
 			meta.className = 'tht-type-chip';
 			meta.textContent = `${dateText} · ${scopeText}`;
@@ -1229,18 +1833,31 @@ export function openManageHabitsModal({
 			const acts = document.createElement('div');
 			acts.className = 'tht-list-actions';
 			const isEditing = editingOffId === p.id;
+			item.classList.toggle('is-editing', isEditing);
 			acts.append(
 				createIconButton({
 					icon: isEditing ? 'ti-check' : 'ti-pencil',
-					variant: 'ghost',
+					label: isEditing ? 'Finish editing' : '',
+					variant: isEditing ? 'primary' : 'ghost',
 					title: isEditing ? 'Finish editing' : 'Edit period',
 					onClick: () => {
-						editingOffId = isEditing ? null : p.id;
+						if (isEditing) {
+							editingOffId = null;
+							editingSnapshot = null;
+						} else {
+							startEditSnapshot();
+							editingOffId = p.id;
+							editingHabitId = null;
+							editingPeriodId = null;
+						}
 						handle?.rerender();
 					}
 				}),
 				createDeleteButton(`off:${p.id}`, () => {
-					if (editingOffId === p.id) editingOffId = null;
+					if (editingOffId === p.id) {
+						editingOffId = null;
+						editingSnapshot = null;
+					}
 					commitCatalog(deleteOffPeriod(catalog, p.id));
 				})
 			);
@@ -1250,50 +1867,260 @@ export function openManageHabitsModal({
 
 			if (isEditing) {
 				const editBox = document.createElement('div');
-				editBox.className = 'tht-off-edit';
+				editBox.className = 'tht-off-edit tht-hab-edit-box';
 				const eRow = document.createElement('div');
 				eRow.className = 'tht-off-row';
-				const eStart = createDateTimePicker({
+				const eRange = createDateTimePicker({
 					value: p.startDate,
+					endValue: p.endDate && p.endDate !== p.startDate ? p.endDate : null,
+					allowRange: true,
+					allowTimeToggle: false,
 					includeTime: false,
-					title: 'Start date',
-					onChange: (iso) => {
-						if (iso) commitCatalog(updateOffPeriod(catalog, p.id, { startDate: iso.slice(0, 10) }));
-					}
-				});
-				const eSep = document.createElement('span');
-				eSep.className = 'tht-off-sep';
-				eSep.textContent = '→';
-				const eEnd = createDateTimePicker({
-					value: p.endDate,
-					includeTime: false,
-					title: 'End date',
-					onChange: (iso) => {
-						if (iso) commitCatalog(updateOffPeriod(catalog, p.id, { endDate: iso.slice(0, 10) }));
+					title: 'Period dates',
+					onChange: (iso, range) => {
+						const startDt = range?.start ? new Date(range.start) : (iso ? new Date(iso) : null);
+						const nextStart = startDt && !Number.isNaN(startDt.getTime()) ? getLocalIsoDate(startDt) : p.startDate;
+						const endDt = range?.end ? new Date(range.end) : null;
+						const nextEnd = endDt && !Number.isNaN(endDt.getTime()) ? getLocalIsoDate(endDt) : nextStart;
+						p.startDate = nextStart;
+						p.endDate = nextEnd;
+						const nextDateText = nextStart === nextEnd ? nextStart : `${nextStart} → ${nextEnd}`;
+						meta.textContent = `${nextDateText} · ${scopeText}`;
+						commitCatalog(updateOffPeriod(catalog, p.id, { startDate: nextStart, endDate: nextEnd }), false);
 					}
 				});
 				const eScope = createSelect({
 					value: p.scope || 'all',
 					options: [
-						{ value: 'all', label: 'All habits' },
-						{ value: 'selected', label: 'Selected habits' }
+						{ value: 'all', label: 'All habits & periods' },
+						{ value: 'selected', label: 'Selected items' }
 					],
 					onChange: (val) => commitCatalog(updateOffPeriod(catalog, p.id, { scope: val }))
 				});
-				eRow.append(eStart.el, eSep, eEnd.el, eScope.el);
+				eRow.append(eRange.el, eScope.el);
 				editBox.appendChild(eRow);
 
 				if (p.scope === 'selected') {
-					editBox.appendChild(renderHabitScopePicker(p.habitIds || [], (nextIds) => {
-						commitCatalog(updateOffPeriod(catalog, p.id, { habitIds: nextIds }));
-					}));
+					editBox.appendChild(renderHabitScopePicker(
+						p.habitIds || [],
+						(nextIds) => commitCatalog(updateOffPeriod(catalog, p.id, { habitIds: nextIds })),
+						p.periodIds || [],
+						(nextPids) => commitCatalog(updateOffPeriod(catalog, p.id, { periodIds: nextPids }))
+					));
 				}
+
+				const offFooter = document.createElement('div');
+				offFooter.className = 'tht-edit-footer-row';
+				const offActs = document.createElement('div');
+				offActs.className = 'tht-edit-footer-actions';
+				offActs.append(
+					createButton({
+						label: 'Discard',
+						variant: 'ghost',
+						title: 'Discard changes',
+						onClick: () => discardEditSnapshot()
+					}),
+					createIconButton({
+						icon: 'ti-check',
+						label: 'Finish editing',
+						variant: 'primary',
+						title: 'Finish editing',
+						onClick: () => {
+							editingOffId = null;
+							editingSnapshot = null;
+							handle?.rerender();
+						}
+					})
+				);
+				offFooter.appendChild(offActs);
+				editBox.appendChild(offFooter);
+
 				wrap.appendChild(editBox);
 			}
 
 			list.appendChild(wrap);
 		}
 		pane.appendChild(list);
+	};
+
+	const renderPlannerTab = (pane) => {
+		pane.appendChild(
+			createPageHeader(
+				'Planner & Events',
+				'Connect one or more Thymer collections with a date property (such as Calendar, Classes, or Deadlines) to centralize everything in your Planner.'
+			)
+		);
+
+		const cfg = catalog.calendarIntegration || { enabled: true, sources: [{ collectionGuid: '', dateFieldId: '', colorFieldId: '', enabled: true }] };
+		const sources = Array.isArray(cfg.sources) && cfg.sources.length > 0
+			? cfg.sources.map((s) => ({ ...s }))
+			: [{ collectionGuid: cfg.collectionGuid || '', dateFieldId: cfg.dateFieldId || '', colorFieldId: cfg.colorFieldId || '', enabled: true }];
+
+		pane.appendChild(
+			createToggleRow({
+				title: 'Show collection events in Planner',
+				description: 'Display timed and all-day events alongside your habits and periods.',
+				checked: cfg.enabled !== false,
+				onChange: (val) => commitCatalog(updateCalendarIntegration(catalog, { enabled: val }))
+			})
+		);
+
+		const eligibleCollections = (Array.isArray(collections) ? collections : []).filter((c) => !c.isJournal);
+		const autoCol = eligibleCollections.find((c) => c.name.toLowerCase() === 'calendar')
+			|| eligibleCollections.find((c) => c.hasCalendarView)
+			|| eligibleCollections.find((c) => c.dateFields.length > 0)
+			|| null;
+
+		const saveSources = (nextSources, rerender = true) => {
+			commitCatalog(updateCalendarIntegration(catalog, {
+				sources: nextSources,
+				collectionGuid: nextSources[0]?.collectionGuid || '',
+				dateFieldId: nextSources[0]?.dateFieldId || '',
+				colorFieldId: nextSources[0]?.colorFieldId || ''
+			}), rerender);
+		};
+
+		sources.forEach((src, idx) => {
+			const resolvedCol = src.collectionGuid
+				? eligibleCollections.find((c) => c.guid === src.collectionGuid) || autoCol
+				: autoCol;
+
+			const card = document.createElement('div');
+			card.className = 'tui-section-card';
+
+			const colRow = document.createElement('div');
+			colRow.className = 'tui-row-wrap';
+			colRow.style.justifyContent = 'space-between';
+			const colLbl = document.createElement('span');
+			colLbl.className = 'tht-setting-row-label';
+			colLbl.textContent = idx === 0 ? 'Primary collection:' : `Collection #${idx + 1}:`;
+			const colRight = document.createElement('div');
+			colRight.className = 'tui-row';
+			const colSel = createSelect({
+				value: src.collectionGuid || '',
+				options: [
+					...(idx === 0 ? [{
+						value: '',
+						label: autoCol ? `Auto-detect (${autoCol.name})` : 'Auto-detect (Calendar)',
+						icon: 'ti-calendar-event'
+					}] : []),
+					...eligibleCollections.map((c) => ({
+						value: c.guid,
+						label: c.name,
+						icon: c.icon || 'ti-folder'
+					}))
+				],
+				minWidth: 200,
+				onChange: (val) => {
+					sources[idx] = { ...src, collectionGuid: val, dateFieldId: '', colorFieldId: '' };
+					saveSources(sources, true);
+				}
+			});
+			colRight.appendChild(colSel.el);
+			if (sources.length > 1) {
+				colRight.appendChild(
+					createIconButton({
+						icon: 'ti-trash',
+						variant: 'ghost',
+						title: 'Remove collection',
+						onClick: () => {
+							const next = sources.filter((_, si) => si !== idx);
+							saveSources(next, true);
+						}
+					})
+				);
+			}
+			colRow.append(colLbl, colRight);
+			card.appendChild(colRow);
+
+			const dateFields = resolvedCol?.dateFields || [];
+			const dateRow = document.createElement('div');
+			dateRow.className = 'tui-row-wrap';
+			dateRow.style.justifyContent = 'space-between';
+			const dateLbl = document.createElement('span');
+			dateLbl.className = 'tht-setting-row-label';
+			dateLbl.textContent = 'Date property:';
+			const dateSel = createSelect({
+				value: src.dateFieldId || '',
+				options: [
+					{
+						value: '',
+						label: dateFields[0] ? `Auto-detect (${dateFields[0].label})` : 'Auto-detect',
+						icon: 'ti-clock'
+					},
+					...dateFields.map((f) => ({ value: f.id, label: f.label, icon: f.icon || 'ti-calendar-event' }))
+				],
+				minWidth: 200,
+				disabled: dateFields.length === 0,
+				onChange: (val) => {
+					sources[idx] = { ...src, dateFieldId: val };
+					saveSources(sources, false);
+				}
+			});
+			dateRow.append(dateLbl, dateSel.el);
+			card.appendChild(dateRow);
+
+			const choiceFields = resolvedCol?.choiceFields || [];
+			const colorRow = document.createElement('div');
+			colorRow.className = 'tui-row-wrap';
+			colorRow.style.justifyContent = 'space-between';
+			const colorLbl = document.createElement('span');
+			colorLbl.className = 'tht-setting-row-label';
+			colorLbl.textContent = 'Color / category property:';
+			const colorSel = createSelect({
+				value: src.colorFieldId || '',
+				options: [
+					{
+						value: '',
+						label: choiceFields[0] ? `Auto-detect (${choiceFields[0].label})` : 'None (default color)',
+						icon: 'ti-tag'
+					},
+					...choiceFields.map((f) => ({ value: f.id, label: f.label, icon: f.icon || 'ti-tag' }))
+				],
+				minWidth: 200,
+				disabled: choiceFields.length === 0,
+				onChange: (val) => {
+					sources[idx] = { ...src, colorFieldId: val };
+					saveSources(sources, false);
+				}
+			});
+			colorRow.append(colorLbl, colorSel.el);
+			card.appendChild(colorRow);
+
+			pane.appendChild(card);
+		});
+
+		if (eligibleCollections.length > 0) {
+			const addWrap = document.createElement('div');
+			addWrap.style.marginTop = '4px';
+			addWrap.appendChild(
+				createButton({
+					label: 'Add Collection',
+					icon: 'ti-plus',
+					variant: 'default',
+					onClick: () => {
+						const firstCol = eligibleCollections.find((c) => c.dateFields.length > 0) || eligibleCollections[0];
+						sources.push({
+							collectionGuid: firstCol?.guid || '',
+							dateFieldId: '',
+							colorFieldId: '',
+							enabled: true
+						});
+						saveSources(sources, true);
+					}
+				})
+			);
+			pane.appendChild(addWrap);
+		} else {
+			pane.appendChild(createEmptyHint('No collections with date properties were found in this workspace.'));
+		}
+	};
+
+	const flushFocusedInput = () => {
+		const active = typeof document !== 'undefined' ? document.activeElement : null;
+		if (active && typeof active.blur === 'function' && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
+			try { active.blur(); } catch {}
+		}
 	};
 
 	const footerActions = [];
@@ -1303,8 +2130,21 @@ export function openManageHabitsModal({
 			icon: 'ti-checkbox',
 			variant: 'default',
 			onClick: ({ close }) => {
+				flushFocusedInput();
 				close();
 				onOpenTracker();
+			}
+		});
+	}
+	if (typeof onOpenPlanner === 'function') {
+		footerActions.push({
+			label: 'Planner',
+			icon: 'ti-calendar-event',
+			variant: 'default',
+			onClick: ({ close }) => {
+				flushFocusedInput();
+				close();
+				onOpenPlanner();
 			}
 		});
 	}
@@ -1314,6 +2154,7 @@ export function openManageHabitsModal({
 			icon: 'ti-chart-bar',
 			variant: 'default',
 			onClick: ({ close }) => {
+				flushFocusedInput();
 				close();
 				onOpenReports();
 			}
@@ -1322,7 +2163,10 @@ export function openManageHabitsModal({
 	footerActions.push({
 		label: 'Done',
 		variant: 'primary',
-		onClick: ({ close }) => close()
+		onClick: ({ close }) => {
+			flushFocusedInput();
+			close();
+		}
 	});
 
 	handle = openSettingsModal({
@@ -1338,11 +2182,19 @@ export function openManageHabitsModal({
 		onBeforeEscape: () => {
 			if (editingHabitId) {
 				editingHabitId = null;
+				editingSnapshot = null;
+				handle?.rerender();
+				return true;
+			}
+			if (editingPeriodId) {
+				editingPeriodId = null;
+				editingSnapshot = null;
 				handle?.rerender();
 				return true;
 			}
 			if (editingOffId) {
 				editingOffId = null;
+				editingSnapshot = null;
 				handle?.rerender();
 				return true;
 			}
@@ -1356,6 +2208,7 @@ export function openManageHabitsModal({
 			else if (tabId === 'activities') renderActivitiesTab(pane);
 			else if (tabId === 'timeoff') renderTimeOffTab(pane);
 			else if (tabId === 'groups') renderGroupsTab(pane);
+			else if (tabId === 'planner') renderPlannerTab(pane);
 			else renderArchivedTab(pane);
 		}
 	});

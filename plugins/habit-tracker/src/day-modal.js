@@ -69,10 +69,12 @@ export function openDayTrackerModal(opts) {
 		return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
 	};
 	const renderTitle = () => {
+		const formatted = formatShortDate(currentDayIso);
+		shell.setAttribute('aria-label', `Habit Tracker — ${formatted}`);
 		titleWrap.innerHTML = `
 			<i class="ti ti-checkbox" aria-hidden="true"></i>
 			<span class="tht-day-head-brand">Habit Tracker</span>
-			<span class="tht-day-head-date">${escapeHtml(formatShortDate(currentDayIso))}</span>
+			<span class="tht-day-head-date">${escapeHtml(formatted)}</span>
 		`;
 	};
 	renderTitle();
@@ -89,12 +91,29 @@ export function openDayTrackerModal(opts) {
 	header.append(titleWrap, dayNav);
 	shell.appendChild(closeBtn);
 
+	const body = document.createElement('div');
+	body.className = 'tht-day-body tui-scroll';
+
+	const flushPendingInputs = () => {
+		body.querySelectorAll('input, textarea').forEach((el) => {
+			try { el.dispatchEvent(new CustomEvent('tht:flush')); } catch {}
+		});
+		if (document.activeElement && body.contains(document.activeElement)) {
+			try { /** @type {HTMLElement} */ (document.activeElement).blur(); } catch {}
+		}
+		opts.actions.flushEntry?.();
+	};
+
 	let modal = null;
-	const close = () => modal?.close();
+	const close = () => {
+		flushPendingInputs();
+		modal?.close();
+	};
 
 	const selectDate = async (nextIso) => {
 		if (!nextIso || nextIso === currentDayIso || switchingDate || modal?.isClosed()) return;
 		if (typeof opts.actions?.selectDate !== 'function') return;
+		flushPendingInputs();
 		switchingDate = true;
 		try {
 			const nextState = await opts.actions.selectDate(nextIso);
@@ -128,11 +147,19 @@ export function openDayTrackerModal(opts) {
 		dayNav.appendChild(nav);
 	};
 
-	const body = document.createElement('div');
-	body.className = 'tht-day-body tui-scroll';
-
 	const footer = document.createElement('div');
 	footer.className = 'tui-settings-foot tht-day-foot';
+
+	const plannerBtn = createButton({
+		label: 'Planner',
+		icon: 'ti-calendar-event',
+		title: 'Open Daily & Weekly Planner',
+		variant: 'default',
+		onClick: () => {
+			close();
+			opts.actions.openPlanner?.();
+		}
+	});
 
 	const reportsBtn = createButton({
 		label: 'Reports',
@@ -151,7 +178,7 @@ export function openDayTrackerModal(opts) {
 		title: 'Habit Tracker Settings',
 		variant: 'default',
 		onClick: () => {
-			close();
+			flushPendingInputs();
 			opts.actions.openManage?.('active');
 		}
 	});
@@ -161,7 +188,7 @@ export function openDayTrackerModal(opts) {
 		variant: 'primary',
 		onClick: () => close()
 	});
-	footer.append(reportsBtn, settingsBtn, doneBtn);
+	footer.append(plannerBtn, reportsBtn, settingsBtn, doneBtn);
 
 	shell.append(header, body, footer);
 
@@ -170,12 +197,13 @@ export function openDayTrackerModal(opts) {
 		stopQuitTimers();
 		body.innerHTML = '';
 		const entry = opts.getEntry();
+		const activeCatalog = typeof opts.getCatalog === 'function' ? opts.getCatalog() : opts.catalog;
 
 		const trackerEl = createTrackerSection({
 			recordGuid: currentRecordGuid,
 			dayIso: currentDayIso,
 			sectionTitle: 'Habits',
-			catalog: opts.catalog,
+			catalog: activeCatalog,
 			values: entry.values,
 			extraHabits: entry.extraHabits || [],
 			streaks: opts.streaks,
@@ -187,10 +215,10 @@ export function openDayTrackerModal(opts) {
 			onAddOption: opts.actions.addOption,
 			onAddExtraHabit: opts.actions.addExtraHabit,
 			onRemoveExtraHabit: opts.actions.removeExtraHabit,
-			onDropdownClose: opts.actions.flushCatalog,
+			onDropdownClose: null,
 			onResetQuit: opts.actions.resetQuit,
 			onOpenManage: () => {
-				close();
+				flushPendingInputs();
 				opts.actions.openManage?.('active');
 			},
 			onOpenReports: () => {
@@ -201,7 +229,8 @@ export function openDayTrackerModal(opts) {
 
 		const activitiesEl = createActivitiesSection({
 			recordGuid: currentRecordGuid,
-			catalog: opts.catalog,
+			dayIso: currentDayIso,
+			catalog: activeCatalog,
 			activities: entry.activities,
 			memory: entry.memory,
 			collapsed: false,
@@ -209,9 +238,9 @@ export function openDayTrackerModal(opts) {
 			onPeriodChange: opts.actions.setPeriodTags,
 			onMemoryChange: opts.actions.setMemory,
 			onAddActivityTag: opts.actions.addActivityTag,
-			onDropdownClose: opts.actions.flushCatalog,
+			onDropdownClose: null,
 			onOpenManage: () => {
-				close();
+				flushPendingInputs();
 				opts.actions.openManage?.('activities');
 			},
 			onOpenReports: () => {
@@ -230,6 +259,7 @@ export function openDayTrackerModal(opts) {
 		backdropClass: 'tht-day-modal',
 		replaceGroup: 'habit-tracker',
 		onClose: () => {
+			flushPendingInputs();
 			stopQuitTimers();
 			opts.actions.onClose?.();
 		},

@@ -11,7 +11,7 @@ import {
 import {
 	renderSelectTriggerContent,
 	openSelectDropdown
-} from './tracker-section.js';
+} from './pill-select.js';
 import { setIconContent } from '../../../shared/thymer-ui/index.js';
 
 /**
@@ -34,6 +34,7 @@ import { setIconContent } from '../../../shared/thymer-ui/index.js';
 export function createActivitiesSection(opts) {
 	const {
 		recordGuid,
+		dayIso = null,
 		catalog,
 		collapsed,
 		onToggleSection,
@@ -44,6 +45,9 @@ export function createActivitiesSection(opts) {
 		onOpenManage,
 		onOpenReports
 	} = opts;
+
+	let showAllDays = false;
+	let currentMemory = typeof opts.memory === 'string' ? opts.memory : '';
 
 	const activitiesMap = {};
 	for (const [k, v] of Object.entries(opts.activities || {})) {
@@ -74,7 +78,7 @@ export function createActivitiesSection(opts) {
 	badge.className = 'tht-badge';
 
 	const refreshBadge = () => {
-		const { filled, total } = computeActivitiesProgress(catalog, activitiesMap);
+		const { filled, total } = computeActivitiesProgress(catalog, activitiesMap, dayIso);
 		if (total === 0) {
 			badge.style.display = 'none';
 			return;
@@ -95,6 +99,13 @@ export function createActivitiesSection(opts) {
 
 	const actions = document.createElement('div');
 	actions.className = 'tht-header-actions';
+
+	const filterBtn = document.createElement('button');
+	filterBtn.type = 'button';
+	filterBtn.className = 'tht-filter-chip';
+	filterBtn.textContent = 'Scheduled';
+	filterBtn.title = 'Toggle between periods scheduled for this day and all active periods';
+	actions.appendChild(filterBtn);
 
 	if (typeof onOpenReports === 'function') {
 		const reportsBtn = document.createElement('button');
@@ -129,17 +140,21 @@ export function createActivitiesSection(opts) {
 	const body = document.createElement('div');
 	body.className = 'tht-body';
 
-	const periods = getVisiblePeriodsForDay(catalog, activitiesMap);
 	const allTags = catalog?.activities?.tags || [];
-	// Shared pseudo-habit descriptor for reusing the multiselect dropdown across all periods
 	const getActiveTags = () => allTags.filter((t) => t.active !== false);
 
-	if (periods.length === 0 && !catalog?.activities?.showMemory) {
-		const empty = document.createElement('div');
-		empty.className = 'tht-empty-hint';
-		empty.textContent = 'No active periods.';
-		body.appendChild(empty);
-	} else {
+	const renderBody = () => {
+		body.innerHTML = '';
+		const periods = getVisiblePeriodsForDay(catalog, activitiesMap, dayIso, showAllDays);
+
+		if (periods.length === 0 && !catalog?.activities?.showMemory) {
+			const empty = document.createElement('div');
+			empty.className = 'tht-empty-hint';
+			empty.textContent = showAllDays ? 'No active periods.' : 'No periods scheduled for this day.';
+			body.appendChild(empty);
+			return;
+		}
+
 		const rowsWrap = document.createElement('div');
 		rowsWrap.className = 'tht-group-rows';
 		rowsWrap.style.paddingLeft = '6px';
@@ -164,6 +179,12 @@ export function createActivitiesSection(opts) {
 			name.title = period.name;
 
 			label.append(icon, name);
+			if (period.time) {
+				const timeTag = document.createElement('span');
+				timeTag.className = 'tht-time-chip';
+				timeTag.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${period.time}</span>`;
+				label.appendChild(timeTag);
+			}
 			if (!period.active) {
 				const archived = document.createElement('span');
 				archived.className = 'tht-archived-tag';
@@ -210,8 +231,10 @@ export function createActivitiesSection(opts) {
 					},
 					onAddOption: async (_id, labelText) => {
 						const created = await onAddActivityTag(labelText);
-						if (created && !allTags.some((t) => t.id === created.id)) {
-							allTags.push(created);
+						if (created) {
+							const idx = allTags.findIndex((t) => t.id === created.id);
+							if (idx >= 0) allTags[idx] = created;
+							else allTags.push(created);
 						}
 						return created;
 					},
@@ -240,7 +263,7 @@ export function createActivitiesSection(opts) {
 			textarea.className = 'tht-text-input tht-memory-textarea';
 			textarea.rows = 1;
 			textarea.placeholder = 'Add a memory…';
-			textarea.value = typeof opts.memory === 'string' ? opts.memory : '';
+			textarea.value = currentMemory;
 			textarea.setAttribute('aria-label', 'Memory');
 
 			const autoResize = () => {
@@ -251,18 +274,22 @@ export function createActivitiesSection(opts) {
 			};
 
 			let memTimer = null;
+			const flushMemory = () => {
+				if (memTimer) { clearTimeout(memTimer); memTimer = null; }
+				currentMemory = textarea.value;
+				onMemoryChange(currentMemory);
+			};
 			textarea.addEventListener('input', () => {
+				currentMemory = textarea.value;
 				autoResize();
 				if (memTimer) clearTimeout(memTimer);
 				memTimer = setTimeout(() => {
 					memTimer = null;
-					onMemoryChange(textarea.value);
+					onMemoryChange(currentMemory);
 				}, 250);
 			});
-			textarea.addEventListener('blur', () => {
-				if (memTimer) { clearTimeout(memTimer); memTimer = null; }
-				onMemoryChange(textarea.value);
-			});
+			textarea.addEventListener('blur', flushMemory);
+			textarea.addEventListener('tht:flush', flushMemory);
 			textarea.addEventListener('keydown', (ev) => {
 				ev.stopPropagation();
 				if (ev.key === 'Escape') textarea.blur();
@@ -278,7 +305,18 @@ export function createActivitiesSection(opts) {
 		}
 
 		body.appendChild(rowsWrap);
-	}
+	};
+
+	filterBtn.addEventListener('click', (ev) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+		showAllDays = !showAllDays;
+		filterBtn.textContent = showAllDays ? 'All days' : 'Scheduled';
+		filterBtn.classList.toggle('is-active', showAllDays);
+		renderBody();
+	});
+
+	renderBody();
 
 	container.append(header, body);
 	return container;

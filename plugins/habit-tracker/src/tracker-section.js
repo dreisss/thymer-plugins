@@ -9,9 +9,14 @@ import {
 	getUnscheduledActiveHabitsForDay,
 	hasRecordedValue,
 	isHabitCompleted,
-	formatQuitElapsed
+	formatHabitTimeRange,
+	resolveScheduleForDate,
+	formatQuitDaysSummary,
+	normalizeQuitStartDate,
+	getLocalIsoDate
 } from './schema.js';
-import { setIconContent, renderIconHtml, mountPopover, closeActivePopover } from '../../../shared/thymer-ui/index.js';
+import { setIconContent, renderIconHtml, mountPopover, closeActivePopover, escapeHtml } from '../../../shared/thymer-ui/index.js';
+import { renderSelectTriggerContent, openSelectDropdown } from './pill-select.js';
 
 const CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 const PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
@@ -60,282 +65,7 @@ function buildProgressRingSvg(pct) {
 }
 
 export const closeActiveTrackerDropdown = closeActivePopover;
-
-/**
- * Resolve display metadata for a stored option ID (gracefully handles removed options).
- * @param {any} habit
- * @param {string} optId
- * @returns {{id: string, label: string, color: string}}
- */
-function resolveOption(habit, optId) {
-	const found = (habit.options || []).find((o) => o.id === optId);
-	if (found) return found;
-	return { id: optId, label: optId, color: 'blue' };
-}
-
-/**
- * Render select/multiselect pill chips inside a trigger button.
- * @param {HTMLElement} triggerEl
- * @param {any} habit
- * @param {any} value
- */
-export function renderSelectTriggerContent(triggerEl, habit, value, onRemoveId = null) {
-	triggerEl.innerHTML = '';
-	const selectedIds = habit.type === 'multiselect'
-		? (Array.isArray(value) ? value : [])
-		: (typeof value === 'string' && value ? [value] : []);
-
-	if (selectedIds.length === 0) {
-		const ph = document.createElement('span');
-		ph.className = 'tht-placeholder';
-		ph.textContent = habit.type === 'multiselect' ? 'Select options' : 'Select option';
-		triggerEl.appendChild(ph);
-		return;
-	}
-
-	for (const id of selectedIds) {
-		const opt = resolveOption(habit, id);
-		const pill = document.createElement('span');
-		pill.className = 'tht-pill';
-		pill.dataset.color = opt.color;
-
-		if (opt.icon) {
-			const ic = document.createElement('span');
-			ic.className = 'tht-pill-icon';
-			ic.innerHTML = renderIconHtml(opt.icon);
-			pill.appendChild(ic);
-		}
-
-		const txt = document.createElement('span');
-		txt.textContent = opt.label;
-		pill.appendChild(txt);
-
-		if (typeof onRemoveId === 'function') {
-			const rm = document.createElement('span');
-			rm.className = 'tht-pill-remove';
-			rm.textContent = '×';
-			rm.title = `Remove ${opt.label}`;
-			rm.addEventListener('click', (ev) => {
-				ev.preventDefault();
-				ev.stopPropagation();
-				onRemoveId(id);
-			});
-			pill.appendChild(rm);
-		}
-
-		triggerEl.appendChild(pill);
-	}
-}
-
-/**
- * Open a floating theme-native dropdown for a select or multiselect habit.
- */
-export function openSelectDropdown({ triggerEl, habit, getValue, onChangeValue, onAddOption, onClose }) {
-	closeActiveTrackerDropdown();
-
-	const menu = document.createElement('div');
-	menu.className = 'tht-dropdown';
-	menu.setAttribute('role', 'listbox');
-
-	const list = document.createElement('div');
-	list.className = 'tht-dropdown-list tui-scroll';
-
-	let hiIndex = -1;
-	let optionButtons = [];
-
-	const toggleOption = (opt) => {
-		const currentVal = getValue();
-		const selectedSet = new Set(
-			habit.type === 'multiselect'
-				? (Array.isArray(currentVal) ? currentVal : [])
-				: (typeof currentVal === 'string' && currentVal ? [currentVal] : [])
-		);
-		if (habit.type === 'multiselect') {
-			const next = new Set(selectedSet);
-			if (next.has(opt.id)) next.delete(opt.id);
-			else next.add(opt.id);
-			onChangeValue([...next]);
-			renderOptions();
-		} else {
-			const next = selectedSet.has(opt.id) ? '' : opt.id;
-			onChangeValue(next);
-			closeActiveTrackerDropdown();
-		}
-	};
-
-	const syncHighlight = () => {
-		optionButtons.forEach((b, idx) => {
-			b.classList.toggle('is-highlighted', idx === hiIndex);
-		});
-		if (hiIndex >= 0 && optionButtons[hiIndex]) {
-			optionButtons[hiIndex].scrollIntoView?.({ block: 'nearest' });
-		}
-	};
-
-	const renderOptions = () => {
-		list.innerHTML = '';
-		optionButtons = [];
-		const currentVal = getValue();
-		const selectedSet = new Set(
-			habit.type === 'multiselect'
-				? (Array.isArray(currentVal) ? currentVal : [])
-				: (typeof currentVal === 'string' && currentVal ? [currentVal] : [])
-		);
-
-		const options = habit.options || [];
-		if (hiIndex >= options.length) hiIndex = options.length - 1;
-		if (options.length === 0) {
-			const empty = document.createElement('div');
-			empty.className = 'tht-empty-hint';
-			empty.style.padding = '6px 8px';
-			empty.textContent = 'No options yet. Add one below.';
-			list.appendChild(empty);
-		}
-
-		options.forEach((opt, idx) => {
-			const btn = document.createElement('button');
-			btn.type = 'button';
-			btn.className = 'tht-dropdown-item';
-			if (selectedSet.has(opt.id)) btn.classList.add('is-selected');
-			if (idx === hiIndex) btn.classList.add('is-highlighted');
-
-			const pill = document.createElement('span');
-			pill.className = 'tht-pill';
-			pill.dataset.color = opt.color;
-			if (opt.icon) {
-				const ic = document.createElement('span');
-				ic.className = 'tht-pill-icon';
-				ic.innerHTML = renderIconHtml(opt.icon);
-				pill.appendChild(ic);
-			}
-			const lbl = document.createElement('span');
-			lbl.textContent = opt.label;
-			pill.appendChild(lbl);
-
-			const check = document.createElement('span');
-			check.className = 'tht-dropdown-check';
-			check.textContent = '✓';
-
-			btn.append(pill, check);
-			btn.addEventListener('click', (ev) => {
-				ev.preventDefault();
-				ev.stopPropagation();
-				toggleOption(opt);
-			});
-			list.appendChild(btn);
-			optionButtons.push(btn);
-		});
-	};
-
-	const addRow = document.createElement('div');
-	addRow.className = 'tht-dropdown-add';
-
-	const addInput = document.createElement('input');
-	addInput.type = 'text';
-	addInput.className = 'tht-dropdown-input';
-	addInput.placeholder = 'Add option…';
-	addInput.autocomplete = 'off';
-
-	const addBtn = document.createElement('button');
-	addBtn.type = 'button';
-	addBtn.className = 'tht-dropdown-add-btn';
-	addBtn.title = 'Add option';
-	addBtn.setAttribute('aria-label', 'Add option');
-	addBtn.innerHTML = PLUS_SVG;
-
-	let adding = false;
-	const commitAdd = async () => {
-		if (adding) return;
-		const label = addInput.value.trim();
-		if (!label) return;
-		adding = true;
-		try {
-			const created = await onAddOption(habit.id, label);
-			addInput.value = '';
-			if (!created) return;
-			if (!habit.options) habit.options = [];
-			if (!habit.options.some((o) => o.id === created.id)) {
-				habit.options.push(created);
-			}
-			if (habit.type === 'multiselect') {
-				const cur = Array.isArray(getValue()) ? getValue() : [];
-				if (!cur.includes(created.id)) onChangeValue([...cur, created.id]);
-				renderOptions();
-			} else {
-				onChangeValue(created.id);
-				closeActiveTrackerDropdown();
-			}
-		} finally {
-			adding = false;
-		}
-	};
-
-	addBtn.addEventListener('click', (ev) => {
-		ev.preventDefault();
-		ev.stopPropagation();
-		commitAdd();
-	});
-
-	addInput.addEventListener('keydown', (ev) => {
-		ev.stopPropagation();
-		const options = habit.options || [];
-		if (ev.key === 'ArrowDown' && options.length > 0) {
-			ev.preventDefault();
-			hiIndex = (hiIndex + 1) % options.length;
-			syncHighlight();
-		} else if (ev.key === 'ArrowUp' && options.length > 0) {
-			ev.preventDefault();
-			hiIndex = hiIndex <= 0 ? options.length - 1 : hiIndex - 1;
-			syncHighlight();
-		} else if (ev.key === 'Enter') {
-			ev.preventDefault();
-			if (addInput.value.trim()) {
-				commitAdd();
-			} else if (hiIndex >= 0 && options[hiIndex]) {
-				toggleOption(options[hiIndex]);
-			}
-		} else if (ev.key === 'Escape') {
-			ev.preventDefault();
-			closeActiveTrackerDropdown();
-			try { triggerEl.focus?.(); } catch {}
-		}
-	});
-
-	addRow.append(addInput, addBtn);
-	menu.append(list, addRow);
-	renderOptions();
-
-	const onMenuKeyDown = (ev) => {
-		const options = habit.options || [];
-		if (ev.key === 'ArrowDown' && options.length > 0) {
-			ev.preventDefault();
-			ev.stopPropagation();
-			hiIndex = (hiIndex + 1) % options.length;
-			syncHighlight();
-			return true;
-		}
-		if (ev.key === 'ArrowUp' && options.length > 0) {
-			ev.preventDefault();
-			ev.stopPropagation();
-			hiIndex = hiIndex <= 0 ? options.length - 1 : hiIndex - 1;
-			syncHighlight();
-			return true;
-		}
-		if (ev.key === 'Enter' && ev.target !== addInput && hiIndex >= 0 && options[hiIndex]) {
-			ev.preventDefault();
-			ev.stopPropagation();
-			toggleOption(options[hiIndex]);
-			return true;
-		}
-		return false;
-	};
-
-	mountPopover(menu, triggerEl, {
-		onClose,
-		closeOnScroll: true,
-		onKeyDown: onMenuKeyDown
-	});
-}
+export { renderSelectTriggerContent, openSelectDropdown };
 
 function openExtraHabitDropdown(triggerEl, habits, onSelectHabit) {
 	const menu = document.createElement('div');
@@ -434,6 +164,15 @@ export function createTrackerSection(opts) {
 	const actions = document.createElement('div');
 	actions.className = 'tht-header-actions';
 
+	let statusFilter = 'all'; // 'all' | 'pending' | 'done'
+
+	const filterBtn = document.createElement('button');
+	filterBtn.type = 'button';
+	filterBtn.className = 'tht-filter-chip';
+	filterBtn.textContent = 'All';
+	filterBtn.title = 'Filter habits: All / Pending / Done';
+	actions.appendChild(filterBtn);
+
 	if (typeof onOpenReports === 'function') {
 		const reportsBtn = document.createElement('button');
 		reportsBtn.type = 'button';
@@ -475,103 +214,131 @@ export function createTrackerSection(opts) {
 		onValueChange(habitId, nextVal);
 	};
 
-	const visibleGroups = getVisibleGroupsForDay(catalog, values, dayIso, extraHabits);
-	if (visibleGroups.length === 0) {
-		const empty = document.createElement('div');
-		empty.className = 'tht-empty-hint';
-		empty.textContent = 'No habits scheduled for this day.';
-		body.appendChild(empty);
-	} else {
-		for (const { group, habits } of visibleGroups) {
-			const groupEl = document.createElement('div');
-			groupEl.className = 'tht-group';
-			if (collapsedGroups.has(group.id)) groupEl.classList.add('is-collapsed');
+	const renderBody = () => {
+		body.innerHTML = '';
+		groupRefreshers.length = 0;
+		const rawGroups = getVisibleGroupsForDay(catalog, values, dayIso, extraHabits);
+		const visibleGroups = rawGroups
+			.map(({ group, habits }) => {
+				const filtered = habits.filter((h) => {
+					if (statusFilter === 'all') return true;
+					const done = isHabitCompleted(h, values[h.id]);
+					return statusFilter === 'done' ? done : !done;
+				});
+				return { group, habits: filtered };
+			})
+			.filter(({ habits }) => habits.length > 0);
 
-			const groupBtn = document.createElement('button');
-			groupBtn.type = 'button';
-			groupBtn.className = 'tht-group-toggle';
+		if (visibleGroups.length === 0) {
+			const empty = document.createElement('div');
+			empty.className = 'tht-empty-hint';
+			empty.textContent = statusFilter === 'all'
+				? 'No habits scheduled for this day.'
+				: `No ${statusFilter === 'done' ? 'completed' : 'pending'} habits for this day.`;
+			body.appendChild(empty);
+		} else {
+			for (const { group, habits } of visibleGroups) {
+				const groupEl = document.createElement('div');
+				groupEl.className = 'tht-group';
+				if (collapsedGroups.has(group.id)) groupEl.classList.add('is-collapsed');
 
-			const gLeft = document.createElement('span');
-			gLeft.className = 'tht-group-left';
+				const groupBtn = document.createElement('button');
+				groupBtn.type = 'button';
+				groupBtn.className = 'tht-group-toggle';
 
-			const gIcon = document.createElement('span');
-			gIcon.className = 'tht-group-icon';
-			setIconContent(gIcon, group.icon);
+				const gLeft = document.createElement('span');
+				gLeft.className = 'tht-group-left';
 
-			const gName = document.createElement('span');
-			gName.textContent = group.name;
-			gLeft.append(gIcon, gName);
+				const gIcon = document.createElement('span');
+				gIcon.className = 'tht-group-icon';
+				setIconContent(gIcon, group.icon);
 
-			const gRight = document.createElement('span');
-			gRight.className = 'tht-group-right';
+				const gName = document.createElement('span');
+				gName.textContent = group.name;
+				gLeft.append(gIcon, gName);
 
-			const gCount = document.createElement('span');
-			gCount.className = 'tht-group-count';
+				const gRight = document.createElement('span');
+				gRight.className = 'tht-group-right';
 
-			const gRingWrap = document.createElement('span');
-			gRingWrap.className = 'tht-group-ring';
-			const gCaret = document.createElement('span');
-			gCaret.className = 'tht-caret';
-			gCaret.setAttribute('aria-hidden', 'true');
+				const gCount = document.createElement('span');
+				gCount.className = 'tht-group-count';
 
-			const refreshGroupProgress = () => {
-				const activeInGroup = habits.filter((h) => h.active);
-				const gTotal = activeInGroup.length;
-				const gDone = activeInGroup.filter((h) => isHabitCompleted(h, values[h.id])).length;
-				gCount.textContent = gTotal > 0 ? `${gDone}/${gTotal}` : '';
-				const pct = gTotal > 0 ? Math.round((gDone / gTotal) * 100) : 0;
-				const circ = 50.3;
-				const off = circ - (circ * pct) / 100;
-				gRingWrap.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-track" stroke-width="2"/><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-bar${pct === 100 ? ' is-complete' : ''}" stroke-width="2" stroke-dasharray="${circ}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 10 10)"/></svg>`;
-				gRingWrap.appendChild(gCaret);
-			};
-			refreshGroupProgress();
-			groupRefreshers.push(refreshGroupProgress);
+				const gRingWrap = document.createElement('span');
+				gRingWrap.className = 'tht-group-ring';
+				const gCaret = document.createElement('span');
+				gCaret.className = 'tht-caret';
+				gCaret.setAttribute('aria-hidden', 'true');
 
-			gRight.append(gCount, gRingWrap);
-			groupBtn.append(gLeft, gRight);
-			groupBtn.addEventListener('click', (ev) => {
+				const refreshGroupProgress = () => {
+					const activeInGroup = habits.filter((h) => h.active);
+					const gTotal = activeInGroup.length;
+					const gDone = activeInGroup.filter((h) => isHabitCompleted(h, values[h.id])).length;
+					gCount.textContent = gTotal > 0 ? `${gDone}/${gTotal}` : '';
+					const pct = gTotal > 0 ? Math.round((gDone / gTotal) * 100) : 0;
+					const circ = 50.3;
+					const off = circ - (circ * pct) / 100;
+					gRingWrap.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-track" stroke-width="2"/><circle cx="10" cy="10" r="8" fill="none" class="tht-group-ring-bar${pct === 100 ? ' is-complete' : ''}" stroke-width="2" stroke-dasharray="${circ}" stroke-dashoffset="${off.toFixed(1)}" transform="rotate(-90 10 10)"/></svg>`;
+					gRingWrap.appendChild(gCaret);
+				};
+				refreshGroupProgress();
+				groupRefreshers.push(refreshGroupProgress);
+
+				gRight.append(gCount, gRingWrap);
+				groupBtn.append(gLeft, gRight);
+				groupBtn.addEventListener('click', (ev) => {
+					ev.preventDefault();
+					ev.stopPropagation();
+					groupEl.classList.toggle('is-collapsed');
+					onToggleGroup(group.id);
+				});
+
+				const rowsEl = document.createElement('div');
+				rowsEl.className = 'tht-group-rows';
+
+				for (const habit of habits) {
+					rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose, streaks[habit.id] || 0, onResetQuit, extraHabits.includes(habit.id), onRemoveExtraHabit, dayIso));
+				}
+
+				groupEl.append(groupBtn, rowsEl);
+				body.appendChild(groupEl);
+			}
+		}
+
+		const unscheduled = getUnscheduledActiveHabitsForDay(catalog, values, dayIso, extraHabits);
+		if (unscheduled.length > 0 && typeof onAddExtraHabit === 'function') {
+			const extraRow = document.createElement('div');
+			extraRow.className = 'tht-extra-row';
+			const extraBtn = document.createElement('button');
+			extraBtn.type = 'button';
+			extraBtn.className = 'tht-extra-btn';
+			extraBtn.innerHTML = `${PLUS_SVG}<span>Add extra</span>`;
+			extraBtn.title = 'Add an unscheduled or paused habit for this day';
+			extraBtn.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
-				groupEl.classList.toggle('is-collapsed');
-				onToggleGroup(group.id);
+				openExtraHabitDropdown(extraBtn, unscheduled, onAddExtraHabit);
 			});
-
-			const rowsEl = document.createElement('div');
-			rowsEl.className = 'tht-group-rows';
-
-			for (const habit of habits) {
-				rowsEl.appendChild(buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose, streaks[habit.id] || 0, onResetQuit, extraHabits.includes(habit.id), onRemoveExtraHabit));
-			}
-
-			groupEl.append(groupBtn, rowsEl);
-			body.appendChild(groupEl);
+			extraRow.appendChild(extraBtn);
+			body.appendChild(extraRow);
 		}
-	}
+	};
 
-	const unscheduled = getUnscheduledActiveHabitsForDay(catalog, values, dayIso, extraHabits);
-	if (unscheduled.length > 0 && typeof onAddExtraHabit === 'function') {
-		const extraRow = document.createElement('div');
-		extraRow.className = 'tht-extra-row';
-		const extraBtn = document.createElement('button');
-		extraBtn.type = 'button';
-		extraBtn.className = 'tht-extra-btn';
-		extraBtn.innerHTML = `${PLUS_SVG}<span>Extraordinary</span>`;
-		extraBtn.title = 'Add an unscheduled or paused habit for this extraordinary day';
-		extraBtn.addEventListener('click', (ev) => {
-			ev.preventDefault();
-			ev.stopPropagation();
-			openExtraHabitDropdown(extraBtn, unscheduled, onAddExtraHabit);
-		});
-		extraRow.appendChild(extraBtn);
-		body.appendChild(extraRow);
-	}
+	filterBtn.addEventListener('click', (ev) => {
+		ev.preventDefault();
+		ev.stopPropagation();
+		statusFilter = statusFilter === 'all' ? 'pending' : (statusFilter === 'pending' ? 'done' : 'all');
+		filterBtn.textContent = statusFilter === 'all' ? 'All' : (statusFilter === 'pending' ? 'Pending' : 'Done');
+		filterBtn.classList.toggle('is-active', statusFilter !== 'all');
+		renderBody();
+	});
+
+	renderBody();
 
 	container.append(header, body);
 	return container;
 }
 
-function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose = null, streakCount = 0, onResetQuit = null, isExtra = false, onRemoveExtraHabit = null) {
+export function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose = null, streakCount = 0, onResetQuit = null, isExtra = false, onRemoveExtraHabit = null, dayIso = null) {
 	const card = document.createElement('div');
 	card.className = 'tht-card';
 	card.dataset.color = habit.color || 'blue';
@@ -602,6 +369,14 @@ function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose =
 	pill.append(icon, name);
 	left.appendChild(pill);
 
+	const timeRange = formatHabitTimeRange(resolveScheduleForDate(habit, dayIso));
+	if (timeRange) {
+		const timeTag = document.createElement('span');
+		timeTag.className = 'tht-time-chip';
+		timeTag.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeRange)}</span>`;
+		left.appendChild(timeTag);
+	}
+
 	if (habit.type === 'quit') {
 		const banBadge = document.createElement('span');
 		banBadge.className = 'tht-card-quit-badge';
@@ -626,13 +401,13 @@ function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose =
 		const extraTag = document.createElement('span');
 		extraTag.className = 'tht-extra-tag';
 		extraTag.textContent = 'extra';
-		extraTag.title = 'Added for extraordinary day';
+		extraTag.title = 'Added for this day';
 		if (!hasRecordedValue(habit, values[habit.id]) && typeof onRemoveExtraHabit === 'function') {
 			const rm = document.createElement('button');
 			rm.type = 'button';
 			rm.className = 'tht-extra-tag-rm';
 			rm.textContent = '×';
-			rm.title = 'Remove extraordinary habit';
+			rm.title = 'Remove extra habit';
 			rm.addEventListener('click', (ev) => {
 				ev.preventDefault();
 				ev.stopPropagation();
@@ -726,9 +501,7 @@ function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose =
 			const pct = target > 0 ? Math.min(100, Math.round((cleanVal / target) * 100)) : (cleanVal > 0 ? 100 : 0);
 			applyProgress(pct, complete);
 			ringBtn.classList.toggle('is-complete', complete);
-			ringBtn.innerHTML = complete
-				? `<span class="tht-ring-glyph">${CHECK_SVG}</span>`
-				: `${buildProgressRingSvg(pct)}<span class="tht-ring-glyph">${PLUS_SVG}</span>`;
+			ringBtn.innerHTML = `<span class="tht-ring-glyph">${complete ? CHECK_SVG : PLUS_SVG}</span>`;
 		};
 		syncNumberUI(initialNum);
 
@@ -748,13 +521,15 @@ function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose =
 				commitNumber(input.value);
 			}, 180);
 		});
-		input.addEventListener('blur', () => {
+		const flushNumber = () => {
 			if (numTimer) { clearTimeout(numTimer); numTimer = null; }
 			const parsed = Number(input.value);
 			const clean = Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
 			input.value = String(clean);
 			commitNumber(clean);
-		});
+		};
+		input.addEventListener('blur', flushNumber);
+		input.addEventListener('tht:flush', flushNumber);
 		input.addEventListener('keydown', (ev) => {
 			ev.stopPropagation();
 			if (ev.key === 'Enter') input.blur();
@@ -769,20 +544,27 @@ function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose =
 			commitNumber(next);
 		});
 
-		ringBtn.addEventListener('click', (ev) => {
+		const incrementNumber = (ev) => {
 			ev.preventDefault();
 			ev.stopPropagation();
 			const cur = Number(input.value) || 0;
 			const next = cur + 1;
 			input.value = String(next);
 			commitNumber(next);
+		};
+
+		ringBtn.addEventListener('click', incrementNumber);
+		card.style.cursor = 'pointer';
+		card.addEventListener('click', (ev) => {
+			const targetEl = /** @type {HTMLElement|null} */ (ev.target);
+			if (targetEl?.closest('input, button')) return;
+			incrementNumber(ev);
 		});
 
 		wrap.append(decBtn, input);
 		if (goalSpan.textContent) wrap.appendChild(goalSpan);
 		right.append(wrap, ringBtn);
 	} else if (habit.type === 'quit') {
-		let startIso = habit.quitStartedAt || new Date().toISOString();
 		const targetDays = typeof habit.target === 'number' && habit.target > 0 ? habit.target : 0;
 
 		const timerEl = document.createElement('div');
@@ -790,26 +572,40 @@ function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose =
 
 		const line1El = document.createElement('div');
 		line1El.className = 'tht-quit-line1';
-		const line2El = document.createElement('div');
-		line2El.className = 'tht-quit-line2';
-		timerEl.append(line1El, line2El);
+		timerEl.appendChild(line1El);
 
-		const syncTimer = () => {
-			const info = formatQuitElapsed(startIso, targetDays, Date.now());
-			line1El.textContent = info.line1;
-			line2El.textContent = info.line2;
-			line2El.style.display = info.line2 ? '' : 'none';
-			applyProgress(info.pct, false);
+		const syncQuitState = (days) => {
+			const todayIso = getLocalIsoDate();
+			const startIso = normalizeQuitStartDate(habit.quitStartedAt);
+			if (dayIso && dayIso > todayIso) {
+				line1El.textContent = 'Future';
+				applyProgress(0, false);
+				return;
+			}
+			if (dayIso && dayIso < startIso) {
+				line1El.textContent = 'Not started';
+				applyProgress(0, false);
+				return;
+			}
+			const slippedToday = values[habit.id] === 'slipped' || values[habit.id]?.slipped === true;
+			const info = formatQuitDaysSummary(slippedToday ? 0 : days, targetDays);
+			if (slippedToday) {
+				line1El.textContent = 'Reset today';
+			} else if (targetDays > 0) {
+				line1El.innerHTML = `${info.days} <span class="tht-card-goal">/ ${targetDays}d</span>`;
+			} else {
+				line1El.textContent = info.label;
+			}
+			applyProgress(slippedToday ? 0 : info.pct, !slippedToday && (targetDays > 0 ? info.days >= targetDays : info.days > 0));
 		};
-		syncTimer();
-		registerQuitTicker(card, syncTimer);
+		syncQuitState(streakCount);
 
 		let confirmResetTimer = null;
 		const resetBtn = document.createElement('button');
 		resetBtn.type = 'button';
 		resetBtn.className = 'tht-card-reset-btn';
-		resetBtn.title = 'Reset timer (log slip)';
-		resetBtn.setAttribute('aria-label', `Reset ${habit.name} timer`);
+		resetBtn.title = 'Reset streak (log slip)';
+		resetBtn.setAttribute('aria-label', `Reset ${habit.name} streak`);
 		resetBtn.innerHTML = RESET_SVG;
 
 		resetBtn.addEventListener('click', (ev) => {
@@ -822,20 +618,20 @@ function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose =
 				confirmResetTimer = setTimeout(() => {
 					confirmResetTimer = null;
 					resetBtn.classList.remove('is-confirming');
-					resetBtn.title = 'Reset timer (log slip)';
+					resetBtn.title = 'Reset streak (log slip)';
 					resetBtn.innerHTML = RESET_SVG;
 				}, 3000);
 				return;
 			}
 			if (confirmResetTimer) { clearTimeout(confirmResetTimer); confirmResetTimer = null; }
 			resetBtn.classList.remove('is-confirming');
-			resetBtn.title = 'Reset timer (log slip)';
+			resetBtn.title = 'Reset streak (log slip)';
 			resetBtn.innerHTML = RESET_SVG;
-			startIso = new Date().toISOString();
-			habit.quitStartedAt = startIso;
-			syncTimer();
+			const resetDate = dayIso || getLocalIsoDate();
+			habit.quitStartedAt = resetDate;
 			emitChange(habit.id, 'slipped');
-			if (typeof onResetQuit === 'function') onResetQuit(habit.id, startIso);
+			syncQuitState(0);
+			if (typeof onResetQuit === 'function') onResetQuit(habit.id, resetDate);
 		});
 
 		right.append(timerEl, resetBtn);
@@ -900,6 +696,11 @@ function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose =
 		syncTextState(initialTxt);
 
 		let txtTimer = null;
+		const flushText = () => {
+			if (txtTimer) { clearTimeout(txtTimer); txtTimer = null; }
+			syncTextState(input.value);
+			emitChange(habit.id, input.value);
+		};
 		input.addEventListener('input', () => {
 			syncTextState(input.value);
 			if (txtTimer) clearTimeout(txtTimer);
@@ -908,11 +709,8 @@ function buildHabitRow(habit, values, emitChange, onAddOption, onDropdownClose =
 				emitChange(habit.id, input.value);
 			}, 250);
 		});
-		input.addEventListener('blur', () => {
-			if (txtTimer) { clearTimeout(txtTimer); txtTimer = null; }
-			syncTextState(input.value);
-			emitChange(habit.id, input.value);
-		});
+		input.addEventListener('blur', flushText);
+		input.addEventListener('tht:flush', flushText);
 		input.addEventListener('keydown', (ev) => {
 			ev.stopPropagation();
 			if (ev.key === 'Enter') input.blur();

@@ -1,48 +1,47 @@
-import { addOptionToHabit, addActivityTag, resetQuitHabit, computeDayProgress, getLocalIsoDate, normalizeCatalog } from './schema.js';
+import { addOptionToHabit, addActivityTag, resetQuitHabit, getLocalIsoDate } from './schema.js';
 import {
 	findJournalCollection,
 	ensureTrackerField,
 	readDayEntry,
 	writeDayEntry,
-	readLegacyCatalogCache,
+	readCatalogFromJournal,
+	writeCatalogToJournal,
+	createHabitCatalogStore,
 	loadCollapsedGroups,
 	saveCollapsedGroups
 } from './storage.js';
-import { createThymerCustomConfigStore, closeActivePopover, closeModalGroup } from '../../../shared/thymer-ui/index.js';
+import { closeActivePopover, closeModalGroup } from '../../../shared/thymer-ui/index.js';
 import {
 	extractIsoDateFromRecord,
 	computeHabitStreak,
 	isJournalRecord
 } from './analytics.js';
 import { buildStyles } from './styles.js';
-import { shouldSyncTrackerForMutation, shouldSyncTrackerForRecordUpdate } from './dom-sync.js';
-import {
-	closeActiveTrackerDropdown,
-	stopQuitTimers
-} from './tracker-section.js';
+import { createJournalTriggerController } from './dom-sync.js';
+import { stopQuitTimers } from './tracker-section.js';
 import { createTrackerSession } from './tracker-session.js';
+import { createPlannerRepository } from './planner-repo.js';
 import { openDayTrackerModal } from './day-modal.js';
 import { openManageHabitsModal } from './manage-modal.js';
 import { openReportsModal } from './reports-modal.js';
+import { mountPlannerPanel } from './planner-panel.js';
 
 export class Plugin extends AppPlugin {
 	onLoad() {
 		this._unloaded = false;
 		this._eventIds = [];
 		this._uiHandles = [];
-		this._rafIds = new Set();
 		this._journalCol = null;
 		this._catalogVersion = 0;
 		this._streaksByHabitId = {};
 		this._historyByDate = {};
 
-		this._catalogStore = createThymerCustomConfigStore({
-			plugin: this,
-			customKey: 'tracker',
-			cachePrefix: 'dreisss.habitTracker.catalog.v1',
-			guardMs: 4000,
-			normalize: normalizeCatalog,
-			readLegacyLocal: readLegacyCatalogCache,
+		this._catalogStore = createHabitCatalogStore(this, {
+			getJournalCol: () => this._journalCol,
+			ensureJournalCol: async () => {
+				if (!this._journalCol) this._journalCol = await findJournalCollection(this.data);
+				return this._journalCol;
+			},
 			onUpdate: (nextCatalog) => {
 				this._catalog = nextCatalog;
 				this._catalogVersion++;
@@ -51,16 +50,33 @@ export class Plugin extends AppPlugin {
 		this._catalog = this._catalogStore.load();
 		this._collapsedGroups = loadCollapsedGroups();
 		this._activeDayModal = null;
-		this._journalDomObserver = null;
+		this._plannerCleanup = null;
+
+		this._plannerRepo = createPlannerRepository(this.data, () => this._catalog);
+		this._triggerCtrl = createJournalTriggerController({
+			ui: this.ui,
+			getCatalog: () => this._catalog,
+			getCatalogVersion: () => this._catalogVersion,
+			isJournalRecord: (rec) => isJournalRecord(rec),
+			onOpenTracker: (rec) => this._openDayModal(rec),
+			onOpenPlanner: (dayIso) => this._openPlannerPanel(dayIso),
+			onSyncActiveModal: () => {
+				if (this._activeDayModal && this._activeDayModal.recordGuid) {
+					this._activeDayModal.rerender(this._catalog);
+				}
+			}
+		});
 
 		this.ui.injectCSS(buildStyles());
+		this._registerPlannerPanel();
 		this._registerCommands();
 		this._registerEvents();
+		this._triggerCtrl.startObserver();
 
 		this._initJournal().then(() => {
 			if (!this._unloaded) {
 				this._refreshStreaks().then(() => {
-					if (!this._unloaded) this._syncAllPanels(true);
+					if (!this._unloaded) this._triggerCtrl.syncAllPanels(true);
 				});
 			}
 		});
@@ -68,16 +84,12 @@ export class Plugin extends AppPlugin {
 
 	onUnload() {
 		this._unloaded = true;
-		this._journalDomObserver?.disconnect();
-		this._journalDomObserver = null;
-		closeActiveTrackerDropdown();
+		this._plannerCleanup?.();
+		this._plannerCleanup = null;
+		this._triggerCtrl?.dispose();
+		closeActivePopover();
 		closeModalGroup('habit-tracker');
 		stopQuitTimers();
-
-		for (const id of this._rafIds || []) {
-			if (typeof cancelAnimationFrame === 'function') cancelAnimationFrame(id);
-		}
-		this._rafIds?.clear?.();
 
 		for (const id of this._eventIds || []) {
 			try { this.events.off(id); } catch {}
@@ -88,25 +100,117 @@ export class Plugin extends AppPlugin {
 			try { handle?.remove?.(); } catch {}
 		}
 		this._uiHandles = [];
-
-		if (typeof document !== 'undefined') {
-			document.querySelectorAll('.tht-container, .tht-journal-trigger').forEach((el) => el.remove());
-		}
 	}
 
 	async _initJournal() {
 		this._journalCol = await findJournalCollection(this.data);
 		if (this._journalCol) {
 			await ensureTrackerField(this._journalCol);
+			const existingInJournal = readCatalogFromJournal(this._journalCol);
+			if (existingInJournal) {
+				if (!this._catalogStore.isDirty() && !this._catalogStore.isEditing()) {
+					this._catalog = this._catalogStore.handleReload();
+				}
+			} else if (this._catalog) {
+				await writeCatalogToJournal(this._journalCol, this._catalog);
+			}
 		}
+	}
+
+	_createDaySession(initialRecord, initialDayIso, onRerender = null) {
+		return createTrackerSession({
+			initialRecord,
+			initialDayIso,
+			getCatalog: () => this._catalog,
+			historyByDate: this._historyByDate,
+			streaksByHabitId: this._streaksByHabitId,
+			readEntry: (rec) => readDayEntry(rec),
+			writeEntry: (rec, entry) => writeDayEntry(rec, entry, this._journalCol),
+			resolveRecordByIso: (iso) => this._getJournalRecordByIso(iso),
+			onProgressChange: (rec, dayIso) => this._triggerCtrl.updateProgress(rec, dayIso),
+			onStreakChange: (habitId, count) => {
+				if (typeof document !== 'undefined') {
+					document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
+						el.style.display = count > 0 ? '' : 'none';
+						el.title = `${count}-day streak`;
+						const num = el.querySelector('span');
+						if (num) num.textContent = String(count);
+					});
+				}
+			},
+			onRerender
+		});
+	}
+
+	_registerPlannerPanel() {
+		if (typeof this.ui?.registerCustomPanelType !== 'function') return;
+		this.ui.registerCustomPanelType('habit-planner', (panel) => {
+			this._plannerCleanup?.();
+			const initialIso = this._pendingPlannerIso || getLocalIsoDate();
+			this._pendingPlannerIso = null;
+			this._plannerCleanup = mountPlannerPanel(panel, {
+				initialIso,
+				getCatalog: () => this._catalog,
+				getStreaks: () => this._streaksByHabitId || {},
+				getRecordByIso: (iso) => this._getJournalRecordByIso(iso),
+				createSession: (rec, iso) => this._createDaySession(rec, iso),
+				plannerRepo: this._plannerRepo,
+				onUpdateHabitTime: async (habitId, startTime, endTime) => {
+					const { updateHabit } = await import('./schema.js');
+					await this._catalogStore.commit(updateHabit(this._catalog, habitId, { startTime, endTime }));
+				},
+				onOpenRecord: (rec) => {
+					if (!rec) return;
+					const panelTarget = this.ui?.getActivePanel?.();
+					if (panelTarget && typeof panelTarget.navigateToRecord === 'function') {
+						panelTarget.navigateToRecord(rec);
+					}
+				},
+				readEntry: (rec) => readDayEntry(rec),
+				writeEntry: (rec, entry) => writeDayEntry(rec, entry, this._journalCol),
+				onAddOption: async (habitId, label) => {
+					const { catalog: nextCatalog, option } = addOptionToHabit(this._catalog, habitId, label);
+					if (!option) return null;
+					this._catalogStore.stage(nextCatalog);
+					return option;
+				},
+				onAddActivityTag: async (label) => {
+					const { catalog: nextCatalog, tag } = addActivityTag(this._catalog, label);
+					if (!tag) return null;
+					this._catalogStore.stage(nextCatalog);
+					return tag;
+				},
+				onFlushCatalog: () => {
+					if (!this._unloaded) this._catalogStore.flush();
+				},
+				onOpenTracker: (iso) => this._openTrackerForIso(iso || null),
+				onOpenSettings: () => this._openManageModal('active'),
+				onOpenReports: () => this._openReportsModal('overview')
+			});
+		});
+	}
+
+	async _openPlannerPanel(targetIso = null) {
+		await this._catalogStore.flush();
+		this._pendingPlannerIso = targetIso || null;
+		let panel = this.ui?.getActivePanel?.();
+		if (!panel && typeof this.ui?.createPanel === 'function') {
+			panel = await this.ui.createPanel();
+		}
+		panel?.navigateToCustomType?.('habit-planner');
 	}
 
 	_registerCommands() {
 		this._uiHandles.push(
 			this.ui.addCommandPaletteCommand({
-				label: 'Habit Tracker: Open Tracker',
+				label: 'Habit Tracker: Tracker',
 				icon: 'checkbox',
 				onSelected: () => this._openTrackerForIso()
+			}),
+			this.ui.addCommandPaletteCommand({
+				label: 'Habit Tracker: Planner',
+				icon: 'calendar-event',
+				onSelected: () => this._openPlannerPanel()
 			}),
 			this.ui.addCommandPaletteCommand({
 				label: 'Habit Tracker: Settings',
@@ -122,7 +226,7 @@ export class Plugin extends AppPlugin {
 	}
 
 	_registerEvents() {
-		const scheduleSync = () => this._schedulePanelSync(0);
+		const scheduleSync = () => this._triggerCtrl.scheduleSync(0);
 
 		this._eventIds.push(
 			this.events.on('panel.navigated', scheduleSync),
@@ -136,36 +240,11 @@ export class Plugin extends AppPlugin {
 			}),
 			this.events.on('record.updated', (ev) => {
 				const rec = ev?.getRecord?.();
-				if (!shouldSyncTrackerForRecordUpdate(rec, this._isJournalRecord.bind(this))) return;
-				// A normal sync only restores a missing trigger, so local edits stay undisturbed.
+				if (!isJournalRecord(rec)) return;
 				if (ev?.source?.isLocal) scheduleSync();
-				else this._syncAllPanels(true);
+				else this._triggerCtrl.syncAllPanels(true);
 			})
 		);
-
-		if (typeof MutationObserver === 'function' && typeof document !== 'undefined' && document.body) {
-			this._journalDomObserver = new MutationObserver((mutations) => {
-				if (mutations.some(shouldSyncTrackerForMutation)) this._schedulePanelSync(0);
-			});
-			this._journalDomObserver.observe(document.body, { childList: true, subtree: true });
-		}
-	}
-
-	_schedulePanelSync(attempt = 0) {
-		if (this._unloaded || typeof requestAnimationFrame !== 'function') return;
-		const id = requestAnimationFrame(() => {
-			this._rafIds.delete(id);
-			if (this._unloaded) return;
-			const needsRetry = this._syncAllPanels(false);
-			if (needsRetry && attempt < 8) {
-				this._schedulePanelSync(attempt + 1);
-			}
-		});
-		this._rafIds.add(id);
-	}
-
-	_isJournalRecord(record) {
-		return isJournalRecord(record);
 	}
 
 	async _collectJournalHistory() {
@@ -208,100 +287,6 @@ export class Plugin extends AppPlugin {
 			streaks[habit.id] = computeHabitStreak(habit, entriesByDate, todayIso, this._catalog).current;
 		}
 		this._streaksByHabitId = streaks;
-	}
-
-	_findPropsBarTarget(panelEl) {
-		if (!panelEl) return null;
-		const pills = panelEl.querySelector('.page-props-pills');
-		if (pills) return pills;
-		const fallbackBtn = panelEl.querySelector('.page-props-inline-button, .page-props-view-trigger');
-		return fallbackBtn?.parentElement || null;
-	}
-
-	_updateTriggerProgress(record, dayIso) {
-		if (!record || typeof document === 'undefined') return;
-		const entry = readDayEntry(record);
-		const { done, total } = computeDayProgress(this._catalog, entry.values, dayIso, entry.extraHabits);
-		document.querySelectorAll(`.tht-journal-trigger[data-record-guid="${record.guid}"]`).forEach((btn) => {
-			const badge = btn.querySelector('.tht-journal-trigger-badge');
-			if (badge) {
-				badge.textContent = `${done}/${total}`;
-				badge.classList.toggle('is-complete', total > 0 && done === total);
-			}
-		});
-	}
-
-	_syncAllPanels(forceRerender = false) {
-		if (this._unloaded || typeof document === 'undefined') return false;
-		const panels = [...(this.ui.getPanels?.() || [])];
-		const active = this.ui.getActivePanel?.();
-		if (active && !panels.includes(active)) panels.push(active);
-
-		let needsRetry = false;
-
-		for (const panel of panels) {
-			const panelEl = panel?.getElement?.();
-			if (!panelEl) continue;
-
-			// Remove any legacy embedded sections if present
-			panelEl.querySelectorAll('.tht-container').forEach((el) => el.remove());
-
-			const record = panel.getActiveRecord?.();
-			const existingBtn = panelEl.querySelector('.tht-journal-trigger');
-
-			if (!record || !this._isJournalRecord(record)) {
-				if (existingBtn) existingBtn.remove();
-				continue;
-			}
-
-			const bar = this._findPropsBarTarget(panelEl);
-			if (!bar) {
-				needsRetry = true;
-				continue;
-			}
-
-			const verStr = String(this._catalogVersion);
-			if (
-				!forceRerender &&
-				existingBtn &&
-				existingBtn.dataset.recordGuid === record.guid &&
-				existingBtn.dataset.catalogVersion === verStr &&
-				existingBtn.parentElement === bar
-			) {
-				continue;
-			}
-
-			if (existingBtn) existingBtn.remove();
-
-			const dayEntry = readDayEntry(record);
-			const dayIso = extractIsoDateFromRecord(record);
-			const { done, total } = computeDayProgress(this._catalog, dayEntry.values, dayIso, dayEntry.extraHabits);
-
-			const triggerBtn = document.createElement('button');
-			triggerBtn.type = 'button';
-			triggerBtn.className = 'tht-journal-trigger button-none button-small button-minimal-hover';
-			triggerBtn.dataset.recordGuid = record.guid;
-			triggerBtn.dataset.catalogVersion = verStr;
-			triggerBtn.title = 'Open Habit Tracker & Activities';
-			triggerBtn.setAttribute('aria-label', 'Open Habit Tracker & Activities');
-			triggerBtn.innerHTML = `
-				<span class="ti ti-checkbox" aria-hidden="true"></span>
-				<span class="tht-journal-trigger-label">Tracker</span>
-				<span class="tht-journal-trigger-badge${total > 0 && done === total ? ' is-complete' : ''}">${done}/${total}</span>
-			`;
-			triggerBtn.addEventListener('click', (ev) => {
-				ev.stopPropagation();
-				this._openDayModal(record);
-			});
-
-			bar.appendChild(triggerBtn);
-		}
-
-		if (this._activeDayModal && this._activeDayModal.recordGuid && forceRerender) {
-			this._activeDayModal.rerender(this._catalog);
-		}
-
-		return needsRetry;
 	}
 
 	async _getJournalRecordByIso(iso) {
@@ -356,34 +341,14 @@ export class Plugin extends AppPlugin {
 		const initialDayIso = extractIsoDateFromRecord(record) || getLocalIsoDate();
 		const dayLabel = (typeof record.getName === 'function' ? record.getName() : record.name) || initialDayIso || 'Today';
 
-		const session = createTrackerSession({
-			initialRecord: record,
-			initialDayIso,
-			getCatalog: () => this._catalog,
-			historyByDate: this._historyByDate,
-			streaksByHabitId: this._streaksByHabitId,
-			readEntry: (rec) => readDayEntry(rec),
-			writeEntry: (rec, entry) => writeDayEntry(rec, entry, this._journalCol),
-			resolveRecordByIso: (iso) => this._getJournalRecordByIso(iso),
-			onProgressChange: (rec, dayIso) => this._updateTriggerProgress(rec, dayIso),
-			onStreakChange: (habitId, count) => {
-				if (typeof document !== 'undefined') {
-					document.querySelectorAll(`[data-habit-streak="${habitId}"]`).forEach((el) => {
-						el.style.display = count > 0 ? '' : 'none';
-						el.title = `${count}-day streak`;
-						const num = el.querySelector('span');
-						if (num) num.textContent = String(count);
-					});
-				}
-			},
-			onRerender: () => this._activeDayModal?.rerender(this._catalog)
-		});
+		const session = this._createDaySession(record, initialDayIso, () => this._activeDayModal?.rerender(this._catalog));
 
 		this._activeDayModal = openDayTrackerModal({
 			recordGuid: record.guid,
 			dayIso: initialDayIso,
 			dayLabel,
 			catalog: this._catalog,
+			getCatalog: () => this._catalog,
 			getEntry: () => session.getEntry(),
 			streaks: this._streaksByHabitId,
 			collapsedGroups: this._collapsedGroups,
@@ -408,6 +373,7 @@ export class Plugin extends AppPlugin {
 					this._catalogStore.stage(nextCatalog);
 					return tag;
 				},
+				flushEntry: () => session.flush(),
 				flushCatalog: () => {
 					if (!this._unloaded) this._catalogStore.flush();
 				},
@@ -416,11 +382,15 @@ export class Plugin extends AppPlugin {
 				},
 				openManage: (tab = 'active') => this._openManageModal(tab),
 				openReports: (tab = 'overview') => this._openReportsModal(tab),
-				onClose: () => {
+				openPlanner: () => this._openPlannerPanel(),
+				onClose: async () => {
 					this._activeDayModal = null;
-					if (!this._unloaded) this._catalogStore.flush();
+					await session.flush();
+					if (!this._unloaded && !this._catalogStore.isEditing()) {
+						this._catalogStore.flush();
+					}
 					const { record: activeRec, dayIso } = session.getState();
-					this._updateTriggerProgress(activeRec, dayIso);
+					this._triggerCtrl.updateProgress(activeRec, dayIso);
 				}
 			}
 		});
@@ -435,27 +405,45 @@ export class Plugin extends AppPlugin {
 		saveCollapsedGroups(this._collapsedGroups);
 	}
 
-	_openManageModal(initialTab = 'active') {
-		this._closeAllModals();
+	async _openManageModal(initialTab = 'active') {
 		this._catalogStore.beginEdit();
+		this._closeAllModals();
+		await this._catalogStore.flush();
+		const collections = await this._plannerRepo.getCollectionsMeta();
+		if (this._unloaded) return;
 		openManageHabitsModal({
 			catalog: this._catalog,
+			collections,
 			initialTab,
 			ui: this.ui,
 			onChangeCatalog: (nextCatalog) => {
 				this._catalogStore.stage(nextCatalog);
-				this._syncAllPanels(true);
+				this._triggerCtrl.syncAllPanels(true);
 			},
-			onOpenTracker: () => this._openTrackerForIso(),
-			onOpenReports: () => this._openReportsModal('overview'),
-			onClose: () => {
-				if (!this._unloaded) this._catalogStore.endEdit();
+			onOpenTracker: async () => {
+				await this._catalogStore.flush();
+				if (!this._unloaded) this._openTrackerForIso();
+			},
+			onOpenPlanner: async () => {
+				await this._catalogStore.flush();
+				if (!this._unloaded) this._openPlannerPanel();
+			},
+			onOpenReports: async () => {
+				await this._catalogStore.flush();
+				if (!this._unloaded) this._openReportsModal('overview');
+			},
+			onClose: async () => {
+				if (!this._unloaded) {
+					await this._catalogStore.endEdit();
+					this._triggerCtrl.syncAllPanels(true);
+				}
 			}
 		});
 	}
 
 	async _openReportsModal(initialTab = 'overview') {
 		this._closeAllModals();
+		await this._catalogStore.flush();
 		const { entriesByDate, recordsByDate } = await this._collectJournalHistory();
 		if (this._unloaded) return;
 		openReportsModal({
@@ -465,6 +453,7 @@ export class Plugin extends AppPlugin {
 			initialTab,
 			ui: this.ui,
 			onOpenTracker: (iso) => this._openTrackerForIso(iso),
+			onOpenPlanner: () => this._openPlannerPanel(),
 			onOpenSettings: () => this._openManageModal('active')
 		});
 	}

@@ -56,7 +56,7 @@ import {
 	exportReportAsJson
 } from '../src/analytics.js';
 import { createTrackerSession } from '../src/tracker-session.js';
-import { shouldSyncTrackerForMutation, shouldSyncTrackerForRecordUpdate } from '../src/dom-sync.js';
+import { shouldSyncTrackerForMutation } from '../src/dom-sync.js';
 
 test('normalizeCatalog falls back to DEFAULT_CATALOG and preserves valid groups/habits', () => {
 	const def = normalizeCatalog(null);
@@ -90,12 +90,6 @@ test('Journal property bar replacement schedules Tracker trigger synchronization
 	};
 	assert.equal(shouldSyncTrackerForMutation({ target: {}, removedNodes: [removedBar], addedNodes: [] }), true);
 	assert.equal(shouldSyncTrackerForMutation({ target: {}, removedNodes: [], addedNodes: [] }), false);
-});
-
-test('local Journal value updates schedule Tracker trigger synchronization', () => {
-	const journal = { getJournalDetails: () => ({ userGuid: 'u1', date: new Date(2026, 0, 1) }) };
-	assert.equal(shouldSyncTrackerForRecordUpdate(journal, isJournalRecord), true);
-	assert.equal(shouldSyncTrackerForRecordUpdate({ getJournalDetails: () => null }, isJournalRecord), false);
 });
 
 test('daily entry codec round-trips all 5 types and strips empty values', () => {
@@ -359,15 +353,20 @@ test('daysOfWeek hides rest-day habits and preserves streaks across unscheduled 
 	cat = addHabit(cat, { name: 'Limit Caffeine', groupId: 'goals', type: 'quit', quitStartedAt: startIso, target: 30 });
 	const quitHabit = cat.habits.find((h) => h.name === 'Limit Caffeine');
 	assert.equal(quitHabit.type, 'quit');
+	assert.equal(quitHabit.quitStartedAt, '2026-12-01');
 	const nowMs = Date.parse('2026-12-16T12:15:33.000Z');
 	const elapsed = formatQuitElapsed(quitHabit.quitStartedAt, quitHabit.target, nowMs);
 	assert.equal(elapsed.days, 15);
-	assert.equal(elapsed.line1, '15d, 2h');
+	assert.equal(elapsed.line1, '15d, 12h');
 	assert.equal(elapsed.line2, '15m, 33s');
-	assert.equal(elapsed.pct, 50);
+	assert.equal(elapsed.pct, 52);
+
+	const exactElapsed = formatQuitElapsed(startIso, 30, nowMs);
+	assert.equal(exactElapsed.line1, '15d, 2h');
+	assert.equal(exactElapsed.pct, 50);
 
 	const resetCat = resetQuitHabit(cat, quitHabit.id, '2026-12-20T00:00:00.000Z');
-	assert.equal(resetCat.habits.find((h) => h.id === quitHabit.id).quitStartedAt, '2026-12-20T00:00:00.000Z');
+	assert.equal(resetCat.habits.find((h) => h.id === quitHabit.id).quitStartedAt, '2026-12-20');
 });
 
 test('period colors & legacy ti-list-check icon migration', () => {
