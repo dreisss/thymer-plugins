@@ -850,16 +850,20 @@ export function mountPlannerPanel(panel, ctx) {
 					}
 					if (!lblEl.textContent.trim()) lblEl.appendChild(document.createTextNode(pt.label));
 				}
-				if (pt.isOverdue) {
-					const od = document.createElement('span');
-					od.className = 'tht-sched-overdue-tag';
-					od.textContent = pt.taskIso.slice(5);
-					lblEl.appendChild(od);
-				}
-				if (pt.startTime) {
+				if (pt.taskIso) {
+					const dObj = fromIsoDate(pt.taskIso);
+					const dateTxt = dObj.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+					const dateBadge = document.createElement('span');
+					dateBadge.className = `tht-sched-task-date${pt.isOverdue ? ' is-overdue' : ''}`;
+					dateBadge.textContent = pt.startTime ? `${dateTxt} ${pt.startTime}` : dateTxt;
+					dateBadge.title = pt.isOverdue ? `Task OVERDUE ${dateTxt}` : `Due ${dateTxt}`;
+					lblEl.appendChild(document.createTextNode(' '));
+					lblEl.appendChild(dateBadge);
+				} else if (pt.startTime) {
 					const tm = document.createElement('span');
-					tm.className = 'tht-sched-task-time-pill';
+					tm.className = 'tht-sched-task-date';
 					tm.textContent = pt.endTime ? `${pt.startTime}–${pt.endTime}` : pt.startTime;
+					lblEl.appendChild(document.createTextNode(' '));
 					lblEl.appendChild(tm);
 				}
 			};
@@ -878,12 +882,6 @@ export function mountPlannerPanel(panel, ctx) {
 					const row = document.createElement('div');
 					row.className = `tht-sched-task${pt.isDone ? ' is-done' : ''}${pt.isOverdue ? ' is-overdue' : ''}`;
 					row.title = 'Click text to edit · Drag onto Schedule to set time';
-
-					const grip = document.createElement('span');
-					grip.className = 'tht-sched-task-grip';
-					grip.setAttribute('aria-hidden', 'true');
-					grip.title = 'Drag onto Schedule to set time';
-					grip.innerHTML = '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><circle cx="2.5" cy="3" r="1.1"/><circle cx="7.5" cy="3" r="1.1"/><circle cx="2.5" cy="7" r="1.1"/><circle cx="7.5" cy="7" r="1.1"/><circle cx="2.5" cy="11" r="1.1"/><circle cx="7.5" cy="11" r="1.1"/></svg>';
 
 					const checkBtn = document.createElement('button');
 					checkBtn.type = 'button';
@@ -905,6 +903,7 @@ export function mountPlannerPanel(panel, ctx) {
 						ev.stopPropagation();
 						ctx.onOpenTask?.(pt.task);
 					});
+					lblEl.appendChild(openBtn);
 
 					const toggleTask = async () => {
 						try {
@@ -961,7 +960,7 @@ export function mountPlannerPanel(panel, ctx) {
 						startTaskGridDrag(pt, row, ev);
 					});
 
-					row.append(grip, checkBtn, lblEl, openBtn);
+					row.append(checkBtn, lblEl);
 					listEl.appendChild(row);
 				}
 

@@ -3241,50 +3241,50 @@ export function buildStyles() {
 		}
 		.tht-sched-task-search {
 			width: 100%;
-			height: 28px;
-			padding: 0 8px;
+			height: 32px;
+			padding: 0 10px;
 			font-size: 13px;
 			box-sizing: border-box;
 		}
-		.tht-sched-task-grip {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			color: var(--text-muted);
-			opacity: 0.35;
+		.tht-sched-task {
 			cursor: grab;
-			flex-shrink: 0;
-			margin-top: 2px;
-			transition: opacity 90ms ease, color 90ms ease;
 		}
-		.tht-sched-task:hover .tht-sched-task-grip,
-		.tht-sched-task:focus-within .tht-sched-task-grip {
-			opacity: 0.85;
-			color: var(--text-default);
+		.tht-sched-task:active {
+			cursor: grabbing;
 		}
 		.tht-sched-task-link {
 			display: inline;
-			padding: 1px 5px;
-			margin: 0 2px;
+			padding: 0;
+			margin: 0;
 			border: none;
-			border-radius: 4px;
-			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
-			color: var(--button-primary-bg-color, var(--color-primary-500, var(--text-default)));
+			background: transparent;
+			color: var(--enum-cyan-fg, var(--color-primary-500, #38bdf8));
 			font-family: inherit;
-			font-size: 12px;
-			font-weight: 500;
+			font-size: inherit;
+			font-weight: inherit;
 			cursor: pointer;
-			text-decoration: none;
+			text-decoration: underline;
+			text-underline-offset: 2px;
 			vertical-align: baseline;
 		}
 		.tht-sched-task-link:hover {
-			background: color-mix(in srgb, var(--button-primary-bg-color, var(--color-primary-500)) 16%, transparent);
-			text-decoration: underline;
+			opacity: 0.85;
+		}
+		.tht-sched-task-date {
+			display: inline;
+			padding: 1px 4px;
+			border-radius: 3px;
+			background: var(--enum-green-bg, color-mix(in srgb, var(--enum-green-fg, #4ade80) 14%, transparent));
+			border-bottom: 1.5px solid var(--enum-green-fg, #4ade80);
+			color: var(--text-default);
+			font-size: 12px;
+			font-variant-numeric: tabular-nums;
+			white-space: nowrap;
 		}
 		.tht-sched-task-edit-in {
 			width: 100%;
-			height: 24px;
-			padding: 0 6px;
+			height: 28px;
+			padding: 0 8px;
 			font-size: 13px;
 			box-sizing: border-box;
 		}
@@ -3292,21 +3292,23 @@ export function buildStyles() {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 22px;
-			height: 22px;
+			width: 18px;
+			height: 18px;
 			padding: 0;
+			margin-left: 3px;
 			border: none;
 			border-radius: 4px;
 			background: transparent;
 			color: var(--text-muted);
 			cursor: pointer;
-			opacity: 0;
-			flex-shrink: 0;
-			font-size: 13px;
+			opacity: 0.65;
+			vertical-align: middle;
+			font-size: 12px;
 			transition: opacity 90ms ease, background-color 90ms ease, color 90ms ease;
 		}
 		.tht-sched-task:hover .tht-sched-task-open-btn,
-		.tht-sched-task:focus-within .tht-sched-task-open-btn {
+		.tht-sched-task:focus-within .tht-sched-task-open-btn,
+		.tht-sched-task-open-btn:hover {
 			opacity: 1;
 		}
 		.tht-sched-task-open-btn:hover {
@@ -3317,16 +3319,6 @@ export function buildStyles() {
 		.tht-sched-task-link:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
 			outline-offset: 2px;
-		}
-		.tht-sched-task-time-pill {
-			display: inline-block;
-			margin-left: 6px;
-			padding: 1px 5px;
-			border-radius: 4px;
-			font-size: 11px;
-			font-variant-numeric: tabular-nums;
-			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
-			color: var(--text-muted);
 		}
 		.tht-sched-task-chips {
 			display: flex;

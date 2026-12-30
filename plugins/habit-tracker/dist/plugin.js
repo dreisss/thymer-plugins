@@ -2724,33 +2724,18 @@ var plugins = (() => {
 		.tui-dt-inline {
 			display: flex;
 			flex-direction: column;
-			border-radius: var(--radius-large, 8px);
-			border: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--cmdpal-bg-color, var(--panel-bg-color, transparent));
-			overflow: hidden;
+			background: transparent;
 		}
 
-		.tui-dt-inline-daybar {
-			display: flex;
-			align-items: center;
-			justify-content: space-between;
-			gap: 4px;
-			padding: 6px 10px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 3%, transparent));
+		.tui-dt-inline .tui-dt-body {
+			padding: 2px 0;
 		}
 
-		.tui-dt-inline-step {
-			width: 26px;
-			height: 26px;
-			padding: 0;
-		}
-
-		.tui-dt-inline-today {
-			flex: 1;
-			height: 26px;
-			font-size: 12px;
-			font-weight: 600;
+		.tui-dt-head .tui-dt-month,
+		.tui-dt-head .tui-dt-nav-dot {
+			background: transparent;
+			border: none;
+			box-shadow: none;
 		}
 
 		.tui-dt-head {
@@ -4997,27 +4982,8 @@ var plugins = (() => {
     }
     const grid = document.createElement("div");
     grid.className = "tui-dt-grid";
-    const dayBar = document.createElement("div");
-    dayBar.className = "tui-dt-inline-daybar";
-    const prevDayBtn = document.createElement("button");
-    prevDayBtn.type = "button";
-    prevDayBtn.className = "tui-btn tui-btn-ghost tui-dt-inline-step";
-    prevDayBtn.title = "Previous day";
-    prevDayBtn.innerHTML = '<i class="ti ti-chevron-left" aria-hidden="true"></i>';
-    const todayBtn = document.createElement("button");
-    todayBtn.type = "button";
-    todayBtn.className = "tui-btn tui-btn-ghost tui-dt-inline-today";
-    todayBtn.textContent = "Today";
-    todayBtn.title = "Jump to Today";
-    const nextDayBtn = document.createElement("button");
-    nextDayBtn.type = "button";
-    nextDayBtn.className = "tui-btn tui-btn-ghost tui-dt-inline-step";
-    nextDayBtn.title = "Next day";
-    nextDayBtn.innerHTML = '<i class="ti ti-chevron-right" aria-hidden="true"></i>';
-    dayBar.append(prevDayBtn, todayBtn, nextDayBtn);
     const render = /* @__PURE__ */ __name(() => {
       const today = /* @__PURE__ */ new Date();
-      todayBtn.disabled = sameDay(selected, today);
       const firstOfMonth = new Date(viewYear, viewMonth, 1);
       monthLabel.textContent = firstOfMonth.toLocaleDateString("en-US", { month: "long", year: "numeric" });
       grid.innerHTML = "";
@@ -5094,32 +5060,8 @@ var plugins = (() => {
       render();
       onToday ? onToday() : onSelectDate?.(toIso(selected));
     });
-    prevDayBtn.addEventListener("click", () => {
-      if (onPrevDay) onPrevDay();
-      else {
-        selected = new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() - 1, 12, 0, 0, 0);
-        viewYear = selected.getFullYear();
-        viewMonth = selected.getMonth();
-        render();
-        onSelectDate?.(toIso(selected));
-      }
-    });
-    nextDayBtn.addEventListener("click", () => {
-      if (onNextDay) onNextDay();
-      else {
-        selected = new Date(selected.getFullYear(), selected.getMonth(), selected.getDate() + 1, 12, 0, 0, 0);
-        viewYear = selected.getFullYear();
-        viewMonth = selected.getMonth();
-        render();
-        onSelectDate?.(toIso(selected));
-      }
-    });
-    todayBtn.addEventListener("click", () => {
-      if (onToday) onToday();
-      else todayDotBtn.click();
-    });
     body.append(head, weekdays, grid);
-    wrap.append(body, dayBar);
+    wrap.append(body);
     render();
     return {
       el: wrap,
@@ -9725,50 +9667,50 @@ var plugins = (() => {
 		}
 		.tht-sched-task-search {
 			width: 100%;
-			height: 28px;
-			padding: 0 8px;
+			height: 32px;
+			padding: 0 10px;
 			font-size: 13px;
 			box-sizing: border-box;
 		}
-		.tht-sched-task-grip {
-			display: inline-flex;
-			align-items: center;
-			justify-content: center;
-			color: var(--text-muted);
-			opacity: 0.35;
+		.tht-sched-task {
 			cursor: grab;
-			flex-shrink: 0;
-			margin-top: 2px;
-			transition: opacity 90ms ease, color 90ms ease;
 		}
-		.tht-sched-task:hover .tht-sched-task-grip,
-		.tht-sched-task:focus-within .tht-sched-task-grip {
-			opacity: 0.85;
-			color: var(--text-default);
+		.tht-sched-task:active {
+			cursor: grabbing;
 		}
 		.tht-sched-task-link {
 			display: inline;
-			padding: 1px 5px;
-			margin: 0 2px;
+			padding: 0;
+			margin: 0;
 			border: none;
-			border-radius: 4px;
-			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
-			color: var(--button-primary-bg-color, var(--color-primary-500, var(--text-default)));
+			background: transparent;
+			color: var(--enum-cyan-fg, var(--color-primary-500, #38bdf8));
 			font-family: inherit;
-			font-size: 12px;
-			font-weight: 500;
+			font-size: inherit;
+			font-weight: inherit;
 			cursor: pointer;
-			text-decoration: none;
+			text-decoration: underline;
+			text-underline-offset: 2px;
 			vertical-align: baseline;
 		}
 		.tht-sched-task-link:hover {
-			background: color-mix(in srgb, var(--button-primary-bg-color, var(--color-primary-500)) 16%, transparent);
-			text-decoration: underline;
+			opacity: 0.85;
+		}
+		.tht-sched-task-date {
+			display: inline;
+			padding: 1px 4px;
+			border-radius: 3px;
+			background: var(--enum-green-bg, color-mix(in srgb, var(--enum-green-fg, #4ade80) 14%, transparent));
+			border-bottom: 1.5px solid var(--enum-green-fg, #4ade80);
+			color: var(--text-default);
+			font-size: 12px;
+			font-variant-numeric: tabular-nums;
+			white-space: nowrap;
 		}
 		.tht-sched-task-edit-in {
 			width: 100%;
-			height: 24px;
-			padding: 0 6px;
+			height: 28px;
+			padding: 0 8px;
 			font-size: 13px;
 			box-sizing: border-box;
 		}
@@ -9776,21 +9718,23 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
-			width: 22px;
-			height: 22px;
+			width: 18px;
+			height: 18px;
 			padding: 0;
+			margin-left: 3px;
 			border: none;
 			border-radius: 4px;
 			background: transparent;
 			color: var(--text-muted);
 			cursor: pointer;
-			opacity: 0;
-			flex-shrink: 0;
-			font-size: 13px;
+			opacity: 0.65;
+			vertical-align: middle;
+			font-size: 12px;
 			transition: opacity 90ms ease, background-color 90ms ease, color 90ms ease;
 		}
 		.tht-sched-task:hover .tht-sched-task-open-btn,
-		.tht-sched-task:focus-within .tht-sched-task-open-btn {
+		.tht-sched-task:focus-within .tht-sched-task-open-btn,
+		.tht-sched-task-open-btn:hover {
 			opacity: 1;
 		}
 		.tht-sched-task-open-btn:hover {
@@ -9801,16 +9745,6 @@ var plugins = (() => {
 		.tht-sched-task-link:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
 			outline-offset: 2px;
-		}
-		.tht-sched-task-time-pill {
-			display: inline-block;
-			margin-left: 6px;
-			padding: 1px 5px;
-			border-radius: 4px;
-			font-size: 11px;
-			font-variant-numeric: tabular-nums;
-			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
-			color: var(--text-muted);
 		}
 		.tht-sched-task-chips {
 			display: flex;
@@ -16312,16 +16246,20 @@ var plugins = (() => {
             }
             if (!lblEl.textContent.trim()) lblEl.appendChild(document.createTextNode(pt.label));
           }
-          if (pt.isOverdue) {
-            const od = document.createElement("span");
-            od.className = "tht-sched-overdue-tag";
-            od.textContent = pt.taskIso.slice(5);
-            lblEl.appendChild(od);
-          }
-          if (pt.startTime) {
+          if (pt.taskIso) {
+            const dObj = fromIsoDate(pt.taskIso);
+            const dateTxt = dObj.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+            const dateBadge = document.createElement("span");
+            dateBadge.className = `tht-sched-task-date${pt.isOverdue ? " is-overdue" : ""}`;
+            dateBadge.textContent = pt.startTime ? `${dateTxt} ${pt.startTime}` : dateTxt;
+            dateBadge.title = pt.isOverdue ? `Task OVERDUE ${dateTxt}` : `Due ${dateTxt}`;
+            lblEl.appendChild(document.createTextNode(" "));
+            lblEl.appendChild(dateBadge);
+          } else if (pt.startTime) {
             const tm = document.createElement("span");
-            tm.className = "tht-sched-task-time-pill";
+            tm.className = "tht-sched-task-date";
             tm.textContent = pt.endTime ? `${pt.startTime}\u2013${pt.endTime}` : pt.startTime;
+            lblEl.appendChild(document.createTextNode(" "));
             lblEl.appendChild(tm);
           }
         }, "renderTaskContent");
@@ -16337,11 +16275,6 @@ var plugins = (() => {
             const row = document.createElement("div");
             row.className = `tht-sched-task${pt.isDone ? " is-done" : ""}${pt.isOverdue ? " is-overdue" : ""}`;
             row.title = "Click text to edit \xB7 Drag onto Schedule to set time";
-            const grip = document.createElement("span");
-            grip.className = "tht-sched-task-grip";
-            grip.setAttribute("aria-hidden", "true");
-            grip.title = "Drag onto Schedule to set time";
-            grip.innerHTML = '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor"><circle cx="2.5" cy="3" r="1.1"/><circle cx="7.5" cy="3" r="1.1"/><circle cx="2.5" cy="7" r="1.1"/><circle cx="7.5" cy="7" r="1.1"/><circle cx="2.5" cy="11" r="1.1"/><circle cx="7.5" cy="11" r="1.1"/></svg>';
             const checkBtn = document.createElement("button");
             checkBtn.type = "button";
             checkBtn.className = `tht-check${pt.isDone ? " is-checked" : ""}`;
@@ -16360,6 +16293,7 @@ var plugins = (() => {
               ev.stopPropagation();
               ctx.onOpenTask?.(pt.task);
             });
+            lblEl.appendChild(openBtn);
             const toggleTask = /* @__PURE__ */ __name(async () => {
               try {
                 await pt.task.setMetaProperty?.("done", pt.isDone ? "none" : "done");
@@ -16416,7 +16350,7 @@ var plugins = (() => {
               if (isEditingTitle || checkBtn.contains(ev.target) || openBtn.contains(ev.target) || ev.target.closest(".tht-sched-task-link, input")) return;
               startTaskGridDrag(pt, row, ev);
             });
-            row.append(grip, checkBtn, lblEl, openBtn);
+            row.append(checkBtn, lblEl);
             listEl.appendChild(row);
           }
           if (filtered.length > 20) {
