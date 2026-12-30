@@ -439,6 +439,47 @@ export function buildThymerUICSS() {
 		}
 
 		/* ====== Keyboard Focus-Visible Rings ====== */
+		.tui-check {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 15px;
+			height: 15px;
+			padding: 0;
+			box-sizing: border-box;
+			border-radius: 2px;
+			border: 2px solid var(--ed-check-div-border, var(--text-muted));
+			background: transparent;
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, #ffffff));
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 110ms ease, border-color 110ms ease;
+		}
+
+		.tui-check:hover {
+			border-color: var(--ed-check-div-hover-border, var(--text-default));
+			background: color-mix(in srgb, var(--ed-check-div-border, var(--text-muted)) 14%, transparent);
+		}
+
+		.tui-check.is-checked {
+			background: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+			border-color: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+		}
+
+		.tui-check svg {
+			width: 10px;
+			height: 10px;
+			opacity: 0;
+			transform: scale(0.75);
+			transition: opacity 100ms ease, transform 100ms ease;
+		}
+
+		.tui-check.is-checked svg {
+			opacity: 1;
+			transform: scale(1);
+		}
+
+		.tui-check:focus-visible,
 		.tui-btn:focus-visible,
 		.tui-nav-btn:focus-visible,
 		.tui-close-btn:focus-visible,

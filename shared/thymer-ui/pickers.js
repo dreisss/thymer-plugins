@@ -7,7 +7,7 @@
  * - createIconPicker (themed `[icon ↕]` button + searchable Thymer-native Tabler icon popover)
  */
 
-import { escapeHtml } from './components.js';
+import { escapeHtml, GRIP_SVG } from './components.js';
 
 const TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
 
@@ -701,8 +701,6 @@ export function createSelect({ value, options = [], onChange, onCreateOption = n
 		}
 	};
 }
-
-const GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
 
 /**
  * Shared deep helper for searchable Tabler icon pickers: owns search input,

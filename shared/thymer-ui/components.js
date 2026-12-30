@@ -3,6 +3,35 @@
  */
 
 export const CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+export const PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+export const GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
+
+export function createCheckbox({ checked = false, label = '', className = '', onChange } = {}) {
+	let isChecked = Boolean(checked);
+	const el = document.createElement('button');
+	el.type = 'button';
+	el.className = `tui-check${isChecked ? ' is-checked' : ''}${className ? ` ${className}` : ''}`;
+	el.setAttribute('role', 'checkbox');
+	el.setAttribute('aria-checked', String(isChecked));
+	if (label) el.setAttribute('aria-label', label);
+	el.innerHTML = CHECK_SVG;
+
+	const setChecked = (next) => {
+		isChecked = Boolean(next);
+		el.classList.toggle('is-checked', isChecked);
+		el.setAttribute('aria-checked', String(isChecked));
+	};
+
+	if (typeof onChange === 'function') {
+		el.addEventListener('click', (ev) => {
+			ev.stopPropagation();
+			setChecked(!isChecked);
+			onChange(isChecked, ev);
+		});
+	}
+
+	return { el, isChecked: () => isChecked, setChecked };
+}
 
 export function escapeHtml(str) {
 	return String(str ?? '')

@@ -6,6 +6,9 @@ export { openDialog } from './dialog.js';
 export { createSyncedConfigStore, createThymerCustomConfigStore } from './config-store.js';
 export {
 	CHECK_SVG,
+	PLUS_SVG,
+	GRIP_SVG,
+	createCheckbox,
 	escapeHtml,
 	createPageHeader,
 	createRadioGroup,

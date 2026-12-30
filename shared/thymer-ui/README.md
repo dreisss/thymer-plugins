@@ -19,7 +19,9 @@ Shared UI helpers used across plugins in this repository so settings screens and
 - `createToggleRow({ title, description, checked, onChange })` — native Thymer toggle switch row.
 - `createEmptyHint(text)` — dashed empty-state box.
 - `createButton({ label, variant, onClick, title, disabled })` — `default`, `primary`, `ghost`, or `danger` button.
+- `createCheckbox({ checked, label, className, onChange })` — native Thymer-style square checkbox (`15×15px`) using shared `CHECK_SVG`.
 - `createCodeEditor({ value, placeholder, onInput })` — monospace textarea with line numbers.
+- `CHECK_SVG`, `PLUS_SVG`, `GRIP_SVG` — shared inline `currentColor` UI SVG icons.
 - `escapeHtml(str)` — escapes HTML entities for safe template rendering.
 
 ### Pickers & Interactive Controls
