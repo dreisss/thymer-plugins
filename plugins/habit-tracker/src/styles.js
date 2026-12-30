@@ -4064,7 +4064,7 @@ export function buildStyles() {
 			.tht-sched-mobile-tabs {
 				display: flex;
 				width: 100%;
-				margin-bottom: 10px;
+				margin-bottom: 18px;
 			}
 			.tht-sched-mobile-tabs .tht-rep-seg-btn {
 				flex: 1;

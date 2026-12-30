@@ -95,6 +95,9 @@ export function mountPlannerPanel(panel, ctx) {
 		timerIds.delete(id);
 	};
 
+	const isMobilePlanner = () => typeof window !== 'undefined' && window.innerWidth <= 760;
+	const getMinZoomIndex = () => (isMobilePlanner() ? 2 : 0);
+
 	const ZOOM_KEY = 'tht_planner_zoom_index';
 	let zoomIndex = DEFAULT_ZOOM_INDEX;
 	try {
@@ -103,11 +106,12 @@ export function mountPlannerPanel(panel, ctx) {
 			zoomIndex = rawZoom;
 		}
 	} catch {}
-	const getZoomLevel = () => PLANNER_ZOOM_LEVELS[zoomIndex] || PLANNER_ZOOM_LEVELS[DEFAULT_ZOOM_INDEX];
+	const getEffectiveZoomIndex = () => Math.max(getMinZoomIndex(), Math.min(PLANNER_ZOOM_LEVELS.length - 1, zoomIndex));
+	const getZoomLevel = () => PLANNER_ZOOM_LEVELS[getEffectiveZoomIndex()] || PLANNER_ZOOM_LEVELS[DEFAULT_ZOOM_INDEX];
 	const getHourHeight = () => getZoomLevel().hourHeight;
 	const setZoomIndex = (nextIdx) => {
-		const clamped = Math.max(0, Math.min(PLANNER_ZOOM_LEVELS.length - 1, nextIdx));
-		if (clamped === zoomIndex) return;
+		const clamped = Math.max(getMinZoomIndex(), Math.min(PLANNER_ZOOM_LEVELS.length - 1, nextIdx));
+		if (clamped === getEffectiveZoomIndex()) return;
 		const prevHH = getHourHeight();
 		const scrollRatio = prevHH > 0 ? container.scrollTop / prevHH : 6;
 		zoomIndex = clamped;
@@ -285,14 +289,15 @@ export function mountPlannerPanel(panel, ctx) {
 			zoomCtrl.className = 'tht-sched-zoom';
 			zoomCtrl.title = 'Timeline zoom (2h to 15m)';
 
+			const curZoomIdx = getEffectiveZoomIndex();
 			const zOut = document.createElement('button');
 			zOut.type = 'button';
 			zOut.className = 'tht-sched-zoom-btn';
-			zOut.title = 'Zoom out (toward 2h)';
+			zOut.title = isMobilePlanner() ? 'Zoom out (toward 30m)' : 'Zoom out (toward 2h)';
 			zOut.setAttribute('aria-label', 'Zoom out');
-			zOut.disabled = zoomIndex <= 0;
+			zOut.disabled = curZoomIdx <= getMinZoomIndex();
 			zOut.innerHTML = MINUS_SVG;
-			zOut.addEventListener('click', () => setZoomIndex(zoomIndex - 1));
+			zOut.addEventListener('click', () => setZoomIndex(curZoomIdx - 1));
 
 			const zLbl = document.createElement('span');
 			zLbl.className = 'tht-sched-zoom-lbl';
@@ -303,9 +308,9 @@ export function mountPlannerPanel(panel, ctx) {
 			zIn.className = 'tht-sched-zoom-btn';
 			zIn.title = 'Zoom in (toward 15m)';
 			zIn.setAttribute('aria-label', 'Zoom in');
-			zIn.disabled = zoomIndex >= PLANNER_ZOOM_LEVELS.length - 1;
+			zIn.disabled = curZoomIdx >= PLANNER_ZOOM_LEVELS.length - 1;
 			zIn.innerHTML = PLUS_SVG;
-			zIn.addEventListener('click', () => setZoomIndex(zoomIndex + 1));
+			zIn.addEventListener('click', () => setZoomIndex(curZoomIdx + 1));
 
 			zoomCtrl.append(zOut, zLbl, zIn);
 			rightGroup.append(utilRight, zoomCtrl, seg);
@@ -634,7 +639,8 @@ export function mountPlannerPanel(panel, ctx) {
 	};
 
 	const layoutTimedBlocks = (colEl, items, padPx = 4) => {
-		const minVisualDur = getMinVisualDurationMin(getHourHeight(), MIN_CARD_HEIGHT_PX);
+		const minCardPx = isMobilePlanner() ? 68 : MIN_CARD_HEIGHT_PX;
+		const minVisualDur = getMinVisualDurationMin(getHourHeight(), minCardPx);
 		for (const item of computeOverlapColumns(items, minVisualDur)) {
 			const leftPct = (item.col / item.totalCols) * 100;
 			const widthPct = (1 / item.totalCols) * 100;
@@ -1260,8 +1266,6 @@ export function mountPlannerPanel(panel, ctx) {
 		grid.appendChild(cellsGrid);
 		return grid;
 	};
-
-	const isMobilePlanner = () => typeof window !== 'undefined' && window.innerWidth <= 760;
 
 	const syncCrampedPlannerCards = () => {
 		if (destroyed || ctrl.getViewMode() === 'month') return;

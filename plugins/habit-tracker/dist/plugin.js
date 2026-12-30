@@ -10789,7 +10789,7 @@ var plugins = (() => {
 			.tht-sched-mobile-tabs {
 				display: flex;
 				width: 100%;
-				margin-bottom: 10px;
+				margin-bottom: 18px;
 			}
 			.tht-sched-mobile-tabs .tht-rep-seg-btn {
 				flex: 1;
@@ -15777,6 +15777,8 @@ var plugins = (() => {
       clearTimeout(id);
       timerIds.delete(id);
     }, "clearTrackedTimer");
+    const isMobilePlanner = /* @__PURE__ */ __name(() => typeof window !== "undefined" && window.innerWidth <= 760, "isMobilePlanner");
+    const getMinZoomIndex = /* @__PURE__ */ __name(() => isMobilePlanner() ? 2 : 0, "getMinZoomIndex");
     const ZOOM_KEY = "tht_planner_zoom_index";
     let zoomIndex = DEFAULT_ZOOM_INDEX;
     try {
@@ -15786,11 +15788,12 @@ var plugins = (() => {
       }
     } catch {
     }
-    const getZoomLevel = /* @__PURE__ */ __name(() => PLANNER_ZOOM_LEVELS[zoomIndex] || PLANNER_ZOOM_LEVELS[DEFAULT_ZOOM_INDEX], "getZoomLevel");
+    const getEffectiveZoomIndex = /* @__PURE__ */ __name(() => Math.max(getMinZoomIndex(), Math.min(PLANNER_ZOOM_LEVELS.length - 1, zoomIndex)), "getEffectiveZoomIndex");
+    const getZoomLevel = /* @__PURE__ */ __name(() => PLANNER_ZOOM_LEVELS[getEffectiveZoomIndex()] || PLANNER_ZOOM_LEVELS[DEFAULT_ZOOM_INDEX], "getZoomLevel");
     const getHourHeight = /* @__PURE__ */ __name(() => getZoomLevel().hourHeight, "getHourHeight");
     const setZoomIndex = /* @__PURE__ */ __name((nextIdx) => {
-      const clamped = Math.max(0, Math.min(PLANNER_ZOOM_LEVELS.length - 1, nextIdx));
-      if (clamped === zoomIndex) return;
+      const clamped = Math.max(getMinZoomIndex(), Math.min(PLANNER_ZOOM_LEVELS.length - 1, nextIdx));
+      if (clamped === getEffectiveZoomIndex()) return;
       const prevHH = getHourHeight();
       const scrollRatio = prevHH > 0 ? container.scrollTop / prevHH : 6;
       zoomIndex = clamped;
@@ -15965,14 +15968,15 @@ var plugins = (() => {
         const zoomCtrl = document.createElement("div");
         zoomCtrl.className = "tht-sched-zoom";
         zoomCtrl.title = "Timeline zoom (2h to 15m)";
+        const curZoomIdx = getEffectiveZoomIndex();
         const zOut = document.createElement("button");
         zOut.type = "button";
         zOut.className = "tht-sched-zoom-btn";
-        zOut.title = "Zoom out (toward 2h)";
+        zOut.title = isMobilePlanner() ? "Zoom out (toward 30m)" : "Zoom out (toward 2h)";
         zOut.setAttribute("aria-label", "Zoom out");
-        zOut.disabled = zoomIndex <= 0;
+        zOut.disabled = curZoomIdx <= getMinZoomIndex();
         zOut.innerHTML = MINUS_SVG;
-        zOut.addEventListener("click", () => setZoomIndex(zoomIndex - 1));
+        zOut.addEventListener("click", () => setZoomIndex(curZoomIdx - 1));
         const zLbl = document.createElement("span");
         zLbl.className = "tht-sched-zoom-lbl";
         zLbl.textContent = getZoomLevel().label;
@@ -15981,9 +15985,9 @@ var plugins = (() => {
         zIn.className = "tht-sched-zoom-btn";
         zIn.title = "Zoom in (toward 15m)";
         zIn.setAttribute("aria-label", "Zoom in");
-        zIn.disabled = zoomIndex >= PLANNER_ZOOM_LEVELS.length - 1;
+        zIn.disabled = curZoomIdx >= PLANNER_ZOOM_LEVELS.length - 1;
         zIn.innerHTML = PLUS_SVG;
-        zIn.addEventListener("click", () => setZoomIndex(zoomIndex + 1));
+        zIn.addEventListener("click", () => setZoomIndex(curZoomIdx + 1));
         zoomCtrl.append(zOut, zLbl, zIn);
         rightGroup.append(utilRight, zoomCtrl, seg);
       } else {
@@ -16290,7 +16294,8 @@ var plugins = (() => {
       colEl.appendChild(line);
     }, "appendNowLine");
     const layoutTimedBlocks = /* @__PURE__ */ __name((colEl, items, padPx = 4) => {
-      const minVisualDur = getMinVisualDurationMin(getHourHeight(), MIN_CARD_HEIGHT_PX);
+      const minCardPx = isMobilePlanner() ? 68 : MIN_CARD_HEIGHT_PX;
+      const minVisualDur = getMinVisualDurationMin(getHourHeight(), minCardPx);
       for (const item of computeOverlapColumns(items, minVisualDur)) {
         const leftPct = item.col / item.totalCols * 100;
         const widthPct = 1 / item.totalCols * 100;
@@ -16866,7 +16871,6 @@ var plugins = (() => {
       grid.appendChild(cellsGrid);
       return grid;
     }, "renderMonthView");
-    const isMobilePlanner = /* @__PURE__ */ __name(() => typeof window !== "undefined" && window.innerWidth <= 760, "isMobilePlanner");
     const syncCrampedPlannerCards = /* @__PURE__ */ __name(() => {
       if (destroyed || ctrl.getViewMode() === "month") return;
       const mobile = isMobilePlanner();
