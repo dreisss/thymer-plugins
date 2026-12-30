@@ -9633,8 +9633,16 @@ var plugins = (() => {
 			align-items: flex-start;
 		}
 		.tht-sched-task .tht-check {
-			margin-top: 1px;
+			width: 15px;
+			height: 15px;
+			margin-top: 2px;
 			flex-shrink: 0;
+			border-radius: 2px;
+			border: 2px solid var(--ed-check-div-border, var(--text-muted));
+		}
+		.tht-sched-task .tht-check.is-checked {
+			background: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+			border-color: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
 		}
 		.tht-sched-habit.is-complete,
 		.tht-sched-task.is-done {
@@ -10048,34 +10056,52 @@ var plugins = (() => {
 			z-index: 2;
 			padding: 6px 10px;
 			border-radius: var(--radius-normal, 6px);
-			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 38%, transparent);
-			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 72%, var(--panel-bg-color, transparent));
+			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 26%, var(--thin-divider-color, var(--divider-color)));
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 24%, var(--cards-bg, var(--panel-bg-color, transparent)));
 			display: flex;
 			flex-direction: column;
-			gap: 4px;
+			gap: 5px;
 			box-sizing: border-box;
 			overflow: hidden;
 			min-width: 0;
 			transition: border-color 90ms ease, background-color 90ms ease;
 		}
 		.tht-sched-block:hover {
-			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 65%, transparent);
-			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 90%, var(--cards-hover-bg, transparent));
-			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hab-fg, var(--divider-color)) 20%, transparent);
+			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 50%, var(--divider-color));
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 38%, var(--cards-bg)));
+			box-shadow: none;
 		}
 		.tht-sched-block.is-habit-slot {
 			padding: 6px 10px;
-			justify-content: flex-start;
+			justify-content: center;
 		}
 		.tht-sched-habit-card {
 			display: flex;
 			flex-direction: column;
-			gap: 4px;
+			gap: 5px;
 			width: 100%;
 			min-width: 0;
 		}
-		.tht-sched-habit-card.is-complete {
-			opacity: 0.65;
+		.tht-sched-habit-card.is-complete .tht-habit-pill .tht-habit-name {
+			text-decoration: line-through;
+			opacity: 0.72;
+		}
+		.tht-sched-habit-card .tht-habit-pill {
+			font-size: 13px;
+			padding: 2px 8px;
+		}
+		.tht-sched-habit-card .tht-card-action-btn {
+			width: 16px;
+			height: 16px;
+			border-radius: 3px;
+			border: 2px solid var(--hab-fg);
+			background: transparent;
+			color: var(--hab-fg);
+		}
+		.tht-sched-habit-card.is-complete .tht-card-action-btn {
+			background: var(--hab-fg);
+			border-color: var(--hab-fg);
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, var(--panel-bg-color, #ffffff)));
 		}
 		.tht-sched-habit-card .tht-habit-icon {
 			color: var(--hab-fg, var(--text-muted));
@@ -10097,21 +10123,21 @@ var plugins = (() => {
 			min-width: 0;
 			gap: 6px;
 		}
-		.tht-sched-habit-card.is-short .tht-sched-block-time {
+		.tht-sched-habit-card.is-short .tht-time-chip {
 			display: none;
 		}
 		.tht-sched-habit-card.is-short .tht-sched-habit-ctrl {
-			flex: 0 1 auto;
+			flex: 0 0 auto;
 			margin-left: auto;
 		}
 		.tht-sched-time-edit {
-			background: transparent;
-			padding: 0 3px;
-			border-radius: 4px;
+			border: none;
+			cursor: pointer;
+			font-family: inherit;
 		}
 		.tht-sched-time-edit:hover {
 			color: var(--text-default);
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			background: color-mix(in srgb, var(--text-muted) 22%, transparent);
 		}
 		.tht-sched-block.is-short-period {
 			flex-direction: row;
@@ -10125,6 +10151,7 @@ var plugins = (() => {
 			min-width: 0;
 			gap: 6px;
 		}
+		.tht-sched-block.is-short-period .tht-time-chip,
 		.tht-sched-block.is-short-period .tht-sched-block-time {
 			display: none;
 		}
@@ -10137,11 +10164,11 @@ var plugins = (() => {
 			display: flex;
 			flex-direction: column;
 			align-items: stretch;
-			gap: 2px;
-			padding: 5px 10px;
+			gap: 3px;
+			padding: 6px 10px;
 			border-radius: var(--radius-normal, 6px);
-			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 42%, transparent);
-			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 82%, var(--panel-bg-color, transparent));
+			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 28%, var(--thin-divider-color, var(--divider-color)));
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 28%, var(--cards-bg, var(--panel-bg-color, transparent)));
 			color: var(--text-default);
 			font-family: inherit;
 			font-size: 13px;
@@ -10157,7 +10184,7 @@ var plugins = (() => {
 			right: 6px;
 			width: auto;
 			z-index: 3;
-			padding: 5px 10px;
+			padding: 6px 10px;
 			justify-content: flex-start;
 		}
 		.tht-sched-event.is-compact {
@@ -10170,9 +10197,9 @@ var plugins = (() => {
 			padding: 4px 8px;
 		}
 		.tht-sched-event:hover {
-			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 65%, transparent);
-			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 90%, var(--cards-hover-bg, transparent));
-			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hab-fg, var(--divider-color)) 20%, transparent);
+			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 52%, var(--divider-color));
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 42%, var(--cards-bg)));
+			box-shadow: none;
 		}
 		.tht-sched-event-title {
 			display: inline-flex;
@@ -15869,21 +15896,22 @@ var plugins = (() => {
       wrap.className = `tht-sched-habit-card${durMin <= 45 ? " is-short" : ""}`;
       wrap.dataset.color = habit.color || "blue";
       const val = activeEntry.values[habit.id];
-      if (isHabitCompleted(habit, val)) wrap.classList.add("is-complete");
+      const isDone = isHabitCompleted(habit, val);
+      if (isDone) wrap.classList.add("is-complete");
       const resolvedSched = resolveScheduleForDate(habit, currentIso);
       const timeRange = formatHabitTimeRange(resolvedSched);
       const head = document.createElement("div");
       head.className = "tht-sched-block-head";
-      const titleSpan = document.createElement("span");
-      titleSpan.className = "tht-sched-block-title";
-      titleSpan.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span>${escapeHtml(habit.name)}</span>`;
-      head.appendChild(titleSpan);
+      const pill = document.createElement("span");
+      pill.className = "tht-habit-pill";
+      pill.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span class="tht-habit-name">${escapeHtml(habit.name)}</span>`;
+      head.appendChild(pill);
       if (timeRange) {
         const timeBtn = document.createElement("button");
         timeBtn.type = "button";
-        timeBtn.className = "tht-sched-block-time tht-sched-time-edit";
+        timeBtn.className = "tht-time-chip tht-sched-time-edit";
         timeBtn.title = "Edit planned time";
-        timeBtn.textContent = timeRange;
+        timeBtn.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeRange)}</span>`;
         timeBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           openTimeEditPopover(`Time \u2014 ${habit.name}`, resolvedSched.startTime, resolvedSched.endTime, timeBtn, async (s, e) => {
@@ -15902,9 +15930,10 @@ var plugins = (() => {
       if (habit.type === "checkbox") {
         const box = document.createElement("button");
         box.type = "button";
-        box.className = `tht-check${val === true ? " is-checked" : ""}`;
+        box.className = "tht-card-action-btn";
         box.setAttribute("aria-label", habit.name);
-        box.innerHTML = '<svg viewBox="0 0 12 12" fill="none"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        box.setAttribute("aria-pressed", isDone ? "true" : "false");
+        box.innerHTML = isDone ? '<i class="ti ti-check" aria-hidden="true"></i>' : "";
         const toggle = /* @__PURE__ */ __name(() => {
           commitHabitVal(activeEntry.values[habit.id] !== true);
           render();
@@ -15919,12 +15948,11 @@ var plugins = (() => {
         const target = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
         const lbl = document.createElement("span");
         lbl.className = "tht-sched-num-lbl";
-        lbl.textContent = target > 0 ? `${cur}/${target}${habit.unit ? ` ${habit.unit}` : ""}` : String(cur);
+        lbl.textContent = target > 0 ? `${cur} / ${target}${habit.unit ? ` ${habit.unit}` : ""}` : String(cur);
         const plus = document.createElement("button");
         plus.type = "button";
-        plus.className = "tht-num-step";
-        plus.style.opacity = "1";
-        plus.textContent = "+";
+        plus.className = "tht-card-action-btn";
+        plus.innerHTML = '<i class="ti ti-plus" aria-hidden="true"></i>';
         plus.addEventListener("click", () => {
           commitHabitVal(cur + 1);
           render();
@@ -16474,7 +16502,7 @@ var plugins = (() => {
 						<span class="tht-period-icon" data-color="${escapeHtml(period.color || "blue")}">${renderIconHtml(period.icon)}</span>
 						<span>${escapeHtml(period.name)}</span>
 					</span>
-					<span class="tht-sched-block-time">${escapeHtml(slot.label)}</span>
+					<span class="tht-time-chip"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(slot.label)}</span></span>
 				`;
           block.appendChild(bHead);
           const trigger = document.createElement("button");

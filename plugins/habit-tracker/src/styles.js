@@ -3207,8 +3207,16 @@ export function buildStyles() {
 			align-items: flex-start;
 		}
 		.tht-sched-task .tht-check {
-			margin-top: 1px;
+			width: 15px;
+			height: 15px;
+			margin-top: 2px;
 			flex-shrink: 0;
+			border-radius: 2px;
+			border: 2px solid var(--ed-check-div-border, var(--text-muted));
+		}
+		.tht-sched-task .tht-check.is-checked {
+			background: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+			border-color: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
 		}
 		.tht-sched-habit.is-complete,
 		.tht-sched-task.is-done {
@@ -3622,34 +3630,52 @@ export function buildStyles() {
 			z-index: 2;
 			padding: 6px 10px;
 			border-radius: var(--radius-normal, 6px);
-			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 38%, transparent);
-			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 72%, var(--panel-bg-color, transparent));
+			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 26%, var(--thin-divider-color, var(--divider-color)));
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 24%, var(--cards-bg, var(--panel-bg-color, transparent)));
 			display: flex;
 			flex-direction: column;
-			gap: 4px;
+			gap: 5px;
 			box-sizing: border-box;
 			overflow: hidden;
 			min-width: 0;
 			transition: border-color 90ms ease, background-color 90ms ease;
 		}
 		.tht-sched-block:hover {
-			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 65%, transparent);
-			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 90%, var(--cards-hover-bg, transparent));
-			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hab-fg, var(--divider-color)) 20%, transparent);
+			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 50%, var(--divider-color));
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 38%, var(--cards-bg)));
+			box-shadow: none;
 		}
 		.tht-sched-block.is-habit-slot {
 			padding: 6px 10px;
-			justify-content: flex-start;
+			justify-content: center;
 		}
 		.tht-sched-habit-card {
 			display: flex;
 			flex-direction: column;
-			gap: 4px;
+			gap: 5px;
 			width: 100%;
 			min-width: 0;
 		}
-		.tht-sched-habit-card.is-complete {
-			opacity: 0.65;
+		.tht-sched-habit-card.is-complete .tht-habit-pill .tht-habit-name {
+			text-decoration: line-through;
+			opacity: 0.72;
+		}
+		.tht-sched-habit-card .tht-habit-pill {
+			font-size: 13px;
+			padding: 2px 8px;
+		}
+		.tht-sched-habit-card .tht-card-action-btn {
+			width: 16px;
+			height: 16px;
+			border-radius: 3px;
+			border: 2px solid var(--hab-fg);
+			background: transparent;
+			color: var(--hab-fg);
+		}
+		.tht-sched-habit-card.is-complete .tht-card-action-btn {
+			background: var(--hab-fg);
+			border-color: var(--hab-fg);
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, var(--panel-bg-color, #ffffff)));
 		}
 		.tht-sched-habit-card .tht-habit-icon {
 			color: var(--hab-fg, var(--text-muted));
@@ -3671,21 +3697,21 @@ export function buildStyles() {
 			min-width: 0;
 			gap: 6px;
 		}
-		.tht-sched-habit-card.is-short .tht-sched-block-time {
+		.tht-sched-habit-card.is-short .tht-time-chip {
 			display: none;
 		}
 		.tht-sched-habit-card.is-short .tht-sched-habit-ctrl {
-			flex: 0 1 auto;
+			flex: 0 0 auto;
 			margin-left: auto;
 		}
 		.tht-sched-time-edit {
-			background: transparent;
-			padding: 0 3px;
-			border-radius: 4px;
+			border: none;
+			cursor: pointer;
+			font-family: inherit;
 		}
 		.tht-sched-time-edit:hover {
 			color: var(--text-default);
-			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			background: color-mix(in srgb, var(--text-muted) 22%, transparent);
 		}
 		.tht-sched-block.is-short-period {
 			flex-direction: row;
@@ -3699,6 +3725,7 @@ export function buildStyles() {
 			min-width: 0;
 			gap: 6px;
 		}
+		.tht-sched-block.is-short-period .tht-time-chip,
 		.tht-sched-block.is-short-period .tht-sched-block-time {
 			display: none;
 		}
@@ -3711,11 +3738,11 @@ export function buildStyles() {
 			display: flex;
 			flex-direction: column;
 			align-items: stretch;
-			gap: 2px;
-			padding: 5px 10px;
+			gap: 3px;
+			padding: 6px 10px;
 			border-radius: var(--radius-normal, 6px);
-			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 42%, transparent);
-			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 82%, var(--panel-bg-color, transparent));
+			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 28%, var(--thin-divider-color, var(--divider-color)));
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 28%, var(--cards-bg, var(--panel-bg-color, transparent)));
 			color: var(--text-default);
 			font-family: inherit;
 			font-size: 13px;
@@ -3731,7 +3758,7 @@ export function buildStyles() {
 			right: 6px;
 			width: auto;
 			z-index: 3;
-			padding: 5px 10px;
+			padding: 6px 10px;
 			justify-content: flex-start;
 		}
 		.tht-sched-event.is-compact {
@@ -3744,9 +3771,9 @@ export function buildStyles() {
 			padding: 4px 8px;
 		}
 		.tht-sched-event:hover {
-			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 65%, transparent);
-			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 90%, var(--cards-hover-bg, transparent));
-			box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hab-fg, var(--divider-color)) 20%, transparent);
+			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 52%, var(--divider-color));
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 42%, var(--cards-bg)));
+			box-shadow: none;
 		}
 		.tht-sched-event-title {
 			display: inline-flex;

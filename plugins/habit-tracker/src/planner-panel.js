@@ -444,24 +444,25 @@ export function mountPlannerPanel(panel, ctx) {
 		wrap.className = `tht-sched-habit-card${durMin <= 45 ? ' is-short' : ''}`;
 		wrap.dataset.color = habit.color || 'blue';
 		const val = activeEntry.values[habit.id];
-		if (isHabitCompleted(habit, val)) wrap.classList.add('is-complete');
+		const isDone = isHabitCompleted(habit, val);
+		if (isDone) wrap.classList.add('is-complete');
 
 		const resolvedSched = resolveScheduleForDate(habit, currentIso);
 		const timeRange = formatHabitTimeRange(resolvedSched);
 
 		const head = document.createElement('div');
 		head.className = 'tht-sched-block-head';
-		const titleSpan = document.createElement('span');
-		titleSpan.className = 'tht-sched-block-title';
-		titleSpan.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span>${escapeHtml(habit.name)}</span>`;
-		head.appendChild(titleSpan);
+		const pill = document.createElement('span');
+		pill.className = 'tht-habit-pill';
+		pill.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span class="tht-habit-name">${escapeHtml(habit.name)}</span>`;
+		head.appendChild(pill);
 
 		if (timeRange) {
 			const timeBtn = document.createElement('button');
 			timeBtn.type = 'button';
-			timeBtn.className = 'tht-sched-block-time tht-sched-time-edit';
+			timeBtn.className = 'tht-time-chip tht-sched-time-edit';
 			timeBtn.title = 'Edit planned time';
-			timeBtn.textContent = timeRange;
+			timeBtn.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeRange)}</span>`;
 			timeBtn.addEventListener('click', (ev) => {
 				ev.stopPropagation();
 				openTimeEditPopover(`Time — ${habit.name}`, resolvedSched.startTime, resolvedSched.endTime, timeBtn, async (s, e) => {
@@ -483,9 +484,10 @@ export function mountPlannerPanel(panel, ctx) {
 		if (habit.type === 'checkbox') {
 			const box = document.createElement('button');
 			box.type = 'button';
-			box.className = `tht-check${val === true ? ' is-checked' : ''}`;
+			box.className = 'tht-card-action-btn';
 			box.setAttribute('aria-label', habit.name);
-			box.innerHTML = '<svg viewBox="0 0 12 12" fill="none"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+			box.setAttribute('aria-pressed', isDone ? 'true' : 'false');
+			box.innerHTML = isDone ? '<i class="ti ti-check" aria-hidden="true"></i>' : '';
 			const toggle = () => { commitHabitVal(activeEntry.values[habit.id] !== true); render(); };
 			box.addEventListener('click', toggle);
 			wrap.addEventListener('click', (ev) => { if (ev.target !== box && !box.contains(ev.target) && !ev.target.closest('button')) toggle(); });
@@ -495,12 +497,11 @@ export function mountPlannerPanel(panel, ctx) {
 			const target = typeof habit.target === 'number' && habit.target > 0 ? habit.target : 0;
 			const lbl = document.createElement('span');
 			lbl.className = 'tht-sched-num-lbl';
-			lbl.textContent = target > 0 ? `${cur}/${target}${habit.unit ? ` ${habit.unit}` : ''}` : String(cur);
+			lbl.textContent = target > 0 ? `${cur} / ${target}${habit.unit ? ` ${habit.unit}` : ''}` : String(cur);
 			const plus = document.createElement('button');
 			plus.type = 'button';
-			plus.className = 'tht-num-step';
-			plus.style.opacity = '1';
-			plus.textContent = '+';
+			plus.className = 'tht-card-action-btn';
+			plus.innerHTML = '<i class="ti ti-plus" aria-hidden="true"></i>';
 			plus.addEventListener('click', () => { commitHabitVal(cur + 1); render(); });
 			ctrl.append(lbl, plus);
 		} else if (habit.type === 'select' || habit.type === 'multiselect') {
@@ -1083,7 +1084,7 @@ export function mountPlannerPanel(panel, ctx) {
 						<span class="tht-period-icon" data-color="${escapeHtml(period.color || 'blue')}">${renderIconHtml(period.icon)}</span>
 						<span>${escapeHtml(period.name)}</span>
 					</span>
-					<span class="tht-sched-block-time">${escapeHtml(slot.label)}</span>
+					<span class="tht-time-chip"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(slot.label)}</span></span>
 				`;
 				block.appendChild(bHead);
 
