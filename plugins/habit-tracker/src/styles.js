@@ -3888,6 +3888,55 @@ export function buildStyles() {
 			color: var(--text-muted);
 			padding-left: 4px;
 		}
+		.tht-sched-month-item {
+			display: flex;
+			align-items: center;
+			gap: 4px;
+			width: 100%;
+			min-width: 0;
+			height: 20px;
+			padding: 0 5px;
+			border-radius: 4px;
+			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 22%, transparent);
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 22%, var(--cards-bg, transparent));
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 11px;
+			text-align: left;
+			box-sizing: border-box;
+		}
+		.tht-sched-month-item.is-clickable {
+			cursor: pointer;
+		}
+		.tht-sched-month-item.is-clickable:hover {
+			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 50%, transparent);
+		}
+		.tht-sched-month-item.is-done {
+			opacity: 0.6;
+		}
+		.tht-sched-month-item.is-done .tht-sched-month-item-lbl {
+			text-decoration: line-through;
+			color: var(--text-muted);
+		}
+		.tht-sched-month-item-ic {
+			color: var(--hab-fg, var(--text-muted));
+			display: inline-flex;
+			align-items: center;
+			flex-shrink: 0;
+			font-size: 11.5px;
+		}
+		.tht-sched-month-time {
+			font-size: 10px;
+			color: var(--text-muted);
+			font-variant-numeric: tabular-nums;
+			flex-shrink: 0;
+		}
+		.tht-sched-month-item-lbl {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+			min-width: 0;
+		}
 		.tht-sched-block.is-compact {
 			left: 3px;
 			right: 3px;
@@ -3908,6 +3957,10 @@ export function buildStyles() {
 			color: var(--text-default);
 			min-width: 0;
 			max-width: 100%;
+		}
+		.tht-sched-block-title > i {
+			color: var(--hab-fg, var(--color-primary-500));
+			flex-shrink: 0;
 		}
 		.tht-sched-block-title > span:last-child {
 			overflow: hidden;
