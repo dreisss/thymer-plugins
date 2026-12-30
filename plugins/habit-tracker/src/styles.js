@@ -3000,6 +3000,50 @@ export function buildStyles() {
 			align-items: center;
 			gap: 4px;
 		}
+		.tht-sched-zoom {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			padding: 2px;
+			border-radius: var(--radius-normal, 6px);
+			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 4%, transparent));
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+		.tht-sched-zoom-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 4px);
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 13px;
+			cursor: pointer;
+		}
+		.tht-sched-zoom-btn:hover:not(:disabled) {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 9%, transparent));
+			color: var(--text-default);
+		}
+		.tht-sched-zoom-btn:disabled {
+			opacity: 0.35;
+			cursor: default;
+		}
+		.tht-sched-zoom-btn:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
+		}
+		.tht-sched-zoom-lbl {
+			min-width: 28px;
+			text-align: center;
+			font-size: 11.5px;
+			font-weight: 600;
+			font-variant-numeric: tabular-nums;
+			color: var(--text-muted);
+			user-select: none;
+		}
 		.tht-sched-heading {
 			display: inline-flex;
 			align-items: baseline;

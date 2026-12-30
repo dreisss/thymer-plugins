@@ -23,7 +23,10 @@ import { addDaysIso, fromIsoDate, buildPeriodDates, shiftPeriodAnchor } from './
 import {
 	GRID_START_HOUR,
 	GRID_END_HOUR,
-	HOUR_HEIGHT,
+	MIN_CARD_HEIGHT_PX,
+	PLANNER_ZOOM_LEVELS,
+	DEFAULT_ZOOM_INDEX,
+	getMinVisualDurationMin,
 	snapTopPx,
 	snapSlotPx,
 	getIsoWeekNumber,
@@ -65,6 +68,29 @@ export function mountPlannerPanel(panel, ctx) {
 	let dayTaskMetas = [];
 	let cachedEvents = [];
 	let didInitialScroll = false;
+
+	const ZOOM_KEY = 'tht_planner_zoom_index';
+	let zoomIndex = DEFAULT_ZOOM_INDEX;
+	try {
+		const rawZoom = Number(localStorage.getItem(ZOOM_KEY));
+		if (Number.isInteger(rawZoom) && rawZoom >= 0 && rawZoom < PLANNER_ZOOM_LEVELS.length) {
+			zoomIndex = rawZoom;
+		}
+	} catch {}
+	const getZoomLevel = () => PLANNER_ZOOM_LEVELS[zoomIndex] || PLANNER_ZOOM_LEVELS[DEFAULT_ZOOM_INDEX];
+	const getHourHeight = () => getZoomLevel().hourHeight;
+	const setZoomIndex = (nextIdx) => {
+		const clamped = Math.max(0, Math.min(PLANNER_ZOOM_LEVELS.length - 1, nextIdx));
+		if (clamped === zoomIndex) return;
+		const prevHH = getHourHeight();
+		const scrollRatio = prevHH > 0 ? container.scrollTop / prevHH : 6;
+		zoomIndex = clamped;
+		try { localStorage.setItem(ZOOM_KEY, String(zoomIndex)); } catch {}
+		render();
+		requestAnimationFrame(() => {
+			if (!destroyed) container.scrollTop = Math.max(0, Math.round(scrollRatio * getHourHeight()));
+		});
+	};
 
 	const COLLAPSE_KEY = 'tht_planner_collapsed_rail';
 	let collapsedRail = new Set();
@@ -280,7 +306,38 @@ export function mountPlannerPanel(panel, ctx) {
 			seg.appendChild(b);
 		}
 
-		rightGroup.append(utilRight, seg);
+		if (viewMode !== 'month') {
+			const zoomCtrl = document.createElement('div');
+			zoomCtrl.className = 'tht-sched-zoom';
+			zoomCtrl.title = 'Timeline zoom (2h to 15m)';
+
+			const zOut = document.createElement('button');
+			zOut.type = 'button';
+			zOut.className = 'tht-sched-zoom-btn';
+			zOut.title = 'Zoom out (toward 2h)';
+			zOut.setAttribute('aria-label', 'Zoom out');
+			zOut.disabled = zoomIndex <= 0;
+			zOut.innerHTML = '<i class="ti ti-minus" aria-hidden="true"></i>';
+			zOut.addEventListener('click', () => setZoomIndex(zoomIndex - 1));
+
+			const zLbl = document.createElement('span');
+			zLbl.className = 'tht-sched-zoom-lbl';
+			zLbl.textContent = getZoomLevel().label;
+
+			const zIn = document.createElement('button');
+			zIn.type = 'button';
+			zIn.className = 'tht-sched-zoom-btn';
+			zIn.title = 'Zoom in (toward 15m)';
+			zIn.setAttribute('aria-label', 'Zoom in');
+			zIn.disabled = zoomIndex >= PLANNER_ZOOM_LEVELS.length - 1;
+			zIn.innerHTML = '<i class="ti ti-plus" aria-hidden="true"></i>';
+			zIn.addEventListener('click', () => setZoomIndex(zoomIndex + 1));
+
+			zoomCtrl.append(zOut, zLbl, zIn);
+			rightGroup.append(utilRight, zoomCtrl, seg);
+		} else {
+			rightGroup.append(utilRight, seg);
+		}
 		wrap.append(leftGroup, rightGroup);
 		return wrap;
 	};
@@ -556,13 +613,14 @@ export function mountPlannerPanel(panel, ctx) {
 	};
 
 	const renderHourGutter = () => {
+		const hh = getHourHeight();
 		const gutter = document.createElement('div');
 		gutter.className = 'tht-sched-hours';
-		gutter.style.height = `${(GRID_END_HOUR - GRID_START_HOUR + 1) * HOUR_HEIGHT}px`;
+		gutter.style.height = `${(GRID_END_HOUR - GRID_START_HOUR + 1) * hh}px`;
 		for (let h = GRID_START_HOUR; h <= GRID_END_HOUR; h++) {
 			const lbl = document.createElement('div');
 			lbl.className = 'tht-sched-hour-lbl';
-			lbl.style.height = `${HOUR_HEIGHT}px`;
+			lbl.style.height = `${hh}px`;
 			lbl.textContent = `${String(h).padStart(2, '0')}:00`;
 			gutter.appendChild(lbl);
 		}
@@ -570,13 +628,14 @@ export function mountPlannerPanel(panel, ctx) {
 	};
 
 	const createHourColumn = (className) => {
+		const hh = getHourHeight();
 		const col = document.createElement('div');
 		col.className = className;
-		col.style.height = `${(GRID_END_HOUR - GRID_START_HOUR + 1) * HOUR_HEIGHT}px`;
+		col.style.height = `${(GRID_END_HOUR - GRID_START_HOUR + 1) * hh}px`;
 		for (let h = GRID_START_HOUR; h <= GRID_END_HOUR; h++) {
 			const line = document.createElement('div');
 			line.className = 'tht-sched-hour-line';
-			line.style.top = `${(h - GRID_START_HOUR) * HOUR_HEIGHT}px`;
+			line.style.top = `${(h - GRID_START_HOUR) * hh}px`;
 			col.appendChild(line);
 		}
 		return col;
@@ -588,12 +647,13 @@ export function mountPlannerPanel(panel, ctx) {
 		if (nowMin < GRID_START_HOUR * 60 || nowMin > (GRID_END_HOUR + 1) * 60) return;
 		const line = document.createElement('div');
 		line.className = 'tht-sched-now-line';
-		line.style.top = `${Math.round(((nowMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT)}px`;
+		line.style.top = `${Math.round(((nowMin - GRID_START_HOUR * 60) / 60) * getHourHeight())}px`;
 		colEl.appendChild(line);
 	};
 
 	const layoutTimedBlocks = (colEl, items, padPx = 4) => {
-		for (const item of computeOverlapColumns(items)) {
+		const minVisualDur = getMinVisualDurationMin(getHourHeight(), MIN_CARD_HEIGHT_PX);
+		for (const item of computeOverlapColumns(items, minVisualDur)) {
 			const leftPct = (item.col / item.totalCols) * 100;
 			const widthPct = (1 / item.totalCols) * 100;
 			item.el.style.left = `calc(${leftPct}% + ${padPx}px)`;
@@ -816,12 +876,13 @@ export function mountPlannerPanel(panel, ctx) {
 		};
 
 		// Populate Schedule lane
+		const hh = getHourHeight();
 		const dayTimedItems = [];
 		for (const pt of dayTaskMetas.filter((t) => Boolean(t.startTime))) {
 			const slot = parsePeriodSlot({ startTime: pt.startTime, endTime: pt.endTime }, 0);
 			const durMin = Math.max(30, slot.endMin - slot.startMin);
-			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT) + 1;
-			const heightPx = Math.max(44, snapSlotPx((durMin / 60) * HOUR_HEIGHT) - 2);
+			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
+			const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
 			const tBlock = createPlannerBlockCard({
 				color: pt.isDone ? 'green' : 'purple',
 				topPx,
@@ -844,8 +905,8 @@ export function mountPlannerPanel(panel, ctx) {
 		for (const ev of timedEvents) {
 			const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
 			const durMin = Math.max(30, slot.endMin - slot.startMin);
-			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT) + 1;
-			const heightPx = Math.max(44, snapSlotPx((durMin / 60) * HOUR_HEIGHT) - 2);
+			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
+			const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
 			const timeLabel = ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
 			const evCard = createPlannerBlockCard({
 				color: ev.color || 'blue',
@@ -868,8 +929,8 @@ export function mountPlannerPanel(panel, ctx) {
 			const block = document.createElement('div');
 			block.className = `tht-sched-block is-habit-slot${durMin <= 45 ? ' is-short-period' : ''}`;
 			block.dataset.color = h.color || 'blue';
-			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT) + 1;
-			const heightPx = Math.max(44, snapSlotPx((durMin / 60) * HOUR_HEIGHT) - 2);
+			const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
+			const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
 			block.style.top = `${topPx}px`;
 			block.style.height = `${heightPx}px`;
 			block.appendChild(renderTimedHabitRow(h, durMin));
@@ -888,8 +949,8 @@ export function mountPlannerPanel(panel, ctx) {
 			periods.forEach((period, idx) => {
 				const slot = parsePeriodSlot(period, idx, currentIso);
 				const durMin = Math.max(30, slot.endMin - slot.startMin);
-				const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT) + 1;
-				const heightPx = Math.max(44, snapSlotPx((durMin / 60) * HOUR_HEIGHT) - 2);
+				const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
+				const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
 
 				const trigger = document.createElement('button');
 				trigger.type = 'button';
@@ -1042,12 +1103,13 @@ export function mountPlannerPanel(panel, ctx) {
 			const col = createHourColumn(`tht-sched-week-col${day.iso === todayIso ? ' is-today' : ''}`);
 			if (day.iso === todayIso) appendNowLine(col);
 
+			const hh = getHourHeight();
 			const colTimedItems = [];
 			for (const ev of getEventsForDay(day.iso).filter((e) => Boolean(e.startTime))) {
 				const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
 				const evCard = renderEventCard(ev, { compact: true, timed: true });
-				evCard.style.top = `${snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT)}px`;
-				evCard.style.height = `${snapSlotPx(((slot.endMin - slot.startMin) / 60) * HOUR_HEIGHT)}px`;
+				evCard.style.top = `${snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1}px`;
+				evCard.style.height = `${Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx(((slot.endMin - slot.startMin) / 60) * hh) - 2)}px`;
 				colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
 			}
 
@@ -1059,8 +1121,8 @@ export function mountPlannerPanel(panel, ctx) {
 				const block = document.createElement('div');
 				block.className = 'tht-sched-block is-compact is-habit-slot';
 				block.dataset.color = h.color || 'blue';
-				block.style.top = `${snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT)}px`;
-				block.style.height = `${snapSlotPx(((slot.endMin - slot.startMin) / 60) * HOUR_HEIGHT)}px`;
+				block.style.top = `${snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1}px`;
+				block.style.height = `${Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx(((slot.endMin - slot.startMin) / 60) * hh) - 2)}px`;
 				block.appendChild(renderMiniHabit(day, h));
 				colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
 			});
@@ -1071,8 +1133,8 @@ export function mountPlannerPanel(panel, ctx) {
 				const block = document.createElement('div');
 				block.className = 'tht-sched-block is-compact';
 				block.dataset.color = p.color || 'blue';
-				block.style.top = `${snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * HOUR_HEIGHT)}px`;
-				block.style.height = `${snapSlotPx(((slot.endMin - slot.startMin) / 60) * HOUR_HEIGHT)}px`;
+				block.style.top = `${snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1}px`;
+				block.style.height = `${Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx(((slot.endMin - slot.startMin) / 60) * hh) - 2)}px`;
 				block.innerHTML = `
 					<div class="tht-sched-block-title">
 						<span class="tht-period-icon" data-color="${escapeHtml(p.color || 'blue')}">${renderIconHtml(p.icon)}</span>
@@ -1199,7 +1261,7 @@ export function mountPlannerPanel(panel, ctx) {
 		if (!didInitialScroll && viewMode !== 'month') {
 			didInitialScroll = true;
 			requestAnimationFrame(() => {
-				if (!destroyed) container.scrollTop = 6 * HOUR_HEIGHT - 16;
+				if (!destroyed) container.scrollTop = 6 * getHourHeight() - 16;
 			});
 		}
 	};

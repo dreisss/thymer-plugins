@@ -10,6 +10,20 @@ export const GRID_START_HOUR = 0;
 export const GRID_END_HOUR = 23;
 export const HOUR_HEIGHT = 64;
 export const BASE_UNIT_PX = 16; // 15 min = 16px, 30 min = 32px, 60 min = 64px
+export const MIN_CARD_HEIGHT_PX = 44;
+
+export const PLANNER_ZOOM_LEVELS = [
+	{ id: '2h', label: '2h', slotMin: 120, hourHeight: 36 },
+	{ id: '1h', label: '1h', slotMin: 60, hourHeight: 64 },
+	{ id: '30m', label: '30m', slotMin: 30, hourHeight: 96 },
+	{ id: '15m', label: '15m', slotMin: 15, hourHeight: 176 }
+];
+export const DEFAULT_ZOOM_INDEX = 1;
+
+export function getMinVisualDurationMin(hourHeight = HOUR_HEIGHT, minHeightPx = MIN_CARD_HEIGHT_PX) {
+	const hh = Math.max(16, Number(hourHeight) || HOUR_HEIGHT);
+	return Math.max(15, Math.ceil((minHeightPx / hh) * 60));
+}
 
 export function snapTopPx(px) {
 	return Math.max(0, Math.round(px / BASE_UNIT_PX) * BASE_UNIT_PX);
@@ -82,13 +96,14 @@ export function parsePeriodSlot(period, idx = 0, isoDate = null) {
  * @param {Array<T & { startMin: number, endMin: number }>} items
  * @returns {Array<T & { startMin: number, endMin: number, col: number, totalCols: number }>}
  */
-export function computeOverlapColumns(items) {
+export function computeOverlapColumns(items, minDurationMin = 30) {
 	if (!Array.isArray(items) || items.length === 0) return [];
+	const minDur = Math.max(15, Number(minDurationMin) || 30);
 	const normalized = items
 		.map((it) => ({
 			...it,
 			startMin: Number(it.startMin) || 0,
-			endMin: Math.max((Number(it.startMin) || 0) + 30, Number(it.endMin) || 0)
+			endMin: Math.max((Number(it.startMin) || 0) + minDur, Number(it.endMin) || 0)
 		}))
 		.sort((a, b) => a.startMin - b.startMin || (b.endMin - b.startMin) - (a.endMin - a.startMin));
 
