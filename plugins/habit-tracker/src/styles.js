@@ -268,14 +268,14 @@ export function buildStyles() {
 			transition: border-color 120ms ease, background-color 120ms ease;
 		}
 
-		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"], .tht-sched-block[data-color="blue"], .tht-sched-event[data-color="blue"], .tht-sched-mini-habit[data-color="blue"], .tht-sched-tag[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
-		.tht-card[data-color="green"], .tht-period-icon[data-color="green"], .tht-sched-block[data-color="green"], .tht-sched-event[data-color="green"], .tht-sched-mini-habit[data-color="green"], .tht-sched-tag[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
-		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"], .tht-sched-block[data-color="orange"], .tht-sched-event[data-color="orange"], .tht-sched-mini-habit[data-color="orange"], .tht-sched-tag[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
-		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"], .tht-sched-block[data-color="purple"], .tht-sched-event[data-color="purple"], .tht-sched-mini-habit[data-color="purple"], .tht-sched-tag[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
-		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"], .tht-sched-block[data-color="pink"], .tht-sched-event[data-color="pink"], .tht-sched-mini-habit[data-color="pink"], .tht-sched-tag[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
-		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"], .tht-sched-block[data-color="cyan"], .tht-sched-event[data-color="cyan"], .tht-sched-mini-habit[data-color="cyan"], .tht-sched-tag[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
-		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"], .tht-sched-block[data-color="yellow"], .tht-sched-event[data-color="yellow"], .tht-sched-mini-habit[data-color="yellow"], .tht-sched-tag[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
-		.tht-card[data-color="red"], .tht-period-icon[data-color="red"], .tht-sched-block[data-color="red"], .tht-sched-event[data-color="red"], .tht-sched-mini-habit[data-color="red"], .tht-sched-tag[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
+		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"], .tht-sched-block[data-color="blue"], .tht-sched-event[data-color="blue"], .tht-sched-tag[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
+		.tht-card[data-color="green"], .tht-period-icon[data-color="green"], .tht-sched-block[data-color="green"], .tht-sched-event[data-color="green"], .tht-sched-tag[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
+		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"], .tht-sched-block[data-color="orange"], .tht-sched-event[data-color="orange"], .tht-sched-tag[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
+		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"], .tht-sched-block[data-color="purple"], .tht-sched-event[data-color="purple"], .tht-sched-tag[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
+		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"], .tht-sched-block[data-color="pink"], .tht-sched-event[data-color="pink"], .tht-sched-tag[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
+		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"], .tht-sched-block[data-color="cyan"], .tht-sched-event[data-color="cyan"], .tht-sched-tag[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
+		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"], .tht-sched-block[data-color="yellow"], .tht-sched-event[data-color="yellow"], .tht-sched-tag[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
+		.tht-card[data-color="red"], .tht-period-icon[data-color="red"], .tht-sched-block[data-color="red"], .tht-sched-event[data-color="red"], .tht-sched-tag[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
 
 		.tht-card:hover {
 			border-color: color-mix(in srgb, var(--hab-fg) 42%, var(--divider-color, transparent));
@@ -3035,35 +3035,6 @@ export function buildStyles() {
 			min-height: 24px;
 			font-size: 13px;
 		}
-		.tht-sched-mini-habit {
-			display: inline-flex;
-			align-items: center;
-			gap: 5px;
-			padding: 2px 5px;
-			border: none;
-			border-radius: 4px;
-			background: color-mix(in srgb, var(--hab-fg, var(--text-muted)) 10%, transparent);
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 11.5px;
-			text-align: left;
-		}
-		.tht-sched-mini-habit.is-clickable {
-			cursor: pointer;
-		}
-		.tht-sched-mini-habit.is-clickable:hover {
-			background: color-mix(in srgb, var(--hab-fg, var(--text-muted)) 20%, transparent);
-		}
-		.tht-sched-mini-habit-lbl {
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
-		.tht-sched-mini-habit.is-done {
-			color: var(--text-muted);
-			text-decoration: line-through;
-			opacity: 0.65;
-		}
 		.tht-sched-tags {
 			display: flex;
 			flex-wrap: wrap;
@@ -3083,8 +3054,8 @@ export function buildStyles() {
 			align-items: center;
 			flex-wrap: wrap;
 			gap: 8px;
-			padding: 6px 10px;
-			margin-bottom: 8px;
+			padding: 2px 10px 10px;
+			margin-bottom: 10px;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 		.tht-sched-allday-lbl {
@@ -3101,7 +3072,8 @@ export function buildStyles() {
 			gap: 6px;
 			flex: 1;
 		}
-		.tht-sched-allday-items .tht-sched-event {
+		.tht-sched-allday-items .tht-sched-event,
+		.tht-sched-week-anycell .tht-sched-event {
 			width: auto;
 			height: 32px;
 			flex-direction: row;
@@ -3114,7 +3086,7 @@ export function buildStyles() {
 			display: grid;
 			grid-template-columns: 52px minmax(0, 1.35fr) minmax(220px, 0.85fr);
 			align-items: center;
-			padding-bottom: 2px;
+			padding: 2px 0;
 			margin-bottom: 8px;
 			font-size: 11px;
 			font-weight: 600;
@@ -3648,7 +3620,6 @@ export function buildStyles() {
 		}
 		.tht-sched-event:focus-visible,
 		.tht-sched-time-edit:focus-visible,
-		.tht-sched-mini-habit.is-clickable:focus-visible,
 		.tht-sched-week-dayhead:focus-visible,
 		.tht-sched-month-cell:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
@@ -3669,7 +3640,7 @@ export function buildStyles() {
 		.tht-sched-week-anyrow,
 		.tht-sched-week-body {
 			display: grid;
-			grid-template-columns: 52px repeat(var(--tht-wk-cols, 7), minmax(120px, 1fr));
+			grid-template-columns: 52px repeat(var(--tht-wk-cols, 7), minmax(160px, 1fr));
 		}
 		.tht-sched-week-head {
 			position: sticky;
@@ -3678,26 +3649,33 @@ export function buildStyles() {
 			background: var(--panel-bg-color, var(--bg-color, transparent));
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
 			padding-bottom: 6px;
-			margin-bottom: 4px;
+			margin-bottom: 0;
 		}
 		.tht-sched-week-anyrow {
+			padding: 6px 0;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
-			margin-bottom: 6px;
+		}
+		.tht-sched-week-anyrow.is-last-strip {
+			margin-bottom: 8px;
 		}
 		.tht-sched-week-corner {
-			font-size: 10.5px;
+			font-size: 11px;
+			font-weight: 600;
+			letter-spacing: 0.04em;
+			text-transform: uppercase;
 			color: var(--text-muted);
 			display: flex;
-			align-items: center;
+			align-items: flex-start;
 			justify-content: flex-end;
-			padding-right: 10px;
+			padding: 8px 8px 0 0;
 		}
 		.tht-sched-week-anycell {
-			padding: 4px 6px;
+			padding: 2px 8px;
 			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
 			display: flex;
 			flex-direction: column;
-			gap: 3px;
+			gap: 6px;
+			min-width: 0;
 		}
 		.tht-sched-week-dayhead {
 			display: inline-flex;
@@ -3743,7 +3721,7 @@ export function buildStyles() {
 			display: flex;
 			align-items: center;
 			justify-content: flex-start;
-			margin-bottom: 12px;
+			margin-bottom: 10px;
 		}
 		.tht-sched-multiday-tabs {
 			display: inline-flex;
@@ -4023,8 +4001,7 @@ export function buildStyles() {
 			.tht-sched-block,
 			.tht-sched-event,
 			.tht-sched-week-dayhead,
-			.tht-sched-month-cell,
-			.tht-sched-mini-habit {
+			.tht-sched-month-cell {
 				transition: none !important;
 			}
 		}

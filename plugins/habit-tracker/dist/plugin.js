@@ -7007,14 +7007,14 @@ var plugins = (() => {
 			transition: border-color 120ms ease, background-color 120ms ease;
 		}
 
-		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"], .tht-sched-block[data-color="blue"], .tht-sched-event[data-color="blue"], .tht-sched-mini-habit[data-color="blue"], .tht-sched-tag[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
-		.tht-card[data-color="green"], .tht-period-icon[data-color="green"], .tht-sched-block[data-color="green"], .tht-sched-event[data-color="green"], .tht-sched-mini-habit[data-color="green"], .tht-sched-tag[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
-		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"], .tht-sched-block[data-color="orange"], .tht-sched-event[data-color="orange"], .tht-sched-mini-habit[data-color="orange"], .tht-sched-tag[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
-		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"], .tht-sched-block[data-color="purple"], .tht-sched-event[data-color="purple"], .tht-sched-mini-habit[data-color="purple"], .tht-sched-tag[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
-		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"], .tht-sched-block[data-color="pink"], .tht-sched-event[data-color="pink"], .tht-sched-mini-habit[data-color="pink"], .tht-sched-tag[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
-		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"], .tht-sched-block[data-color="cyan"], .tht-sched-event[data-color="cyan"], .tht-sched-mini-habit[data-color="cyan"], .tht-sched-tag[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
-		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"], .tht-sched-block[data-color="yellow"], .tht-sched-event[data-color="yellow"], .tht-sched-mini-habit[data-color="yellow"], .tht-sched-tag[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
-		.tht-card[data-color="red"], .tht-period-icon[data-color="red"], .tht-sched-block[data-color="red"], .tht-sched-event[data-color="red"], .tht-sched-mini-habit[data-color="red"], .tht-sched-tag[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
+		.tht-card[data-color="blue"], .tht-period-icon[data-color="blue"], .tht-sched-block[data-color="blue"], .tht-sched-event[data-color="blue"], .tht-sched-tag[data-color="blue"] { --hab-fg: var(--enum-blue-fg, #60a5fa); --hab-bg: var(--enum-blue-bg, rgba(59, 130, 246, 0.2)); }
+		.tht-card[data-color="green"], .tht-period-icon[data-color="green"], .tht-sched-block[data-color="green"], .tht-sched-event[data-color="green"], .tht-sched-tag[data-color="green"] { --hab-fg: var(--enum-green-fg, #4ade80); --hab-bg: var(--enum-green-bg, rgba(34, 197, 94, 0.2)); }
+		.tht-card[data-color="orange"], .tht-period-icon[data-color="orange"], .tht-sched-block[data-color="orange"], .tht-sched-event[data-color="orange"], .tht-sched-tag[data-color="orange"] { --hab-fg: var(--enum-orange-fg, #fb923c); --hab-bg: var(--enum-orange-bg, rgba(249, 115, 22, 0.2)); }
+		.tht-card[data-color="purple"], .tht-period-icon[data-color="purple"], .tht-sched-block[data-color="purple"], .tht-sched-event[data-color="purple"], .tht-sched-tag[data-color="purple"] { --hab-fg: var(--enum-purple-fg, #c084fc); --hab-bg: var(--enum-purple-bg, rgba(168, 85, 247, 0.2)); }
+		.tht-card[data-color="pink"], .tht-period-icon[data-color="pink"], .tht-sched-block[data-color="pink"], .tht-sched-event[data-color="pink"], .tht-sched-tag[data-color="pink"] { --hab-fg: var(--enum-pink-fg, #f472b6); --hab-bg: var(--enum-pink-bg, rgba(236, 72, 153, 0.2)); }
+		.tht-card[data-color="cyan"], .tht-period-icon[data-color="cyan"], .tht-sched-block[data-color="cyan"], .tht-sched-event[data-color="cyan"], .tht-sched-tag[data-color="cyan"] { --hab-fg: var(--enum-cyan-fg, #22d3ee); --hab-bg: var(--enum-cyan-bg, rgba(6, 182, 212, 0.2)); }
+		.tht-card[data-color="yellow"], .tht-period-icon[data-color="yellow"], .tht-sched-block[data-color="yellow"], .tht-sched-event[data-color="yellow"], .tht-sched-tag[data-color="yellow"] { --hab-fg: var(--enum-yellow-fg, #facc15); --hab-bg: var(--enum-yellow-bg, rgba(234, 179, 8, 0.2)); }
+		.tht-card[data-color="red"], .tht-period-icon[data-color="red"], .tht-sched-block[data-color="red"], .tht-sched-event[data-color="red"], .tht-sched-tag[data-color="red"] { --hab-fg: var(--enum-red-fg, #f87171); --hab-bg: var(--enum-red-bg, rgba(239, 68, 68, 0.2)); }
 
 		.tht-card:hover {
 			border-color: color-mix(in srgb, var(--hab-fg) 42%, var(--divider-color, transparent));
@@ -9774,35 +9774,6 @@ var plugins = (() => {
 			min-height: 24px;
 			font-size: 13px;
 		}
-		.tht-sched-mini-habit {
-			display: inline-flex;
-			align-items: center;
-			gap: 5px;
-			padding: 2px 5px;
-			border: none;
-			border-radius: 4px;
-			background: color-mix(in srgb, var(--hab-fg, var(--text-muted)) 10%, transparent);
-			color: var(--text-default);
-			font-family: inherit;
-			font-size: 11.5px;
-			text-align: left;
-		}
-		.tht-sched-mini-habit.is-clickable {
-			cursor: pointer;
-		}
-		.tht-sched-mini-habit.is-clickable:hover {
-			background: color-mix(in srgb, var(--hab-fg, var(--text-muted)) 20%, transparent);
-		}
-		.tht-sched-mini-habit-lbl {
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
-		}
-		.tht-sched-mini-habit.is-done {
-			color: var(--text-muted);
-			text-decoration: line-through;
-			opacity: 0.65;
-		}
 		.tht-sched-tags {
 			display: flex;
 			flex-wrap: wrap;
@@ -9822,8 +9793,8 @@ var plugins = (() => {
 			align-items: center;
 			flex-wrap: wrap;
 			gap: 8px;
-			padding: 6px 10px;
-			margin-bottom: 8px;
+			padding: 2px 10px 10px;
+			margin-bottom: 10px;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 		.tht-sched-allday-lbl {
@@ -9840,7 +9811,8 @@ var plugins = (() => {
 			gap: 6px;
 			flex: 1;
 		}
-		.tht-sched-allday-items .tht-sched-event {
+		.tht-sched-allday-items .tht-sched-event,
+		.tht-sched-week-anycell .tht-sched-event {
 			width: auto;
 			height: 32px;
 			flex-direction: row;
@@ -9853,7 +9825,7 @@ var plugins = (() => {
 			display: grid;
 			grid-template-columns: 52px minmax(0, 1.35fr) minmax(220px, 0.85fr);
 			align-items: center;
-			padding-bottom: 2px;
+			padding: 2px 0;
 			margin-bottom: 8px;
 			font-size: 11px;
 			font-weight: 600;
@@ -10387,7 +10359,6 @@ var plugins = (() => {
 		}
 		.tht-sched-event:focus-visible,
 		.tht-sched-time-edit:focus-visible,
-		.tht-sched-mini-habit.is-clickable:focus-visible,
 		.tht-sched-week-dayhead:focus-visible,
 		.tht-sched-month-cell:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
@@ -10408,7 +10379,7 @@ var plugins = (() => {
 		.tht-sched-week-anyrow,
 		.tht-sched-week-body {
 			display: grid;
-			grid-template-columns: 52px repeat(var(--tht-wk-cols, 7), minmax(120px, 1fr));
+			grid-template-columns: 52px repeat(var(--tht-wk-cols, 7), minmax(160px, 1fr));
 		}
 		.tht-sched-week-head {
 			position: sticky;
@@ -10417,26 +10388,33 @@ var plugins = (() => {
 			background: var(--panel-bg-color, var(--bg-color, transparent));
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
 			padding-bottom: 6px;
-			margin-bottom: 4px;
+			margin-bottom: 0;
 		}
 		.tht-sched-week-anyrow {
+			padding: 6px 0;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
-			margin-bottom: 6px;
+		}
+		.tht-sched-week-anyrow.is-last-strip {
+			margin-bottom: 8px;
 		}
 		.tht-sched-week-corner {
-			font-size: 10.5px;
+			font-size: 11px;
+			font-weight: 600;
+			letter-spacing: 0.04em;
+			text-transform: uppercase;
 			color: var(--text-muted);
 			display: flex;
-			align-items: center;
+			align-items: flex-start;
 			justify-content: flex-end;
-			padding-right: 10px;
+			padding: 8px 8px 0 0;
 		}
 		.tht-sched-week-anycell {
-			padding: 4px 6px;
+			padding: 2px 8px;
 			border-left: 1px solid var(--thin-divider-color, var(--divider-color));
 			display: flex;
 			flex-direction: column;
-			gap: 3px;
+			gap: 6px;
+			min-width: 0;
 		}
 		.tht-sched-week-dayhead {
 			display: inline-flex;
@@ -10482,7 +10460,7 @@ var plugins = (() => {
 			display: flex;
 			align-items: center;
 			justify-content: flex-start;
-			margin-bottom: 12px;
+			margin-bottom: 10px;
 		}
 		.tht-sched-multiday-tabs {
 			display: inline-flex;
@@ -10762,8 +10740,7 @@ var plugins = (() => {
 			.tht-sched-block,
 			.tht-sched-event,
 			.tht-sched-week-dayhead,
-			.tht-sched-month-cell,
-			.tht-sched-mini-habit {
+			.tht-sched-month-cell {
 				transition: none !important;
 			}
 		}
@@ -16169,6 +16146,27 @@ var plugins = (() => {
       }
       return block;
     }, "createPlannerBlockCard");
+    const renderAnytimeHabitsList = /* @__PURE__ */ __name(({ habits, dayIso, entry, session, streaks = {} }) => {
+      const habList = document.createElement("div");
+      habList.className = "tht-sched-anytime-list";
+      for (const h of habits) {
+        habList.appendChild(
+          buildHabitRow({
+            habit: h,
+            values: entry.values,
+            dayIso,
+            getOptions: /* @__PURE__ */ __name(() => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [], "getOptions"),
+            streakCount: streaks[h.id] || 0,
+            isExtra: Array.isArray(entry.extraHabits) && entry.extraHabits.includes(h.id),
+            emitChange: /* @__PURE__ */ __name((habitId, nextVal) => ctrl.setHabitValue(dayIso, habitId, nextVal), "emitChange"),
+            schedulePending: session?.schedulePending,
+            flushPendingKey: session?.flushPending,
+            onAddOption: /* @__PURE__ */ __name((id, label) => workspace.addOption(id, label), "onAddOption")
+          })
+        );
+      }
+      return habList;
+    }, "renderAnytimeHabitsList");
     const renderDayView = /* @__PURE__ */ __name(() => {
       const catalog2 = workspace.getCatalog();
       const streaks = workspace.getStreaks() || {};
@@ -16237,25 +16235,15 @@ var plugins = (() => {
         }
         const { sec: habSec, body: habBody } = createRailSection("anytime", "Anytime Habits", anytimeHabits.length, extraTriggerBtn);
         if (anytimeHabits.length > 0) {
-          const habList = document.createElement("div");
-          habList.className = "tht-sched-anytime-list";
-          for (const h of anytimeHabits) {
-            habList.appendChild(
-              buildHabitRow({
-                habit: h,
-                values: activeEntry.values,
-                dayIso: currentIso,
-                getOptions: /* @__PURE__ */ __name(() => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [], "getOptions"),
-                streakCount: streaks[h.id] || 0,
-                isExtra: activeEntry.extraHabits.includes(h.id),
-                emitChange: /* @__PURE__ */ __name((habitId, nextVal) => ctrl.setHabitValue(currentIso, habitId, nextVal), "emitChange"),
-                schedulePending: activeSession?.schedulePending,
-                flushPendingKey: activeSession?.flushPending,
-                onAddOption: /* @__PURE__ */ __name((id, label) => workspace.addOption(id, label), "onAddOption")
-              })
-            );
-          }
-          habBody.appendChild(habList);
+          habBody.appendChild(
+            renderAnytimeHabitsList({
+              habits: anytimeHabits,
+              dayIso: currentIso,
+              entry: activeEntry,
+              session: activeSession,
+              streaks
+            })
+          );
         } else {
           habBody.appendChild(createEmptyHint("No anytime habits scheduled today."));
         }
@@ -16463,36 +16451,21 @@ var plugins = (() => {
         headRow.appendChild(btn);
       }
       board.appendChild(headRow);
-      const renderMiniHabit = /* @__PURE__ */ __name((day, h) => {
-        const ok = isHabitCompleted(h, day.entry.values?.[h.id]);
-        const item = document.createElement(h.type === "checkbox" ? "button" : "div");
-        if (h.type === "checkbox") item.type = "button";
-        item.className = `tht-sched-mini-habit${ok ? " is-done" : ""}${h.type === "checkbox" ? " is-clickable" : ""}`;
-        item.dataset.color = h.color || "blue";
-        item.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-sched-mini-habit-lbl">${escapeHtml(h.name)}</span>`;
-        if (h.type === "checkbox" && day.rec) {
-          item.addEventListener("click", async (ev) => {
-            ev.stopPropagation();
-            const nextVal = day.entry.values[h.id] !== true;
-            await ctrl.setHabitValue(day.iso, h.id, nextVal);
-            render();
-          });
-        }
-        return item;
-      }, "renderMiniHabit");
       const anytimeCols = days.map((day) => ({
         habits: (catalog2.habits || []).filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog2, day.entry) && !formatHabitTimeRange(resolveScheduleForDate(h, day.iso))).sort((a, b) => a.order - b.order),
         events: ctrl.getEventsForDay(day.iso).filter((ev) => !ev.startTime),
         offs: ctrl.getOffPeriodsForDay(day.iso)
       }));
-      if (lane === "schedule" && anytimeCols.some((c) => c.habits.length > 0 || c.events.length > 0 || c.offs.length > 0)) {
-        const anyRow = document.createElement("div");
-        anyRow.className = "tht-sched-week-anyrow";
-        const anyCorner = document.createElement("div");
-        anyCorner.className = "tht-sched-week-corner";
-        anyCorner.textContent = "Anytime";
-        anyRow.appendChild(anyCorner);
-        days.forEach((day, di) => {
+      const hasAllDayStrip = anytimeCols.some((c) => c.events.length > 0 || c.offs.length > 0);
+      const hasHabitsStrip = lane === "schedule" && anytimeCols.some((c) => c.habits.length > 0);
+      if (hasAllDayStrip) {
+        const allDayRow = document.createElement("div");
+        allDayRow.className = `tht-sched-week-anyrow tht-sched-week-allday${!hasHabitsStrip ? " is-last-strip" : ""}`;
+        const allDayCorner = document.createElement("div");
+        allDayCorner.className = "tht-sched-week-corner";
+        allDayCorner.textContent = "All day";
+        allDayRow.appendChild(allDayCorner);
+        days.forEach((_day, di) => {
           const cell = document.createElement("div");
           cell.className = "tht-sched-week-anycell";
           for (const op of anytimeCols[di].offs) {
@@ -16501,11 +16474,37 @@ var plugins = (() => {
             pill.textContent = op.name;
             cell.appendChild(pill);
           }
-          for (const ev of anytimeCols[di].events) cell.appendChild(renderEventCard(ev, { compact: true }));
-          for (const h of anytimeCols[di].habits) cell.appendChild(renderMiniHabit(day, h));
-          anyRow.appendChild(cell);
+          for (const ev of anytimeCols[di].events) {
+            cell.appendChild(renderEventCard(ev, { compact: true }));
+          }
+          allDayRow.appendChild(cell);
         });
-        board.appendChild(anyRow);
+        board.appendChild(allDayRow);
+      }
+      if (hasHabitsStrip) {
+        const habitsRow = document.createElement("div");
+        habitsRow.className = "tht-sched-week-anyrow tht-sched-week-habits is-last-strip";
+        const habCorner = document.createElement("div");
+        habCorner.className = "tht-sched-week-corner";
+        habCorner.textContent = "Habits";
+        habitsRow.appendChild(habCorner);
+        days.forEach((day, di) => {
+          const cell = document.createElement("div");
+          cell.className = "tht-sched-week-anycell";
+          if (anytimeCols[di].habits.length > 0) {
+            cell.appendChild(
+              renderAnytimeHabitsList({
+                habits: anytimeCols[di].habits,
+                dayIso: day.iso,
+                entry: day.entry,
+                session: day.session,
+                streaks: day.session?.getStreaks?.() || {}
+              })
+            );
+          }
+          habitsRow.appendChild(cell);
+        });
+        board.appendChild(habitsRow);
       }
       const gridBody = document.createElement("div");
       gridBody.className = "tht-sched-week-body";

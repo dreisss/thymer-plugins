@@ -760,6 +760,28 @@ export function mountPlannerPanel(panel, ctx) {
 		return block;
 	};
 
+	const renderAnytimeHabitsList = ({ habits, dayIso, entry, session, streaks = {} }) => {
+		const habList = document.createElement('div');
+		habList.className = 'tht-sched-anytime-list';
+		for (const h of habits) {
+			habList.appendChild(
+				buildHabitRow({
+					habit: h,
+					values: entry.values,
+					dayIso,
+					getOptions: () => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [],
+					streakCount: streaks[h.id] || 0,
+					isExtra: Array.isArray(entry.extraHabits) && entry.extraHabits.includes(h.id),
+					emitChange: (habitId, nextVal) => ctrl.setHabitValue(dayIso, habitId, nextVal),
+					schedulePending: session?.schedulePending,
+					flushPendingKey: session?.flushPending,
+					onAddOption: (id, label) => workspace.addOption(id, label)
+				})
+			);
+		}
+		return habList;
+	};
+
 	const renderDayView = () => {
 		const catalog = workspace.getCatalog();
 		const streaks = workspace.getStreaks() || {};
@@ -835,25 +857,15 @@ export function mountPlannerPanel(panel, ctx) {
 
 			const { sec: habSec, body: habBody } = createRailSection('anytime', 'Anytime Habits', anytimeHabits.length, extraTriggerBtn);
 			if (anytimeHabits.length > 0) {
-				const habList = document.createElement('div');
-				habList.className = 'tht-sched-anytime-list';
-				for (const h of anytimeHabits) {
-					habList.appendChild(
-						buildHabitRow({
-							habit: h,
-							values: activeEntry.values,
-							dayIso: currentIso,
-							getOptions: () => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [],
-							streakCount: streaks[h.id] || 0,
-							isExtra: activeEntry.extraHabits.includes(h.id),
-							emitChange: (habitId, nextVal) => ctrl.setHabitValue(currentIso, habitId, nextVal),
-							schedulePending: activeSession?.schedulePending,
-							flushPendingKey: activeSession?.flushPending,
-							onAddOption: (id, label) => workspace.addOption(id, label)
-						})
-					);
-				}
-				habBody.appendChild(habList);
+				habBody.appendChild(
+					renderAnytimeHabitsList({
+						habits: anytimeHabits,
+						dayIso: currentIso,
+						entry: activeEntry,
+						session: activeSession,
+						streaks
+					})
+				);
 			} else {
 				habBody.appendChild(createEmptyHint('No anytime habits scheduled today.'));
 			}
@@ -1079,24 +1091,6 @@ export function mountPlannerPanel(panel, ctx) {
 		}
 		board.appendChild(headRow);
 
-		const renderMiniHabit = (day, h) => {
-			const ok = isHabitCompleted(h, day.entry.values?.[h.id]);
-			const item = document.createElement(h.type === 'checkbox' ? 'button' : 'div');
-			if (h.type === 'checkbox') item.type = 'button';
-			item.className = `tht-sched-mini-habit${ok ? ' is-done' : ''}${h.type === 'checkbox' ? ' is-clickable' : ''}`;
-			item.dataset.color = h.color || 'blue';
-			item.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-sched-mini-habit-lbl">${escapeHtml(h.name)}</span>`;
-			if (h.type === 'checkbox' && day.rec) {
-				item.addEventListener('click', async (ev) => {
-					ev.stopPropagation();
-					const nextVal = day.entry.values[h.id] !== true;
-					await ctrl.setHabitValue(day.iso, h.id, nextVal);
-					render();
-				});
-			}
-			return item;
-		};
-
 		const anytimeCols = days.map((day) => ({
 			habits: (catalog.habits || [])
 				.filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog, day.entry) && !formatHabitTimeRange(resolveScheduleForDate(h, day.iso)))
@@ -1104,14 +1098,18 @@ export function mountPlannerPanel(panel, ctx) {
 			events: ctrl.getEventsForDay(day.iso).filter((ev) => !ev.startTime),
 			offs: ctrl.getOffPeriodsForDay(day.iso)
 		}));
-		if (lane === 'schedule' && anytimeCols.some((c) => c.habits.length > 0 || c.events.length > 0 || c.offs.length > 0)) {
-			const anyRow = document.createElement('div');
-			anyRow.className = 'tht-sched-week-anyrow';
-			const anyCorner = document.createElement('div');
-			anyCorner.className = 'tht-sched-week-corner';
-			anyCorner.textContent = 'Anytime';
-			anyRow.appendChild(anyCorner);
-			days.forEach((day, di) => {
+
+		const hasAllDayStrip = anytimeCols.some((c) => c.events.length > 0 || c.offs.length > 0);
+		const hasHabitsStrip = lane === 'schedule' && anytimeCols.some((c) => c.habits.length > 0);
+
+		if (hasAllDayStrip) {
+			const allDayRow = document.createElement('div');
+			allDayRow.className = `tht-sched-week-anyrow tht-sched-week-allday${!hasHabitsStrip ? ' is-last-strip' : ''}`;
+			const allDayCorner = document.createElement('div');
+			allDayCorner.className = 'tht-sched-week-corner';
+			allDayCorner.textContent = 'All day';
+			allDayRow.appendChild(allDayCorner);
+			days.forEach((_day, di) => {
 				const cell = document.createElement('div');
 				cell.className = 'tht-sched-week-anycell';
 				for (const op of anytimeCols[di].offs) {
@@ -1120,11 +1118,38 @@ export function mountPlannerPanel(panel, ctx) {
 					pill.textContent = op.name;
 					cell.appendChild(pill);
 				}
-				for (const ev of anytimeCols[di].events) cell.appendChild(renderEventCard(ev, { compact: true }));
-				for (const h of anytimeCols[di].habits) cell.appendChild(renderMiniHabit(day, h));
-				anyRow.appendChild(cell);
+				for (const ev of anytimeCols[di].events) {
+					cell.appendChild(renderEventCard(ev, { compact: true }));
+				}
+				allDayRow.appendChild(cell);
 			});
-			board.appendChild(anyRow);
+			board.appendChild(allDayRow);
+		}
+
+		if (hasHabitsStrip) {
+			const habitsRow = document.createElement('div');
+			habitsRow.className = 'tht-sched-week-anyrow tht-sched-week-habits is-last-strip';
+			const habCorner = document.createElement('div');
+			habCorner.className = 'tht-sched-week-corner';
+			habCorner.textContent = 'Habits';
+			habitsRow.appendChild(habCorner);
+			days.forEach((day, di) => {
+				const cell = document.createElement('div');
+				cell.className = 'tht-sched-week-anycell';
+				if (anytimeCols[di].habits.length > 0) {
+					cell.appendChild(
+						renderAnytimeHabitsList({
+							habits: anytimeCols[di].habits,
+							dayIso: day.iso,
+							entry: day.entry,
+							session: day.session,
+							streaks: day.session?.getStreaks?.() || {}
+						})
+					);
+				}
+				habitsRow.appendChild(cell);
+			});
+			board.appendChild(habitsRow);
 		}
 
 		const gridBody = document.createElement('div');
