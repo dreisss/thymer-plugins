@@ -50,19 +50,19 @@ test('computeOverlapColumns assigns side-by-side columns to overlapping clusters
 test('zoom levels span 2h to 15m and visual-height clustering prevents short-card overlap', () => {
 	assert.equal(PLANNER_ZOOM_LEVELS[0].slotMin, 120);
 	assert.equal(PLANNER_ZOOM_LEVELS[PLANNER_ZOOM_LEVELS.length - 1].slotMin, 15);
-	const minVisAt1h = getMinVisualDurationMin(64, 44);
-	assert.equal(minVisAt1h, 42);
-	const minVisAt15m = getMinVisualDurationMin(176, 44);
+	const minVisAt2h = getMinVisualDurationMin(36, 28);
+	assert.equal(minVisAt2h, 47);
+	const minVisAt15m = getMinVisualDurationMin(176, 28);
 	assert.equal(minVisAt15m, 15);
 
 	const shortPair = [
 		{ id: 't1', startMin: 420, endMin: 440 },
 		{ id: 't2', startMin: 440, endMin: 460 }
 	];
-	// At 1h zoom (44px min card height = 42min visual height), back-to-back 20m cards cluster side-by-side
-	const at1h = computeOverlapColumns(shortPair, minVisAt1h);
-	assert.equal(at1h[0].totalCols, 2);
-	assert.notEqual(at1h[0].col, at1h[1].col);
+	// At 2h zoom (28px min card height = 47min visual height), back-to-back 20m cards cluster side-by-side
+	const at2h = computeOverlapColumns(shortPair, minVisAt2h);
+	assert.equal(at2h[0].totalCols, 2);
+	assert.notEqual(at2h[0].col, at2h[1].col);
 
 	// At 15m zoom (176px/h), 20m cards fit naturally and stack in 1 column
 	const at15m = computeOverlapColumns(shortPair, minVisAt15m);

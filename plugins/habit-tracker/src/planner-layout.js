@@ -10,7 +10,7 @@ export const GRID_START_HOUR = 0;
 export const GRID_END_HOUR = 23;
 export const HOUR_HEIGHT = 64;
 export const BASE_UNIT_PX = 16; // 15 min = 16px, 30 min = 32px, 60 min = 64px
-export const MIN_CARD_HEIGHT_PX = 44;
+export const MIN_CARD_HEIGHT_PX = 28;
 
 export const PLANNER_ZOOM_LEVELS = [
 	{ id: '2h', label: '2h', slotMin: 120, hourHeight: 36 },

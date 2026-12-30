@@ -9602,6 +9602,10 @@ var plugins = (() => {
 			font-size: 13px;
 			cursor: pointer;
 		}
+		.tht-sched-zoom-btn svg {
+			width: 12px;
+			height: 12px;
+		}
 		.tht-sched-zoom-btn:hover:not(:disabled) {
 			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 9%, transparent));
 			color: var(--text-default);
@@ -10255,6 +10259,10 @@ var plugins = (() => {
 			transform: translateY(-5px);
 			box-sizing: border-box;
 		}
+		.tht-sched-hour-lbl.is-sub {
+			font-size: 10px;
+			opacity: 0.65;
+		}
 		.tht-sched-day-col,
 		.tht-sched-week-col {
 			position: relative;
@@ -10271,6 +10279,9 @@ var plugins = (() => {
 			height: 1px;
 			background: var(--thin-divider-color, var(--divider-color));
 			pointer-events: none;
+		}
+		.tht-sched-hour-line.is-sub {
+			opacity: 0.42;
 		}
 		.tht-sched-now-line {
 			position: absolute;
@@ -10297,7 +10308,7 @@ var plugins = (() => {
 			right: 6px;
 			z-index: 2;
 			padding: 6px 10px;
-			min-height: 44px;
+			min-height: 28px;
 			border-radius: var(--radius-normal, 6px);
 			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 26%, var(--thin-divider-color, var(--divider-color)));
 			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 24%, var(--cards-bg, var(--panel-bg-color, transparent)));
@@ -10315,7 +10326,7 @@ var plugins = (() => {
 		}
 		.tht-sched-block.is-habit-slot {
 			padding: 6px 10px;
-			min-height: 44px;
+			min-height: 28px;
 			justify-content: flex-start;
 		}
 		.tht-sched-habit-card {
@@ -10393,6 +10404,26 @@ var plugins = (() => {
 			gap: 6px;
 		}
 		.tht-sched-block.is-short-period .tht-sched-act-trigger {
+			flex: 0 1 auto;
+			min-width: 0;
+			margin-left: auto;
+		}
+		.tht-sched-block.is-tiny-slot {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			padding: 3px 8px;
+		}
+		.tht-sched-block.is-tiny-slot .tht-sched-block-head {
+			flex: 1 1 auto;
+			min-width: 0;
+			gap: 4px;
+		}
+		.tht-sched-block.is-tiny-slot .tht-time-chip {
+			display: none;
+		}
+		.tht-sched-block.is-tiny-slot .tht-sched-act-trigger {
 			flex: 0 1 auto;
 			min-width: 0;
 			margin-left: auto;
@@ -11907,7 +11938,7 @@ var plugins = (() => {
   var GRID_END_HOUR = 23;
   var HOUR_HEIGHT = 64;
   var BASE_UNIT_PX = 16;
-  var MIN_CARD_HEIGHT_PX = 44;
+  var MIN_CARD_HEIGHT_PX = 28;
   var PLANNER_ZOOM_LEVELS = [
     { id: "2h", label: "2h", slotMin: 120, hourHeight: 36 },
     { id: "1h", label: "1h", slotMin: 60, hourHeight: 64 },
@@ -15866,6 +15897,7 @@ var plugins = (() => {
 
   // plugins/habit-tracker/src/planner-panel.js
   init_schema();
+  var MINUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   function mountPlannerPanel(panel, ctx) {
     const root = panel?.getElement?.();
     if (!root) return () => {
@@ -16120,7 +16152,7 @@ var plugins = (() => {
         zOut.title = "Zoom out (toward 2h)";
         zOut.setAttribute("aria-label", "Zoom out");
         zOut.disabled = zoomIndex <= 0;
-        zOut.innerHTML = '<i class="ti ti-minus" aria-hidden="true"></i>';
+        zOut.innerHTML = MINUS_SVG;
         zOut.addEventListener("click", () => setZoomIndex(zoomIndex - 1));
         const zLbl = document.createElement("span");
         zLbl.className = "tht-sched-zoom-lbl";
@@ -16131,7 +16163,7 @@ var plugins = (() => {
         zIn.title = "Zoom in (toward 15m)";
         zIn.setAttribute("aria-label", "Zoom in");
         zIn.disabled = zoomIndex >= PLANNER_ZOOM_LEVELS.length - 1;
-        zIn.innerHTML = '<i class="ti ti-plus" aria-hidden="true"></i>';
+        zIn.innerHTML = PLUS_SVG;
         zIn.addEventListener("click", () => setZoomIndex(zoomIndex + 1));
         zoomCtrl.append(zOut, zLbl, zIn);
         rightGroup.append(utilRight, zoomCtrl, seg);
@@ -16399,27 +16431,35 @@ var plugins = (() => {
     }, "renderTimedHabitRow");
     const renderHourGutter = /* @__PURE__ */ __name(() => {
       const hh = getHourHeight();
+      const stepMin = getZoomLevel().slotMin;
+      const totalMin = (GRID_END_HOUR - GRID_START_HOUR + 1) * 60;
       const gutter = document.createElement("div");
       gutter.className = "tht-sched-hours";
       gutter.style.height = `${(GRID_END_HOUR - GRID_START_HOUR + 1) * hh}px`;
-      for (let h = GRID_START_HOUR; h <= GRID_END_HOUR; h++) {
+      for (let m = GRID_START_HOUR * 60; m < GRID_START_HOUR * 60 + totalMin; m += stepMin) {
+        const h = Math.floor(m / 60);
+        const min = m % 60;
         const lbl = document.createElement("div");
-        lbl.className = "tht-sched-hour-lbl";
-        lbl.style.height = `${hh}px`;
-        lbl.textContent = `${String(h).padStart(2, "0")}:00`;
+        lbl.className = `tht-sched-hour-lbl${min !== 0 ? " is-sub" : ""}`;
+        lbl.style.position = "absolute";
+        lbl.style.top = `${Math.round((m - GRID_START_HOUR * 60) / 60 * hh)}px`;
+        lbl.style.right = "0";
+        lbl.textContent = `${String(h).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
         gutter.appendChild(lbl);
       }
       return gutter;
     }, "renderHourGutter");
     const createHourColumn = /* @__PURE__ */ __name((className) => {
       const hh = getHourHeight();
+      const stepMin = Math.min(60, getZoomLevel().slotMin);
+      const totalMin = (GRID_END_HOUR - GRID_START_HOUR + 1) * 60;
       const col = document.createElement("div");
       col.className = className;
       col.style.height = `${(GRID_END_HOUR - GRID_START_HOUR + 1) * hh}px`;
-      for (let h = GRID_START_HOUR; h <= GRID_END_HOUR; h++) {
+      for (let m = GRID_START_HOUR * 60; m < GRID_START_HOUR * 60 + totalMin; m += stepMin) {
         const line = document.createElement("div");
-        line.className = "tht-sched-hour-line";
-        line.style.top = `${(h - GRID_START_HOUR) * hh}px`;
+        line.className = `tht-sched-hour-line${m % 60 !== 0 ? " is-sub" : ""}`;
+        line.style.top = `${Math.round((m - GRID_START_HOUR * 60) / 60 * hh)}px`;
         col.appendChild(line);
       }
       return col;
@@ -16610,11 +16650,14 @@ var plugins = (() => {
         onClick = null,
         bodyEl = null
       }) => {
+        const isTiny = heightPx < 36;
+        const isShort = !isTiny && (short || heightPx < 52);
         const block = document.createElement("div");
-        block.className = `tht-sched-block${short ? " is-short-period" : ""}${className ? ` ${className}` : ""}`;
+        block.className = `tht-sched-block${isShort ? " is-short-period" : ""}${isTiny ? " is-tiny-slot" : ""}${className ? ` ${className}` : ""}`;
         block.dataset.color = color;
         block.style.top = `${topPx}px`;
         block.style.height = `${heightPx}px`;
+        if (timeLabel) block.title = timeLabel;
         const bHead = document.createElement("div");
         bHead.className = "tht-sched-block-head";
         bHead.innerHTML = `<span class="tht-sched-block-title">${titleHtml}</span>`;
@@ -16692,15 +16735,17 @@ var plugins = (() => {
       }
       timedHabits.forEach((h, idx) => {
         const slot = parsePeriodSlot(h, idx, currentIso);
-        const durMin = Math.max(30, slot.endMin - slot.startMin);
-        const block = document.createElement("div");
-        block.className = `tht-sched-block is-habit-slot${durMin <= 45 ? " is-short-period" : ""}`;
-        block.dataset.color = h.color || "blue";
+        const durMin = Math.max(15, slot.endMin - slot.startMin);
         const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * hh) + 1;
         const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx(durMin / 60 * hh) - 2);
+        const isTiny = heightPx < 36;
+        const isShort = !isTiny && (durMin <= 45 || heightPx < 52);
+        const block = document.createElement("div");
+        block.className = `tht-sched-block is-habit-slot${isShort ? " is-short-period" : ""}${isTiny ? " is-tiny-slot" : ""}`;
+        block.dataset.color = h.color || "blue";
         block.style.top = `${topPx}px`;
         block.style.height = `${heightPx}px`;
-        block.appendChild(renderTimedHabitRow(h, durMin));
+        block.appendChild(renderTimedHabitRow(h, isShort || isTiny ? 30 : durMin));
         dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
       });
       layoutTimedBlocks(dayCol, dayTimedItems, 5);

@@ -3023,6 +3023,10 @@ export function buildStyles() {
 			font-size: 13px;
 			cursor: pointer;
 		}
+		.tht-sched-zoom-btn svg {
+			width: 12px;
+			height: 12px;
+		}
 		.tht-sched-zoom-btn:hover:not(:disabled) {
 			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 9%, transparent));
 			color: var(--text-default);
@@ -3676,6 +3680,10 @@ export function buildStyles() {
 			transform: translateY(-5px);
 			box-sizing: border-box;
 		}
+		.tht-sched-hour-lbl.is-sub {
+			font-size: 10px;
+			opacity: 0.65;
+		}
 		.tht-sched-day-col,
 		.tht-sched-week-col {
 			position: relative;
@@ -3692,6 +3700,9 @@ export function buildStyles() {
 			height: 1px;
 			background: var(--thin-divider-color, var(--divider-color));
 			pointer-events: none;
+		}
+		.tht-sched-hour-line.is-sub {
+			opacity: 0.42;
 		}
 		.tht-sched-now-line {
 			position: absolute;
@@ -3718,7 +3729,7 @@ export function buildStyles() {
 			right: 6px;
 			z-index: 2;
 			padding: 6px 10px;
-			min-height: 44px;
+			min-height: 28px;
 			border-radius: var(--radius-normal, 6px);
 			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 26%, var(--thin-divider-color, var(--divider-color)));
 			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 24%, var(--cards-bg, var(--panel-bg-color, transparent)));
@@ -3736,7 +3747,7 @@ export function buildStyles() {
 		}
 		.tht-sched-block.is-habit-slot {
 			padding: 6px 10px;
-			min-height: 44px;
+			min-height: 28px;
 			justify-content: flex-start;
 		}
 		.tht-sched-habit-card {
@@ -3814,6 +3825,26 @@ export function buildStyles() {
 			gap: 6px;
 		}
 		.tht-sched-block.is-short-period .tht-sched-act-trigger {
+			flex: 0 1 auto;
+			min-width: 0;
+			margin-left: auto;
+		}
+		.tht-sched-block.is-tiny-slot {
+			flex-direction: row;
+			align-items: center;
+			justify-content: space-between;
+			gap: 6px;
+			padding: 3px 8px;
+		}
+		.tht-sched-block.is-tiny-slot .tht-sched-block-head {
+			flex: 1 1 auto;
+			min-width: 0;
+			gap: 4px;
+		}
+		.tht-sched-block.is-tiny-slot .tht-time-chip {
+			display: none;
+		}
+		.tht-sched-block.is-tiny-slot .tht-sched-act-trigger {
 			flex: 0 1 auto;
 			min-width: 0;
 			margin-left: auto;
