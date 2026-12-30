@@ -220,22 +220,25 @@ export const CURATED_ICONS = [
 	{ value: 'ti-yoga', label: 'Yoga / Meditation', keywords: 'stretching mobility calm' }
 ];
 
-let activePopoverCleanup = null;
-let activePopoverTrigger = null;
+const popoverStack = [];
 
 export function hasActivePopover() {
-	return typeof activePopoverCleanup === 'function';
+	return popoverStack.length > 0;
 }
 
-export function closeActivePopover({ restoreFocus = false } = {}) {
-	if (typeof activePopoverCleanup === 'function') {
-		const trigger = activePopoverTrigger;
-		const cleanup = activePopoverCleanup;
-		activePopoverCleanup = null;
-		activePopoverTrigger = null;
-		cleanup();
-		if (restoreFocus && trigger && typeof trigger.focus === 'function') {
-			trigger.focus();
+export function closeActivePopover({ restoreFocus = false, all = false } = {}) {
+	if (all) {
+		while (popoverStack.length > 0) {
+			const top = popoverStack.pop();
+			top.cleanup();
+		}
+		return;
+	}
+	const top = popoverStack.pop();
+	if (top) {
+		top.cleanup();
+		if (restoreFocus && top.trigger && typeof top.trigger.focus === 'function') {
+			top.trigger.focus();
 		}
 	}
 }
@@ -395,17 +398,28 @@ export function mountPopover(popover, triggerEl, {
 	onKeyDown: customKeyDown = null,
 	closeOnScroll = false
 } = {}) {
-	closeActivePopover();
+	while (popoverStack.length > 0) {
+		const top = popoverStack[popoverStack.length - 1];
+		if (top.popover.contains(triggerEl)) break;
+		closeActivePopover();
+	}
 	document.body.appendChild(popover);
 	positionPopover(popover, triggerEl, minWidth);
 
 	let lastWidth = typeof window !== 'undefined' ? window.innerWidth : 0;
+	const isTop = () => popoverStack[popoverStack.length - 1]?.popover === popover;
 
 	const onPointerDown = (ev) => {
+		if (!isTop()) return;
 		if (popover.contains(ev.target) || triggerEl.contains(ev.target)) return;
-		closeActivePopover();
+		while (popoverStack.length > 0) {
+			const top = popoverStack[popoverStack.length - 1];
+			if (top.popover.contains(ev.target) || top.trigger.contains(ev.target)) break;
+			closeActivePopover();
+		}
 	};
 	const onKeyDown = (ev) => {
+		if (!isTop()) return;
 		if (typeof customKeyDown === 'function') {
 			const handled = customKeyDown(ev);
 			if (handled) return;
@@ -417,7 +431,7 @@ export function mountPopover(popover, triggerEl, {
 		}
 	};
 	const onScroll = (ev) => {
-		if (popover.contains(ev.target)) return;
+		if (!isTop() || popover.contains(ev.target)) return;
 		closeActivePopover();
 	};
 
@@ -426,7 +440,7 @@ export function mountPopover(popover, triggerEl, {
 	const onResize = () => {
 		const curWidth = typeof window !== 'undefined' ? window.innerWidth : lastWidth;
 		if (Math.abs(curWidth - lastWidth) > 2) {
-			closeActivePopover();
+			closeActivePopover({ all: true });
 			return;
 		}
 		if (popover.isConnected && triggerEl.isConnected) {
@@ -451,20 +465,23 @@ export function mountPopover(popover, triggerEl, {
 		}
 	}, 0);
 
-	activePopoverTrigger = triggerEl;
-	activePopoverCleanup = () => {
-		clearTimeout(timerId);
-		document.removeEventListener('pointerdown', onPointerDown, true);
-		document.removeEventListener('keydown', onKeyDown, true);
-		if (typeof window !== 'undefined') {
-			if (closeOnScroll) window.removeEventListener('scroll', onScroll, true);
-			window.removeEventListener('resize', onResize);
-			window.visualViewport?.removeEventListener('resize', onViewportChange);
-			window.visualViewport?.removeEventListener('scroll', onViewportChange);
+	popoverStack.push({
+		popover,
+		trigger: triggerEl,
+		cleanup: () => {
+			clearTimeout(timerId);
+			document.removeEventListener('pointerdown', onPointerDown, true);
+			document.removeEventListener('keydown', onKeyDown, true);
+			if (typeof window !== 'undefined') {
+				if (closeOnScroll) window.removeEventListener('scroll', onScroll, true);
+				window.removeEventListener('resize', onResize);
+				window.visualViewport?.removeEventListener('resize', onViewportChange);
+				window.visualViewport?.removeEventListener('scroll', onViewportChange);
+			}
+			popover.remove();
+			if (typeof onClose === 'function') onClose();
 		}
-		popover.remove();
-		if (typeof onClose === 'function') onClose();
-	};
+	});
 }
 
 /**

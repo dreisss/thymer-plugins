@@ -410,9 +410,10 @@ export function buildThymerUICSS() {
 		/* ====== Inputs & Buttons ====== */
 		.tui-input,
 		.tui-select {
-			flex: 1;
+			flex: 1 1 auto;
 			min-width: 0;
 			height: 30px;
+			min-height: 30px;
 			padding: 0 10px;
 			border-radius: var(--radius-normal, 3px);
 			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
@@ -499,6 +500,12 @@ export function buildThymerUICSS() {
 		.tui-time-clear:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
 			outline-offset: 2px;
+		}
+
+		.tui-popover .tui-input {
+			flex: 0 0 auto;
+			width: 100%;
+			box-sizing: border-box;
 		}
 
 		.tui-input.tui-mono {
