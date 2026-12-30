@@ -3956,7 +3956,7 @@ export function buildStyles() {
 			color: var(--button-primary-fg-color, #ffffff);
 		}
 
-		.tht-sched-mobile-tabs {
+		.tht-sched-mobile-bar {
 			display: none;
 		}
 		@media (max-width: 760px) {
@@ -3994,7 +3994,8 @@ export function buildStyles() {
 			.tht-sched-heading-year {
 				display: none;
 			}
-			.tht-sched-view-seg {
+			.tht-sched-view-seg,
+			.tht-sched-zoom-desktop {
 				display: none;
 			}
 			.tht-sched-util-right {
@@ -4061,10 +4062,24 @@ export function buildStyles() {
 				padding-right: 6px;
 				font-size: 10.5px;
 			}
+			.tht-sched-mobile-bar {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				margin-bottom: 18px;
+			}
+			.tht-sched-mobile-lbl {
+				font-size: 11px;
+				font-weight: 600;
+				letter-spacing: 0.04em;
+				text-transform: uppercase;
+				color: var(--text-muted);
+			}
 			.tht-sched-mobile-tabs {
 				display: flex;
-				width: 100%;
-				margin-bottom: 18px;
+				flex: 1 1 auto;
+				min-width: 0;
 			}
 			.tht-sched-mobile-tabs .tht-rep-seg-btn {
 				flex: 1;

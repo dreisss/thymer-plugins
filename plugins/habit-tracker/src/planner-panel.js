@@ -185,6 +185,38 @@ export function mountPlannerPanel(panel, ctx) {
 		ctrl.flushAll();
 	};
 
+	const createZoomControl = (extraClass = '') => {
+		const zoomCtrl = document.createElement('div');
+		zoomCtrl.className = `tht-sched-zoom${extraClass ? ` ${extraClass}` : ''}`;
+		zoomCtrl.title = 'Timeline zoom (2h to 15m)';
+
+		const curZoomIdx = getEffectiveZoomIndex();
+		const zOut = document.createElement('button');
+		zOut.type = 'button';
+		zOut.className = 'tht-sched-zoom-btn';
+		zOut.title = isMobilePlanner() ? 'Zoom out (toward 30m)' : 'Zoom out (toward 2h)';
+		zOut.setAttribute('aria-label', 'Zoom out');
+		zOut.disabled = curZoomIdx <= getMinZoomIndex();
+		zOut.innerHTML = MINUS_SVG;
+		zOut.addEventListener('click', () => setZoomIndex(curZoomIdx - 1));
+
+		const zLbl = document.createElement('span');
+		zLbl.className = 'tht-sched-zoom-lbl';
+		zLbl.textContent = getZoomLevel().label;
+
+		const zIn = document.createElement('button');
+		zIn.type = 'button';
+		zIn.className = 'tht-sched-zoom-btn';
+		zIn.title = 'Zoom in (toward 15m)';
+		zIn.setAttribute('aria-label', 'Zoom in');
+		zIn.disabled = curZoomIdx >= PLANNER_ZOOM_LEVELS.length - 1;
+		zIn.innerHTML = PLUS_SVG;
+		zIn.addEventListener('click', () => setZoomIndex(curZoomIdx + 1));
+
+		zoomCtrl.append(zOut, zLbl, zIn);
+		return zoomCtrl;
+	};
+
 	const renderTopBar = () => {
 		const currentIso = ctrl.getCurrentIso();
 		const viewMode = ctrl.getViewMode();
@@ -285,35 +317,7 @@ export function mountPlannerPanel(panel, ctx) {
 		}
 
 		if (viewMode !== 'month') {
-			const zoomCtrl = document.createElement('div');
-			zoomCtrl.className = 'tht-sched-zoom';
-			zoomCtrl.title = 'Timeline zoom (2h to 15m)';
-
-			const curZoomIdx = getEffectiveZoomIndex();
-			const zOut = document.createElement('button');
-			zOut.type = 'button';
-			zOut.className = 'tht-sched-zoom-btn';
-			zOut.title = isMobilePlanner() ? 'Zoom out (toward 30m)' : 'Zoom out (toward 2h)';
-			zOut.setAttribute('aria-label', 'Zoom out');
-			zOut.disabled = curZoomIdx <= getMinZoomIndex();
-			zOut.innerHTML = MINUS_SVG;
-			zOut.addEventListener('click', () => setZoomIndex(curZoomIdx - 1));
-
-			const zLbl = document.createElement('span');
-			zLbl.className = 'tht-sched-zoom-lbl';
-			zLbl.textContent = getZoomLevel().label;
-
-			const zIn = document.createElement('button');
-			zIn.type = 'button';
-			zIn.className = 'tht-sched-zoom-btn';
-			zIn.title = 'Zoom in (toward 15m)';
-			zIn.setAttribute('aria-label', 'Zoom in');
-			zIn.disabled = curZoomIdx >= PLANNER_ZOOM_LEVELS.length - 1;
-			zIn.innerHTML = PLUS_SVG;
-			zIn.addEventListener('click', () => setZoomIndex(curZoomIdx + 1));
-
-			zoomCtrl.append(zOut, zLbl, zIn);
-			rightGroup.append(utilRight, zoomCtrl, seg);
+			rightGroup.append(utilRight, createZoomControl('tht-sched-zoom-desktop'), seg);
 		} else {
 			rightGroup.append(utilRight, seg);
 		}
@@ -836,7 +840,11 @@ export function mountPlannerPanel(panel, ctx) {
 			laneHeads.className = 'tht-sched-lane-heads';
 			laneHeads.innerHTML = `<span></span><span>Schedule</span><span>Activities</span>`;
 			main.appendChild(laneHeads);
+		}
 
+		const mobileBar = document.createElement('div');
+		mobileBar.className = 'tht-sched-mobile-bar';
+		if (hasPeriods) {
 			const mobileTabs = document.createElement('div');
 			mobileTabs.className = 'tht-rep-segmented tht-sched-mobile-tabs';
 			for (const tab of [
@@ -861,8 +869,15 @@ export function mountPlannerPanel(panel, ctx) {
 				});
 				mobileTabs.appendChild(btn);
 			}
-			main.appendChild(mobileTabs);
+			mobileBar.appendChild(mobileTabs);
+		} else {
+			const lbl = document.createElement('span');
+			lbl.className = 'tht-sched-mobile-lbl';
+			lbl.textContent = 'Schedule';
+			mobileBar.appendChild(lbl);
 		}
+		mobileBar.appendChild(createZoomControl());
+		main.appendChild(mobileBar);
 		grid.appendChild(renderHourGutter());
 
 		const dayCol = createHourColumn('tht-sched-day-col');
