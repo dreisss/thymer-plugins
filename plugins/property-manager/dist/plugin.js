@@ -4674,19 +4674,19 @@ var plugins = (() => {
 			font-weight: 500;
 			white-space: nowrap;
 			flex-shrink: 0;
-			background: var(--cards-bg, rgba(128, 128, 128, 0.14));
+			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
 			color: var(--text-muted);
 		}
 		.tgp-pill.is-synced {
-			background: var(--enum-green-bg, rgba(48, 164, 108, 0.18));
+			background: var(--enum-green-bg, color-mix(in srgb, var(--enum-green-fg, #30a46c) 18%, transparent));
 			color: var(--enum-green-fg, #30a46c);
 		}
 		.tgp-pill.is-drift {
-			background: var(--enum-orange-bg, rgba(247, 107, 21, 0.18));
+			background: var(--enum-orange-bg, color-mix(in srgb, var(--enum-orange-fg, #f76b15) 18%, transparent));
 			color: var(--enum-orange-fg, #f76b15);
 		}
 		.tgp-pill.is-add {
-			background: var(--enum-blue-bg, rgba(0, 144, 255, 0.18));
+			background: var(--enum-blue-bg, color-mix(in srgb, var(--enum-blue-fg, #0090ff) 18%, transparent));
 			color: var(--enum-blue-fg, #0090ff);
 		}
 
