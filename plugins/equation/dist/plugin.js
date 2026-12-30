@@ -5540,44 +5540,121 @@ var plugins = (() => {
   }
   __name(createEquationPopoverController, "createEquationPopoverController");
 
-  // plugins/equation/src/editor-adapter.js
-  function createEquationEditorAdapter(plugin) {
+  // plugins/equation/src/katex-renderer.js
+  function createKaTeXRenderer({
+    getCompiled,
+    cdns = [],
+    cacheMax = 400,
+    isUnloaded = /* @__PURE__ */ __name(() => false, "isUnloaded")
+  }) {
+    let katexInstance = null;
+    let katexPromise = null;
+    const cache = /* @__PURE__ */ new Map();
+    const loadScript = /* @__PURE__ */ __name((src) => new Promise((resolve, reject) => {
+      if (globalThis.katex && typeof globalThis.katex.renderToString === "function") {
+        resolve(globalThis.katex);
+        return;
+      }
+      const waitForKatex = /* @__PURE__ */ __name((intervalMs, maxAttempts = 200) => {
+        let attempts = 0;
+        const poll = /* @__PURE__ */ __name(() => {
+          if (isUnloaded()) return reject(new Error("Plugin unloaded"));
+          if (globalThis.katex && typeof globalThis.katex.renderToString === "function") {
+            return resolve(globalThis.katex);
+          }
+          if (++attempts >= maxAttempts) {
+            return reject(new Error(`Timed out waiting for KaTeX from ${src}`));
+          }
+          setTimeout(poll, intervalMs);
+        }, "poll");
+        poll();
+      }, "waitForKatex");
+      const existing = document.querySelector(`script[data-teq-src="${src}"]`);
+      if (existing) {
+        waitForKatex(20);
+        return;
+      }
+      const script = document.createElement("script");
+      script.src = src;
+      script.async = true;
+      script.crossOrigin = "anonymous";
+      script.setAttribute("data-teq-src", src);
+      script.onerror = () => reject(new Error(`Failed to load ${src}`));
+      script.onload = () => waitForKatex(15);
+      document.head.appendChild(script);
+    }), "loadScript");
+    const ensureKaTeX = /* @__PURE__ */ __name(() => {
+      if (katexInstance) return Promise.resolve(katexInstance);
+      if (globalThis.katex && typeof globalThis.katex.renderToString === "function") {
+        katexInstance = globalThis.katex;
+        return Promise.resolve(katexInstance);
+      }
+      if (katexPromise) return katexPromise;
+      katexPromise = (async () => {
+        let lastErr = null;
+        for (const cdn of cdns) {
+          try {
+            if (!document.getElementById("teq-katex-css")) {
+              const link = document.createElement("link");
+              link.id = "teq-katex-css";
+              link.rel = "stylesheet";
+              link.href = cdn.css;
+              link.crossOrigin = "anonymous";
+              document.head.appendChild(link);
+            }
+            katexInstance = await loadScript(cdn.js);
+            return katexInstance;
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error("KaTeX CDN unavailable");
+      })();
+      return katexPromise;
+    }, "ensureKaTeX");
+    const render = /* @__PURE__ */ __name((latex, counterState = null, displayMode = false, precomputedProcessed = null) => {
+      const trimmed = (latex || "").trim();
+      if (!trimmed) return { ok: true, html: "", processed: "" };
+      if (!katexInstance) return { ok: false, error: "KaTeX is still loading..." };
+      const compiled = getCompiled();
+      const processed = precomputedProcessed !== null ? precomputedProcessed : compiled.preprocess(trimmed, counterState);
+      const cacheKey = `${displayMode ? "D:" : "I:"}${processed}`;
+      const cached = cache.get(cacheKey);
+      if (cached !== void 0) {
+        return { ok: true, html: cached, processed };
+      }
+      try {
+        const expr = displayMode ? `\\displaystyle ${processed}` : processed;
+        const html = katexInstance.renderToString(expr, {
+          displayMode: false,
+          output: "html",
+          throwOnError: true,
+          strict: "ignore",
+          macros: { ...compiled.macros }
+        });
+        if (cache.size >= cacheMax) {
+          const oldestKey = cache.keys().next().value;
+          if (oldestKey !== void 0) cache.delete(oldestKey);
+        }
+        cache.set(cacheKey, html);
+        return { ok: true, html, processed };
+      } catch (err) {
+        const msg = err && err.message ? String(err.message).replace(/^KaTeX parse error:\s*/i, "") : "Syntax error";
+        return { ok: false, error: msg, processed };
+      }
+    }, "render");
     return {
-      get unloaded() {
-        return Boolean(plugin.unloaded);
-      },
-      get katex() {
-        return plugin.katex;
-      },
-      get ui() {
-        return plugin.ui;
-      },
-      get compiled() {
-        return plugin.compiled;
-      },
-      get autocompleteList() {
-        return plugin.autocompleteList;
-      },
-      get settings() {
-        return plugin.settings;
-      },
-      ensureKaTeX: /* @__PURE__ */ __name(() => plugin.ensureKaTeX(), "ensureKaTeX"),
-      renderKaTeX: /* @__PURE__ */ __name((latex, displayMode) => plugin.renderKaTeX(latex, displayMode), "renderKaTeX"),
-      findLineElement: /* @__PURE__ */ __name((el) => plugin.findLineElement(el), "findLineElement"),
-      extractGuid: /* @__PURE__ */ __name((el) => plugin.extractGuid(el), "extractGuid"),
-      getLineTextMidY: /* @__PURE__ */ __name((el) => plugin.getLineTextMidY(el), "getLineTextMidY"),
-      isStandaloneEquationOnLine: /* @__PURE__ */ __name((w, l) => plugin.isStandaloneEquationOnLine(w, l), "isStandaloneEquationOnLine"),
-      updateWidgetVisual: /* @__PURE__ */ __name((...args) => plugin.updateWidgetVisual(...args), "updateWidgetVisual"),
-      recordEquationDimensions: /* @__PURE__ */ __name((w, href) => plugin.recordEquationDimensions(w, href), "recordEquationDimensions"),
-      persistEquation: /* @__PURE__ */ __name((session, newLatex, remove) => plugin.persistEquation(session, newLatex, remove), "persistEquation"),
-      promoteFullWidthEquationToOwnLine: /* @__PURE__ */ __name((w, s) => plugin.promoteFullWidthEquationToOwnLine(w, s), "promoteFullWidthEquationToOwnLine"),
-      hydrateAll: /* @__PURE__ */ __name(() => plugin.hydrateAll(), "hydrateAll"),
-      clearTallCaret: /* @__PURE__ */ __name(() => plugin.clearTallCaret(), "clearTallCaret"),
-      syncCaretScale: /* @__PURE__ */ __name(() => plugin.syncCaretScale(), "syncCaretScale"),
-      getVisibleCaret: /* @__PURE__ */ __name((panelEl) => plugin.getVisibleCaret(panelEl), "getVisibleCaret")
+      getKatex: /* @__PURE__ */ __name(() => katexInstance, "getKatex"),
+      setKatex: /* @__PURE__ */ __name((next) => {
+        katexInstance = next;
+      }, "setKatex"),
+      getCache: /* @__PURE__ */ __name(() => cache, "getCache"),
+      clearCache: /* @__PURE__ */ __name(() => cache.clear(), "clearCache"),
+      ensureKaTeX,
+      render
     };
   }
-  __name(createEquationEditorAdapter, "createEquationEditorAdapter");
+  __name(createKaTeXRenderer, "createKaTeXRenderer");
 
   // plugins/equation/src/settings-modal.js
   function openEquationSettingsModal({ settings, ui, onSave }) {
@@ -5918,10 +5995,22 @@ var plugins = (() => {
     static {
       __name(this, "Plugin");
     }
+    get katex() {
+      return this._katexRenderer?.getKatex?.() || null;
+    }
+    set katex(next) {
+      this._katexRenderer?.setKatex?.(next);
+    }
+    get katexCache() {
+      return this._katexRenderer?.getCache?.() || /* @__PURE__ */ new Map();
+    }
     onLoad() {
-      this.katex = null;
-      this.katexPromise = null;
-      this.katexCache = /* @__PURE__ */ new Map();
+      this._katexRenderer = createKaTeXRenderer({
+        getCompiled: /* @__PURE__ */ __name(() => this.compiled, "getCompiled"),
+        cdns: KATEX_CDNS,
+        cacheMax: KATEX_CACHE_MAX,
+        isUnloaded: /* @__PURE__ */ __name(() => Boolean(this.unloaded), "isUnloaded")
+      });
       this.dimCache = /* @__PURE__ */ new Map();
       this.dimStyleEl = null;
       this.caretStyleEl = null;
@@ -5934,7 +6023,7 @@ var plugins = (() => {
       this.unloaded = false;
       this.isHydrating = false;
       this.isSyntheticPlacement = false;
-      this.popoverController = createEquationPopoverController(createEquationEditorAdapter(this));
+      this.popoverController = createEquationPopoverController(this);
       this.configStore = createThymerCustomConfigStore({
         plugin: this,
         customKey: null,
@@ -6183,99 +6272,11 @@ var plugins = (() => {
     // =========================================================================
     // 2. KATEX UMD
     // =========================================================================
-    loadScript(src) {
-      return new Promise((resolve, reject) => {
-        if (globalThis.katex && typeof globalThis.katex.renderToString === "function") {
-          resolve(globalThis.katex);
-          return;
-        }
-        const waitForKatex = /* @__PURE__ */ __name((intervalMs, maxAttempts = 200) => {
-          let attempts = 0;
-          const poll = /* @__PURE__ */ __name(() => {
-            if (this.unloaded) return reject(new Error("Plugin unloaded"));
-            if (globalThis.katex && typeof globalThis.katex.renderToString === "function") {
-              return resolve(globalThis.katex);
-            }
-            if (++attempts >= maxAttempts) {
-              return reject(new Error(`Timed out waiting for KaTeX from ${src}`));
-            }
-            setTimeout(poll, intervalMs);
-          }, "poll");
-          poll();
-        }, "waitForKatex");
-        const existing = document.querySelector(`script[data-teq-src="${src}"]`);
-        if (existing) {
-          waitForKatex(20);
-          return;
-        }
-        const script = document.createElement("script");
-        script.src = src;
-        script.async = true;
-        script.crossOrigin = "anonymous";
-        script.setAttribute("data-teq-src", src);
-        script.onerror = () => reject(new Error(`Failed to load ${src}`));
-        script.onload = () => waitForKatex(15);
-        document.head.appendChild(script);
-      });
-    }
     ensureKaTeX() {
-      if (this.katex) return Promise.resolve(this.katex);
-      if (globalThis.katex && typeof globalThis.katex.renderToString === "function") {
-        this.katex = globalThis.katex;
-        return Promise.resolve(this.katex);
-      }
-      if (this.katexPromise) return this.katexPromise;
-      this.katexPromise = (async () => {
-        let lastErr = null;
-        for (const cdn of KATEX_CDNS) {
-          try {
-            if (!document.getElementById("teq-katex-css")) {
-              const link = document.createElement("link");
-              link.id = "teq-katex-css";
-              link.rel = "stylesheet";
-              link.href = cdn.css;
-              link.crossOrigin = "anonymous";
-              document.head.appendChild(link);
-            }
-            this.katex = await this.loadScript(cdn.js);
-            return this.katex;
-          } catch (err) {
-            lastErr = err;
-          }
-        }
-        throw lastErr || new Error("KaTeX CDN unavailable");
-      })();
-      return this.katexPromise;
+      return this._katexRenderer.ensureKaTeX();
     }
     renderKaTeX(latex, counterState = null, displayMode = false, precomputedProcessed = null) {
-      const trimmed = (latex || "").trim();
-      if (!trimmed) return { ok: true, html: "", processed: "" };
-      if (!this.katex) return { ok: false, error: "KaTeX is still loading..." };
-      const processed = precomputedProcessed !== null ? precomputedProcessed : this.compiled.preprocess(trimmed, counterState);
-      const cacheKey = `${displayMode ? "D:" : "I:"}${processed}`;
-      const cached = this.katexCache.get(cacheKey);
-      if (cached !== void 0) {
-        return { ok: true, html: cached, processed };
-      }
-      try {
-        const expr = displayMode ? `\\displaystyle ${processed}` : processed;
-        const html = this.katex.renderToString(expr, {
-          displayMode: false,
-          output: "html",
-          throwOnError: true,
-          strict: "ignore",
-          macros: { ...this.compiled.macros }
-        });
-        if (this.katexCache.size >= KATEX_CACHE_MAX) {
-          const oldestKey = this.katexCache.keys().next().value;
-          if (oldestKey !== void 0) this.katexCache.delete(oldestKey);
-        }
-        this.katexCache.set(cacheKey, html);
-        return { ok: true, html, processed };
-      } catch (err) {
-        const msg = err && err.message ? String(err.message).replace(/^KaTeX parse error:\s*/i, "") : "Syntax error";
-        return { ok: false, error: msg, processed };
-      }
+      return this._katexRenderer.render(latex, counterState, displayMode, precomputedProcessed);
     }
     // =========================================================================
     // 3. EVENTOS DO THYMER & INSERÇÃO NA POSIÇÃO EXATA DO CURSOR

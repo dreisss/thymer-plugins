@@ -45,7 +45,7 @@ import {
 } from './segments.js';
 import { buildCSS } from './styles.js';
 import { createEquationPopoverController } from './popover.js';
-import { createEquationEditorAdapter } from './editor-adapter.js';
+import { createKaTeXRenderer } from './katex-renderer.js';
 import { openEquationSettingsModal } from './settings-modal.js';
 
 // =============================================================================
@@ -54,10 +54,25 @@ import { openEquationSettingsModal } from './settings-modal.js';
 
 export class Plugin extends AppPlugin {
 
+	get katex() {
+		return this._katexRenderer?.getKatex?.() || null;
+	}
+
+	set katex(next) {
+		this._katexRenderer?.setKatex?.(next);
+	}
+
+	get katexCache() {
+		return this._katexRenderer?.getCache?.() || new Map();
+	}
+
 	onLoad() {
-		this.katex = null;
-		this.katexPromise = null;
-		this.katexCache = new Map();
+		this._katexRenderer = createKaTeXRenderer({
+			getCompiled: () => this.compiled,
+			cdns: KATEX_CDNS,
+			cacheMax: KATEX_CACHE_MAX,
+			isUnloaded: () => Boolean(this.unloaded)
+		});
 		this.dimCache = new Map();
 		this.dimStyleEl = null;
 		this.caretStyleEl = null;
@@ -70,7 +85,7 @@ export class Plugin extends AppPlugin {
 		this.unloaded = false;
 		this.isHydrating = false;
 		this.isSyntheticPlacement = false;
-		this.popoverController = createEquationPopoverController(createEquationEditorAdapter(this));
+		this.popoverController = createEquationPopoverController(this);
 
 		this.configStore = createThymerCustomConfigStore({
 			plugin: this,
@@ -296,107 +311,12 @@ export class Plugin extends AppPlugin {
 	// 2. KATEX UMD
 	// =========================================================================
 
-	loadScript(src) {
-		return new Promise((resolve, reject) => {
-			if (globalThis.katex && typeof globalThis.katex.renderToString === 'function') {
-				resolve(globalThis.katex);
-				return;
-			}
-			const waitForKatex = (intervalMs, maxAttempts = 200) => {
-				let attempts = 0;
-				const poll = () => {
-					if (this.unloaded) return reject(new Error('Plugin unloaded'));
-					if (globalThis.katex && typeof globalThis.katex.renderToString === 'function') {
-						return resolve(globalThis.katex);
-					}
-					if (++attempts >= maxAttempts) {
-						return reject(new Error(`Timed out waiting for KaTeX from ${src}`));
-					}
-					setTimeout(poll, intervalMs);
-				};
-				poll();
-			};
-			const existing = document.querySelector(`script[data-teq-src="${src}"]`);
-			if (existing) {
-				waitForKatex(20);
-				return;
-			}
-			const script = document.createElement('script');
-			script.src = src;
-			script.async = true;
-			script.crossOrigin = 'anonymous';
-			script.setAttribute('data-teq-src', src);
-			script.onerror = () => reject(new Error(`Failed to load ${src}`));
-			script.onload = () => waitForKatex(15);
-			document.head.appendChild(script);
-		});
-	}
-
 	ensureKaTeX() {
-		if (this.katex) return Promise.resolve(this.katex);
-		if (globalThis.katex && typeof globalThis.katex.renderToString === 'function') {
-			this.katex = globalThis.katex;
-			return Promise.resolve(this.katex);
-		}
-		if (this.katexPromise) return this.katexPromise;
-
-		this.katexPromise = (async () => {
-			let lastErr = null;
-			for (const cdn of KATEX_CDNS) {
-				try {
-					if (!document.getElementById('teq-katex-css')) {
-						const link = document.createElement('link');
-						link.id = 'teq-katex-css';
-						link.rel = 'stylesheet';
-						link.href = cdn.css;
-						link.crossOrigin = 'anonymous';
-						document.head.appendChild(link);
-					}
-					this.katex = await this.loadScript(cdn.js);
-					return this.katex;
-				} catch (err) {
-					lastErr = err;
-				}
-			}
-			throw lastErr || new Error('KaTeX CDN unavailable');
-		})();
-		return this.katexPromise;
+		return this._katexRenderer.ensureKaTeX();
 	}
 
 	renderKaTeX(latex, counterState = null, displayMode = false, precomputedProcessed = null) {
-		const trimmed = (latex || '').trim();
-		if (!trimmed) return { ok: true, html: '', processed: '' };
-		if (!this.katex) return { ok: false, error: 'KaTeX is still loading...' };
-
-		const processed = precomputedProcessed !== null
-			? precomputedProcessed
-			: this.compiled.preprocess(trimmed, counterState);
-		const cacheKey = `${displayMode ? 'D:' : 'I:'}${processed}`;
-		const cached = this.katexCache.get(cacheKey);
-		if (cached !== undefined) {
-			return { ok: true, html: cached, processed };
-		}
-
-		try {
-			// Para modo bloco (sozinho na linha), prefixa `\displaystyle ` mantendo o mesmo tamanho de fonte inline
-			const expr = displayMode ? `\\displaystyle ${processed}` : processed;
-			const html = this.katex.renderToString(expr, {
-				displayMode: false,
-				output: 'html',
-				throwOnError: true,
-				strict: 'ignore',
-				macros: { ...this.compiled.macros }
-			});
-			if (this.katexCache.size >= KATEX_CACHE_MAX) {
-				const oldestKey = this.katexCache.keys().next().value;
-				if (oldestKey !== undefined) this.katexCache.delete(oldestKey);
-			}
-			this.katexCache.set(cacheKey, html);
-			return { ok: true, html, processed };
-		} catch (err) {
-			const msg = err && err.message ? String(err.message).replace(/^KaTeX parse error:\s*/i, '') : 'Syntax error';
-			return { ok: false, error: msg, processed };
-		}
+		return this._katexRenderer.render(latex, counterState, displayMode, precomputedProcessed);
 	}
 
 	// =========================================================================
