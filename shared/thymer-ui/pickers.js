@@ -1487,6 +1487,9 @@ export function createDateTimePicker({
 		timeSwitch.className = 'tui-switch';
 		timeSwitch.setAttribute('role', 'switch');
 		timeSwitch.setAttribute('aria-label', 'Set time');
+		const timeSwitchThumb = document.createElement('span');
+		timeSwitchThumb.className = 'tui-switch-thumb';
+		timeSwitch.appendChild(timeSwitchThumb);
 
 		const timeLbl = document.createElement('span');
 		timeLbl.textContent = 'Set time';

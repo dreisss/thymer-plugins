@@ -1667,10 +1667,13 @@ export function buildThymerUICSS() {
 			gap: 3px;
 		}
 
-		.tui-dt-time-input {
-			width: 30px;
+		.tui-dt-time-input,
+		.tui-popover .tui-input.tui-dt-time-input {
+			width: 34px;
+			min-width: 34px;
 			height: 24px;
-			flex: 0 0 30px;
+			min-height: 24px;
+			flex: 0 0 34px;
 			text-align: center;
 			padding: 0 2px;
 			font-size: 12.5px;
