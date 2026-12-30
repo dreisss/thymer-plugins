@@ -1212,7 +1212,17 @@ export function mountPlannerPanel(panel, ctx) {
 
 			const cell = document.createElement('div');
 			cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? ' is-out' : ''}${iso === todayIso ? ' is-today' : ''}`;
-			cell.addEventListener('click', () => { viewMode = 'day'; switchDate(iso); });
+			cell.tabIndex = 0;
+			cell.setAttribute('role', 'button');
+			cell.setAttribute('aria-label', `Open ${iso} in Day view`);
+			const openMonthCellDay = () => { viewMode = 'day'; switchDate(iso); };
+			cell.addEventListener('click', openMonthCellDay);
+			cell.addEventListener('keydown', (ev) => {
+				if (ev.key === 'Enter' || ev.key === ' ') {
+					ev.preventDefault();
+					openMonthCellDay();
+				}
+			});
 
 			const top = document.createElement('div');
 			top.className = 'tht-sched-month-cell-top';

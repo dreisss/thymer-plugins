@@ -3056,7 +3056,7 @@ export function buildStyles() {
 		}
 		.tht-sched-prog-fill {
 			height: 100%;
-			background: var(--color-primary-500, #5b8cff);
+			background: var(--button-primary-bg-color, var(--color-primary-500, #5b8cff));
 			border-radius: 2px;
 		}
 		.tht-sched-minical {
@@ -3243,7 +3243,7 @@ export function buildStyles() {
 			border-radius: 4px;
 			font-size: 11px;
 			font-weight: 500;
-			background: var(--enum-red-bg, rgba(229, 72, 77, 0.16));
+			background: var(--enum-red-bg, color-mix(in srgb, var(--enum-red-fg, #e5484d) 16%, transparent));
 			color: var(--enum-red-fg, #e5484d);
 			font-variant-numeric: tabular-nums;
 		}
@@ -3255,7 +3255,7 @@ export function buildStyles() {
 			left: 0;
 			right: 0;
 			height: 2px;
-			background: var(--color-primary-500, #5b8cff);
+			background: var(--button-primary-bg-color, var(--color-primary-500, #5b8cff));
 			z-index: 6;
 			pointer-events: none;
 		}
@@ -3266,7 +3266,7 @@ export function buildStyles() {
 			top: -10px;
 			padding: 1px 6px;
 			border-radius: 4px;
-			background: var(--color-primary-500, #5b8cff);
+			background: var(--button-primary-bg-color, var(--color-primary-500, #5b8cff));
 			color: var(--button-primary-fg-color, #ffffff);
 			font-size: 11px;
 			font-weight: 600;
@@ -3371,6 +3371,12 @@ export function buildStyles() {
 			.tht-sched {
 				padding: 12px;
 			}
+			.tht-sched-topbar {
+				gap: 8px;
+			}
+			.tht-sched-allday {
+				padding: 6px;
+			}
 			.tht-sched-day-shell {
 				grid-template-columns: 1fr;
 			}
@@ -3382,6 +3388,10 @@ export function buildStyles() {
 			}
 			.tht-sched-periods-col {
 				display: none;
+			}
+			.tht-sched-month-cell {
+				min-height: 68px;
+				padding: 4px;
 			}
 		}
 		/* ====== Real Hourly Schedule Grid (matches reference/ screenshots) ====== */
@@ -3463,7 +3473,7 @@ export function buildStyles() {
 			min-width: 0;
 		}
 		.tht-sched-week-col.is-today {
-			background: color-mix(in srgb, var(--color-primary-500, #5b8cff) 3%, transparent);
+			background: color-mix(in srgb, var(--button-primary-bg-color, var(--color-primary-500, #5b8cff)) 4%, transparent);
 		}
 		.tht-sched-hour-line {
 			position: absolute;
@@ -3613,7 +3623,7 @@ export function buildStyles() {
 			border-radius: 4px;
 			font-size: 11px;
 			font-weight: 500;
-			background: var(--enum-yellow-bg, rgba(234, 179, 8, 0.16));
+			background: var(--enum-yellow-bg, color-mix(in srgb, var(--enum-yellow-fg, #facc15) 16%, transparent));
 			color: var(--enum-yellow-fg, #facc15);
 			border: 1px solid color-mix(in srgb, var(--enum-yellow-fg, #facc15) 30%, transparent);
 		}
@@ -3622,12 +3632,12 @@ export function buildStyles() {
 			font-weight: 600;
 			padding: 1px 5px;
 			border-radius: 999px;
-			background: var(--cards-bg, rgba(128, 128, 128, 0.12));
+			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
 			color: var(--text-muted);
 			font-variant-numeric: tabular-nums;
 		}
 		.tht-sched-week-prog.is-complete {
-			background: var(--enum-green-bg, rgba(34, 197, 94, 0.2));
+			background: var(--enum-green-bg, color-mix(in srgb, var(--enum-green-fg, #4ade80) 18%, transparent));
 			color: var(--enum-green-fg, #4ade80);
 		}
 		.tht-sched-month-board {
@@ -3677,7 +3687,7 @@ export function buildStyles() {
 			opacity: 0.42;
 		}
 		.tht-sched-month-cell.is-today {
-			background: color-mix(in srgb, var(--color-primary-500, #5b8cff) 5%, transparent);
+			background: color-mix(in srgb, var(--button-primary-bg-color, var(--color-primary-500, #5b8cff)) 6%, transparent);
 		}
 		.tht-sched-month-cell-top {
 			display: flex;
@@ -3697,7 +3707,7 @@ export function buildStyles() {
 			font-variant-numeric: tabular-nums;
 		}
 		.tht-sched-month-cell.is-today .tht-sched-month-num {
-			background: var(--color-primary-500, #5b8cff);
+			background: var(--button-primary-bg-color, var(--color-primary-500, #5b8cff));
 			color: var(--button-primary-fg-color, #ffffff);
 		}
 		.tht-sched-month-cell-body {
@@ -3721,6 +3731,7 @@ export function buildStyles() {
 			align-items: center;
 			justify-content: space-between;
 			gap: 8px;
+			min-width: 0;
 		}
 		.tht-sched-block-title {
 			display: inline-flex;
@@ -3730,6 +3741,30 @@ export function buildStyles() {
 			font-weight: 600;
 			color: var(--text-default);
 			min-width: 0;
+			max-width: 100%;
+		}
+		.tht-sched-block-title > span:last-child {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+		.tht-sched-task-slot.is-done {
+			opacity: 0.65;
+		}
+		.tht-sched-task-slot.is-done .tht-sched-event-title > span {
+			text-decoration: line-through;
+			color: var(--text-muted);
+		}
+		.tht-sched-event:focus-visible,
+		.tht-sched-task-time-btn:focus-visible,
+		.tht-sched-time-edit:focus-visible,
+		.tht-sched-mini-habit.is-clickable:focus-visible,
+		.tht-sched-week-dayhead:focus-visible,
+		.tht-sched-month-cell:focus-visible,
+		.tht-sched-minical-btn:focus-visible,
+		.tht-sched-minical-day:focus-visible {
+			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
+			outline-offset: 2px;
 		}
 		.tht-sched-block-time {
 			font-size: 11px;
@@ -3802,10 +3837,10 @@ export function buildStyles() {
 			font-variant-numeric: tabular-nums;
 		}
 		.tht-sched-week-dayhead.is-today {
-			color: var(--color-primary-500, #5b8cff);
+			color: var(--button-primary-bg-color, var(--color-primary-500, #5b8cff));
 		}
 		.tht-sched-week-dayhead.is-today .tht-sched-week-daynum {
-			background: var(--color-primary-500, #5b8cff);
+			background: var(--button-primary-bg-color, var(--color-primary-500, #5b8cff));
 			color: var(--button-primary-fg-color, #ffffff);
 		}
 
@@ -3842,7 +3877,10 @@ export function buildStyles() {
 			.tht-sched-block,
 			.tht-sched-event,
 			.tht-sched-habit,
-			.tht-sched-task {
+			.tht-sched-task,
+			.tht-sched-week-dayhead,
+			.tht-sched-month-cell,
+			.tht-sched-mini-habit {
 				transition: none !important;
 			}
 		}
