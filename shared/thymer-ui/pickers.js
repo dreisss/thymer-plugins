@@ -2060,7 +2060,7 @@ export function createInlineCalendar({
 	});
 
 	body.append(head, weekdays, grid);
-	wrap.append(dayBar, body);
+	wrap.append(body, dayBar);
 	render();
 
 	return {

@@ -1395,9 +1395,9 @@ export function buildThymerUICSS() {
 		.tui-dt-inline {
 			display: flex;
 			flex-direction: column;
-			border-radius: var(--radius-normal, 7px);
+			border-radius: var(--radius-large, 8px);
 			border: 1px solid var(--thin-divider-color, var(--divider-color));
-			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, transparent));
 			overflow: hidden;
 		}
 
@@ -1406,8 +1406,9 @@ export function buildThymerUICSS() {
 			align-items: center;
 			justify-content: space-between;
 			gap: 4px;
-			padding: 6px 8px;
-			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			padding: 6px 10px;
+			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, color-mix(in srgb, var(--text-default) 3%, transparent));
 		}
 
 		.tui-dt-inline-step {
