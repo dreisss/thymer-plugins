@@ -369,7 +369,7 @@ var plugins = (() => {
   function normalizeActivitiesConfig(raw) {
     const src = raw && typeof raw === "object" && Array.isArray(raw.periods) ? raw : DEFAULT_ACTIVITIES_CONFIG;
     const periodIds = /* @__PURE__ */ new Set();
-    const periods = [];
+    const periods2 = [];
     for (let i = 0; i < src.periods.length; i++) {
       const p = src.periods[i];
       if (!p || typeof p !== "object") continue;
@@ -377,7 +377,7 @@ var plugins = (() => {
       if (!name) continue;
       const id = p.id && !periodIds.has(String(p.id)) ? String(p.id) : generateUniqueId(name, periodIds, "period");
       periodIds.add(id);
-      const color = OPTION_COLORS.includes(p.color) ? p.color : DEFAULT_PERIOD_COLORS[id] || OPTION_COLORS[periods.length % OPTION_COLORS.length];
+      const color = OPTION_COLORS.includes(p.color) ? p.color : DEFAULT_PERIOD_COLORS[id] || OPTION_COLORS[periods2.length % OPTION_COLORS.length];
       const { startTime: pStart, endTime: pEnd } = parseTimeRangeParts(p);
       const pTimeStr = pStart && pEnd ? `${pStart}\u2013${pEnd}` : pStart || pEnd || "";
       const periodObj = {
@@ -396,10 +396,10 @@ var plugins = (() => {
       };
       const pHist = normalizeScheduleHistory(p.scheduleHistory, { daysOfWeek: periodObj.daysOfWeek });
       if (pHist.length > 0) periodObj.scheduleHistory = pHist;
-      periods.push(periodObj);
+      periods2.push(periodObj);
     }
-    periods.sort((a, b) => a.order - b.order);
-    periods.forEach((p, idx) => {
+    periods2.sort((a, b) => a.order - b.order);
+    periods2.forEach((p, idx) => {
       p.order = idx;
     });
     const rawTags = Array.isArray(src.tags) ? src.tags : DEFAULT_ACTIVITIES_CONFIG.tags;
@@ -423,7 +423,7 @@ var plugins = (() => {
       tags.push(tagObj);
     }
     return {
-      periods,
+      periods: periods2,
       tags,
       showMemory: src.showMemory !== false
     };
@@ -985,8 +985,8 @@ var plugins = (() => {
   }
   __name(addOptionToHabit, "addOptionToHabit");
   function getVisiblePeriodsForDay(catalog2, activitiesMap = {}, dayIso = null, includeUnscheduled = false) {
-    const periods = catalog2?.activities?.periods || [];
-    return periods.filter((p) => {
+    const periods2 = catalog2?.activities?.periods || [];
+    return periods2.filter((p) => {
       const hasRecorded = Array.isArray(activitiesMap[p.id]) && activitiesMap[p.id].length > 0;
       if (hasRecorded) return true;
       if (!p.active) return false;
@@ -996,10 +996,10 @@ var plugins = (() => {
   }
   __name(getVisiblePeriodsForDay, "getVisiblePeriodsForDay");
   function computeActivitiesProgress(catalog2, activitiesMap = {}, dayIso = null) {
-    const periods = catalog2?.activities?.periods || [];
+    const periods2 = catalog2?.activities?.periods || [];
     let filled = 0;
     let total = 0;
-    for (const p of periods) {
+    for (const p of periods2) {
       const isActiveDay = dayIso ? isPeriodActiveOnDate(p, dayIso) : p.active;
       if (!isActiveDay || !isPeriodScheduledForDate(p, dayIso, catalog2)) continue;
       total++;
@@ -6143,7 +6143,7 @@ var plugins = (() => {
       };
     }).sort((a, b) => b.count - a.count);
     const periodDefs = catalog2?.activities?.periods || [];
-    const periods = periodDefs.filter((p) => p.active || periodCounts.has(p.id)).sort((a, b) => a.order - b.order).map((p) => ({
+    const periods2 = periodDefs.filter((p) => p.active || periodCounts.has(p.id)).sort((a, b) => a.order - b.order).map((p) => ({
       id: p.id,
       name: p.name,
       icon: p.icon,
@@ -6151,7 +6151,7 @@ var plugins = (() => {
       daysLogged: periodCounts.get(p.id) || 0
     }));
     memories.reverse();
-    return { tags, periods, memories };
+    return { tags, periods: periods2, memories };
   }
   __name(computeActivitiesBreakdown, "computeActivitiesBreakdown");
   function escapeCsvCell(val) {
@@ -6162,12 +6162,12 @@ var plugins = (() => {
   __name(escapeCsvCell, "escapeCsvCell");
   function exportReportAsCsv(catalog2, entriesByDate, dates) {
     const habits = (catalog2?.habits || []).filter((h) => h.active);
-    const periods = (catalog2?.activities?.periods || []).filter((p) => p.active);
+    const periods2 = (catalog2?.activities?.periods || []).filter((p) => p.active);
     const tagLabels = new Map((catalog2?.activities?.tags || []).map((t) => [t.id, t.label]));
     const header = [
       "Date",
       ...habits.map((h) => h.name),
-      ...periods.map((p) => p.name),
+      ...periods2.map((p) => p.name),
       "Memory"
     ];
     const rows = [header.map(escapeCsvCell).join(",")];
@@ -6190,7 +6190,7 @@ var plugins = (() => {
         if (h.type === "quit") return h.quitStartedAt || "";
         return "";
       });
-      const periodCells = periods.map((p) => {
+      const periodCells = periods2.map((p) => {
         const ids = activities[p.id];
         if (!Array.isArray(ids) || ids.length === 0) return "";
         return ids.map((id) => tagLabels.get(id) || id).join("; ");
@@ -10681,6 +10681,9 @@ var plugins = (() => {
 			color: var(--button-primary-fg-color, #ffffff);
 		}
 
+		.tht-sched-mobile-tabs {
+			display: none;
+		}
 		@media (max-width: 760px) {
 			.tht-sched {
 				padding: 18px 14px 24px;
@@ -10783,8 +10786,24 @@ var plugins = (() => {
 				padding-right: 6px;
 				font-size: 10.5px;
 			}
-			.tht-sched-periods-col {
+			.tht-sched-mobile-tabs {
+				display: flex;
+				width: 100%;
+				margin-bottom: 10px;
+			}
+			.tht-sched-mobile-tabs .tht-rep-seg-btn {
+				flex: 1;
+				min-height: 36px;
+				font-size: 13.5px;
+			}
+			.tht-sched-day-grid.has-periods[data-mobile-lane="schedule"] .tht-sched-periods-col {
 				display: none;
+			}
+			.tht-sched-day-grid.has-periods[data-mobile-lane="activities"] .tht-sched-day-col:not(.tht-sched-periods-col) {
+				display: none;
+			}
+			.tht-sched-day-grid.has-periods[data-mobile-lane="activities"] .tht-sched-periods-col {
+				display: block;
 			}
 			.tht-sched-block {
 				left: 4px;
@@ -12305,8 +12324,8 @@ var plugins = (() => {
     const getActiveTags = /* @__PURE__ */ __name(() => getAllTags().filter((t) => t.active !== false), "getActiveTags");
     const renderBody = /* @__PURE__ */ __name(() => {
       body.innerHTML = "";
-      const periods = getVisiblePeriodsForDay(readCatalog(), activitiesMap, dayIso, showAllDays);
-      if (periods.length === 0 && !catalog?.activities?.showMemory) {
+      const periods2 = getVisiblePeriodsForDay(readCatalog(), activitiesMap, dayIso, showAllDays);
+      if (periods2.length === 0 && !catalog?.activities?.showMemory) {
         const empty = document.createElement("div");
         empty.className = "tht-empty-hint";
         empty.textContent = showAllDays ? "No active periods." : "No periods scheduled for this day.";
@@ -12316,7 +12335,7 @@ var plugins = (() => {
       const rowsWrap = document.createElement("div");
       rowsWrap.className = "tht-group-rows";
       rowsWrap.style.paddingLeft = "6px";
-      for (const period of periods) {
+      for (const period of periods2) {
         const row = document.createElement("div");
         row.className = "tht-row tht-period-row";
         row.dataset.color = period.color || "blue";
@@ -13530,7 +13549,7 @@ var plugins = (() => {
           onChange: /* @__PURE__ */ __name((v) => commitCatalog(setActivitiesShowMemory(catalog2, v), false), "onChange")
         })
       );
-      const periods = catalog2.activities?.periods || [];
+      const periods2 = catalog2.activities?.periods || [];
       const tags = catalog2.activities?.tags || [];
       const pHeading = document.createElement("div");
       pHeading.className = "tui-field-label";
@@ -13541,7 +13560,7 @@ var plugins = (() => {
       const pRow = document.createElement("div");
       pRow.className = "tui-row-wrap tht-hab-row1";
       const pColorIconPicker = createColorIconPicker({
-        color: OPTION_COLORS[periods.length % OPTION_COLORS.length],
+        color: OPTION_COLORS[periods2.length % OPTION_COLORS.length],
         icon: "ti-clock",
         colors: OPTION_COLORS,
         fallbackIcon: "ti-clock",
@@ -13597,8 +13616,8 @@ var plugins = (() => {
       const pList = document.createElement("div");
       pList.className = "tui-native-list";
       pList.style.marginBottom = "20px";
-      const activePeriods = periods.filter((p) => p.active).sort((a, b) => a.order - b.order);
-      const archivedPeriods = periods.filter((p) => !p.active);
+      const activePeriods = periods2.filter((p) => p.active).sort((a, b) => a.order - b.order);
+      const archivedPeriods = periods2.filter((p) => !p.active);
       const activePeriodEls = [];
       for (let i = 0; i < activePeriods.length; i++) {
         const p = activePeriods[i];
@@ -14094,14 +14113,14 @@ var plugins = (() => {
         ));
       }
       pane.appendChild(form);
-      const periods = catalog2.offPeriods || [];
-      if (periods.length === 0) {
+      const periods2 = catalog2.offPeriods || [];
+      if (periods2.length === 0) {
         pane.appendChild(createEmptyHint("No vacations or holidays configured."));
         return;
       }
       const list = document.createElement("div");
       list.className = "tui-list";
-      for (const p of periods) {
+      for (const p of periods2) {
         const wrap = document.createElement("div");
         wrap.className = "tht-off-item-wrap";
         const item = document.createElement("div");
@@ -15188,7 +15207,7 @@ var plugins = (() => {
       );
       const { bar, period } = createPeriodToolbar({ allowModeSwitch: true });
       pane.appendChild(bar);
-      const { tags, periods } = computeActivitiesBreakdown(catalog2, entriesByDate, period.dates);
+      const { tags, periods: periods2 } = computeActivitiesBreakdown(catalog2, entriesByDate, period.dates);
       const totalTagLogs = tags.reduce((s, t) => s + (t.count || 0), 0);
       const topTagLabel = tags[0]?.label || "\u2014";
       const activeActivityDays = period.dates.filter((iso) => {
@@ -15237,7 +15256,7 @@ var plugins = (() => {
         }
         pane.appendChild(tagList);
       }
-      if (periods.length > 0) {
+      if (periods2.length > 0) {
         const pHeading = document.createElement("div");
         pHeading.className = "tui-field-label";
         pHeading.style.marginTop = "18px";
@@ -15245,7 +15264,7 @@ var plugins = (() => {
         pane.appendChild(pHeading);
         const pGrid = document.createElement("div");
         pGrid.className = "tht-rep-kpis";
-        for (const p of periods) {
+        for (const p of periods2) {
           const card = document.createElement("div");
           card.className = "tht-rep-kpi";
           card.innerHTML = `
@@ -15732,6 +15751,7 @@ var plugins = (() => {
       initialIso: ctx.initialIso
     });
     let didInitialScroll = false;
+    let mobileLane = "schedule";
     const rafIds = /* @__PURE__ */ new Set();
     const timerIds = /* @__PURE__ */ new Set();
     const trackRaf = /* @__PURE__ */ __name((fn) => {
@@ -16423,7 +16443,7 @@ var plugins = (() => {
       }
       const main = document.createElement("div");
       main.className = "tht-sched-day-main";
-      const periods = (catalog2.activities?.periods || []).filter((p) => (isPeriodActiveOnDate(p, currentIso) || activeEntry.activities?.[p.id]?.length > 0) && isPeriodScheduledForDate(p, currentIso, catalog2)).sort((a, b) => a.order - b.order);
+      const periods2 = (catalog2.activities?.periods || []).filter((p) => (isPeriodActiveOnDate(p, currentIso) || activeEntry.activities?.[p.id]?.length > 0) && isPeriodScheduledForDate(p, currentIso, catalog2)).sort((a, b) => a.order - b.order);
       const allTags = catalog2.activities?.tags || [];
       const dayEvents = ctrl.getEventsForDay(currentIso);
       const allDayEvents = dayEvents.filter((ev) => !ev.startTime);
@@ -16438,15 +16458,41 @@ var plugins = (() => {
         anyBar.appendChild(anyItems);
         main.appendChild(anyBar);
       }
-      const hasPeriods = periods.length > 0;
+      const hasPeriods = periods2.length > 0;
+      const grid = document.createElement("div");
+      grid.className = `tht-sched-day-grid${hasPeriods ? " has-periods" : ""}`;
+      grid.dataset.mobileLane = hasPeriods ? mobileLane : "schedule";
       if (hasPeriods) {
         const laneHeads = document.createElement("div");
         laneHeads.className = "tht-sched-lane-heads";
         laneHeads.innerHTML = `<span></span><span>Schedule</span><span>Activities</span>`;
         main.appendChild(laneHeads);
+        const mobileTabs = document.createElement("div");
+        mobileTabs.className = "tht-rep-segmented tht-sched-mobile-tabs";
+        for (const tab of [
+          { id: "schedule", label: "Schedule" },
+          { id: "activities", label: "Activities" }
+        ]) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = `tht-rep-seg-btn${mobileLane === tab.id ? " is-active" : ""}`;
+          btn.setAttribute("aria-pressed", String(mobileLane === tab.id));
+          btn.textContent = tab.label;
+          btn.addEventListener("click", () => {
+            if (mobileLane === tab.id) return;
+            mobileLane = tab.id;
+            grid.dataset.mobileLane = mobileLane;
+            for (const child of mobileTabs.children) {
+              const active = child === btn;
+              child.classList.toggle("is-active", active);
+              child.setAttribute("aria-pressed", String(active));
+            }
+            trackRaf(syncCrampedPlannerCards);
+          });
+          mobileTabs.appendChild(btn);
+        }
+        main.appendChild(mobileTabs);
       }
-      const grid = document.createElement("div");
-      grid.className = `tht-sched-day-grid${hasPeriods ? " has-periods" : ""}`;
       grid.appendChild(renderHourGutter());
       const dayCol = createHourColumn("tht-sched-day-col");
       if (currentIso === getLocalIsoDate()) appendNowLine(dayCol);
@@ -16544,7 +16590,7 @@ var plugins = (() => {
         const periodsCol = createHourColumn("tht-sched-day-col tht-sched-periods-col");
         if (currentIso === getLocalIsoDate()) appendNowLine(periodsCol);
         const periodTimedItems = [];
-        periods.forEach((period, idx) => {
+        periods2.forEach((period, idx) => {
           const slot = parsePeriodSlot(period, idx, currentIso);
           const durMin = Math.max(30, slot.endMin - slot.startMin);
           const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * hh) + 1;
@@ -16759,6 +16805,7 @@ var plugins = (() => {
       const todayIso = getLocalIsoDate();
       const firstOfMonth = new Date(viewYear, viewMonth, 1, 12, 0, 0);
       const startCell = new Date(viewYear, viewMonth, 1 - (firstOfMonth.getDay() + 6) % 7, 12, 0, 0);
+      const hasPeriods = periods.length > 0;
       const grid = document.createElement("div");
       grid.className = "tht-sched-month-board";
       const dowHead = document.createElement("div");

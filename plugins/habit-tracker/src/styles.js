@@ -3956,6 +3956,9 @@ export function buildStyles() {
 			color: var(--button-primary-fg-color, #ffffff);
 		}
 
+		.tht-sched-mobile-tabs {
+			display: none;
+		}
 		@media (max-width: 760px) {
 			.tht-sched {
 				padding: 18px 14px 24px;
@@ -4058,8 +4061,24 @@ export function buildStyles() {
 				padding-right: 6px;
 				font-size: 10.5px;
 			}
-			.tht-sched-periods-col {
+			.tht-sched-mobile-tabs {
+				display: flex;
+				width: 100%;
+				margin-bottom: 10px;
+			}
+			.tht-sched-mobile-tabs .tht-rep-seg-btn {
+				flex: 1;
+				min-height: 36px;
+				font-size: 13.5px;
+			}
+			.tht-sched-day-grid.has-periods[data-mobile-lane="schedule"] .tht-sched-periods-col {
 				display: none;
+			}
+			.tht-sched-day-grid.has-periods[data-mobile-lane="activities"] .tht-sched-day-col:not(.tht-sched-periods-col) {
+				display: none;
+			}
+			.tht-sched-day-grid.has-periods[data-mobile-lane="activities"] .tht-sched-periods-col {
+				display: block;
 			}
 			.tht-sched-block {
 				left: 4px;

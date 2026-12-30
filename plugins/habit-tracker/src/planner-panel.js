@@ -68,6 +68,7 @@ export function mountPlannerPanel(panel, ctx) {
 		initialIso: ctx.initialIso
 	});
 	let didInitialScroll = false;
+	let mobileLane = 'schedule'; // 'schedule' | 'activities'
 	const rafIds = new Set();
 	const timerIds = new Set();
 	const trackRaf = (fn) => {
@@ -820,15 +821,42 @@ export function mountPlannerPanel(panel, ctx) {
 		}
 
 		const hasPeriods = periods.length > 0;
+		const grid = document.createElement('div');
+		grid.className = `tht-sched-day-grid${hasPeriods ? ' has-periods' : ''}`;
+		grid.dataset.mobileLane = hasPeriods ? mobileLane : 'schedule';
+
 		if (hasPeriods) {
 			const laneHeads = document.createElement('div');
 			laneHeads.className = 'tht-sched-lane-heads';
 			laneHeads.innerHTML = `<span></span><span>Schedule</span><span>Activities</span>`;
 			main.appendChild(laneHeads);
-		}
 
-		const grid = document.createElement('div');
-		grid.className = `tht-sched-day-grid${hasPeriods ? ' has-periods' : ''}`;
+			const mobileTabs = document.createElement('div');
+			mobileTabs.className = 'tht-rep-segmented tht-sched-mobile-tabs';
+			for (const tab of [
+				{ id: 'schedule', label: 'Schedule' },
+				{ id: 'activities', label: 'Activities' }
+			]) {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = `tht-rep-seg-btn${mobileLane === tab.id ? ' is-active' : ''}`;
+				btn.setAttribute('aria-pressed', String(mobileLane === tab.id));
+				btn.textContent = tab.label;
+				btn.addEventListener('click', () => {
+					if (mobileLane === tab.id) return;
+					mobileLane = tab.id;
+					grid.dataset.mobileLane = mobileLane;
+					for (const child of mobileTabs.children) {
+						const active = child === btn;
+						child.classList.toggle('is-active', active);
+						child.setAttribute('aria-pressed', String(active));
+					}
+					trackRaf(syncCrampedPlannerCards);
+				});
+				mobileTabs.appendChild(btn);
+			}
+			main.appendChild(mobileTabs);
+		}
 		grid.appendChild(renderHourGutter());
 
 		const dayCol = createHourColumn('tht-sched-day-col');
@@ -1167,6 +1195,7 @@ export function mountPlannerPanel(panel, ctx) {
 		const firstOfMonth = new Date(viewYear, viewMonth, 1, 12, 0, 0);
 		const startCell = new Date(viewYear, viewMonth, 1 - ((firstOfMonth.getDay() + 6) % 7), 12, 0, 0);
 
+		const hasPeriods = periods.length > 0;
 		const grid = document.createElement('div');
 		grid.className = 'tht-sched-month-board';
 
