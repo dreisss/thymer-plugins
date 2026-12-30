@@ -9830,43 +9830,6 @@ var plugins = (() => {
 			color: var(--hab-fg, var(--text-muted));
 			background: var(--hab-bg, color-mix(in srgb, var(--text-muted) 12%, transparent));
 		}
-		@media (max-width: 760px) {
-			.tht-sched {
-				padding: 12px;
-			}
-			.tht-sched-topbar {
-				gap: 8px;
-			}
-			.tht-sched-allday {
-				padding: 6px;
-			}
-			.tht-sched-day-shell {
-				grid-template-columns: 1fr;
-			}
-			.tht-sched-lane-heads {
-				display: none;
-			}
-			.tht-sched-day-grid.has-periods {
-				grid-template-columns: 52px minmax(0, 1fr);
-			}
-			.tht-sched-periods-col {
-				display: none;
-			}
-			.tht-sched-month-cell {
-				min-height: 68px;
-				padding: 4px;
-			}
-			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-sched-util-right .tui-btn-has-icon .tui-btn-lbl {
-				display: none;
-			}
-			.tht-day-foot .tui-btn-has-icon,
-			.tht-sched-util-right .tui-btn-has-icon {
-				min-width: 34px;
-				padding: 0 9px;
-				justify-content: center;
-			}
-		}
 		/* ====== Real Hourly Schedule Grid (matches reference/ screenshots) ====== */
 		.tht-sched-allday {
 			display: flex;
@@ -10429,6 +10392,71 @@ var plugins = (() => {
 		.tht-sched-week-dayhead.is-today .tht-sched-week-daynum {
 			background: var(--button-primary-bg-color, var(--color-primary-500, #5b8cff));
 			color: var(--button-primary-fg-color, #ffffff);
+		}
+
+		@media (max-width: 760px) {
+			.tht-sched {
+				padding: 12px;
+			}
+			.tht-sched-topbar {
+				gap: 8px;
+			}
+			.tht-sched-allday {
+				padding: 6px;
+			}
+			.tht-sched-allday-items .tht-sched-event {
+				max-width: 100%;
+			}
+			.tht-sched-day-shell {
+				grid-template-columns: 1fr;
+				gap: 14px;
+			}
+			.tht-sched-lane-heads {
+				display: none;
+			}
+			.tht-sched-day-grid,
+			.tht-sched-day-grid.has-periods {
+				grid-template-columns: 44px minmax(0, 1fr);
+			}
+			.tht-sched-hour-lbl {
+				padding-right: 6px;
+				font-size: 10.5px;
+			}
+			.tht-sched-periods-col {
+				display: none;
+			}
+			.tht-sched-block {
+				left: 4px;
+				right: 4px;
+				padding: 5px 8px;
+			}
+			.tht-sched-week-head,
+			.tht-sched-week-anyrow,
+			.tht-sched-week-body {
+				grid-template-columns: 44px repeat(var(--tht-wk-cols, 7), minmax(112px, 1fr));
+			}
+			.tht-sched-week-corner {
+				padding-right: 6px;
+				font-size: 10px;
+			}
+			.tht-sched-month-dow {
+				padding: 4px 2px;
+				font-size: 10px;
+			}
+			.tht-sched-month-cell {
+				min-height: 68px;
+				padding: 4px;
+			}
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-sched-util-right .tui-btn-has-icon .tui-btn-lbl {
+				display: none;
+			}
+			.tht-day-foot .tui-btn-has-icon,
+			.tht-sched-util-right .tui-btn-has-icon {
+				min-width: 34px;
+				padding: 0 9px;
+				justify-content: center;
+			}
 		}
 
 		@media (prefers-reduced-motion: reduce) {
