@@ -490,7 +490,13 @@ export function buildThymerUICSS() {
 		.tui-color-dot:focus-visible,
 		.tui-switch:focus-visible,
 		.tui-option-card:focus-visible,
-		.tui-dt-day:focus-visible {
+		.tui-dt-day:focus-visible,
+		.tui-dt-tab:focus-visible,
+		.tui-dt-month:focus-visible,
+		.tui-dt-year:focus-visible,
+		.tui-dt-nav-dot:focus-visible,
+		.tui-dt-summary:focus-visible,
+		.tui-time-clear:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
 			outline-offset: 2px;
 		}
@@ -1612,7 +1618,7 @@ export function buildThymerUICSS() {
 			height: 18px;
 			border-radius: 999px;
 			background: var(--enum-red-fg, #e5484d);
-			color: #ffffff;
+			color: var(--button-primary-fg-color, #ffffff);
 			font-size: 13px;
 			font-weight: 700;
 			line-height: 18px;
@@ -1716,7 +1722,7 @@ export function buildThymerUICSS() {
 			font-size: 11.5px;
 			font-weight: 600;
 			border-radius: var(--radius-normal, 4px);
-			border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
+			border: 1px solid var(--divider-color, color-mix(in srgb, var(--text-default) 14%, transparent));
 			background: color-mix(in srgb, var(--text-default) 8%, transparent);
 			color: var(--text-default);
 			flex-shrink: 0;
