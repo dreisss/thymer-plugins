@@ -2,6 +2,8 @@
  * Reusable DOM primitives following Thymer's native Settings aesthetic.
  */
 
+export const CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 export function escapeHtml(str) {
 	return String(str ?? '')
 		.replace(/&/g, '&amp;')

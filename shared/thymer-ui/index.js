@@ -5,6 +5,7 @@ export { createModalShell, closeModalGroup } from './modal-shell.js';
 export { openDialog } from './dialog.js';
 export { createSyncedConfigStore, createThymerCustomConfigStore } from './config-store.js';
 export {
+	CHECK_SVG,
 	escapeHtml,
 	createPageHeader,
 	createRadioGroup,

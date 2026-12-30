@@ -1402,8 +1402,10 @@ export function buildThymerUICSS() {
 			padding: 2px 0;
 		}
 
-		.tui-dt-head .tui-dt-month,
-		.tui-dt-head .tui-dt-nav-dot {
+		.tui-dt-head .tui-dt-month:not(:hover),
+		.tui-dt-head .tui-dt-nav-dot:not(:hover),
+		button.tui-dt-month:not(:hover),
+		button.tui-dt-nav-dot:not(:hover) {
 			background: transparent;
 			border: none;
 			box-shadow: none;
