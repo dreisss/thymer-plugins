@@ -1315,7 +1315,7 @@ export function mountPlannerPanel(panel, ctx) {
 				if (laneCount > 0) {
 					const spacer = document.createElement('div');
 					spacer.className = 'tht-sched-month-span-spacer';
-					spacer.style.height = `${laneCount * 24}px`;
+					spacer.style.height = `${laneCount * 29}px`;
 					body.appendChild(spacer);
 				}
 				for (const op of offs.slice(0, 1)) {
@@ -1347,12 +1347,12 @@ export function mountPlannerPanel(panel, ctx) {
 					const ev = span.event;
 					const bar = document.createElement('button');
 					bar.type = 'button';
-					bar.className = `tht-sched-month-span${span.contLeft ? ' is-cont-left' : ''}${span.contRight ? ' is-cont-right' : ''}`;
+					bar.className = `tht-sched-event is-compact tht-sched-month-span${span.contLeft ? ' is-cont-left' : ''}${span.contRight ? ' is-cont-right' : ''}`;
 					bar.dataset.color = ev.color || 'blue';
 					bar.style.gridColumn = `${span.startCol + 1} / ${span.endCol + 2}`;
 					bar.style.gridRow = String(span.lane + 1);
 					bar.title = ev.title;
-					bar.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`;
+					bar.innerHTML = `<span class="tht-sched-event-title"><span class="tht-period-icon" data-color="${escapeHtml(ev.color || 'blue')}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span></span>`;
 					bar.addEventListener('click', (clickEv) => {
 						clickEv.stopPropagation();
 						if (plannerRepo) openEventEditPopover(ev, bar);

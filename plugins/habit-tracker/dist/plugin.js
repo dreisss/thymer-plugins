@@ -10532,43 +10532,21 @@ var plugins = (() => {
 			right: 0;
 			display: grid;
 			grid-template-columns: repeat(7, minmax(0, 1fr));
-			grid-auto-rows: 22px;
-			gap: 2px 0;
+			grid-auto-rows: 26px;
+			gap: 3px 0;
 			pointer-events: none;
 			z-index: 2;
 		}
 		.tht-sched-month-span {
 			pointer-events: auto;
-			display: flex;
+			width: auto;
+			height: 26px;
+			margin: 0 6px;
+			flex-direction: row;
 			align-items: center;
-			gap: 5px;
-			height: 21px;
-			margin: 0 4px;
-			padding: 0 7px;
-			border-radius: 4px;
-			border: 1px solid color-mix(in srgb, var(--hab-fg, var(--divider-color)) 30%, transparent);
-			background: var(--hab-bg, var(--cards-bg, rgba(91, 140, 255, 0.16)));
-			color: var(--hab-fg, var(--text-default));
-			font-family: inherit;
-			font-size: 11.5px;
-			font-weight: 600;
-			cursor: pointer;
+			justify-content: flex-start;
 			min-width: 0;
 			overflow: hidden;
-			text-align: left;
-			box-sizing: border-box;
-		}
-		.tht-sched-month-span:hover {
-			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 60%, transparent);
-		}
-		.tht-sched-month-span:focus-visible {
-			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
-			outline-offset: 1px;
-		}
-		.tht-sched-month-span > span {
-			overflow: hidden;
-			text-overflow: ellipsis;
-			white-space: nowrap;
 		}
 		.tht-sched-month-span.is-cont-left {
 			margin-left: 0;
@@ -17098,7 +17076,7 @@ var plugins = (() => {
           if (laneCount > 0) {
             const spacer = document.createElement("div");
             spacer.className = "tht-sched-month-span-spacer";
-            spacer.style.height = `${laneCount * 24}px`;
+            spacer.style.height = `${laneCount * 29}px`;
             body.appendChild(spacer);
           }
           for (const op of offs.slice(0, 1)) {
@@ -17129,12 +17107,12 @@ var plugins = (() => {
             const ev = span.event;
             const bar = document.createElement("button");
             bar.type = "button";
-            bar.className = `tht-sched-month-span${span.contLeft ? " is-cont-left" : ""}${span.contRight ? " is-cont-right" : ""}`;
+            bar.className = `tht-sched-event is-compact tht-sched-month-span${span.contLeft ? " is-cont-left" : ""}${span.contRight ? " is-cont-right" : ""}`;
             bar.dataset.color = ev.color || "blue";
             bar.style.gridColumn = `${span.startCol + 1} / ${span.endCol + 2}`;
             bar.style.gridRow = String(span.lane + 1);
             bar.title = ev.title;
-            bar.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`;
+            bar.innerHTML = `<span class="tht-sched-event-title"><span class="tht-period-icon" data-color="${escapeHtml(ev.color || "blue")}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span></span>`;
             bar.addEventListener("click", (clickEv) => {
               clickEv.stopPropagation();
               if (plannerRepo) openEventEditPopover(ev, bar);
