@@ -4,7 +4,7 @@ A `CollectionPlugin` customization for a Calendar collection. It adds a native e
 
 ## Features
 
-- **Calendar: New Event** opens a date, time, calendar, and status dialog from the Command Palette.
+- **Calendar: New Event** opens a date/time range (Start Date, Start Time, End Date, End Time), calendar, and status dialog from the Command Palette.
 - New records can inherit the selected Calendar and active Journal or clicked calendar date.
 - Fills missing Date, Calendar, and Event Status values on newly created records.
 - Keeps `Title` and `Google Title` aligned after an event has a Google Link.
