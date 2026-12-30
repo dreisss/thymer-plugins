@@ -1232,16 +1232,17 @@ export function mountPlannerPanel(panel, ctx) {
 		return grid;
 	};
 
+	const isMobilePlanner = () => typeof window !== 'undefined' && window.innerWidth <= 760;
+
 	const syncCrampedPlannerCards = () => {
 		if (destroyed || ctrl.getViewMode() === 'month') return;
+		const mobile = isMobilePlanner();
 		const blocks = container.querySelectorAll('.tht-sched-block');
 		for (const block of blocks) {
-			const ctrlEl = block.querySelector('.tht-sched-habit-ctrl, .tht-sched-act-trigger');
-			if (!ctrlEl) {
-				block.classList.remove('is-tiny-slot');
-				continue;
-			}
 			block.classList.remove('is-tiny-slot');
+			if (mobile) continue;
+			const ctrlEl = block.querySelector('.tht-sched-habit-ctrl, .tht-sched-act-trigger');
+			if (!ctrlEl) continue;
 			const headEl = block.querySelector('.tht-sched-block-head');
 			const isCramped =
 				block.clientHeight < 24 ||
@@ -1250,8 +1251,6 @@ export function mountPlannerPanel(panel, ctx) {
 			if (isCramped) block.classList.add('is-tiny-slot');
 		}
 	};
-
-	const isMobilePlanner = () => typeof window !== 'undefined' && window.innerWidth <= 760;
 
 	const onWindowResize = () => {
 		if (destroyed) return;

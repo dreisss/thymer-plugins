@@ -3947,20 +3947,89 @@ export function buildStyles() {
 				padding: 12px;
 			}
 			.tht-sched-topbar {
+				flex-wrap: nowrap;
+				align-items: center;
+				justify-content: space-between;
 				gap: 8px;
+				padding-bottom: 10px;
+				margin-bottom: 14px;
+			}
+			.tht-sched-top-left {
+				min-width: 0;
+				flex: 1 1 auto;
+			}
+			.tht-sched-top-right {
+				flex-wrap: nowrap;
+				flex-shrink: 0;
+				gap: 6px;
+			}
+			.tht-sched-heading {
+				font-size: 16px;
+				gap: 4px;
+				min-width: 0;
+				max-width: 100%;
+			}
+			.tht-sched-heading-main {
+				overflow: hidden;
+				text-overflow: ellipsis;
+				white-space: nowrap;
+			}
+			.tht-sched-heading-year {
+				display: none;
 			}
 			.tht-sched-view-seg {
 				display: none;
 			}
+			.tht-sched-util-right {
+				gap: 4px;
+			}
+			.tht-sched-zoom {
+				padding: 2px;
+				gap: 2px;
+			}
+			.tht-sched-zoom-btn {
+				width: 30px;
+				height: 30px;
+			}
+			.tht-sched-zoom-btn svg {
+				width: 14px;
+				height: 14px;
+			}
+			.tht-sched-zoom-lbl {
+				min-width: 24px;
+				font-size: 12px;
+			}
+			.tht-sched-minical-btn {
+				width: 28px;
+				height: 28px;
+				font-size: 14px;
+			}
+			.tht-sched-minical-day {
+				height: 30px;
+				font-size: 13px;
+			}
+			.tht-sched-rail-toggle {
+				min-height: 30px;
+				font-size: 11.5px;
+			}
+			.tht-sched-rail-head .tht-extra-btn {
+				min-height: 30px;
+				padding: 4px 10px;
+				font-size: 12.5px;
+			}
 			.tht-sched-allday {
-				padding: 6px;
+				padding: 8px 6px;
 			}
 			.tht-sched-allday-items .tht-sched-event {
 				max-width: 100%;
+				height: 36px;
 			}
 			.tht-sched-day-shell {
 				grid-template-columns: 1fr;
-				gap: 14px;
+				gap: 24px;
+			}
+			.tht-sched-day-main {
+				padding-top: 6px;
 			}
 			.tht-sched-lane-heads {
 				display: none;
@@ -3979,7 +4048,47 @@ export function buildStyles() {
 			.tht-sched-block {
 				left: 4px;
 				right: 4px;
-				padding: 5px 8px;
+				padding: 7px 9px;
+				gap: 4px;
+				height: auto !important;
+				min-height: 52px;
+			}
+			.tht-sched-block.is-habit-slot {
+				padding: 7px 9px;
+				min-height: 64px;
+				justify-content: flex-start !important;
+			}
+			.tht-sched-block-head {
+				flex-direction: column;
+				align-items: flex-start;
+				gap: 3px;
+				width: 100%;
+			}
+			.tht-sched-block-head .tht-habit-pill,
+			.tht-sched-block-head .tht-sched-event-title {
+				max-width: 100%;
+			}
+			.tht-sched-habit-card,
+			.tht-sched-habit-card.is-short {
+				flex-direction: column;
+				align-items: flex-start;
+				justify-content: flex-start;
+				gap: 5px;
+			}
+			.tht-sched-habit-card.is-short .tht-sched-habit-ctrl {
+				margin-left: 0;
+			}
+			.tht-sched-habit-ctrl {
+				width: 100%;
+				justify-content: flex-start;
+				gap: 8px;
+			}
+			.tht-sched-habit-card .tht-card-action-btn {
+				width: 20px;
+				height: 20px;
+			}
+			.tht-sched-block .tht-time-chip {
+				display: inline-flex !important;
 			}
 			.tht-sched-week-head,
 			.tht-sched-week-anyrow,
@@ -4004,9 +4113,14 @@ export function buildStyles() {
 			}
 			.tht-day-foot .tui-btn-has-icon,
 			.tht-sched-util-right .tui-btn-has-icon {
+				width: 34px;
 				min-width: 34px;
-				padding: 0 9px;
+				height: 34px;
+				padding: 0;
 				justify-content: center;
+			}
+			.tht-sched-util-right .tui-btn-has-icon .ti {
+				font-size: 16px;
 			}
 		}
 
