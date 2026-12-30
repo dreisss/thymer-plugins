@@ -10481,7 +10481,7 @@ var plugins = (() => {
 		.tht-sched-block-head {
 			display: flex;
 			align-items: center;
-			justify-content: space-between;
+			justify-content: flex-start;
 			gap: 8px;
 			min-width: 0;
 		}
