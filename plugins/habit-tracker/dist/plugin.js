@@ -10316,7 +10316,7 @@ var plugins = (() => {
 		.tht-sched-block.is-habit-slot {
 			padding: 6px 10px;
 			min-height: 44px;
-			justify-content: center;
+			justify-content: flex-start;
 		}
 		.tht-sched-habit-card {
 			display: flex;
@@ -16558,7 +16558,7 @@ var plugins = (() => {
       if (hasPeriods) {
         const laneHeads = document.createElement("div");
         laneHeads.className = "tht-sched-lane-heads";
-        laneHeads.innerHTML = `<span></span><span>Schedule</span><span>Periods</span>`;
+        laneHeads.innerHTML = `<span></span><span>Schedule</span><span>Activities</span>`;
         main.appendChild(laneHeads);
       }
       const grid = document.createElement("div");

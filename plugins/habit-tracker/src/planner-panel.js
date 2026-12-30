@@ -790,7 +790,7 @@ export function mountPlannerPanel(panel, ctx) {
 		if (hasPeriods) {
 			const laneHeads = document.createElement('div');
 			laneHeads.className = 'tht-sched-lane-heads';
-			laneHeads.innerHTML = `<span></span><span>Schedule</span><span>Periods</span>`;
+			laneHeads.innerHTML = `<span></span><span>Schedule</span><span>Activities</span>`;
 			main.appendChild(laneHeads);
 		}
 

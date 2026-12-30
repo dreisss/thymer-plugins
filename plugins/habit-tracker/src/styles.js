@@ -3737,7 +3737,7 @@ export function buildStyles() {
 		.tht-sched-block.is-habit-slot {
 			padding: 6px 10px;
 			min-height: 44px;
-			justify-content: center;
+			justify-content: flex-start;
 		}
 		.tht-sched-habit-card {
 			display: flex;
