@@ -1,17 +1,17 @@
 # Thymer Community Plugins
 
-Small plugins and collection customizations for [Thymer](https://thymer.com). The four Global Plugins below can be installed from a link in any workspace. Each has a dedicated guide with features, setup, usage, and plugin-specific notes.
+Small plugins and collection customizations for [Thymer](https://thymer.com). The Global Plugins below can be installed from a link in any workspace. Each has a dedicated guide with features, setup, usage, and plugin-specific notes.
 
 ## Global Plugins
 
 | Plugin | Version | Category | What it does |
 | --- | --- | --- | --- |
-| [Equation](plugins/equation/) | `1.0.18` | Editor | Write and edit inline or block LaTeX equations, with KaTeX rendering, autocomplete, and custom macros. |
-| [Habit Tracker](plugins/habit-tracker/) | `1.2.25` | Journal · Productivity | Track habits, daily activities, and memories, then review streaks and reports. |
-| [Property Manager](plugins/property-manager/) | `1.0.6` | Collections · Productivity | Keep collection properties and Choice options consistent, apply templates, reorder fields, and set defaults. |
-| [Mobile Search Button](plugins/mobile-search-button/) | `1.0.5` | Search · Interface | Add a floating Search button above Thymer's mobile `+` button; hide it while the sidebar is open. |
+| [Equation](plugins/equation/) | `1.0.19` | Editor | Write and edit inline or block LaTeX equations, with KaTeX rendering, autocomplete, and custom macros. |
+| [Habit Tracker](plugins/habit-tracker/) | `1.2.26` | Journal · Productivity | Track habits, daily activities, and memories, then review streaks and reports. |
+| [Property Manager](plugins/property-manager/) | `1.0.7` | Collections · Productivity | Keep collection properties and Choice options consistent, apply templates, reorder fields, and set defaults. |
+| [Text Commands](plugins/text-commands/) | `1.0.0` | Editor · Utilities | Command Palette commands to sort selected lines and convert selected text to Upper, Lower, or Capital Case. |
 
-Each plugin directory contains an installable [`thymer-plugin.json`](plugins/equation/thymer-plugin.json) manifest and ready-to-run JavaScript bundle. Use its README for the correct folder link and setup instructions.
+Each plugin directory contains an installable `thymer-plugin.json` manifest and ready-to-run JavaScript bundle. Use its README for the correct folder link and setup instructions.
 
 ### Install and update
 
@@ -22,7 +22,7 @@ Each plugin directory contains an installable [`thymer-plugin.json`](plugins/equ
 
 Thymer keeps and merges existing plugin configuration during a normal update. Plugin data stored in workspace records, such as Habit Tracker entries on Journal pages, stays in the workspace. Some plugins also migrate older local settings caches. If the update review warns that local JavaScript or CSS edits will be replaced, those code edits are separate from plugin settings and will be replaced by the published release. Preserve custom code in your own fork and install from that fork.
 
-Community plugins run with access to the workspace. Review a plugin and its network behavior before installing it. Equation loads KaTeX from jsDelivr, with unpkg as a fallback. Habit Tracker, Property Manager, and Mobile Search Button do not send workspace data to external services.
+Community plugins run with access to the workspace. Review a plugin and its network behavior before installing it. Equation loads KaTeX from jsDelivr, with unpkg as a fallback. Habit Tracker and Property Manager do not send workspace data to external services.
 
 ## Collection plugin and customizations
 

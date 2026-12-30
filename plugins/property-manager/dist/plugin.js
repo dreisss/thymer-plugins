@@ -1436,8 +1436,8 @@ var plugins = (() => {
 			width: 24px;
 			height: 24px;
 			border-radius: var(--radius-normal, 5px);
-			border: 1.5px dashed var(--divider-color, var(--text-muted));
-			opacity: 0.55;
+			border: 1.5px dashed var(--text-muted, var(--divider-color));
+			opacity: 0.72;
 			flex-shrink: 0;
 			box-sizing: border-box;
 		}
@@ -1708,14 +1708,136 @@ var plugins = (() => {
 			}
 		}
 
-		/* ====== Theme-Native Date & Time Picker Popover ====== */
+		/* ====== Theme-Native Date & Time Picker Popover (matches Thymer native) ====== */
 		.tui-dt-popover {
-			width: 268px;
-			padding: 10px;
+			width: 278px;
+			padding: 0;
+			display: flex;
+			flex-direction: column;
+			overflow: hidden;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, var(--cards-bg)));
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			border-radius: var(--modal-radius, 8px);
+			box-shadow: 0 14px 38px color-mix(in srgb, #000 44%, transparent);
+			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-quick {
+			width: 100%;
+			padding: 10px 12px;
+			border: none;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+			border-radius: 0;
+			background: transparent;
+			color: var(--input-fg-color, var(--text-default));
+			font-family: inherit;
+			font-size: 13px;
+			outline: none;
+			box-sizing: border-box;
+			user-select: text;
+			-webkit-user-select: text;
+		}
+
+		.tui-dt-quick::placeholder {
+			color: var(--text-muted);
+		}
+
+		.tui-dt-tabs {
+			display: flex;
+			align-items: center;
+			gap: 14px;
+			padding: 6px 12px 0;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-tab {
+			position: relative;
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			padding: 4px 2px 7px;
+			border: none;
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			cursor: pointer;
+		}
+
+		.tui-dt-tab-x {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 14px;
+			height: 14px;
+			border-radius: 3px;
+			font-size: 11px;
+			line-height: 1;
+			opacity: 0.7;
+		}
+
+		.tui-dt-tab-x:hover {
+			opacity: 1;
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 12%, transparent));
+		}
+
+		.tui-dt-tab:hover {
+			color: var(--text-default);
+		}
+
+		.tui-dt-tab.is-active {
+			color: var(--text-default);
+			font-weight: 600;
+		}
+
+		.tui-dt-tab.is-active::after {
+			content: '';
+			position: absolute;
+			left: 0;
+			right: 0;
+			bottom: -1px;
+			height: 2px;
+			background: var(--text-default);
+			border-radius: 1px;
+		}
+
+		.tui-dt-body {
+			padding: 10px 12px 8px;
 			display: flex;
 			flex-direction: column;
 			gap: 8px;
-			animation: tui-pop-in 95ms cubic-bezier(0.16, 1, 0.3, 1);
+		}
+
+		.tui-dt-inline {
+			display: flex;
+			flex-direction: column;
+			border-radius: var(--radius-normal, 7px);
+			border: 1px solid var(--thin-divider-color, var(--divider-color));
+			background: var(--cards-bg, rgba(128, 128, 128, 0.04));
+			overflow: hidden;
+		}
+
+		.tui-dt-inline-daybar {
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			gap: 4px;
+			padding: 6px 8px;
+			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
+		}
+
+		.tui-dt-inline-step {
+			width: 26px;
+			height: 26px;
+			padding: 0;
+		}
+
+		.tui-dt-inline-today {
+			flex: 1;
+			height: 26px;
+			font-size: 12px;
+			font-weight: 600;
 		}
 
 		.tui-dt-head {
@@ -1729,8 +1851,77 @@ var plugins = (() => {
 			font-size: 13px;
 			font-weight: 600;
 			color: var(--text-default);
-			text-align: center;
-			flex: 1;
+			text-align: left;
+			border: none;
+			background: transparent;
+			font-family: inherit;
+			padding: 2px 6px;
+			margin-left: -6px;
+			border-radius: var(--radius-normal, 5px);
+			cursor: pointer;
+			transition: background-color 75ms ease;
+		}
+
+		.tui-dt-month:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+		}
+
+		.tui-dt-year-grid {
+			display: grid;
+			grid-template-columns: repeat(5, minmax(0, 1fr));
+			gap: 4px;
+			padding: 2px 0;
+		}
+
+		.tui-dt-year {
+			height: 30px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-variant-numeric: tabular-nums;
+			cursor: pointer;
+			transition: background-color 75ms ease, color 75ms ease;
+		}
+
+		.tui-dt-year:hover {
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 14%, transparent)));
+		}
+
+		.tui-dt-year.is-selected,
+		.tui-dt-year.is-selected:hover {
+			background: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			color: var(--cmdpal-selected-fg-color, var(--button-primary-fg-color, #ffffff));
+			font-weight: 600;
+		}
+
+		.tui-dt-nav-btns {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+		}
+
+		.tui-dt-nav-dot {
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			cursor: pointer;
+			font-size: 12px;
+		}
+
+		.tui-dt-nav-dot:hover {
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+			color: var(--text-default);
 		}
 
 		.tui-dt-weekdays,
@@ -1750,6 +1941,7 @@ var plugins = (() => {
 		}
 
 		.tui-dt-day {
+			position: relative;
 			height: 28px;
 			padding: 0;
 			border: none;
@@ -1764,16 +1956,21 @@ var plugins = (() => {
 		}
 
 		.tui-dt-day:hover {
-			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 10%, transparent)));
+			background: var(--cmdpal-hover-bg-color, var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 14%, transparent)));
 		}
 
 		.tui-dt-day.is-outside {
 			color: var(--text-muted);
-			opacity: 0.48;
+			opacity: 0.45;
 		}
 
 		.tui-dt-day.is-today {
-			box-shadow: inset 0 0 0 1px var(--color-primary-500, var(--divider-color));
+			box-shadow: inset 0 0 0 1.5px var(--cmdpal-selected-bg-color, var(--color-primary-500));
+		}
+
+		.tui-dt-day.is-in-range {
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 18%, transparent);
+			border-radius: 3px;
 		}
 
 		.tui-dt-day.is-selected,
@@ -1783,41 +1980,234 @@ var plugins = (() => {
 			font-weight: 600;
 		}
 
-		.tui-dt-time {
+		.tui-dt-day.is-disabled {
+			opacity: 0.4;
+			cursor: not-allowed;
+		}
+
+		.tui-dt-day.is-disabled:hover {
+			background: transparent;
+			opacity: 1;
+			color: transparent;
+		}
+
+		.tui-dt-day.is-disabled:hover::after {
+			content: '\xD7';
+			position: absolute;
+			inset: 0;
+			margin: auto;
+			width: 18px;
+			height: 18px;
+			border-radius: 999px;
+			background: var(--enum-red-fg, #e5484d);
+			color: #ffffff;
+			font-size: 13px;
+			font-weight: 700;
+			line-height: 18px;
+			text-align: center;
+		}
+
+		.tui-dt-controls {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
-			gap: 8px;
+			flex-wrap: wrap;
+			gap: 6px 8px;
 			padding-top: 8px;
+			margin-top: 2px;
 			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
 		}
 
-		.tui-dt-time-label {
-			font-size: 12px;
+		.tui-dt-controls .tui-btn {
+			white-space: nowrap;
+			flex-shrink: 0;
+		}
+
+		.tui-dt-time-toggle {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			font-size: 12.5px;
 			color: var(--text-muted);
+			white-space: nowrap;
+		}
+
+		.tui-dt-time-toggle.is-on {
+			color: var(--text-default);
 		}
 
 		.tui-dt-time-fields {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
+			gap: 3px;
 		}
 
 		.tui-dt-time-input {
-			width: 46px;
-			flex: 0 0 46px;
+			width: 30px;
+			height: 24px;
+			flex: 0 0 30px;
 			text-align: center;
-			padding: 0 4px;
+			padding: 0 2px;
+			font-size: 12.5px;
 			font-variant-numeric: tabular-nums;
 		}
 
-		.tui-dt-foot {
+		.tui-dt-summary {
 			display: flex;
 			align-items: center;
 			justify-content: space-between;
+			gap: 8px;
+			width: calc(100% - 20px);
+			margin: 2px 10px 10px;
+			padding: 5px 6px 5px 10px;
+			border-radius: var(--radius-normal, 6px);
+			border: 1px solid color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 26%, transparent);
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 15%, transparent);
+			font-family: inherit;
+			text-align: left;
+			cursor: pointer;
+			box-sizing: border-box;
+			transition: background-color 90ms ease, border-color 90ms ease;
+		}
+
+		.tui-dt-summary:hover {
+			background: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 22%, transparent);
+			border-color: color-mix(in srgb, var(--cmdpal-selected-bg-color, var(--color-primary-500)) 40%, transparent);
+		}
+
+		.tui-dt-summary-label {
+			display: inline-flex;
+			align-items: center;
 			gap: 6px;
-			padding-top: 6px;
-			border-top: 1px solid var(--thin-divider-color, var(--divider-color));
+			min-width: 0;
+			flex: 1;
+			font-size: 12.5px;
+			font-weight: 500;
+			color: var(--text-default);
+			white-space: nowrap;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+
+		.tui-dt-summary-label i {
+			color: var(--cmdpal-selected-bg-color, var(--color-primary-500));
+			font-size: 14px;
+			flex-shrink: 0;
+		}
+
+		.tui-dt-ok-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			height: 22px;
+			padding: 0 8px;
+			font-size: 11.5px;
+			font-weight: 600;
+			border-radius: var(--radius-normal, 4px);
+			border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
+			background: color-mix(in srgb, var(--text-default) 8%, transparent);
+			color: var(--text-default);
+			flex-shrink: 0;
+		}
+
+		.tui-dt-summary:hover .tui-dt-ok-btn {
+			background: color-mix(in srgb, var(--text-default) 14%, transparent);
+		}
+
+		/* ====== Interactive Numeric Time Range Input (Start \u2192 End) ====== */
+		.tui-time-range {
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			flex-wrap: wrap;
+		}
+
+		.tui-time-box {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			height: 30px;
+			padding: 0 7px;
+			border-radius: var(--radius-normal, 5px);
+			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
+			background: var(--input-bg-color, var(--cards-bg));
+			color: var(--input-fg-color, var(--text-default));
+			box-sizing: border-box;
+			transition: border-color 100ms ease, box-shadow 100ms ease, opacity 100ms ease;
+		}
+
+		.tui-time-box:focus-within {
+			border: var(--input-border-focus, 1px solid var(--color-primary-500));
+			box-shadow: var(--input-border-shadow, 0 0 0 2px color-mix(in srgb, var(--color-primary-500) 22%, transparent));
+		}
+
+		.tui-time-box.is-disabled {
+			opacity: 0.45;
+			cursor: not-allowed;
+		}
+
+		.tui-time-ic {
+			font-size: 14px;
+			color: var(--text-muted);
+			margin-right: 3px;
+			flex-shrink: 0;
+		}
+
+		.tui-time-seg {
+			width: 24px;
+			height: 22px;
+			padding: 0;
+			border: none;
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12.5px;
+			font-weight: 500;
+			font-variant-numeric: tabular-nums;
+			text-align: center;
+			outline: none;
+		}
+
+		.tui-time-seg::placeholder {
+			color: var(--text-muted);
+			opacity: 0.7;
+		}
+
+		.tui-time-seg:disabled {
+			cursor: not-allowed;
+		}
+
+		.tui-time-colon,
+		.tui-time-sep {
+			font-size: 12.5px;
+			color: var(--text-muted);
+			user-select: none;
+		}
+
+		.tui-time-clear {
+			display: none;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			padding: 0;
+			margin-left: 2px;
+			border: none;
+			border-radius: 50%;
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 13px;
+			line-height: 1;
+			cursor: pointer;
+		}
+
+		.tui-time-box.is-filled:not(.is-disabled) .tui-time-clear {
+			display: inline-flex;
+		}
+
+		.tui-time-clear:hover {
+			background: color-mix(in srgb, var(--text-default) 12%, transparent);
+			color: var(--text-default);
 		}
 
 		/* ====== Standardized Date / Period Navigator (< Today > \u{1F4C5}) ====== */
@@ -1966,13 +2356,15 @@ var plugins = (() => {
 				font-size: 13.5px;
 			}
 			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl {
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-sched-util-right .tui-btn-has-icon .tui-btn-lbl {
 				display: none;
 			}
 			.tui-settings-foot .tui-btn-has-icon,
-			.tht-day-foot .tui-btn-has-icon {
-				min-width: 36px;
-				padding: 0 10px;
+			.tht-day-foot .tui-btn-has-icon,
+			.tht-sched-util-right .tui-btn-has-icon {
+				min-width: 34px;
+				padding: 0 9px;
 				justify-content: center;
 			}
 			.tui-icon-btn {
@@ -2158,7 +2550,7 @@ var plugins = (() => {
       document.body?.classList?.add("tui-modal-open");
     } catch {
     }
-    const scrollableSelector = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover, .tht-matrix-wrap";
+    const scrollableSelector = ".tui-settings-scroll, .tui-settings-nav, .tui-scroll, .tui-code-textarea, .tui-icon-list, .tui-select-menu, .tui-popover";
     const findScrollableAncestor = /* @__PURE__ */ __name((startEl, axis) => {
       let cur = startEl && typeof startEl.closest === "function" ? startEl.closest(scrollableSelector) : null;
       while (cur && backdropEl.contains(cur)) {
@@ -2232,10 +2624,12 @@ var plugins = (() => {
     { value: "ti-atom", label: "Atom", keywords: "science physics" },
     { value: "ti-backpack", label: "Backpack", keywords: "school travel bag" },
     { value: "ti-badge", label: "Badge / ID", keywords: "award" },
+    { value: "ti-ban", label: "Ban / Quit / Avoid", keywords: "stop no limit quit" },
     { value: "ti-building-bank", label: "Bank / Finance", keywords: "money" },
     { value: "ti-chart-bar", label: "Bar chart", keywords: "stats analytics" },
     { value: "ti-barbell", label: "Barbell / Weight", keywords: "gym workout exercise fitness" },
     { value: "ti-basket", label: "Basket", keywords: "groceries shop" },
+    { value: "ti-ball-basketball", label: "Basketball", keywords: "sport game" },
     { value: "ti-bath", label: "Bath", keywords: "shower relax hygiene" },
     { value: "ti-battery", label: "Battery", keywords: "energy charge" },
     { value: "ti-beach", label: "Beach / Vacation", keywords: "holiday rest" },
@@ -2247,9 +2641,12 @@ var plugins = (() => {
     { value: "ti-book", label: "Book", keywords: "read reading pages" },
     { value: "ti-bookmark", label: "Bookmark", keywords: "save read" },
     { value: "ti-books", label: "Books", keywords: "study library reading" },
+    { value: "ti-bottle", label: "Bottle / Water", keywords: "drink hydrate" },
     { value: "ti-soup", label: "Bowl / Soup / Food", keywords: "meal eat dinner" },
     { value: "ti-box", label: "Box", keywords: "package organize" },
     { value: "ti-brain", label: "Brain / Mental", keywords: "mind focus think meditation" },
+    { value: "ti-briefcase", label: "Briefcase / Work", keywords: "job office career work" },
+    { value: "ti-broom", label: "Broom / Cleaning", keywords: "clean sweep chores" },
     { value: "ti-brush", label: "Brush", keywords: "art paint clean" },
     { value: "ti-bug", label: "Bug", keywords: "code debug fix" },
     { value: "ti-bus", label: "Bus / Transit", keywords: "commute transport" },
@@ -2281,6 +2678,7 @@ var plugins = (() => {
     { value: "ti-confetti", label: "Confetti / Party", keywords: "celebrate fun" },
     { value: "ti-credit-card", label: "Credit card", keywords: "spend finance" },
     { value: "ti-crown", label: "Crown", keywords: "top win goal" },
+    { value: "ti-cup", label: "Cup / Tea", keywords: "drink tea coffee" },
     { value: "ti-dashboard", label: "Dashboard", keywords: "overview metrics" },
     { value: "ti-database", label: "Database", keywords: "data storage" },
     { value: "ti-devices", label: "Devices", keywords: "screen tech" },
@@ -2308,6 +2706,8 @@ var plugins = (() => {
     { value: "ti-ball-football", label: "Football", keywords: "soccer sport exercise" },
     { value: "ti-users", label: "Friends / Social", keywords: "people family" },
     { value: "ti-device-gamepad-2", label: "Gaming", keywords: "games play fun" },
+    { value: "ti-gift", label: "Gift", keywords: "present reward birthday" },
+    { value: "ti-git-branch", label: "Git / Branch", keywords: "code dev" },
     { value: "ti-headphones", label: "Headphones", keywords: "music podcast audio" },
     { value: "ti-heart", label: "Heart", keywords: "health care love wellness" },
     { value: "ti-heartbeat", label: "Heartbeat", keywords: "cardio pulse health" },
@@ -2325,14 +2725,19 @@ var plugins = (() => {
     { value: "ti-link", label: "Link / URL", keywords: "web connect" },
     { value: "ti-list", label: "List", keywords: "items tasks" },
     { value: "ti-location", label: "Location", keywords: "place travel" },
+    { value: "ti-lock", label: "Lock / Privacy", keywords: "security secret" },
     { value: "ti-luggage", label: "Luggage", keywords: "trip travel" },
     { value: "ti-lungs", label: "Lungs", keywords: "breathing meditation cardio" },
     { value: "ti-mail", label: "Mail", keywords: "email inbox" },
     { value: "ti-map", label: "Map", keywords: "explore travel" },
     { value: "ti-math", label: "Math", keywords: "study numbers" },
     { value: "ti-award", label: "Medal / Achievement", keywords: "reward win" },
+    { value: "ti-microphone", label: "Microphone", keywords: "voice audio record" },
+    { value: "ti-device-mobile", label: "Mobile / Phone", keywords: "screen time phone app" },
     { value: "ti-mood-smile", label: "Mood", keywords: "happy feeling" },
     { value: "ti-moon", label: "Moon / Night", keywords: "evening sleep" },
+    { value: "ti-mountain", label: "Mountain / Hike", keywords: "outdoor nature climb" },
+    { value: "ti-mug", label: "Mug / Coffee", keywords: "tea drink morning" },
     { value: "ti-music", label: "Music", keywords: "song instrument play" },
     { value: "ti-notebook", label: "Notebook / Journal", keywords: "diary write bujo" },
     { value: "ti-notes", label: "Notes", keywords: "write memo" },
@@ -2342,7 +2747,9 @@ var plugins = (() => {
     { value: "ti-paw", label: "Paw", keywords: "pet animal" },
     { value: "ti-pencil", label: "Pencil", keywords: "write edit draw" },
     { value: "ti-phone", label: "Phone call", keywords: "call family friends" },
+    { value: "ti-pig-money", label: "Piggy Bank / Savings", keywords: "save money finance" },
     { value: "ti-pill", label: "Pill / Vitamins", keywords: "medicine supplement health" },
+    { value: "ti-pin", label: "Pin", keywords: "important save" },
     { value: "ti-pizza", label: "Pizza", keywords: "food meal" },
     { value: "ti-plane", label: "Plane", keywords: "flight travel" },
     { value: "ti-plant", label: "Plant / Garden", keywords: "water grow nature" },
@@ -2359,22 +2766,28 @@ var plugins = (() => {
     { value: "ti-scale", label: "Scale", keywords: "weight balance" },
     { value: "ti-school", label: "School / Education", keywords: "study class learn" },
     { value: "ti-search", label: "Search", keywords: "research find" },
+    { value: "ti-settings", label: "Settings / Gear", keywords: "config preferences" },
+    { value: "ti-shopping-bag", label: "Shopping Bag", keywords: "buy store" },
     { value: "ti-shopping-cart", label: "Shopping Cart", keywords: "groceries buy" },
     { value: "ti-sparkles", label: "Sparkles / Memory", keywords: "highlight special" },
     { value: "ti-stack", label: "Stack", keywords: "layers organize" },
     { value: "ti-star", label: "Star", keywords: "favorite goal" },
+    { value: "ti-stopwatch", label: "Stopwatch / Timer", keywords: "time focus workout" },
     { value: "ti-sun", label: "Sun / Day", keywords: "morning afternoon daytime" },
     { value: "ti-sunrise", label: "Sunrise", keywords: "early morning" },
     { value: "ti-sunset", label: "Sunset", keywords: "evening dusk" },
+    { value: "ti-swimming", label: "Swimming", keywords: "pool sport exercise" },
     { value: "ti-table", label: "Table", keywords: "tracker data" },
     { value: "ti-tag", label: "Tag", keywords: "label category" },
     { value: "ti-target", label: "Target / Goals", keywords: "aim focus" },
     { value: "ti-users-group", label: "Team / Group", keywords: "collaboration people" },
     { value: "ti-tent", label: "Tent / Camping", keywords: "outdoor nature" },
+    { value: "ti-terminal", label: "Terminal / CLI", keywords: "code dev shell" },
     { value: "ti-letter-t", label: "Text", keywords: "note write" },
     { value: "ti-ticket", label: "Ticket", keywords: "event movie" },
     { value: "ti-tools", label: "Tools / Project", keywords: "build fix diy" },
     { value: "ti-train", label: "Train", keywords: "commute travel" },
+    { value: "ti-trash", label: "Trash / Delete", keywords: "bin garbage chores lixeira remove" },
     { value: "ti-tree", label: "Tree / Park", keywords: "nature walk" },
     { value: "ti-trending-up", label: "Trending / Growth", keywords: "progress habit" },
     { value: "ti-trophy", label: "Trophy", keywords: "win achievement goal" },
@@ -2602,7 +3015,7 @@ var plugins = (() => {
     return btn;
   }
   __name(createIconButton, "createIconButton");
-  function createSelect({ value, options = [], onChange, disabled = false, title = "", header = "", minWidth = 160 }) {
+  function createSelect({ value, options = [], onChange, onCreateOption = null, disabled = false, title = "", header = "", minWidth = 160 }) {
     let current = value;
     const trigger = document.createElement("button");
     trigger.type = "button";
@@ -2616,12 +3029,12 @@ var plugins = (() => {
     chevron.setAttribute("aria-hidden", "true");
     trigger.append(contentSpan, chevron);
     const renderTrigger = /* @__PURE__ */ __name(() => {
-      const found = options.find((o) => o.value === current) || options[0];
+      const found = options.find((o) => o.value === current) || (current == null ? options[0] : null);
       if (!found) {
-        contentSpan.textContent = "";
+        contentSpan.textContent = title || "Select\u2026";
         return;
       }
-      current = found.value;
+      if (current == null) current = found.value;
       contentSpan.innerHTML = found.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(found.icon)}</span><span>${escapeHtml(found.label)}</span>` : escapeHtml(found.label);
     }, "renderTrigger");
     renderTrigger();
@@ -2650,12 +3063,27 @@ var plugins = (() => {
         closeActivePopover();
         if (changed && typeof onChange === "function") onChange(current);
       }, "choose");
+      const createAndChoose = /* @__PURE__ */ __name(async (rawLabel) => {
+        if (typeof onCreateOption !== "function") return;
+        const clean = String(rawLabel || "").trim();
+        if (!clean) return;
+        const created = await onCreateOption(clean);
+        if (!created) return;
+        const opt = typeof created === "object" ? created : { value: String(created), label: clean };
+        if (!options.some((o) => o.value === opt.value)) {
+          options.push(opt);
+        }
+        choose(opt);
+      }, "createAndChoose");
       const renderMenu = /* @__PURE__ */ __name(() => {
         menu.innerHTML = "";
-        const q = searchInput.value.trim().toLowerCase();
+        const rawQ = searchInput.value.trim();
+        const q = rawQ.toLowerCase();
         filtered = q ? options.filter((o) => String(o.label || "").toLowerCase().includes(q)) : [...options];
         if (hiIndex >= filtered.length) hiIndex = Math.max(0, filtered.length - 1);
-        if (filtered.length === 0) {
+        const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
+        const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
+        if (filtered.length === 0 && !canCreate) {
           const empty = document.createElement("div");
           empty.className = "tui-select-empty";
           empty.textContent = "No matches";
@@ -2683,25 +3111,47 @@ var plugins = (() => {
           });
           menu.appendChild(item);
         });
+        if (canCreate) {
+          const createItem = document.createElement("button");
+          createItem.type = "button";
+          const isCreateHi = hiIndex === filtered.length || filtered.length === 0;
+          createItem.className = `tui-popover-item${isCreateHi ? " is-highlighted" : ""}`;
+          createItem.innerHTML = `
+					<span class="tui-popover-item-main">
+						<span class="tui-select-opt-icon">${renderIconHtml("ti-plus")}</span>
+						<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span>
+					</span>
+				`;
+          createItem.addEventListener("click", (clickEv) => {
+            clickEv.preventDefault();
+            clickEv.stopPropagation();
+            createAndChoose(rawQ);
+          });
+          menu.appendChild(createItem);
+        }
       }, "renderMenu");
       searchInput.addEventListener("input", () => {
         hiIndex = 0;
         renderMenu();
       });
       searchInput.addEventListener("keydown", (keyEv) => {
+        const q = searchInput.value.trim().toLowerCase();
+        const hasExact = q && options.some((o) => String(o.label || "").trim().toLowerCase() === q);
+        const canCreate = Boolean(q && !hasExact && typeof onCreateOption === "function");
+        const totalItems = filtered.length + (canCreate ? 1 : 0);
         if (keyEv.key === "ArrowDown") {
           keyEv.preventDefault();
           keyEv.stopPropagation();
-          if (filtered.length > 0) {
-            hiIndex = (hiIndex + 1) % filtered.length;
+          if (totalItems > 0) {
+            hiIndex = (hiIndex + 1) % totalItems;
             renderMenu();
             menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
           }
         } else if (keyEv.key === "ArrowUp") {
           keyEv.preventDefault();
           keyEv.stopPropagation();
-          if (filtered.length > 0) {
-            hiIndex = (hiIndex - 1 + filtered.length) % filtered.length;
+          if (totalItems > 0) {
+            hiIndex = (hiIndex - 1 + totalItems) % totalItems;
             renderMenu();
             menu.children[hiIndex]?.scrollIntoView?.({ block: "nearest" });
           }
@@ -2709,6 +3159,9 @@ var plugins = (() => {
           keyEv.preventDefault();
           keyEv.stopPropagation();
           if (filtered[hiIndex]) choose(filtered[hiIndex]);
+          else if (canCreate) {
+            createAndChoose(searchInput.value.trim());
+          }
         }
       });
       renderMenu();
