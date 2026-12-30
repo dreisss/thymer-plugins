@@ -3958,14 +3958,14 @@ export function buildStyles() {
 
 		@media (max-width: 760px) {
 			.tht-sched {
-				padding: 12px;
+				padding: 18px 14px 24px;
 			}
 			.tht-sched-topbar {
 				flex-wrap: nowrap;
 				align-items: center;
 				justify-content: space-between;
 				gap: 8px;
-				padding-bottom: 10px;
+				padding: 6px 0 12px;
 				margin-bottom: 14px;
 			}
 			.tht-sched-top-left {
@@ -3998,6 +3998,8 @@ export function buildStyles() {
 				gap: 4px;
 			}
 			.tht-sched-zoom {
+				height: 36px;
+				box-sizing: border-box;
 				padding: 2px;
 				gap: 2px;
 			}
