@@ -1044,9 +1044,10 @@ var plugins = (() => {
 		/* ====== Inputs & Buttons ====== */
 		.tui-input,
 		.tui-select {
-			flex: 1;
+			flex: 1 1 auto;
 			min-width: 0;
 			height: 30px;
+			min-height: 30px;
 			padding: 0 10px;
 			border-radius: var(--radius-normal, 3px);
 			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
@@ -1133,6 +1134,12 @@ var plugins = (() => {
 		.tui-time-clear:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
 			outline-offset: 2px;
+		}
+
+		.tui-popover .tui-input {
+			flex: 0 0 auto;
+			width: 100%;
+			box-sizing: border-box;
 		}
 
 		.tui-input.tui-mono {
@@ -2869,21 +2876,24 @@ var plugins = (() => {
   // shared/thymer-ui/pickers.js
   var TABLER_ICON_RE = /^ti-[a-z0-9-]+$/i;
   var NEUTRAL_DEFAULT_ICON = "ti-circle";
-  var activePopoverCleanup = null;
-  var activePopoverTrigger = null;
+  var popoverStack = [];
   function hasActivePopover() {
-    return typeof activePopoverCleanup === "function";
+    return popoverStack.length > 0;
   }
   __name(hasActivePopover, "hasActivePopover");
-  function closeActivePopover({ restoreFocus = false } = {}) {
-    if (typeof activePopoverCleanup === "function") {
-      const trigger = activePopoverTrigger;
-      const cleanup = activePopoverCleanup;
-      activePopoverCleanup = null;
-      activePopoverTrigger = null;
-      cleanup();
-      if (restoreFocus && trigger && typeof trigger.focus === "function") {
-        trigger.focus();
+  function closeActivePopover({ restoreFocus = false, all = false } = {}) {
+    if (all) {
+      while (popoverStack.length > 0) {
+        const top2 = popoverStack.pop();
+        top2.cleanup();
+      }
+      return;
+    }
+    const top = popoverStack.pop();
+    if (top) {
+      top.cleanup();
+      if (restoreFocus && top.trigger && typeof top.trigger.focus === "function") {
+        top.trigger.focus();
       }
     }
   }

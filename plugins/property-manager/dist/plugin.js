@@ -827,9 +827,10 @@ var plugins = (() => {
 		/* ====== Inputs & Buttons ====== */
 		.tui-input,
 		.tui-select {
-			flex: 1;
+			flex: 1 1 auto;
 			min-width: 0;
 			height: 30px;
+			min-height: 30px;
 			padding: 0 10px;
 			border-radius: var(--radius-normal, 3px);
 			border: var(--input-border, 1px solid var(--thin-divider-color, var(--divider-color)));
@@ -916,6 +917,12 @@ var plugins = (() => {
 		.tui-time-clear:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
 			outline-offset: 2px;
+		}
+
+		.tui-popover .tui-input {
+			flex: 0 0 auto;
+			width: 100%;
+			box-sizing: border-box;
 		}
 
 		.tui-input.tui-mono {
@@ -2835,21 +2842,24 @@ var plugins = (() => {
     { value: "ti-writing", label: "Writing / Blog", keywords: "journal essay" },
     { value: "ti-yoga", label: "Yoga / Meditation", keywords: "stretching mobility calm" }
   ];
-  var activePopoverCleanup = null;
-  var activePopoverTrigger = null;
+  var popoverStack = [];
   function hasActivePopover() {
-    return typeof activePopoverCleanup === "function";
+    return popoverStack.length > 0;
   }
   __name(hasActivePopover, "hasActivePopover");
-  function closeActivePopover({ restoreFocus = false } = {}) {
-    if (typeof activePopoverCleanup === "function") {
-      const trigger = activePopoverTrigger;
-      const cleanup = activePopoverCleanup;
-      activePopoverCleanup = null;
-      activePopoverTrigger = null;
-      cleanup();
-      if (restoreFocus && trigger && typeof trigger.focus === "function") {
-        trigger.focus();
+  function closeActivePopover({ restoreFocus = false, all = false } = {}) {
+    if (all) {
+      while (popoverStack.length > 0) {
+        const top2 = popoverStack.pop();
+        top2.cleanup();
+      }
+      return;
+    }
+    const top = popoverStack.pop();
+    if (top) {
+      top.cleanup();
+      if (restoreFocus && top.trigger && typeof top.trigger.focus === "function") {
+        top.trigger.focus();
       }
     }
   }
@@ -2967,15 +2977,26 @@ var plugins = (() => {
     onKeyDown: customKeyDown = null,
     closeOnScroll = false
   } = {}) {
-    closeActivePopover();
+    while (popoverStack.length > 0) {
+      const top = popoverStack[popoverStack.length - 1];
+      if (top.popover.contains(triggerEl)) break;
+      closeActivePopover();
+    }
     document.body.appendChild(popover);
     positionPopover(popover, triggerEl, minWidth);
     let lastWidth = typeof window !== "undefined" ? window.innerWidth : 0;
+    const isTop = /* @__PURE__ */ __name(() => popoverStack[popoverStack.length - 1]?.popover === popover, "isTop");
     const onPointerDown = /* @__PURE__ */ __name((ev) => {
+      if (!isTop()) return;
       if (popover.contains(ev.target) || triggerEl.contains(ev.target)) return;
-      closeActivePopover();
+      while (popoverStack.length > 0) {
+        const top = popoverStack[popoverStack.length - 1];
+        if (top.popover.contains(ev.target) || top.trigger.contains(ev.target)) break;
+        closeActivePopover();
+      }
     }, "onPointerDown");
     const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (!isTop()) return;
       if (typeof customKeyDown === "function") {
         const handled = customKeyDown(ev);
         if (handled) return;
@@ -2987,13 +3008,13 @@ var plugins = (() => {
       }
     }, "onKeyDown");
     const onScroll = /* @__PURE__ */ __name((ev) => {
-      if (popover.contains(ev.target)) return;
+      if (!isTop() || popover.contains(ev.target)) return;
       closeActivePopover();
     }, "onScroll");
     const onResize = /* @__PURE__ */ __name(() => {
       const curWidth = typeof window !== "undefined" ? window.innerWidth : lastWidth;
       if (Math.abs(curWidth - lastWidth) > 2) {
-        closeActivePopover();
+        closeActivePopover({ all: true });
         return;
       }
       if (popover.isConnected && triggerEl.isConnected) {
@@ -3015,20 +3036,23 @@ var plugins = (() => {
         window.visualViewport?.addEventListener("scroll", onViewportChange, { passive: true });
       }
     }, 0);
-    activePopoverTrigger = triggerEl;
-    activePopoverCleanup = /* @__PURE__ */ __name(() => {
-      clearTimeout(timerId);
-      document.removeEventListener("pointerdown", onPointerDown, true);
-      document.removeEventListener("keydown", onKeyDown, true);
-      if (typeof window !== "undefined") {
-        if (closeOnScroll) window.removeEventListener("scroll", onScroll, true);
-        window.removeEventListener("resize", onResize);
-        window.visualViewport?.removeEventListener("resize", onViewportChange);
-        window.visualViewport?.removeEventListener("scroll", onViewportChange);
-      }
-      popover.remove();
-      if (typeof onClose === "function") onClose();
-    }, "activePopoverCleanup");
+    popoverStack.push({
+      popover,
+      trigger: triggerEl,
+      cleanup: /* @__PURE__ */ __name(() => {
+        clearTimeout(timerId);
+        document.removeEventListener("pointerdown", onPointerDown, true);
+        document.removeEventListener("keydown", onKeyDown, true);
+        if (typeof window !== "undefined") {
+          if (closeOnScroll) window.removeEventListener("scroll", onScroll, true);
+          window.removeEventListener("resize", onResize);
+          window.visualViewport?.removeEventListener("resize", onViewportChange);
+          window.visualViewport?.removeEventListener("scroll", onViewportChange);
+        }
+        popover.remove();
+        if (typeof onClose === "function") onClose();
+      }, "cleanup")
+    });
   }
   __name(mountPopover, "mountPopover");
   function createIconButton({ icon = "", iconHtml = "", label = "", variant = "ghost", title = "", disabled = false, onClick }) {
