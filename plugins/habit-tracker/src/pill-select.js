@@ -3,10 +3,7 @@
  * (shared across Tracker, Activities, and Planner).
  */
 
-import { renderIconHtml, mountPopover, closeActivePopover, escapeHtml } from '../../../shared/thymer-ui/index.js';
-
-const CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+import { renderIconHtml, mountPopover, closeActivePopover, escapeHtml, CHECK_SVG, PLUS_SVG } from '../../../shared/thymer-ui/index.js';
 
 function resolveOption(habit, optId) {
 	const found = (habit.options || []).find((o) => o.id === optId);

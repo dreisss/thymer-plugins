@@ -43,7 +43,9 @@ import {
 	escapeHtml,
 	closeActivePopover,
 	ensureThymerUIStyles,
-	CHECK_SVG
+	CHECK_SVG,
+	GRIP_SVG,
+	createCheckbox
 } from '../../../shared/thymer-ui/index.js';
 import { renderSelectTriggerContent, openSelectDropdown } from './pill-select.js';
 import { buildHabitRow } from './tracker-section.js';
@@ -891,13 +893,20 @@ export function mountPlannerPanel(panel, ctx) {
 					grip.className = 'tht-sched-task-grip';
 					grip.setAttribute('aria-hidden', 'true');
 					grip.title = 'Drag onto Schedule to set time';
-					grip.innerHTML = '<svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor"><circle cx="2" cy="2" r="1"/><circle cx="6" cy="2" r="1"/><circle cx="2" cy="6" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="2" cy="10" r="1"/><circle cx="6" cy="10" r="1"/></svg>';
+					grip.innerHTML = GRIP_SVG;
 
-					const checkBtn = document.createElement('button');
-					checkBtn.type = 'button';
-					checkBtn.className = `tht-check${pt.isDone ? ' is-checked' : ''}`;
-					checkBtn.setAttribute('aria-label', pt.label);
-					checkBtn.innerHTML = CHECK_SVG;
+					const { el: checkBtn } = createCheckbox({
+						checked: pt.isDone,
+						label: pt.label,
+						className: 'tht-check',
+						onChange: async () => {
+							try {
+								await pt.task.setMetaProperty?.('done', pt.isDone ? 'none' : 'done');
+								await loadDayData(currentIso);
+								render();
+							} catch {}
+						}
+					});
 
 					const lblEl = document.createElement('span');
 					lblEl.className = 'tht-sched-task-lbl';
@@ -914,15 +923,6 @@ export function mountPlannerPanel(panel, ctx) {
 						ctx.onOpenTask?.(pt.task);
 					});
 					lblEl.appendChild(openBtn);
-
-					const toggleTask = async () => {
-						try {
-							await pt.task.setMetaProperty?.('done', pt.isDone ? 'none' : 'done');
-							await loadDayData(currentIso);
-							render();
-						} catch {}
-					};
-					checkBtn.addEventListener('click', (ev) => { ev.stopPropagation(); toggleTask(); });
 
 					let isEditingTitle = false;
 					lblEl.addEventListener('click', (ev) => {

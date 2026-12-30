@@ -1768,6 +1768,47 @@ var plugins = (() => {
 		}
 
 		/* ====== Keyboard Focus-Visible Rings ====== */
+		.tui-check {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 15px;
+			height: 15px;
+			padding: 0;
+			box-sizing: border-box;
+			border-radius: 2px;
+			border: 2px solid var(--ed-check-div-border, var(--text-muted));
+			background: transparent;
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, #ffffff));
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: background-color 110ms ease, border-color 110ms ease;
+		}
+
+		.tui-check:hover {
+			border-color: var(--ed-check-div-hover-border, var(--text-default));
+			background: color-mix(in srgb, var(--ed-check-div-border, var(--text-muted)) 14%, transparent);
+		}
+
+		.tui-check.is-checked {
+			background: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+			border-color: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+		}
+
+		.tui-check svg {
+			width: 10px;
+			height: 10px;
+			opacity: 0;
+			transform: scale(0.75);
+			transition: opacity 100ms ease, transform 100ms ease;
+		}
+
+		.tui-check.is-checked svg {
+			opacity: 1;
+			transform: scale(1);
+		}
+
+		.tui-check:focus-visible,
 		.tui-btn:focus-visible,
 		.tui-nav-btn:focus-visible,
 		.tui-close-btn:focus-visible,
@@ -3364,6 +3405,32 @@ var plugins = (() => {
 
   // shared/thymer-ui/components.js
   var CHECK_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
+  function createCheckbox({ checked = false, label = "", className = "", onChange } = {}) {
+    let isChecked = Boolean(checked);
+    const el = document.createElement("button");
+    el.type = "button";
+    el.className = `tui-check${isChecked ? " is-checked" : ""}${className ? ` ${className}` : ""}`;
+    el.setAttribute("role", "checkbox");
+    el.setAttribute("aria-checked", String(isChecked));
+    if (label) el.setAttribute("aria-label", label);
+    el.innerHTML = CHECK_SVG;
+    const setChecked = /* @__PURE__ */ __name((next) => {
+      isChecked = Boolean(next);
+      el.classList.toggle("is-checked", isChecked);
+      el.setAttribute("aria-checked", String(isChecked));
+    }, "setChecked");
+    if (typeof onChange === "function") {
+      el.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        setChecked(!isChecked);
+        onChange(isChecked, ev);
+      });
+    }
+    return { el, isChecked: /* @__PURE__ */ __name(() => isChecked, "isChecked"), setChecked };
+  }
+  __name(createCheckbox, "createCheckbox");
   function escapeHtml(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
@@ -4079,7 +4146,6 @@ var plugins = (() => {
     };
   }
   __name(createSelect, "createSelect");
-  var GRIP_SVG = '<svg viewBox="0 0 12 16" fill="currentColor" aria-hidden="true"><circle cx="3.5" cy="3.5" r="1.15"/><circle cx="8.5" cy="3.5" r="1.15"/><circle cx="3.5" cy="8" r="1.15"/><circle cx="8.5" cy="8" r="1.15"/><circle cx="3.5" cy="12.5" r="1.15"/><circle cx="8.5" cy="12.5" r="1.15"/></svg>';
   function createSearchableIconList({ getSelected, fallback, onPick }) {
     const searchInput = document.createElement("input");
     searchInput.type = "text";
@@ -9713,6 +9779,10 @@ var plugins = (() => {
 		.tht-sched-task:focus-within .tht-sched-task-grip {
 			opacity: 0.72;
 		}
+		.tht-sched-task-grip svg {
+			width: 10px;
+			height: 14px;
+		}
 		.tht-sched-task-text {
 			cursor: text;
 			border-radius: 3px;
@@ -10703,8 +10773,6 @@ var plugins = (() => {
   init_schema();
 
   // plugins/habit-tracker/src/pill-select.js
-  var CHECK_SVG2 = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.4 6.3L4.9 8.8L9.6 3.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-  var PLUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   function resolveOption(habit, optId) {
     const found = (habit.options || []).find((o) => o.id === optId);
     if (found) return found;
@@ -10855,7 +10923,7 @@ var plugins = (() => {
         if (isSel) {
           const dotCheck = document.createElement("span");
           dotCheck.className = "tht-dropdown-dot-check";
-          dotCheck.innerHTML = CHECK_SVG2;
+          dotCheck.innerHTML = CHECK_SVG;
           btn.appendChild(dotCheck);
         }
         const pill = document.createElement("span");
@@ -10961,7 +11029,6 @@ var plugins = (() => {
   __name(openSelectDropdown, "openSelectDropdown");
 
   // plugins/habit-tracker/src/tracker-section.js
-  var PLUS_SVG2 = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M6 2.5v7M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   var BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>';
   var RESET_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg>';
   var quitTickers = /* @__PURE__ */ new Set();
@@ -11178,7 +11245,7 @@ var plugins = (() => {
         const extraBtn = document.createElement("button");
         extraBtn.type = "button";
         extraBtn.className = "tht-extra-btn";
-        extraBtn.innerHTML = `${PLUS_SVG2}<span>Add extra</span>`;
+        extraBtn.innerHTML = `${PLUS_SVG}<span>Add extra</span>`;
         extraBtn.title = "Add an unscheduled or paused habit for this day";
         extraBtn.addEventListener("click", (ev) => {
           ev.preventDefault();
@@ -11343,7 +11410,7 @@ var plugins = (() => {
         const pct = target > 0 ? Math.min(100, Math.round(cleanVal / target * 100)) : cleanVal > 0 ? 100 : 0;
         applyProgress(pct, complete);
         ringBtn.classList.toggle("is-complete", complete);
-        ringBtn.innerHTML = `<span class="tht-ring-glyph">${complete ? CHECK_SVG : PLUS_SVG2}</span>`;
+        ringBtn.innerHTML = `<span class="tht-ring-glyph">${complete ? CHECK_SVG : PLUS_SVG}</span>`;
       }, "syncNumberUI");
       syncNumberUI(initialNum);
       let numTimer = null;
@@ -16344,12 +16411,20 @@ var plugins = (() => {
             grip.className = "tht-sched-task-grip";
             grip.setAttribute("aria-hidden", "true");
             grip.title = "Drag onto Schedule to set time";
-            grip.innerHTML = '<svg width="8" height="12" viewBox="0 0 8 12" fill="currentColor"><circle cx="2" cy="2" r="1"/><circle cx="6" cy="2" r="1"/><circle cx="2" cy="6" r="1"/><circle cx="6" cy="6" r="1"/><circle cx="2" cy="10" r="1"/><circle cx="6" cy="10" r="1"/></svg>';
-            const checkBtn = document.createElement("button");
-            checkBtn.type = "button";
-            checkBtn.className = `tht-check${pt.isDone ? " is-checked" : ""}`;
-            checkBtn.setAttribute("aria-label", pt.label);
-            checkBtn.innerHTML = CHECK_SVG;
+            grip.innerHTML = GRIP_SVG;
+            const { el: checkBtn } = createCheckbox({
+              checked: pt.isDone,
+              label: pt.label,
+              className: "tht-check",
+              onChange: /* @__PURE__ */ __name(async () => {
+                try {
+                  await pt.task.setMetaProperty?.("done", pt.isDone ? "none" : "done");
+                  await loadDayData(currentIso);
+                  render();
+                } catch {
+                }
+              }, "onChange")
+            });
             const lblEl = document.createElement("span");
             lblEl.className = "tht-sched-task-lbl";
             renderTaskContent(lblEl, pt);
@@ -16364,18 +16439,6 @@ var plugins = (() => {
               ctx.onOpenTask?.(pt.task);
             });
             lblEl.appendChild(openBtn);
-            const toggleTask = /* @__PURE__ */ __name(async () => {
-              try {
-                await pt.task.setMetaProperty?.("done", pt.isDone ? "none" : "done");
-                await loadDayData(currentIso);
-                render();
-              } catch {
-              }
-            }, "toggleTask");
-            checkBtn.addEventListener("click", (ev) => {
-              ev.stopPropagation();
-              toggleTask();
-            });
             let isEditingTitle = false;
             lblEl.addEventListener("click", (ev) => {
               if (ev.target.closest(".tht-sched-task-link, .tht-sched-task-open-btn, .tht-sched-task-text") || isEditingTitle) return;

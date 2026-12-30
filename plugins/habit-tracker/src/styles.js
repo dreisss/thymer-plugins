@@ -3284,6 +3284,10 @@ export function buildStyles() {
 		.tht-sched-task:focus-within .tht-sched-task-grip {
 			opacity: 0.72;
 		}
+		.tht-sched-task-grip svg {
+			width: 10px;
+			height: 14px;
+		}
 		.tht-sched-task-text {
 			cursor: text;
 			border-radius: 3px;
