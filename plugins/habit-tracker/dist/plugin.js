@@ -2994,9 +2994,9 @@ var plugins = (() => {
 			.tui-close-btn {
 				top: calc(8px + env(safe-area-inset-top, 0px));
 				right: 8px;
-				width: 34px;
-				height: 34px;
-				font-size: 16px;
+				width: 36px;
+				height: 36px;
+				font-size: 17px;
 			}
 			.tui-settings-nav {
 				width: 100%;
@@ -3053,18 +3053,25 @@ var plugins = (() => {
 				display: none;
 			}
 			.tui-settings-foot .tui-btn-has-icon {
-				min-width: 34px;
-				padding: 0 9px;
+				min-width: 38px;
+				height: 36px;
+				padding: 0 10px;
 				justify-content: center;
 			}
 			.tui-icon-btn:not(.tui-icon-btn-labeled) {
-				width: 34px;
-				height: 34px;
+				width: 36px;
+				height: 36px;
+				font-size: 16px;
+			}
+			.tui-icon-btn:not(.tui-icon-btn-labeled) svg {
+				width: 16px;
+				height: 16px;
 			}
 			.tui-icon-btn.tui-icon-btn-labeled {
 				width: auto;
-				height: 34px;
+				height: 36px;
 				padding: 0 12px;
+				font-size: 13px;
 			}
 			.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
 				width: 36px;
@@ -3073,6 +3080,19 @@ var plugins = (() => {
 			.tui-icon-btn.tui-btn-primary.tui-icon-btn-labeled {
 				height: 36px;
 				padding: 0 14px;
+			}
+			.tui-color-swatch-btn,
+			.tui-ci-btn {
+				width: 36px;
+				height: 36px;
+			}
+			.tui-drag-handle {
+				width: 28px;
+				height: 32px;
+			}
+			.tui-dt-time-input {
+				height: 34px;
+				font-size: 16px;
 			}
 			.tui-select-search,
 			.tui-icon-search {
@@ -3089,15 +3109,15 @@ var plugins = (() => {
 				font-size: 14px;
 			}
 			.tui-date-nav-center {
-				height: 32px;
-				padding: 0 8px;
-				font-size: 12.5px;
+				height: 36px;
+				padding: 0 10px;
+				font-size: 13.5px;
 			}
 			.tui-date-nav .tui-icon-btn,
 			.tui-date-nav-picker.tui-select-btn {
-				width: 32px;
-				min-width: 32px;
-				height: 32px;
+				width: 36px;
+				min-width: 36px;
+				height: 36px;
 			}
 			.tui-settings-foot {
 				flex-wrap: wrap;
@@ -7503,6 +7523,11 @@ var plugins = (() => {
 				margin-left: 0;
 				justify-content: flex-end;
 			}
+			.tht-day-pill {
+				width: 32px;
+				height: 32px;
+				font-size: 13px;
+			}
 		}
 
 		/* ====== Active Days Selector in Settings ====== */
@@ -8802,9 +8827,14 @@ var plugins = (() => {
 				gap: 4px;
 			}
 			.tht-icon-btn {
-				width: 30px;
-				height: 30px;
-				font-size: 17px;
+				width: 34px;
+				height: 34px;
+				font-size: 18px;
+			}
+			.tht-filter-chip {
+				min-height: 30px;
+				padding: 0 10px;
+				font-size: 12.5px;
 			}
 			.tht-badge {
 				height: 20px;
@@ -8849,12 +8879,12 @@ var plugins = (() => {
 				font-size: 16px;
 			}
 			.tht-card-action-btn {
-				width: 18px;
-				height: 18px;
+				width: 20px;
+				height: 20px;
 			}
 			.tht-card-action-btn svg {
-				width: 11px;
-				height: 11px;
+				width: 12px;
+				height: 12px;
 			}
 			.tht-card-ring-btn {
 				width: 30px;
@@ -8886,12 +8916,12 @@ var plugins = (() => {
 			}
 			.tht-num-step {
 				opacity: 1;
-				width: 28px;
-				height: 28px;
-				font-size: 16px;
+				width: 34px;
+				height: 34px;
+				font-size: 17px;
 			}
 			.tht-text-input {
-				height: 32px;
+				height: 34px;
 				font-size: 16px;
 			}
 			.tht-memory-textarea {
@@ -8899,8 +8929,12 @@ var plugins = (() => {
 				min-height: 84px;
 			}
 			.tht-select-trigger {
-				min-height: 32px;
-				padding: 3px 6px;
+				min-height: 36px;
+				padding: 4px 8px;
+			}
+			.tht-pill-remove {
+				padding: 2px 5px;
+				font-size: 14px;
 			}
 			.tht-pill {
 				font-size: 13.5px;
@@ -10693,8 +10727,8 @@ var plugins = (() => {
 				gap: 2px;
 			}
 			.tht-sched-zoom-btn {
-				width: 30px;
-				height: 30px;
+				width: 32px;
+				height: 32px;
 			}
 			.tht-sched-zoom-btn svg {
 				width: 14px;
@@ -10705,22 +10739,22 @@ var plugins = (() => {
 				font-size: 12px;
 			}
 			.tht-sched-minical-btn {
-				width: 28px;
-				height: 28px;
-				font-size: 14px;
+				width: 32px;
+				height: 32px;
+				font-size: 15px;
 			}
 			.tht-sched-minical-day {
-				height: 30px;
-				font-size: 13px;
+				height: 34px;
+				font-size: 13.5px;
 			}
 			.tht-sched-rail-toggle {
-				min-height: 30px;
-				font-size: 11.5px;
+				min-height: 32px;
+				font-size: 12px;
 			}
 			.tht-sched-rail-head .tht-extra-btn {
-				min-height: 30px;
+				min-height: 32px;
 				padding: 4px 10px;
-				font-size: 12.5px;
+				font-size: 13px;
 			}
 			.tht-sched-allday {
 				padding: 8px 6px;
@@ -10818,9 +10852,9 @@ var plugins = (() => {
 			}
 			.tht-day-foot .tui-btn-has-icon,
 			.tht-sched-util-right .tui-btn-has-icon {
-				width: 34px;
-				min-width: 34px;
-				height: 34px;
+				width: 36px;
+				min-width: 36px;
+				height: 36px;
 				padding: 0;
 				justify-content: center;
 			}

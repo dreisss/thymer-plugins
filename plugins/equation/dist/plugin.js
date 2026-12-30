@@ -1860,9 +1860,9 @@ var plugins = (() => {
 			.tui-close-btn {
 				top: calc(8px + env(safe-area-inset-top, 0px));
 				right: 8px;
-				width: 34px;
-				height: 34px;
-				font-size: 16px;
+				width: 36px;
+				height: 36px;
+				font-size: 17px;
 			}
 			.tui-settings-nav {
 				width: 100%;
@@ -1919,18 +1919,25 @@ var plugins = (() => {
 				display: none;
 			}
 			.tui-settings-foot .tui-btn-has-icon {
-				min-width: 34px;
-				padding: 0 9px;
+				min-width: 38px;
+				height: 36px;
+				padding: 0 10px;
 				justify-content: center;
 			}
 			.tui-icon-btn:not(.tui-icon-btn-labeled) {
-				width: 34px;
-				height: 34px;
+				width: 36px;
+				height: 36px;
+				font-size: 16px;
+			}
+			.tui-icon-btn:not(.tui-icon-btn-labeled) svg {
+				width: 16px;
+				height: 16px;
 			}
 			.tui-icon-btn.tui-icon-btn-labeled {
 				width: auto;
-				height: 34px;
+				height: 36px;
 				padding: 0 12px;
+				font-size: 13px;
 			}
 			.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
 				width: 36px;
@@ -1939,6 +1946,19 @@ var plugins = (() => {
 			.tui-icon-btn.tui-btn-primary.tui-icon-btn-labeled {
 				height: 36px;
 				padding: 0 14px;
+			}
+			.tui-color-swatch-btn,
+			.tui-ci-btn {
+				width: 36px;
+				height: 36px;
+			}
+			.tui-drag-handle {
+				width: 28px;
+				height: 32px;
+			}
+			.tui-dt-time-input {
+				height: 34px;
+				font-size: 16px;
 			}
 			.tui-select-search,
 			.tui-icon-search {
@@ -1955,15 +1975,15 @@ var plugins = (() => {
 				font-size: 14px;
 			}
 			.tui-date-nav-center {
-				height: 32px;
-				padding: 0 8px;
-				font-size: 12.5px;
+				height: 36px;
+				padding: 0 10px;
+				font-size: 13.5px;
 			}
 			.tui-date-nav .tui-icon-btn,
 			.tui-date-nav-picker.tui-select-btn {
-				width: 32px;
-				min-width: 32px;
-				height: 32px;
+				width: 36px;
+				min-width: 36px;
+				height: 36px;
 			}
 			.tui-settings-foot {
 				flex-wrap: wrap;

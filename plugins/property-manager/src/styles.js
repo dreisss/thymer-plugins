@@ -504,6 +504,11 @@ export function buildGlobalPropertiesCSS() {
 			.tgp-diff-desc {
 				text-align: left;
 			}
+			.tgp-col-chip {
+				min-height: 34px;
+				padding: 5px 10px;
+				font-size: 13px;
+			}
 		}
 
 		@media (prefers-reduced-motion: reduce) {
