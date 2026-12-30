@@ -11,7 +11,6 @@ thymer-plugins/
 ├─ plugins/
 │  ├─ equation/              # Public Global Plugin (AppPlugin, URL-installable)
 │  ├─ habit-tracker/         # Public Global Plugin (AppPlugin, URL-installable)
-│  ├─ mobile-search-button/  # Public Global Plugin (AppPlugin, URL-installable)
 │  ├─ property-manager/      # Public Global Plugin (AppPlugin, URL-installable)
 │  └─ videos/                # Personal Collection Plugin (CollectionPlugin, NOT URL-installable)
 ├─ shared/
@@ -105,7 +104,7 @@ All bundled plugins (`plugins/*`) **must** use `shared/thymer-ui` for modals and
 2. **Build & verify**: Run `npm run build:all` (or `npm run build <plugin>` for a single plugin) to bundle with `esbuild` and verify Thymer URL-install manifests and size limits.
 3. **Version bumps (release / milestone batches)**: Do **not** bump plugin versions on every individual commit. Rebuild `dist/plugin.js` when source changes, and bump `version` in `plugins/<name>/thymer-plugin.json` plus the root `README.md` version table **only** when cutting a release or after a meaningful batch of accumulated changes/improvements (and never for plugins whose `dist/` did not change).
 4. **Documentation**:
-   - Keep public plugin READMEs (`equation`, `habit-tracker`, `property-manager`, `mobile-search-button`) concise, neutral, and written for general Thymer users — no personal workspace details or marketing fluff.
+   - Keep public plugin READMEs (`equation`, `habit-tracker`, `property-manager`) concise, neutral, and written for general Thymer users — no personal workspace details or marketing fluff.
    - Keep `plugins/<name>/README.md`, `customizations/<name>/README.md`, `shared/thymer-ui/README.md`, `AGENTS.md`, `PRODUCT.md`, and root `README.md` in sync whenever features, shared UI exports, commands, or customizations are added or changed.
 5. **UI Design & Polish (`Impeccable`)**: The `impeccable` design skill (`v4.13.16`) is installed locally under `.gemini/skills/impeccable/` (with project config in `.impeccable/config.json`). For UI work, load `SKILL.md` / `reference/craft-floor.md` (plus `reference/polish.md` or `reference/critique.md` as appropriate) and run `.gemini/skills/impeccable/scripts/impeccable detect --json --changed` after UI edits.
 6. **Commits**: Make focused, well-scoped commits. Never push to `origin` unless the user explicitly asks.

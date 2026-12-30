@@ -1,7 +1,0 @@
-{
-  "ver": 1,
-  "name": "Mobile Search Button",
-  "icon": "search",
-  "description": "Theme-matched mobile Search button that hides under the sidebar and returns when Search closes.",
-  "custom": {}
-}
