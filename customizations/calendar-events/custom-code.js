@@ -871,7 +871,12 @@ class Plugin extends CollectionPlugin {
 				.tcal-trigger,
 				.tcal-btn,
 				.tcal-pop-item,
-				.tcal-cal-day {
+				.tcal-cal-day,
+				.tcal-cal-month,
+				.tcal-dt-year,
+				.tcal-switch::after,
+				.tcal-dt-tab,
+				.tcal-dt-nav-dot {
 					transition: none !important;
 				}
 			}

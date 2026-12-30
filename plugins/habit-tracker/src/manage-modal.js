@@ -489,7 +489,7 @@ export function openManageHabitsModal({
 		daysRow.append(daysLbl, createWeekdayPills(selectedDays, (nextDays) => {
 			selectedDays.clear();
 			for (const d of nextDays) selectedDays.add(d);
-		}));
+		}).el);
 		schedSplitRow.append(daysRow, timeCol);
 
 		// Per-option editor with native square color swatch in front of each option

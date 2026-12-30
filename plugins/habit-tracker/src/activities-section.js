@@ -182,7 +182,7 @@ export function createActivitiesSection(opts) {
 			if (period.time) {
 				const timeTag = document.createElement('span');
 				timeTag.className = 'tht-time-chip';
-				timeTag.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${period.time}</span>`;
+				timeTag.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(period.time)}</span>`;
 				label.appendChild(timeTag);
 			}
 			if (!period.active) {

@@ -4007,8 +4007,6 @@ export function buildStyles() {
 			.tht-extra-btn,
 			.tht-off-habit-chip,
 			.tht-filter-chip,
-			.tht-planner-habit,
-			.tht-planner-task,
 			.tht-sched-block,
 			.tht-sched-event,
 			.tht-sched-habit,

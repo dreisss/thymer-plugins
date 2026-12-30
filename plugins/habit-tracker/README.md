@@ -8,7 +8,7 @@ Adds a compact **Tracker** button to the Journal properties bar (right-aligned) 
 
 ## Features
 
-- **Habit Tracker (`Tracker`):** Organize habits into collapsible groups (such as `goals` and `tasks`) with progress cards, group completion rings, streak badges, status/period filters (`All`, `Pending`, `Done`, and time-of-day periods), and a daily counter (`done/total`).
+- **Habit Tracker (`Tracker`):** Organize habits into collapsible groups (such as `goals` and `tasks`) with progress cards, group completion rings, streak badges, status filters (`All`, `Pending`, `Done`), and a daily counter (`done/total`).
   - Supports **Checkbox**, **Number** (with optional daily goal, unit, and progress ring), **Select** & **Multi-select** (with optional preferred choices that count toward daily completion and streaks), **Text**, and **Quit / Limit** (live elapsed abstinence timer with optional day goal and confirmable reset).
   - **Weekday scheduling, periods & Time Off:** Choose active days and optional time-of-day periods/hours for both **Habits** and **Activity Periods**, and define **Time Off** date ranges (vacations or holidays for all items or selected habits/periods) so unscheduled/paused items stay hidden and never break your streak.
   - **Extra / unscheduled habits:** Use **+ Add extra** inside the Tracker popup to temporarily enable any unscheduled or paused habit for a specific day.

@@ -69,6 +69,31 @@ export function mountPlannerPanel(panel, ctx) {
 	let dayTaskMetas = [];
 	let cachedEvents = [];
 	let didInitialScroll = false;
+	const rafIds = new Set();
+	const timerIds = new Set();
+	const trackRaf = (fn) => {
+		if (destroyed) return 0;
+		const id = requestAnimationFrame((ts) => {
+			rafIds.delete(id);
+			if (!destroyed) fn(ts);
+		});
+		rafIds.add(id);
+		return id;
+	};
+	const trackTimer = (fn, ms) => {
+		if (destroyed) return null;
+		const id = setTimeout(() => {
+			timerIds.delete(id);
+			if (!destroyed) fn();
+		}, ms);
+		timerIds.add(id);
+		return id;
+	};
+	const clearTrackedTimer = (id) => {
+		if (!id) return;
+		clearTimeout(id);
+		timerIds.delete(id);
+	};
 
 	const ZOOM_KEY = 'tht_planner_zoom_index';
 	let zoomIndex = DEFAULT_ZOOM_INDEX;
@@ -746,8 +771,6 @@ export function mountPlannerPanel(panel, ctx) {
 			createInlineCalendar({
 				value: currentIso,
 				onSelectDate: (iso) => switchDate(iso),
-				onPrevDay: () => switchDate(addDaysIso(currentIso, -1)),
-				onNextDay: () => switchDate(addDaysIso(currentIso, 1)),
 				onToday: () => switchDate(getLocalIsoDate())
 			}).el
 		);
@@ -882,16 +905,16 @@ export function mountPlannerPanel(panel, ctx) {
 			const autoGrow = () => { ta.style.height = 'auto'; if (ta.scrollHeight > 0) ta.style.height = `${ta.scrollHeight}px`; };
 			let memTimer = null;
 			const flushMem = () => {
-				if (memTimer) { clearTimeout(memTimer); memTimer = null; }
+				if (memTimer) { clearTrackedTimer(memTimer); memTimer = null; }
 				if (ta.value !== (activeEntry.memory || '')) {
 					if (activeSession) activeSession.setMemory(ta.value);
 					else activeEntry.memory = ta.value;
 				}
 			};
-			ta.addEventListener('input', () => { autoGrow(); if (memTimer) clearTimeout(memTimer); memTimer = setTimeout(flushMem, 250); });
+			ta.addEventListener('input', () => { autoGrow(); if (memTimer) clearTrackedTimer(memTimer); memTimer = trackTimer(flushMem, 250); });
 			ta.addEventListener('blur', flushMem);
 			memBody.appendChild(ta);
-			requestAnimationFrame(autoGrow);
+			trackRaf(autoGrow);
 			rail.appendChild(memSec);
 		}
 
@@ -907,7 +930,6 @@ export function mountPlannerPanel(panel, ctx) {
 				color: pt.isDone ? 'green' : 'purple',
 				topPx,
 				heightPx,
-				short: durMin <= 45,
 				className: `tht-sched-task-slot${pt.isDone ? ' is-done' : ''}`,
 				titleHtml: `<i class="ti ${pt.isDone ? 'ti-check' : 'ti-checkbox'}" aria-hidden="true"></i><span>${escapeHtml(pt.label)}</span>`,
 				timeLabel: slot.label,
@@ -932,7 +954,6 @@ export function mountPlannerPanel(panel, ctx) {
 				color: ev.color || 'blue',
 				topPx,
 				heightPx,
-				short: durMin <= 45,
 				titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(ev.color || 'blue')}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span>`,
 				timeLabel,
 				onClick: (anchor) => {
@@ -954,7 +975,7 @@ export function mountPlannerPanel(panel, ctx) {
 			block.dataset.color = h.color || 'blue';
 			block.style.top = `${topPx}px`;
 			block.style.height = `${heightPx}px`;
-			block.appendChild(renderTimedHabitRow(h, isSingleLine || durMin <= 45 ? 30 : durMin));
+			block.appendChild(renderTimedHabitRow(h, isSingleLine ? 30 : 60));
 			dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
 		});
 
@@ -1001,7 +1022,6 @@ export function mountPlannerPanel(panel, ctx) {
 					color: period.color || 'blue',
 					topPx,
 					heightPx,
-					short: durMin <= 45,
 					titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(period.color || 'blue')}">${renderIconHtml(period.icon)}</span><span>${escapeHtml(period.name)}</span>`,
 					timeLabel: slot.label,
 					bodyEl: trigger
@@ -1161,7 +1181,7 @@ export function mountPlannerPanel(panel, ctx) {
 				block.dataset.color = h.color || 'blue';
 				block.style.top = `${topPx}px`;
 				block.style.height = `${heightPx}px`;
-				block.appendChild(renderTimedHabitRow(h, isSingleLine || durMin <= 45 ? 30 : durMin, day));
+				block.appendChild(renderTimedHabitRow(h, isSingleLine ? 30 : 60, day));
 				colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
 			});
 
@@ -1306,26 +1326,19 @@ export function mountPlannerPanel(panel, ctx) {
 				block.classList.remove('is-tiny-slot');
 				continue;
 			}
-			// Only hide controls at rest when a single-line card lacks space for both label and control
-			if (!block.classList.contains('is-short-period') && block.clientHeight >= 24) {
-				block.classList.remove('is-tiny-slot');
-				continue;
-			}
 			block.classList.remove('is-tiny-slot');
-			const nameEl = block.querySelector('.tht-habit-name, .tht-sched-block-title > span:last-child');
 			const headEl = block.querySelector('.tht-sched-block-head');
 			const isCramped =
 				block.clientHeight < 24 ||
 				block.scrollWidth > block.clientWidth + 1 ||
-				(headEl && headEl.scrollWidth > headEl.clientWidth + 1) ||
-				(nameEl && nameEl.scrollWidth > nameEl.clientWidth + 1);
+				(headEl && headEl.scrollWidth > headEl.clientWidth + 1);
 			if (isCramped) block.classList.add('is-tiny-slot');
 		}
 	};
 
 	const onWindowResize = () => {
 		if (destroyed || viewMode === 'month') return;
-		requestAnimationFrame(syncCrampedPlannerCards);
+		trackRaf(syncCrampedPlannerCards);
 	};
 	window.addEventListener('resize', onWindowResize, { passive: true });
 
@@ -1342,15 +1355,15 @@ export function mountPlannerPanel(panel, ctx) {
 			const wk = await renderMultiDayView();
 			if (!destroyed && seq === loadSeq) {
 				container.appendChild(wk);
-				requestAnimationFrame(syncCrampedPlannerCards);
+				trackRaf(syncCrampedPlannerCards);
 			}
 		} else {
 			container.appendChild(renderDayView());
-			requestAnimationFrame(syncCrampedPlannerCards);
+			trackRaf(syncCrampedPlannerCards);
 		}
 		if (!didInitialScroll && viewMode !== 'month') {
 			didInitialScroll = true;
-			requestAnimationFrame(() => {
+			trackRaf(() => {
 				if (!destroyed) container.scrollTop = 6 * getHourHeight() - 16;
 			});
 		}
@@ -1368,6 +1381,10 @@ export function mountPlannerPanel(panel, ctx) {
 		refresh,
 		destroy: () => {
 			destroyed = true;
+			for (const id of rafIds) cancelAnimationFrame(id);
+			rafIds.clear();
+			for (const id of timerIds) clearTimeout(id);
+			timerIds.clear();
 			window.removeEventListener('resize', onWindowResize);
 			activeSession?.flush?.();
 			closeActivePopover({ all: true });

@@ -3311,10 +3311,10 @@ var plugins = (() => {
     return { el, isChecked: /* @__PURE__ */ __name(() => isChecked, "isChecked"), setChecked };
   }
   __name(createCheckbox, "createCheckbox");
-  function escapeHtml(str) {
+  function escapeHtml2(str) {
     return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   }
-  __name(escapeHtml, "escapeHtml");
+  __name(escapeHtml2, "escapeHtml");
   function createPageHeader(title, description = "") {
     const frag = document.createDocumentFragment();
     const h = document.createElement("h2");
@@ -3384,7 +3384,7 @@ var plugins = (() => {
     const baseClass = variantCls ? `tui-btn ${variantCls}` : "tui-btn";
     btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
     if (icon) {
-      btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
+      btn.innerHTML = `<i class="ti ${escapeHtml2(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml2(label)}</span>`;
       btn.setAttribute("aria-label", label);
       btn.title = title || label;
     } else {
@@ -3740,9 +3740,9 @@ var plugins = (() => {
     const clean = String(icon || "").trim() || fallback;
     if (isTablerIcon(clean)) {
       const resolved = isAvailableTablerIcon(clean) ? clean : fallback;
-      return `<i class="ti ${escapeHtml(resolved)}" aria-hidden="true"></i>`;
+      return `<i class="ti ${escapeHtml2(resolved)}" aria-hidden="true"></i>`;
     }
-    return escapeHtml(clean);
+    return escapeHtml2(clean);
   }
   __name(renderIconHtml, "renderIconHtml");
   function setIconContent(el, icon, fallback = NEUTRAL_DEFAULT_ICON) {
@@ -3878,7 +3878,7 @@ var plugins = (() => {
     const variantCls = getButtonVariantClass(variant);
     btn.className = `tui-btn tui-icon-btn${label ? " tui-icon-btn-labeled" : ""}${variantCls ? ` ${variantCls}` : ""}`;
     const glyph = iconHtml || renderIconHtml(icon);
-    btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml(label)}</span>` : ""}`;
+    btn.innerHTML = `${glyph}${label ? `<span>${escapeHtml2(label)}</span>` : ""}`;
     if (title) {
       btn.title = title;
       btn.setAttribute("aria-label", title);
@@ -3908,7 +3908,7 @@ var plugins = (() => {
         return;
       }
       if (current == null) current = found.value;
-      contentSpan.innerHTML = found.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(found.icon)}</span><span>${escapeHtml(found.label)}</span>` : escapeHtml(found.label);
+      contentSpan.innerHTML = found.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(found.icon)}</span><span>${escapeHtml2(found.label)}</span>` : escapeHtml2(found.label);
     }, "renderTrigger");
     renderTrigger();
     trigger.addEventListener("click", (ev) => {
@@ -3974,7 +3974,7 @@ var plugins = (() => {
           item.innerHTML = `
 					<span class="tui-popover-item-main">
 						${opt.icon ? `<span class="tui-select-opt-icon">${renderIconHtml(opt.icon)}</span>` : ""}
-						<span>${escapeHtml(opt.label)}</span>
+						<span>${escapeHtml2(opt.label)}</span>
 					</span>
 				`;
           item.addEventListener("click", (clickEv) => {
@@ -3992,7 +3992,7 @@ var plugins = (() => {
           createItem.innerHTML = `
 					<span class="tui-popover-item-main">
 						<span class="tui-select-opt-icon">${renderIconHtml("ti-plus")}</span>
-						<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span>
+						<span>Create "<strong>${escapeHtml2(rawQ)}</strong>"</span>
 					</span>
 				`;
           createItem.addEventListener("click", (clickEv) => {
@@ -4076,8 +4076,8 @@ var plugins = (() => {
         btn.className = `tui-popover-item${isCur ? " is-selected" : ""}${isHi ? " is-highlighted" : ""}`;
         btn.innerHTML = `
 				<span class="tui-popover-item-main">
-					<span class="tui-select-opt-icon"><i class="ti ${escapeHtml(item.value)}" aria-hidden="true"></i></span>
-					<span>${escapeHtml(item.label)}</span>
+					<span class="tui-select-opt-icon"><i class="ti ${escapeHtml2(item.value)}" aria-hidden="true"></i></span>
+					<span>${escapeHtml2(item.label)}</span>
 				</span>
 			`;
         btn.addEventListener("click", (clickEv) => {
@@ -4096,7 +4096,7 @@ var plugins = (() => {
           customBtn.innerHTML = `
 					<span class="tui-popover-item-main">
 						<span class="tui-select-opt-icon">${renderIconHtml(raw, fallback)}</span>
-						<span>Use "${escapeHtml(raw)}"</span>
+						<span>Use "${escapeHtml2(raw)}"</span>
 					</span>
 				`;
           customBtn.addEventListener("click", (clickEv) => {
@@ -4501,7 +4501,7 @@ var plugins = (() => {
     trigger.append(labelSpan, chevron);
     const renderTrigger = /* @__PURE__ */ __name(() => {
       const txt = formatDisplay(startDate, hasEnd ? endDate : null, timeEnabled);
-      labelSpan.innerHTML = `<span class="tui-select-opt-icon"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(txt)}</span>`;
+      labelSpan.innerHTML = `<span class="tui-select-opt-icon"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml2(txt)}</span>`;
     }, "renderTrigger");
     renderTrigger();
     const emitChange = /* @__PURE__ */ __name(() => {
@@ -4777,7 +4777,7 @@ var plugins = (() => {
           }
         }
         const txt = formatDisplay(startDate, hasEnd ? endDate : null, timeEnabled);
-        summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(txt)}</span>`;
+        summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml2(txt)}</span>`;
       }, "renderAll");
       grid.addEventListener("mouseleave", () => updateRangePreview(null));
       startTab.addEventListener("click", (e) => {
@@ -4883,7 +4883,7 @@ var plugins = (() => {
       hourIn.addEventListener("input", () => {
         syncTimeFromInputs();
         const txt = formatDisplay(startDate, hasEnd ? endDate : null, timeEnabled);
-        summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(txt)}</span>`;
+        summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml2(txt)}</span>`;
       });
       hourIn.addEventListener("change", () => {
         syncTimeFromInputs();
@@ -4892,7 +4892,7 @@ var plugins = (() => {
       minIn.addEventListener("input", () => {
         syncTimeFromInputs();
         const txt = formatDisplay(startDate, hasEnd ? endDate : null, timeEnabled);
-        summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(txt)}</span>`;
+        summaryLabel.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml2(txt)}</span>`;
       });
       minIn.addEventListener("change", () => {
         syncTimeFromInputs();
@@ -5449,8 +5449,8 @@ var plugins = (() => {
     navCol.className = "tui-settings-nav";
     const brand = document.createElement("div");
     brand.className = "tui-settings-brand";
-    const brandIcon = opts.iconHtml ? opts.iconHtml : opts.iconClass ? `<i class="ti ${escapeHtml(opts.iconClass)}" aria-hidden="true"></i>` : "";
-    brand.innerHTML = `${brandIcon}<span>${escapeHtml(opts.title)}</span>`;
+    const brandIcon = opts.iconHtml ? opts.iconHtml : opts.iconClass ? `<i class="ti ${escapeHtml2(opts.iconClass)}" aria-hidden="true"></i>` : "";
+    brand.innerHTML = `${brandIcon}<span>${escapeHtml2(opts.title)}</span>`;
     const searchInput = document.createElement("input");
     searchInput.className = "tui-settings-search";
     searchInput.type = "text";
@@ -5508,10 +5508,10 @@ var plugins = (() => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = `tui-nav-btn${activeTab === item.id ? " tui-nav-active" : ""}`;
-        const iconPart = item.icon ? `<i class="ti ${escapeHtml(item.icon)}" aria-hidden="true"></i>` : "";
+        const iconPart = item.icon ? `<i class="ti ${escapeHtml2(item.icon)}" aria-hidden="true"></i>` : "";
         const badgeVal = typeof item.badge === "function" ? item.badge() : item.badge;
-        const badgePart = badgeVal !== void 0 && badgeVal !== null && badgeVal !== "" ? `<span class="tui-nav-badge">${escapeHtml(badgeVal)}</span>` : "";
-        btn.innerHTML = `<span class="tui-nav-btn-main">${iconPart}<span>${escapeHtml(item.label)}</span></span>${badgePart}`;
+        const badgePart = badgeVal !== void 0 && badgeVal !== null && badgeVal !== "" ? `<span class="tui-nav-badge">${escapeHtml2(badgeVal)}</span>` : "";
+        btn.innerHTML = `<span class="tui-nav-btn-main">${iconPart}<span>${escapeHtml2(item.label)}</span></span>${badgePart}`;
         btn.addEventListener("click", () => {
           activeTab = item.id;
           rerender();
@@ -10459,8 +10459,6 @@ var plugins = (() => {
 			.tht-extra-btn,
 			.tht-off-habit-chip,
 			.tht-filter-chip,
-			.tht-planner-habit,
-			.tht-planner-task,
 			.tht-sched-block,
 			.tht-sched-event,
 			.tht-sched-habit,
@@ -11428,7 +11426,7 @@ var plugins = (() => {
         const createBtn = document.createElement("button");
         createBtn.type = "button";
         createBtn.className = `tht-dropdown-item${filteredOptions.length === 0 ? " is-highlighted" : ""}`;
-        createBtn.innerHTML = `<span class="tht-dropdown-create">${PLUS_SVG}<span>Create "<strong>${escapeHtml(rawQ)}</strong>"</span></span>`;
+        createBtn.innerHTML = `<span class="tht-dropdown-create">${PLUS_SVG}<span>Create "<strong>${escapeHtml2(rawQ)}</strong>"</span></span>`;
         createBtn.addEventListener("click", (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
@@ -11763,7 +11761,7 @@ var plugins = (() => {
     if (timeRange) {
       const timeTag = document.createElement("span");
       timeTag.className = "tht-time-chip";
-      timeTag.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeRange)}</span>`;
+      timeTag.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml2(timeRange)}</span>`;
       left.appendChild(timeTag);
     }
     if (habit.type === "quit") {
@@ -12217,7 +12215,7 @@ var plugins = (() => {
         if (period.time) {
           const timeTag = document.createElement("span");
           timeTag.className = "tht-time-chip";
-          timeTag.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${period.time}</span>`;
+          timeTag.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(period.time)}</span>`;
           label.appendChild(timeTag);
         }
         if (!period.active) {
@@ -12367,7 +12365,7 @@ var plugins = (() => {
       titleWrap.innerHTML = `
 			<i class="ti ti-checkbox" aria-hidden="true"></i>
 			<span class="tht-day-head-brand">Habit Tracker</span>
-			<span class="tht-day-head-date">${escapeHtml(formatted)}</span>
+			<span class="tht-day-head-date">${escapeHtml2(formatted)}</span>
 		`;
     }, "renderTitle");
     renderTitle();
@@ -12933,7 +12931,7 @@ var plugins = (() => {
       daysRow.append(daysLbl, createWeekdayPills(selectedDays, (nextDays) => {
         selectedDays.clear();
         for (const d of nextDays) selectedDays.add(d);
-      }));
+      }).el);
       schedSplitRow.append(daysRow, timeCol);
       const draftOptions = [];
       const draftPreferred = /* @__PURE__ */ new Set();
@@ -13125,7 +13123,7 @@ var plugins = (() => {
         gTitle.style.display = "flex";
         gTitle.style.alignItems = "center";
         gTitle.style.gap = "6px";
-        gTitle.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(group.icon)}</span><span>${escapeHtml(group.name)}</span>`;
+        gTitle.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(group.icon)}</span><span>${escapeHtml2(group.name)}</span>`;
         list.appendChild(gTitle);
         const gList = document.createElement("div");
         gList.className = "tui-native-list";
@@ -13163,10 +13161,10 @@ var plugins = (() => {
           const timeLbl2 = formatHabitTimeRange(h);
           const goalLbl = h.type === "number" && h.target > 0 ? `${h.target}${h.unit ? ` ${h.unit}` : ""}/day` : h.type === "quit" && h.target > 0 ? `${h.target}d milestone` : "";
           metaWrap.innerHTML = `
-					<span class="tht-type-chip">${escapeHtml(typeLbl)}</span>
-					<span class="tht-type-chip tht-sched-chip">${escapeHtml(schedLbl)}</span>
-					${timeLbl2 ? `<span class="tht-type-chip">${escapeHtml(timeLbl2)}</span>` : ""}
-					${goalLbl ? `<span class="tht-type-chip">${escapeHtml(goalLbl)}</span>` : ""}
+					<span class="tht-type-chip">${escapeHtml2(typeLbl)}</span>
+					<span class="tht-type-chip tht-sched-chip">${escapeHtml2(schedLbl)}</span>
+					${timeLbl2 ? `<span class="tht-type-chip">${escapeHtml2(timeLbl2)}</span>` : ""}
+					${goalLbl ? `<span class="tht-type-chip">${escapeHtml2(goalLbl)}</span>` : ""}
 				`;
           const acts = document.createElement("div");
           acts.className = "tui-native-row-actions tht-habit-row-actions";
@@ -13567,7 +13565,7 @@ var plugins = (() => {
         metaWrap.className = "tht-habit-row-meta";
         const schedLbl = formatScheduleLabel(p.daysOfWeek);
         const timeLbl = formatHabitTimeRange(p);
-        metaWrap.innerHTML = `<span class="tht-type-chip tht-sched-chip">${escapeHtml(schedLbl)}</span>${timeLbl ? `<span class="tht-type-chip">${escapeHtml(timeLbl)}</span>` : ""}`;
+        metaWrap.innerHTML = `<span class="tht-type-chip tht-sched-chip">${escapeHtml2(schedLbl)}</span>${timeLbl ? `<span class="tht-type-chip">${escapeHtml2(timeLbl)}</span>` : ""}`;
         const acts = document.createElement("div");
         acts.className = "tui-native-row-actions tht-habit-row-actions";
         const isEditingPeriod = editingPeriodId === p.id;
@@ -13667,7 +13665,7 @@ var plugins = (() => {
         item.className = "tui-list-item";
         const main = document.createElement("div");
         main.className = "tht-list-item-main";
-        main.innerHTML = `<span class="tht-period-icon" data-color="${escapeHtml(p.color || "blue")}">${renderIconHtml(p.icon)}</span><span class="tht-list-item-name">${escapeHtml(p.name)}</span><span class="tht-type-chip">archived</span>`;
+        main.innerHTML = `<span class="tht-period-icon" data-color="${escapeHtml2(p.color || "blue")}">${renderIconHtml(p.icon)}</span><span class="tht-list-item-name">${escapeHtml2(p.name)}</span><span class="tht-type-chip">archived</span>`;
         const acts = document.createElement("div");
         acts.className = "tht-list-actions";
         acts.append(
@@ -13890,7 +13888,7 @@ var plugins = (() => {
         const meta = [TYPE_META[h.type]?.label || h.type, group?.name, h.archivedAt ? `archived ${h.archivedAt}` : null].filter(Boolean).join(" \xB7 ");
         const main = document.createElement("div");
         main.className = "tht-list-item-main";
-        main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-list-item-name">${escapeHtml(h.name)}</span><span class="tht-type-chip">${escapeHtml(meta)}</span>`;
+        main.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-list-item-name">${escapeHtml2(h.name)}</span><span class="tht-type-chip">${escapeHtml2(meta)}</span>`;
         const acts = document.createElement("div");
         acts.className = "tht-list-actions";
         acts.append(
@@ -13917,7 +13915,7 @@ var plugins = (() => {
         chip.className = "tht-off-habit-chip";
         chip.dataset.color = h.color || "blue";
         if (selectedHabitIds.includes(h.id)) chip.classList.add("is-selected");
-        chip.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span>${escapeHtml(h.name)}</span>`;
+        chip.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span>${escapeHtml2(h.name)}</span>`;
         chip.addEventListener("click", (ev) => {
           ev.preventDefault();
           const next = selectedHabitIds.includes(h.id) ? selectedHabitIds.filter((id) => id !== h.id) : [...selectedHabitIds, h.id];
@@ -13932,7 +13930,7 @@ var plugins = (() => {
           chip.className = "tht-off-habit-chip";
           chip.dataset.color = p.color || "blue";
           if (selectedPeriodIds.includes(p.id)) chip.classList.add("is-selected");
-          chip.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(p.icon)}</span><span>${escapeHtml(p.name)}</span>`;
+          chip.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(p.icon)}</span><span>${escapeHtml2(p.name)}</span>`;
           chip.addEventListener("click", (ev) => {
             ev.preventDefault();
             const next = selectedPeriodIds.includes(p.id) ? selectedPeriodIds.filter((id) => id !== p.id) : [...selectedPeriodIds, p.id];
@@ -14636,7 +14634,7 @@ var plugins = (() => {
       ]) {
         const card = document.createElement("div");
         card.className = "tht-rep-kpi";
-        card.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
+        card.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml2(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml2(k.label)}</div>`;
         kpis.appendChild(card);
       }
       pane.appendChild(kpis);
@@ -14650,11 +14648,11 @@ var plugins = (() => {
         head.className = "tht-rep-card-head";
         const titlePart = document.createElement("div");
         titlePart.className = "tht-rep-card-title";
-        const goalMeta = habit.type === "number" && stats.target > 0 ? `<span class="tht-rep-meta">\xB7 ${stats.target}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ""}/day</span>` : habit.type === "quit" && stats.target > 0 ? `<span class="tht-rep-meta">\xB7 ${stats.currentStreak}/${stats.target}d goal</span>` : "";
+        const goalMeta = habit.type === "number" && stats.target > 0 ? `<span class="tht-rep-meta">\xB7 ${stats.target}${habit.unit ? ` ${escapeHtml2(habit.unit)}` : ""}/day</span>` : habit.type === "quit" && stats.target > 0 ? `<span class="tht-rep-meta">\xB7 ${stats.currentStreak}/${stats.target}d goal</span>` : "";
         const archivedBadge = !habit.active ? '<span class="tht-badge-archived">archived</span>' : "";
         titlePart.innerHTML = `
 				<span class="tht-rep-card-icon">${renderIconHtml(habit.icon)}</span>
-				<span class="tht-rep-card-name">${escapeHtml(habit.name)}</span>
+				<span class="tht-rep-card-name">${escapeHtml2(habit.name)}</span>
 				${goalMeta}
 				${archivedBadge}
 			`;
@@ -14664,7 +14662,7 @@ var plugins = (() => {
           rightPart.innerHTML += `<span class="tht-streak-pill" title="Current streak (best: ${stats.bestStreak}d)"><i class="ti ti-flame" aria-hidden="true"></i>${stats.currentStreak}d</span>`;
         }
         if (habit.type === "number" && stats.totalValue > 0) {
-          const unitStr = habit.unit ? ` ${escapeHtml(habit.unit)}` : "";
+          const unitStr = habit.unit ? ` ${escapeHtml2(habit.unit)}` : "";
           rightPart.innerHTML += `<span class="tht-rep-meta">${stats.totalValue}${unitStr}</span>`;
         }
         rightPart.innerHTML += `<span class="tht-rep-rate">${stats.rate}%</span>`;
@@ -14673,7 +14671,7 @@ var plugins = (() => {
         const subRow = document.createElement("div");
         subRow.className = "tht-rep-card-sub";
         const scheduledDays = stats.scheduledDays ?? period.dates.length;
-        const avgNumStr = habit.type === "number" && stats.completedDays > 0 ? ` \xB7 avg ${Math.round(stats.totalValue / stats.completedDays * 10) / 10}${habit.unit ? ` ${escapeHtml(habit.unit)}` : ""}` : "";
+        const avgNumStr = habit.type === "number" && stats.completedDays > 0 ? ` \xB7 avg ${Math.round(stats.totalValue / stats.completedDays * 10) / 10}${habit.unit ? ` ${escapeHtml2(habit.unit)}` : ""}` : "";
         subRow.innerHTML = `
 				<span>${stats.completedDays}/${scheduledDays} days${avgNumStr}</span>
 				<span title="Best streak in this period (All-time best: ${stats.allTimeBestStreak || 0}d)">Best streak: ${stats.bestStreak || 0}d</span>
@@ -14785,12 +14783,12 @@ var plugins = (() => {
           }
           const axis = document.createElement("div");
           axis.className = "tht-rep-line-axis";
-          const unitStr = habit.unit ? ` ${escapeHtml(habit.unit)}` : "";
+          const unitStr = habit.unit ? ` ${escapeHtml2(habit.unit)}` : "";
           if (mode === "week") {
             axis.innerHTML = stats.series.map((pt) => {
               const d = fromIsoDate(pt.iso);
               const lbl = `${d.toLocaleDateString("en-US", { weekday: "short" })} ${d.getDate()}`;
-              return `<span class="${pt.iso === todayIso ? "is-today" : ""}">${escapeHtml(lbl)}</span>`;
+              return `<span class="${pt.iso === todayIso ? "is-today" : ""}">${escapeHtml2(lbl)}</span>`;
             }).join("");
           } else if (mode === "year") {
             axis.innerHTML = `<span>Jan</span><span>Apr</span><span>Jul</span><span>Oct</span><span>Max: ${stats.maxValue}${unitStr}</span>`;
@@ -14814,7 +14812,7 @@ var plugins = (() => {
             cell.type = "button";
             cell.className = `tht-rep-week-cell${pt.done ? " is-done" : ""}${!pt.scheduled ? " is-rest" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
             cell.title = formatCellTitle(pt);
-            cell.innerHTML = `<span class="tht-rep-week-dow">${escapeHtml(dow)}</span><span class="tht-rep-week-num">${dayNum}</span>`;
+            cell.innerHTML = `<span class="tht-rep-week-dow">${escapeHtml2(dow)}</span><span class="tht-rep-week-num">${dayNum}</span>`;
             if (canOpenDay(pt.iso)) {
               cell.addEventListener("click", () => openDayFromReport(pt.iso));
             }
@@ -14994,9 +14992,9 @@ var plugins = (() => {
             const barPct = Math.max(6, Math.round(item.count / maxOptCount * 100));
             const starHtml = prefSet.has(item.id) ? `<i class="ti ti-star tht-rep-pref-star" title="Preferred choice" aria-hidden="true"></i>` : "";
             row.innerHTML = `
-						<span class="tht-pill" data-color="${escapeHtml(item.color)}">
+						<span class="tht-pill" data-color="${escapeHtml2(item.color)}">
 							${item.icon ? `<span class="tht-pill-icon">${renderIconHtml(item.icon)}</span>` : ""}
-							<span>${escapeHtml(item.label)}</span>
+							<span>${escapeHtml2(item.label)}</span>
 							${starHtml}
 						</span>
 						<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${barPct}%"></span></span>
@@ -15091,7 +15089,7 @@ var plugins = (() => {
         const nameTd = document.createElement("td");
         nameTd.className = "tht-matrix-habit-col";
         const archivedBadge = !habit.active ? '<span class="tht-badge-archived">archived</span>' : "";
-        nameTd.innerHTML = `<span class="tht-matrix-habit-lbl"><span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span>${escapeHtml(habit.name)}</span>${archivedBadge}</span>`;
+        nameTd.innerHTML = `<span class="tht-matrix-habit-lbl"><span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span>${escapeHtml2(habit.name)}</span>${archivedBadge}</span>`;
         tr.appendChild(nameTd);
         for (const pt of stats.series) {
           const td = document.createElement("td");
@@ -15143,7 +15141,7 @@ var plugins = (() => {
       ]) {
         const c = document.createElement("div");
         c.className = "tht-rep-kpi";
-        c.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
+        c.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml2(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml2(k.label)}</div>`;
         actKpis.appendChild(c);
       }
       pane.appendChild(actKpis);
@@ -15164,9 +15162,9 @@ var plugins = (() => {
           const pct = Math.max(6, Math.round(t.count / maxCount * 100));
           const share = totalTagLogs > 0 ? Math.round(t.count / totalTagLogs * 100) : 0;
           row.innerHTML = `
-					<span class="tht-pill" data-color="${escapeHtml(t.color)}">
+					<span class="tht-pill" data-color="${escapeHtml2(t.color)}">
 						${t.icon ? `<span class="tht-pill-icon">${renderIconHtml(t.icon)}</span>` : ""}
-						<span>${escapeHtml(t.label)}</span>
+						<span>${escapeHtml2(t.label)}</span>
 					</span>
 					<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${pct}%"></span></span>
 					<span class="tht-rep-tag-count">${t.count} \xB7 ${share}%</span>
@@ -15188,7 +15186,7 @@ var plugins = (() => {
           card.className = "tht-rep-kpi";
           card.innerHTML = `
 					<div class="tht-rep-kpi-val">${p.daysLogged}</div>
-					<div class="tht-rep-kpi-lbl tht-rep-kpi-lbl-row"><span class="tht-period-icon" data-color="${escapeHtml(p.color || "blue")}">${renderIconHtml(p.icon)}</span><span>${escapeHtml(p.name)}</span></div>
+					<div class="tht-rep-kpi-lbl tht-rep-kpi-lbl-row"><span class="tht-period-icon" data-color="${escapeHtml2(p.color || "blue")}">${renderIconHtml(p.icon)}</span><span>${escapeHtml2(p.name)}</span></div>
 				`;
           pGrid.appendChild(card);
         }
@@ -15221,8 +15219,8 @@ var plugins = (() => {
         const item = document.createElement("div");
         item.className = "tui-list-item tht-memory-item";
         item.innerHTML = `
-				<span class="tht-memory-date" title="${escapeHtml(m.iso)}">${escapeHtml(dateBadge)}</span>
-				<span class="tht-memory-text">${escapeHtml(m.text)}</span>
+				<span class="tht-memory-date" title="${escapeHtml2(m.iso)}">${escapeHtml2(dateBadge)}</span>
+				<span class="tht-memory-text">${escapeHtml2(m.text)}</span>
 			`;
         if (canOpenDay(m.iso)) {
           item.style.cursor = "pointer";
@@ -15310,13 +15308,13 @@ var plugins = (() => {
           const lifeStr = `${startIso} \u2192 ${habit.archivedAt || "archived"}`;
           titlePart.innerHTML = `
 					<span class="tht-rep-card-icon">${renderIconHtml(habit.icon)}</span>
-					<span class="tht-rep-card-name">${escapeHtml(habit.name)}</span>
-					<span class="tht-rep-meta">\xB7 ${escapeHtml(lifeStr)}</span>
+					<span class="tht-rep-card-name">${escapeHtml2(habit.name)}</span>
+					<span class="tht-rep-meta">\xB7 ${escapeHtml2(lifeStr)}</span>
 				`;
           const rightPart = document.createElement("div");
           rightPart.className = "tht-rep-card-stats";
           if (habit.type === "number" && stats.totalValue > 0) {
-            const unitStr = habit.unit ? ` ${escapeHtml(habit.unit)}` : "";
+            const unitStr = habit.unit ? ` ${escapeHtml2(habit.unit)}` : "";
             rightPart.innerHTML += `<span class="tht-rep-meta">${stats.totalValue}${unitStr}</span>`;
           }
           rightPart.innerHTML += `<span class="tht-rep-rate">${stats.rate}%</span>`;
@@ -15372,14 +15370,14 @@ var plugins = (() => {
 					<div class="tht-rep-card-head">
 						<div class="tht-rep-card-title">
 							<span class="tht-rep-card-icon">${renderIconHtml(p.icon)}</span>
-							<span class="tht-rep-card-name">${escapeHtml(p.name)}</span>
-							<span class="tht-rep-meta">\xB7 ${escapeHtml(lifeStr)}</span>
+							<span class="tht-rep-card-name">${escapeHtml2(p.name)}</span>
+							<span class="tht-rep-meta">\xB7 ${escapeHtml2(lifeStr)}</span>
 						</div>
 						<div class="tht-rep-card-stats">
 							<span class="tht-rep-rate">${loggedDays}d logged</span>
 						</div>
 					</div>
-					${topTags ? `<div class="tht-rep-card-sub"><span>Top activities: ${escapeHtml(topTags)}</span></div>` : ""}
+					${topTags ? `<div class="tht-rep-card-sub"><span>Top activities: ${escapeHtml2(topTags)}</span></div>` : ""}
 				`;
           const timeline = renderScheduleTimeline(p);
           if (timeline) card.appendChild(timeline);
@@ -15406,7 +15404,7 @@ var plugins = (() => {
 					<div class="tht-rep-card-head">
 						<div class="tht-rep-card-title">
 							<span class="tht-rep-card-icon">${renderIconHtml(item.icon)}</span>
-							<span class="tht-rep-card-name">${escapeHtml(item.name)}</span>
+							<span class="tht-rep-card-name">${escapeHtml2(item.name)}</span>
 							<span class="tht-rep-meta">\xB7 ${kind}</span>
 						</div>
 					</div>
@@ -15517,6 +15515,31 @@ var plugins = (() => {
     let dayTaskMetas = [];
     let cachedEvents = [];
     let didInitialScroll = false;
+    const rafIds = /* @__PURE__ */ new Set();
+    const timerIds = /* @__PURE__ */ new Set();
+    const trackRaf = /* @__PURE__ */ __name((fn) => {
+      if (destroyed) return 0;
+      const id = requestAnimationFrame((ts) => {
+        rafIds.delete(id);
+        if (!destroyed) fn(ts);
+      });
+      rafIds.add(id);
+      return id;
+    }, "trackRaf");
+    const trackTimer = /* @__PURE__ */ __name((fn, ms) => {
+      if (destroyed) return null;
+      const id = setTimeout(() => {
+        timerIds.delete(id);
+        if (!destroyed) fn();
+      }, ms);
+      timerIds.add(id);
+      return id;
+    }, "trackTimer");
+    const clearTrackedTimer = /* @__PURE__ */ __name((id) => {
+      if (!id) return;
+      clearTimeout(id);
+      timerIds.delete(id);
+    }, "clearTrackedTimer");
     const ZOOM_KEY = "tht_planner_zoom_index";
     let zoomIndex = DEFAULT_ZOOM_INDEX;
     try {
@@ -15568,7 +15591,7 @@ var plugins = (() => {
       toggleBtn.className = "tht-sched-rail-toggle";
       const isCollapsed = collapsedRail.has(key);
       toggleBtn.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
-      toggleBtn.innerHTML = `<i class="ti ${isCollapsed ? "ti-chevron-right" : "ti-chevron-down"}" aria-hidden="true"></i><span>${escapeHtml(title)}</span>${badgeText !== "" ? `<span class="tht-sched-rail-count">${escapeHtml(String(badgeText))}</span>` : ""}`;
+      toggleBtn.innerHTML = `<i class="ti ${isCollapsed ? "ti-chevron-right" : "ti-chevron-down"}" aria-hidden="true"></i><span>${escapeHtml2(title)}</span>${badgeText !== "" ? `<span class="tht-sched-rail-count">${escapeHtml2(String(badgeText))}</span>` : ""}`;
       const body = document.createElement("div");
       body.className = "tht-sched-rail-body";
       if (isCollapsed) body.style.display = "none";
@@ -15671,7 +15694,7 @@ var plugins = (() => {
       leftGroup.className = "tht-sched-top-left";
       const heading = document.createElement("div");
       heading.className = "tht-sched-heading";
-      heading.innerHTML = `<span class="tht-sched-heading-main">${escapeHtml(mainTitle)}</span><span class="tht-sched-heading-year">${escapeHtml(yearStr)}</span>`;
+      heading.innerHTML = `<span class="tht-sched-heading-main">${escapeHtml2(mainTitle)}</span><span class="tht-sched-heading-year">${escapeHtml2(yearStr)}</span>`;
       leftGroup.appendChild(heading);
       if (viewMode !== "day") {
         const stepIso = /* @__PURE__ */ __name((delta) => viewMode === "month" ? shiftPeriodAnchor("month", currentIso, delta) : addDaysIso(currentIso, delta * (viewMode === "week" ? 7 : 3)), "stepIso");
@@ -15898,16 +15921,16 @@ var plugins = (() => {
 				<div class="tht-sched-block-head">
 					<span class="tht-sched-event-title">
 						<i class="ti ti-calendar-event" aria-hidden="true"></i>
-						<span>${escapeHtml(ev.title)}</span>
+						<span>${escapeHtml2(ev.title)}</span>
 					</span>
-					<span class="tht-sched-block-time">${escapeHtml(timeLabel)}</span>
+					<span class="tht-sched-block-time">${escapeHtml2(timeLabel)}</span>
 				</div>
 			`;
       } else {
         card.innerHTML = `
 				<span class="tht-sched-event-title">
 					<i class="ti ti-calendar-event" aria-hidden="true"></i>
-					<span>${escapeHtml(ev.title)}</span>
+					<span>${escapeHtml2(ev.title)}</span>
 				</span>
 			`;
       }
@@ -15934,14 +15957,14 @@ var plugins = (() => {
       head.className = "tht-sched-block-head";
       const pill = document.createElement("span");
       pill.className = "tht-habit-pill";
-      pill.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span class="tht-habit-name">${escapeHtml(habit.name)}</span>`;
+      pill.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(habit.icon)}</span><span class="tht-habit-name">${escapeHtml2(habit.name)}</span>`;
       head.appendChild(pill);
       if (timeRange) {
         const timeBtn = document.createElement("button");
         timeBtn.type = "button";
         timeBtn.className = "tht-time-chip tht-sched-time-edit";
         timeBtn.title = "Edit planned time";
-        timeBtn.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeRange)}</span>`;
+        timeBtn.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml2(timeRange)}</span>`;
         timeBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           openTimeEditPopover(`Time \u2014 ${habit.name}`, resolvedSched.startTime, resolvedSched.endTime, timeBtn, async (s, e) => {
@@ -16129,7 +16152,7 @@ var plugins = (() => {
         } else {
           timeEl.className = "tht-time-chip";
         }
-        timeEl.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeLabel)}</span>`;
+        timeEl.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml2(timeLabel)}</span>`;
         bHead.appendChild(timeEl);
       }
       block.appendChild(bHead);
@@ -16154,8 +16177,6 @@ var plugins = (() => {
         createInlineCalendar({
           value: currentIso,
           onSelectDate: /* @__PURE__ */ __name((iso) => switchDate(iso), "onSelectDate"),
-          onPrevDay: /* @__PURE__ */ __name(() => switchDate(addDaysIso(currentIso, -1)), "onPrevDay"),
-          onNextDay: /* @__PURE__ */ __name(() => switchDate(addDaysIso(currentIso, 1)), "onNextDay"),
           onToday: /* @__PURE__ */ __name(() => switchDate(getLocalIsoDate()), "onToday")
         }).el
       );
@@ -16166,7 +16187,7 @@ var plugins = (() => {
         for (const op of dayOffs) {
           const pill = document.createElement("span");
           pill.className = "tht-sched-off-pill";
-          pill.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(op.name)}</span>`;
+          pill.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml2(op.name)}</span>`;
           offWrap.appendChild(pill);
         }
         rail.appendChild(offWrap);
@@ -16194,7 +16215,7 @@ var plugins = (() => {
               btn.type = "button";
               btn.className = "tht-off-habit-chip";
               btn.dataset.color = h.color || "blue";
-              btn.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span>${escapeHtml(h.name)}</span>`;
+              btn.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span>${escapeHtml2(h.name)}</span>`;
               btn.addEventListener("click", () => {
                 if (activeSession) activeSession.addExtraHabit(h.id);
                 else if (!activeEntry.extraHabits.includes(h.id)) activeEntry.extraHabits = [...activeEntry.extraHabits, h.id];
@@ -16279,7 +16300,7 @@ var plugins = (() => {
         let memTimer = null;
         const flushMem = /* @__PURE__ */ __name(() => {
           if (memTimer) {
-            clearTimeout(memTimer);
+            clearTrackedTimer(memTimer);
             memTimer = null;
           }
           if (ta.value !== (activeEntry.memory || "")) {
@@ -16289,12 +16310,12 @@ var plugins = (() => {
         }, "flushMem");
         ta.addEventListener("input", () => {
           autoGrow();
-          if (memTimer) clearTimeout(memTimer);
-          memTimer = setTimeout(flushMem, 250);
+          if (memTimer) clearTrackedTimer(memTimer);
+          memTimer = trackTimer(flushMem, 250);
         });
         ta.addEventListener("blur", flushMem);
         memBody.appendChild(ta);
-        requestAnimationFrame(autoGrow);
+        trackRaf(autoGrow);
         rail.appendChild(memSec);
       }
       const hh = getHourHeight();
@@ -16308,9 +16329,8 @@ var plugins = (() => {
           color: pt.isDone ? "green" : "purple",
           topPx,
           heightPx,
-          short: durMin <= 45,
           className: `tht-sched-task-slot${pt.isDone ? " is-done" : ""}`,
-          titleHtml: `<i class="ti ${pt.isDone ? "ti-check" : "ti-checkbox"}" aria-hidden="true"></i><span>${escapeHtml(pt.label)}</span>`,
+          titleHtml: `<i class="ti ${pt.isDone ? "ti-check" : "ti-checkbox"}" aria-hidden="true"></i><span>${escapeHtml2(pt.label)}</span>`,
           timeLabel: slot.label,
           onClick: /* @__PURE__ */ __name((anchor) => {
             openTimeEditPopover("Task time", pt.startTime, pt.endTime, anchor, async (s, e) => {
@@ -16332,8 +16352,7 @@ var plugins = (() => {
           color: ev.color || "blue",
           topPx,
           heightPx,
-          short: durMin <= 45,
-          titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(ev.color || "blue")}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span>`,
+          titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml2(ev.color || "blue")}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml2(ev.title)}</span>`,
           timeLabel,
           onClick: /* @__PURE__ */ __name((anchor) => {
             if (ctx.plannerRepo) openEventEditPopover(ev, anchor);
@@ -16353,7 +16372,7 @@ var plugins = (() => {
         block.dataset.color = h.color || "blue";
         block.style.top = `${topPx}px`;
         block.style.height = `${heightPx}px`;
-        block.appendChild(renderTimedHabitRow(h, isSingleLine || durMin <= 45 ? 30 : durMin));
+        block.appendChild(renderTimedHabitRow(h, isSingleLine ? 30 : 60));
         dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
       });
       layoutTimedBlocks(dayCol, dayTimedItems, 5);
@@ -16394,8 +16413,7 @@ var plugins = (() => {
             color: period.color || "blue",
             topPx,
             heightPx,
-            short: durMin <= 45,
-            titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(period.color || "blue")}">${renderIconHtml(period.icon)}</span><span>${escapeHtml(period.name)}</span>`,
+            titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml2(period.color || "blue")}">${renderIconHtml(period.icon)}</span><span>${escapeHtml2(period.name)}</span>`,
             timeLabel: slot.label,
             bodyEl: trigger
           });
@@ -16438,7 +16456,7 @@ var plugins = (() => {
         btn.type = "button";
         btn.className = `tht-sched-week-dayhead${day.iso === todayIso ? " is-today" : ""}`;
         btn.title = `Open ${day.iso} in Day view`;
-        btn.innerHTML = `<span class="tht-sched-week-daynum">${dObj.getDate()}</span><span>${escapeHtml(dowLbl)}</span>${progHtml}`;
+        btn.innerHTML = `<span class="tht-sched-week-daynum">${dObj.getDate()}</span><span>${escapeHtml2(dowLbl)}</span>${progHtml}`;
         btn.addEventListener("click", () => {
           viewMode = "day";
           switchDate(day.iso);
@@ -16454,7 +16472,7 @@ var plugins = (() => {
         if (h.type === "checkbox") item.type = "button";
         item.className = `tht-sched-mini-habit${ok ? " is-done" : ""}${h.type === "checkbox" ? " is-clickable" : ""}`;
         item.dataset.color = h.color || "blue";
-        item.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-sched-mini-habit-lbl">${escapeHtml(h.name)}</span>`;
+        item.innerHTML = `<span class="tht-habit-icon">${renderIconHtml(h.icon)}</span><span class="tht-sched-mini-habit-lbl">${escapeHtml2(h.name)}</span>`;
         if (h.type === "checkbox" && day.rec) {
           item.addEventListener("click", async (ev) => {
             ev.stopPropagation();
@@ -16516,7 +16534,7 @@ var plugins = (() => {
             topPx,
             heightPx,
             className: "is-compact",
-            titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(ev.color || "blue")}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span>`,
+            titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml2(ev.color || "blue")}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml2(ev.title)}</span>`,
             timeLabel,
             onClick: /* @__PURE__ */ __name((anchor) => {
               if (ctx.plannerRepo) openEventEditPopover(ev, anchor);
@@ -16537,7 +16555,7 @@ var plugins = (() => {
           block.dataset.color = h.color || "blue";
           block.style.top = `${topPx}px`;
           block.style.height = `${heightPx}px`;
-          block.appendChild(renderTimedHabitRow(h, isSingleLine || durMin <= 45 ? 30 : durMin, day));
+          block.appendChild(renderTimedHabitRow(h, isSingleLine ? 30 : 60, day));
           colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
         });
         activePeriods.forEach((p, idx) => {
@@ -16580,7 +16598,7 @@ var plugins = (() => {
             topPx,
             heightPx,
             className: "is-compact",
-            titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(p.color || "blue")}">${renderIconHtml(p.icon)}</span><span>${escapeHtml(p.name)}</span>`,
+            titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml2(p.color || "blue")}">${renderIconHtml(p.icon)}</span><span>${escapeHtml2(p.name)}</span>`,
             timeLabel: slot.label,
             bodyEl: trigger
           });
@@ -16672,20 +16690,15 @@ var plugins = (() => {
           block.classList.remove("is-tiny-slot");
           continue;
         }
-        if (!block.classList.contains("is-short-period") && block.clientHeight >= 24) {
-          block.classList.remove("is-tiny-slot");
-          continue;
-        }
         block.classList.remove("is-tiny-slot");
-        const nameEl = block.querySelector(".tht-habit-name, .tht-sched-block-title > span:last-child");
         const headEl = block.querySelector(".tht-sched-block-head");
-        const isCramped = block.clientHeight < 24 || block.scrollWidth > block.clientWidth + 1 || headEl && headEl.scrollWidth > headEl.clientWidth + 1 || nameEl && nameEl.scrollWidth > nameEl.clientWidth + 1;
+        const isCramped = block.clientHeight < 24 || block.scrollWidth > block.clientWidth + 1 || headEl && headEl.scrollWidth > headEl.clientWidth + 1;
         if (isCramped) block.classList.add("is-tiny-slot");
       }
     }, "syncCrampedPlannerCards");
     const onWindowResize = /* @__PURE__ */ __name(() => {
       if (destroyed || viewMode === "month") return;
-      requestAnimationFrame(syncCrampedPlannerCards);
+      trackRaf(syncCrampedPlannerCards);
     }, "onWindowResize");
     window.addEventListener("resize", onWindowResize, { passive: true });
     const render = /* @__PURE__ */ __name(async () => {
@@ -16701,15 +16714,15 @@ var plugins = (() => {
         const wk = await renderMultiDayView();
         if (!destroyed && seq === loadSeq) {
           container.appendChild(wk);
-          requestAnimationFrame(syncCrampedPlannerCards);
+          trackRaf(syncCrampedPlannerCards);
         }
       } else {
         container.appendChild(renderDayView());
-        requestAnimationFrame(syncCrampedPlannerCards);
+        trackRaf(syncCrampedPlannerCards);
       }
       if (!didInitialScroll && viewMode !== "month") {
         didInitialScroll = true;
-        requestAnimationFrame(() => {
+        trackRaf(() => {
           if (!destroyed) container.scrollTop = 6 * getHourHeight() - 16;
         });
       }
@@ -16724,6 +16737,10 @@ var plugins = (() => {
       refresh,
       destroy: /* @__PURE__ */ __name(() => {
         destroyed = true;
+        for (const id of rafIds) cancelAnimationFrame(id);
+        rafIds.clear();
+        for (const id of timerIds) clearTimeout(id);
+        timerIds.clear();
         window.removeEventListener("resize", onWindowResize);
         activeSession?.flush?.();
         closeActivePopover({ all: true });
@@ -16903,24 +16920,7 @@ var plugins = (() => {
           ui: this.ui,
           onOpenTracker: /* @__PURE__ */ __name((iso) => this._openTrackerForIso(iso || null), "onOpenTracker"),
           onOpenSettings: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenSettings"),
-          onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports"),
-          onOpenTask: /* @__PURE__ */ __name(async (task) => {
-            if (!task?.guid) return;
-            const activePanel = this.ui?.getActivePanel?.();
-            if (activePanel && typeof activePanel.navigateTo === "function") {
-              await activePanel.navigateTo({ itemGuid: task.guid, highlight: true });
-            }
-          }, "onOpenTask"),
-          onOpenLinkedRecord: /* @__PURE__ */ __name(async (guid) => {
-            if (!guid) return;
-            const rec = this.data?.getRecord?.(guid);
-            const activePanel = this.ui?.getActivePanel?.();
-            if (rec && activePanel && typeof activePanel.navigateToRecord === "function") {
-              activePanel.navigateToRecord(rec);
-            } else if (activePanel && typeof activePanel.navigateTo === "function") {
-              activePanel.navigateTo({ type: "edit_panel", rootId: guid, subId: null, workspaceGuid: null });
-            }
-          }, "onOpenLinkedRecord")
+          onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports")
         });
       });
     }
