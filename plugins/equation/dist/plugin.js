@@ -2607,14 +2607,10 @@ var plugins = (() => {
 				min-height: 36px;
 				font-size: 13.5px;
 			}
-			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-sched-util-right .tui-btn-has-icon .tui-btn-lbl {
+			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl {
 				display: none;
 			}
-			.tui-settings-foot .tui-btn-has-icon,
-			.tht-day-foot .tui-btn-has-icon,
-			.tht-sched-util-right .tui-btn-has-icon {
+			.tui-settings-foot .tui-btn-has-icon {
 				min-width: 34px;
 				padding: 0 9px;
 				justify-content: center;
