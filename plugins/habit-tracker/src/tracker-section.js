@@ -15,7 +15,7 @@ import {
 	normalizeQuitStartDate,
 	getLocalIsoDate
 } from './schema.js';
-import { setIconContent, renderIconHtml, mountPopover, closeActivePopover, escapeHtml, CHECK_SVG, PLUS_SVG } from '../../../shared/thymer-ui/index.js';
+import { setIconContent, renderIconHtml, mountPopover, closeActivePopover, escapeHtml, CHECK_SVG, PLUS_SVG, createCheckbox } from '../../../shared/thymer-ui/index.js';
 import { renderSelectTriggerContent, openSelectDropdown } from './pill-select.js';
 
 const BAN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M5.7 5.7l12.6 12.6"/></svg>';
@@ -431,16 +431,14 @@ export function buildHabitRow(habit, values, emitChange, onAddOption, onDropdown
 		statusSpan.className = 'tht-card-status';
 		statusSpan.textContent = isChecked ? '1 / 1' : '0 / 1';
 
-		const btn = document.createElement('button');
-		btn.type = 'button';
-		btn.className = 'tht-card-action-btn';
-		btn.setAttribute('role', 'checkbox');
-		btn.setAttribute('aria-checked', String(isChecked));
-		btn.setAttribute('aria-label', habit.name);
-		btn.innerHTML = CHECK_SVG;
+		const { el: btn, setChecked } = createCheckbox({
+			checked: isChecked,
+			label: habit.name,
+			className: 'tht-card-action-btn'
+		});
 
 		const syncCheckbox = (checked) => {
-			btn.setAttribute('aria-checked', String(checked));
+			setChecked(checked);
 			statusSpan.textContent = checked ? '1 / 1' : '0 / 1';
 			applyProgress(checked ? 100 : 0, checked);
 		};

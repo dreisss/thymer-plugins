@@ -3302,14 +3302,10 @@ var plugins = (() => {
 				min-height: 36px;
 				font-size: 13.5px;
 			}
-			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl,
-			.tht-sched-util-right .tui-btn-has-icon .tui-btn-lbl {
+			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl {
 				display: none;
 			}
-			.tui-settings-foot .tui-btn-has-icon,
-			.tht-day-foot .tui-btn-has-icon,
-			.tht-sched-util-right .tui-btn-has-icon {
+			.tui-settings-foot .tui-btn-has-icon {
 				min-width: 34px;
 				padding: 0 9px;
 				justify-content: center;
@@ -9707,8 +9703,7 @@ var plugins = (() => {
 			justify-content: flex-start;
 			align-items: flex-start;
 		}
-		.tht-sched-task .tht-card-action-btn,
-		.tht-sched-task .tht-check {
+		.tht-sched-task .tht-card-action-btn {
 			--hab-fg: var(--ed-check-div-border, var(--color-primary-500, rgba(128, 128, 128, 0.7)));
 			margin: 2px 0 0;
 			flex-shrink: 0;
@@ -10051,6 +10046,16 @@ var plugins = (() => {
 			.tht-sched-month-cell {
 				min-height: 68px;
 				padding: 4px;
+			}
+			.tht-day-foot .tui-btn-has-icon .tui-btn-lbl,
+			.tht-sched-util-right .tui-btn-has-icon .tui-btn-lbl {
+				display: none;
+			}
+			.tht-day-foot .tui-btn-has-icon,
+			.tht-sched-util-right .tui-btn-has-icon {
+				min-width: 34px;
+				padding: 0 9px;
+				justify-content: center;
 			}
 		}
 		/* ====== Real Hourly Schedule Grid (matches reference/ screenshots) ====== */
@@ -11357,15 +11362,13 @@ var plugins = (() => {
       const statusSpan = document.createElement("span");
       statusSpan.className = "tht-card-status";
       statusSpan.textContent = isChecked ? "1 / 1" : "0 / 1";
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "tht-card-action-btn";
-      btn.setAttribute("role", "checkbox");
-      btn.setAttribute("aria-checked", String(isChecked));
-      btn.setAttribute("aria-label", habit.name);
-      btn.innerHTML = CHECK_SVG;
+      const { el: btn, setChecked } = createCheckbox({
+        checked: isChecked,
+        label: habit.name,
+        className: "tht-card-action-btn"
+      });
       const syncCheckbox = /* @__PURE__ */ __name((checked) => {
-        btn.setAttribute("aria-checked", String(checked));
+        setChecked(checked);
         statusSpan.textContent = checked ? "1 / 1" : "0 / 1";
         applyProgress(checked ? 100 : 0, checked);
       }, "syncCheckbox");
