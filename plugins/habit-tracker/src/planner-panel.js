@@ -65,6 +65,8 @@ export function mountPlannerPanel(panel, ctx) {
 	let dayTaskMetas = [];
 	let cachedEvents = [];
 	let taskQuery = '';
+	let liveQueryTasks = null;
+	let liveQueryTimer = null;
 	let didInitialScroll = false;
 
 	const COLLAPSE_KEY = 'tht_planner_collapsed_rail';
@@ -487,15 +489,16 @@ export function mountPlannerPanel(panel, ctx) {
 		};
 
 		if (habit.type === 'checkbox') {
-			const box = document.createElement('button');
-			box.type = 'button';
-			box.className = 'tht-card-action-btn';
-			box.setAttribute('aria-label', habit.name);
-			box.setAttribute('aria-pressed', isDone ? 'true' : 'false');
-			box.innerHTML = CHECK_SVG;
-			const toggle = () => { commitHabitVal(activeEntry.values[habit.id] !== true); render(); };
-			box.addEventListener('click', toggle);
-			wrap.addEventListener('click', (ev) => { if (ev.target !== box && !box.contains(ev.target) && !ev.target.closest('button')) toggle(); });
+			const { el: box } = createCheckbox({
+				checked: isDone,
+				label: habit.name,
+				className: 'tht-card-action-btn',
+				onChange: () => {
+					commitHabitVal(activeEntry.values[habit.id] !== true);
+					render();
+				}
+			});
+			wrap.addEventListener('click', (ev) => { if (ev.target !== box && !box.contains(ev.target) && !ev.target.closest('button')) { commitHabitVal(activeEntry.values[habit.id] !== true); render(); } });
 			ctrl.appendChild(box);
 		} else if (habit.type === 'number') {
 			const cur = typeof val === 'number' ? val : 0;
@@ -825,7 +828,7 @@ export function mountPlannerPanel(panel, ctx) {
 			const searchIn = document.createElement('input');
 			searchIn.type = 'search';
 			searchIn.className = 'tui-input tht-sched-task-search';
-			searchIn.placeholder = 'Filter upcoming…';
+			searchIn.placeholder = 'Filter upcoming or @query…';
 			searchIn.value = taskQuery;
 
 			const listEl = document.createElement('div');
@@ -876,8 +879,13 @@ export function mountPlannerPanel(panel, ctx) {
 
 			const drawTasksList = () => {
 				listEl.innerHTML = '';
-				const q = taskQuery.trim().toLowerCase();
-				const filtered = dayTaskMetas.filter((pt) => !q || pt.label.toLowerCase().includes(q));
+				const rawQ = taskQuery.trim();
+				const isLiveQuery = rawQ.startsWith('@');
+				const q = rawQ.toLowerCase();
+				const sourceList = isLiveQuery && Array.isArray(liveQueryTasks) ? liveQueryTasks : dayTaskMetas;
+				const filtered = isLiveQuery
+					? sourceList
+					: sourceList.filter((pt) => !q || pt.label.toLowerCase().includes(q));
 
 				if (filtered.length === 0) {
 					listEl.appendChild(createEmptyHint('No matching tasks.'));
@@ -898,7 +906,7 @@ export function mountPlannerPanel(panel, ctx) {
 					const { el: checkBtn } = createCheckbox({
 						checked: pt.isDone,
 						label: pt.label,
-						className: 'tht-check',
+						className: 'tht-card-action-btn',
 						onChange: async () => {
 							try {
 								await pt.task.setMetaProperty?.('done', pt.isDone ? 'none' : 'done');
@@ -987,7 +995,24 @@ export function mountPlannerPanel(panel, ctx) {
 				}
 			};
 
-			searchIn.addEventListener('input', () => { taskQuery = searchIn.value; drawTasksList(); });
+			searchIn.addEventListener('input', () => {
+				taskQuery = searchIn.value;
+				if (liveQueryTimer) { clearTimeout(liveQueryTimer); liveQueryTimer = null; }
+				const trimmed = taskQuery.trim();
+				if (trimmed.startsWith('@') && ctx.plannerRepo?.searchTasksByQuery) {
+					liveQueryTimer = setTimeout(async () => {
+						liveQueryTimer = null;
+						const res = await ctx.plannerRepo.searchTasksByQuery(trimmed, currentIso);
+						if (!destroyed && taskQuery.trim() === trimmed) {
+							liveQueryTasks = res;
+							drawTasksList();
+						}
+					}, 180);
+				} else {
+					liveQueryTasks = null;
+					drawTasksList();
+				}
+			});
 			drawTasksList();
 			upcomingBody.append(searchIn, listEl);
 		}
@@ -1406,11 +1431,21 @@ export function mountPlannerPanel(panel, ctx) {
 		}
 	};
 
-	loadDayData(currentIso).then(render);
+	const refresh = async () => {
+		if (destroyed) return;
+		await loadDayData(currentIso);
+		if (!destroyed) render();
+	};
 
-	return () => {
-		destroyed = true;
-		activeSession?.flush?.();
-		closeActivePopover();
+	refresh();
+
+	return {
+		refresh,
+		destroy: () => {
+			destroyed = true;
+			if (liveQueryTimer) { clearTimeout(liveQueryTimer); liveQueryTimer = null; }
+			activeSession?.flush?.();
+			closeActivePopover();
+		}
 	};
 }

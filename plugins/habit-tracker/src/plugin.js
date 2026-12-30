@@ -50,7 +50,8 @@ export class Plugin extends AppPlugin {
 		this._catalog = this._catalogStore.load();
 		this._collapsedGroups = loadCollapsedGroups();
 		this._activeDayModal = null;
-		this._plannerCleanup = null;
+		this._plannerHandle = null;
+		this._plannerRefreshRaf = null;
 
 		this._plannerRepo = createPlannerRepository(this.data, () => this._catalog);
 		this._triggerCtrl = createJournalTriggerController({
@@ -85,8 +86,12 @@ export class Plugin extends AppPlugin {
 
 	onUnload() {
 		this._unloaded = true;
-		this._plannerCleanup?.();
-		this._plannerCleanup = null;
+		if (this._plannerRefreshRaf !== null) {
+			cancelAnimationFrame(this._plannerRefreshRaf);
+			this._plannerRefreshRaf = null;
+		}
+		this._plannerHandle?.destroy?.();
+		this._plannerHandle = null;
 		this._triggerCtrl?.dispose();
 		closeActivePopover();
 		closeModalGroup('habit-tracker');
@@ -146,10 +151,10 @@ export class Plugin extends AppPlugin {
 	_registerPlannerPanel() {
 		if (typeof this.ui?.registerCustomPanelType !== 'function') return;
 		this.ui.registerCustomPanelType('habit-planner', (panel) => {
-			this._plannerCleanup?.();
+			this._plannerHandle?.destroy?.();
 			const initialIso = this._pendingPlannerIso || getLocalIsoDate();
 			this._pendingPlannerIso = null;
-			this._plannerCleanup = mountPlannerPanel(panel, {
+			this._plannerHandle = mountPlannerPanel(panel, {
 				initialIso,
 				getCatalog: () => this._catalog,
 				getStreaks: () => this._streaksByHabitId || {},
@@ -244,8 +249,20 @@ export class Plugin extends AppPlugin {
 		);
 	}
 
+	_schedulePlannerRefresh() {
+		if (this._unloaded || !this._plannerHandle?.refresh || typeof requestAnimationFrame !== 'function') return;
+		if (this._plannerRefreshRaf !== null) return;
+		this._plannerRefreshRaf = requestAnimationFrame(() => {
+			this._plannerRefreshRaf = null;
+			if (!this._unloaded) this._plannerHandle?.refresh?.();
+		});
+	}
+
 	_registerEvents() {
-		const scheduleSync = () => this._triggerCtrl.scheduleSync(0);
+		const scheduleSync = () => {
+			this._triggerCtrl.scheduleSync(0);
+			this._schedulePlannerRefresh();
+		};
 
 		this._eventIds.push(
 			this.events.on('panel.navigated', scheduleSync),
@@ -258,11 +275,15 @@ export class Plugin extends AppPlugin {
 				}
 			}),
 			this.events.on('record.updated', (ev) => {
+				this._schedulePlannerRefresh();
 				const rec = ev?.getRecord?.();
 				if (!isJournalRecord(rec)) return;
-				if (ev?.source?.isLocal) scheduleSync();
+				if (ev?.source?.isLocal) this._triggerCtrl.scheduleSync(0);
 				else this._triggerCtrl.syncAllPanels(true);
-			})
+			}),
+			this.events.on('lineitem.created', () => this._schedulePlannerRefresh()),
+			this.events.on('lineitem.updated', () => this._schedulePlannerRefresh()),
+			this.events.on('lineitem.deleted', () => this._schedulePlannerRefresh())
 		);
 	}
 
@@ -410,6 +431,7 @@ export class Plugin extends AppPlugin {
 					}
 					const { record: activeRec, dayIso } = session.getState();
 					this._triggerCtrl.updateProgress(activeRec, dayIso);
+					this._schedulePlannerRefresh();
 				}
 			}
 		});
@@ -455,6 +477,7 @@ export class Plugin extends AppPlugin {
 				if (!this._unloaded) {
 					await this._catalogStore.endEdit();
 					this._triggerCtrl.syncAllPanels(true);
+					this._schedulePlannerRefresh();
 				}
 			}
 		});

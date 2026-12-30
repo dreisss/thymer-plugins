@@ -306,11 +306,32 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		}
 	};
 
+	const searchTasksByQuery = async (query, currentIso) => {
+		const clean = String(query || '').trim();
+		if (!clean || !dataApi || typeof dataApi.searchByQuery !== 'function') return [];
+		try {
+			const res = await dataApi.searchByQuery(clean, 50);
+			const seen = new Set();
+			const out = [];
+			for (const item of res?.lines || []) {
+				if (!item || item.type !== 'task') continue;
+				const id = item.guid || `q:${out.length}`;
+				if (seen.has(id)) continue;
+				seen.add(id);
+				out.push(parseTaskMeta(item, currentIso));
+			}
+			return out;
+		} catch {
+			return [];
+		}
+	};
+
 	return {
 		getCollectionsMeta,
 		getEventsForRange,
 		updateEvent,
 		getTasksForDay,
+		searchTasksByQuery,
 		updateTaskTime,
 		updateTaskTitle
 	};

@@ -1819,7 +1819,13 @@ var plugins = (() => {
 		.tui-color-dot:focus-visible,
 		.tui-switch:focus-visible,
 		.tui-option-card:focus-visible,
-		.tui-dt-day:focus-visible {
+		.tui-dt-day:focus-visible,
+		.tui-dt-tab:focus-visible,
+		.tui-dt-month:focus-visible,
+		.tui-dt-year:focus-visible,
+		.tui-dt-nav-dot:focus-visible,
+		.tui-dt-summary:focus-visible,
+		.tui-time-clear:focus-visible {
 			outline: 2px solid var(--color-primary-500, var(--button-primary-bg-color));
 			outline-offset: 2px;
 		}
@@ -2941,7 +2947,7 @@ var plugins = (() => {
 			height: 18px;
 			border-radius: 999px;
 			background: var(--enum-red-fg, #e5484d);
-			color: #ffffff;
+			color: var(--button-primary-fg-color, #ffffff);
 			font-size: 13px;
 			font-weight: 700;
 			line-height: 18px;
@@ -3045,7 +3051,7 @@ var plugins = (() => {
 			font-size: 11.5px;
 			font-weight: 600;
 			border-radius: var(--radius-normal, 4px);
-			border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
+			border: 1px solid var(--divider-color, color-mix(in srgb, var(--text-default) 14%, transparent));
 			background: color-mix(in srgb, var(--text-default) 8%, transparent);
 			color: var(--text-default);
 			flex-shrink: 0;
@@ -9701,17 +9707,16 @@ var plugins = (() => {
 			justify-content: flex-start;
 			align-items: flex-start;
 		}
+		.tht-sched-task .tht-card-action-btn,
 		.tht-sched-task .tht-check {
-			width: 15px;
-			height: 15px;
-			margin-top: 2px;
+			--hab-fg: var(--ed-check-div-border, var(--color-primary-500, rgba(128, 128, 128, 0.7)));
+			margin: 2px 0 0;
 			flex-shrink: 0;
-			border-radius: 2px;
-			border: 2px solid var(--ed-check-div-border, var(--text-muted));
 		}
-		.tht-sched-task .tht-check.is-checked {
-			background: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
-			border-color: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+		.tht-sched-task.is-done .tht-card-action-btn {
+			background: var(--hab-fg);
+			border-color: var(--hab-fg);
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, #ffffff));
 		}
 		.tht-sched-habit.is-complete,
 		.tht-sched-task.is-done {
@@ -10203,7 +10208,8 @@ var plugins = (() => {
 			border-radius: 3px;
 			border: 2px solid var(--hab-fg);
 			background: transparent;
-			color: var(--hab-fg);
+			color: transparent;
+			margin: 0;
 		}
 		.tht-sched-habit-card.is-complete .tht-card-action-btn {
 			background: var(--hab-fg);
@@ -12185,11 +12191,31 @@ var plugins = (() => {
         return false;
       }
     }, "updateTaskTitle");
+    const searchTasksByQuery = /* @__PURE__ */ __name(async (query, currentIso) => {
+      const clean = String(query || "").trim();
+      if (!clean || !dataApi || typeof dataApi.searchByQuery !== "function") return [];
+      try {
+        const res = await dataApi.searchByQuery(clean, 50);
+        const seen = /* @__PURE__ */ new Set();
+        const out = [];
+        for (const item of res?.lines || []) {
+          if (!item || item.type !== "task") continue;
+          const id = item.guid || `q:${out.length}`;
+          if (seen.has(id)) continue;
+          seen.add(id);
+          out.push(parseTaskMeta(item, currentIso));
+        }
+        return out;
+      } catch {
+        return [];
+      }
+    }, "searchTasksByQuery");
     return {
       getCollectionsMeta,
       getEventsForRange,
       updateEvent,
       getTasksForDay,
+      searchTasksByQuery,
       updateTaskTime,
       updateTaskTitle
     };
@@ -15646,6 +15672,8 @@ var plugins = (() => {
     let dayTaskMetas = [];
     let cachedEvents = [];
     let taskQuery = "";
+    let liveQueryTasks = null;
+    let liveQueryTimer = null;
     let didInitialScroll = false;
     const COLLAPSE_KEY = "tht_planner_collapsed_rail";
     let collapsedRail = /* @__PURE__ */ new Set();
@@ -16032,19 +16060,20 @@ var plugins = (() => {
         else activeEntry.values[habit.id] = nextVal;
       }, "commitHabitVal");
       if (habit.type === "checkbox") {
-        const box = document.createElement("button");
-        box.type = "button";
-        box.className = "tht-card-action-btn";
-        box.setAttribute("aria-label", habit.name);
-        box.setAttribute("aria-pressed", isDone ? "true" : "false");
-        box.innerHTML = CHECK_SVG;
-        const toggle = /* @__PURE__ */ __name(() => {
-          commitHabitVal(activeEntry.values[habit.id] !== true);
-          render();
-        }, "toggle");
-        box.addEventListener("click", toggle);
+        const { el: box } = createCheckbox({
+          checked: isDone,
+          label: habit.name,
+          className: "tht-card-action-btn",
+          onChange: /* @__PURE__ */ __name(() => {
+            commitHabitVal(activeEntry.values[habit.id] !== true);
+            render();
+          }, "onChange")
+        });
         wrap.addEventListener("click", (ev) => {
-          if (ev.target !== box && !box.contains(ev.target) && !ev.target.closest("button")) toggle();
+          if (ev.target !== box && !box.contains(ev.target) && !ev.target.closest("button")) {
+            commitHabitVal(activeEntry.values[habit.id] !== true);
+            render();
+          }
         });
         ctrl.appendChild(box);
       } else if (habit.type === "number") {
@@ -16349,7 +16378,7 @@ var plugins = (() => {
         const searchIn = document.createElement("input");
         searchIn.type = "search";
         searchIn.className = "tui-input tht-sched-task-search";
-        searchIn.placeholder = "Filter upcoming\u2026";
+        searchIn.placeholder = "Filter upcoming or @query\u2026";
         searchIn.value = taskQuery;
         const listEl = document.createElement("div");
         listEl.className = "tht-sched-task-list";
@@ -16397,8 +16426,11 @@ var plugins = (() => {
         }, "renderTaskContent");
         const drawTasksList = /* @__PURE__ */ __name(() => {
           listEl.innerHTML = "";
-          const q = taskQuery.trim().toLowerCase();
-          const filtered = dayTaskMetas.filter((pt) => !q || pt.label.toLowerCase().includes(q));
+          const rawQ = taskQuery.trim();
+          const isLiveQuery = rawQ.startsWith("@");
+          const q = rawQ.toLowerCase();
+          const sourceList = isLiveQuery && Array.isArray(liveQueryTasks) ? liveQueryTasks : dayTaskMetas;
+          const filtered = isLiveQuery ? sourceList : sourceList.filter((pt) => !q || pt.label.toLowerCase().includes(q));
           if (filtered.length === 0) {
             listEl.appendChild(createEmptyHint("No matching tasks."));
             return;
@@ -16415,7 +16447,7 @@ var plugins = (() => {
             const { el: checkBtn } = createCheckbox({
               checked: pt.isDone,
               label: pt.label,
-              className: "tht-check",
+              className: "tht-card-action-btn",
               onChange: /* @__PURE__ */ __name(async () => {
                 try {
                   await pt.task.setMetaProperty?.("done", pt.isDone ? "none" : "done");
@@ -16504,7 +16536,24 @@ var plugins = (() => {
         }, "drawTasksList");
         searchIn.addEventListener("input", () => {
           taskQuery = searchIn.value;
-          drawTasksList();
+          if (liveQueryTimer) {
+            clearTimeout(liveQueryTimer);
+            liveQueryTimer = null;
+          }
+          const trimmed = taskQuery.trim();
+          if (trimmed.startsWith("@") && ctx.plannerRepo?.searchTasksByQuery) {
+            liveQueryTimer = setTimeout(async () => {
+              liveQueryTimer = null;
+              const res = await ctx.plannerRepo.searchTasksByQuery(trimmed, currentIso);
+              if (!destroyed && taskQuery.trim() === trimmed) {
+                liveQueryTasks = res;
+                drawTasksList();
+              }
+            }, 180);
+          } else {
+            liveQueryTasks = null;
+            drawTasksList();
+          }
         });
         drawTasksList();
         upcomingBody.append(searchIn, listEl);
@@ -16895,11 +16944,23 @@ var plugins = (() => {
         });
       }
     }, "render");
-    loadDayData(currentIso).then(render);
-    return () => {
-      destroyed = true;
-      activeSession?.flush?.();
-      closeActivePopover();
+    const refresh = /* @__PURE__ */ __name(async () => {
+      if (destroyed) return;
+      await loadDayData(currentIso);
+      if (!destroyed) render();
+    }, "refresh");
+    refresh();
+    return {
+      refresh,
+      destroy: /* @__PURE__ */ __name(() => {
+        destroyed = true;
+        if (liveQueryTimer) {
+          clearTimeout(liveQueryTimer);
+          liveQueryTimer = null;
+        }
+        activeSession?.flush?.();
+        closeActivePopover();
+      }, "destroy")
     };
   }
   __name(mountPlannerPanel, "mountPlannerPanel");
@@ -16931,7 +16992,8 @@ var plugins = (() => {
       this._catalog = this._catalogStore.load();
       this._collapsedGroups = loadCollapsedGroups();
       this._activeDayModal = null;
-      this._plannerCleanup = null;
+      this._plannerHandle = null;
+      this._plannerRefreshRaf = null;
       this._plannerRepo = createPlannerRepository(this.data, () => this._catalog);
       this._triggerCtrl = createJournalTriggerController({
         ui: this.ui,
@@ -16962,8 +17024,12 @@ var plugins = (() => {
     }
     onUnload() {
       this._unloaded = true;
-      this._plannerCleanup?.();
-      this._plannerCleanup = null;
+      if (this._plannerRefreshRaf !== null) {
+        cancelAnimationFrame(this._plannerRefreshRaf);
+        this._plannerRefreshRaf = null;
+      }
+      this._plannerHandle?.destroy?.();
+      this._plannerHandle = null;
       this._triggerCtrl?.dispose();
       closeActivePopover();
       closeModalGroup("habit-tracker");
@@ -17024,10 +17090,10 @@ var plugins = (() => {
     _registerPlannerPanel() {
       if (typeof this.ui?.registerCustomPanelType !== "function") return;
       this.ui.registerCustomPanelType("habit-planner", (panel) => {
-        this._plannerCleanup?.();
+        this._plannerHandle?.destroy?.();
         const initialIso = this._pendingPlannerIso || getLocalIsoDate();
         this._pendingPlannerIso = null;
-        this._plannerCleanup = mountPlannerPanel(panel, {
+        this._plannerHandle = mountPlannerPanel(panel, {
           initialIso,
           getCatalog: /* @__PURE__ */ __name(() => this._catalog, "getCatalog"),
           getStreaks: /* @__PURE__ */ __name(() => this._streaksByHabitId || {}, "getStreaks"),
@@ -17119,8 +17185,19 @@ var plugins = (() => {
         })
       );
     }
+    _schedulePlannerRefresh() {
+      if (this._unloaded || !this._plannerHandle?.refresh || typeof requestAnimationFrame !== "function") return;
+      if (this._plannerRefreshRaf !== null) return;
+      this._plannerRefreshRaf = requestAnimationFrame(() => {
+        this._plannerRefreshRaf = null;
+        if (!this._unloaded) this._plannerHandle?.refresh?.();
+      });
+    }
     _registerEvents() {
-      const scheduleSync = /* @__PURE__ */ __name(() => this._triggerCtrl.scheduleSync(0), "scheduleSync");
+      const scheduleSync = /* @__PURE__ */ __name(() => {
+        this._triggerCtrl.scheduleSync(0);
+        this._schedulePlannerRefresh();
+      }, "scheduleSync");
       this._eventIds.push(
         this.events.on("panel.navigated", scheduleSync),
         this.events.on("panel.focused", scheduleSync),
@@ -17132,11 +17209,15 @@ var plugins = (() => {
           }
         }),
         this.events.on("record.updated", (ev) => {
+          this._schedulePlannerRefresh();
           const rec = ev?.getRecord?.();
           if (!isJournalRecord(rec)) return;
-          if (ev?.source?.isLocal) scheduleSync();
+          if (ev?.source?.isLocal) this._triggerCtrl.scheduleSync(0);
           else this._triggerCtrl.syncAllPanels(true);
-        })
+        }),
+        this.events.on("lineitem.created", () => this._schedulePlannerRefresh()),
+        this.events.on("lineitem.updated", () => this._schedulePlannerRefresh()),
+        this.events.on("lineitem.deleted", () => this._schedulePlannerRefresh())
       );
     }
     async _collectJournalHistory() {
@@ -17272,6 +17353,7 @@ var plugins = (() => {
             }
             const { record: activeRec, dayIso } = session.getState();
             this._triggerCtrl.updateProgress(activeRec, dayIso);
+            this._schedulePlannerRefresh();
           }, "onClose")
         }
       });
@@ -17315,6 +17397,7 @@ var plugins = (() => {
           if (!this._unloaded) {
             await this._catalogStore.endEdit();
             this._triggerCtrl.syncAllPanels(true);
+            this._schedulePlannerRefresh();
           }
         }, "onClose")
       });

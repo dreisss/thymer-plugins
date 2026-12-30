@@ -3206,17 +3206,16 @@ export function buildStyles() {
 			justify-content: flex-start;
 			align-items: flex-start;
 		}
+		.tht-sched-task .tht-card-action-btn,
 		.tht-sched-task .tht-check {
-			width: 15px;
-			height: 15px;
-			margin-top: 2px;
+			--hab-fg: var(--ed-check-div-border, var(--color-primary-500, rgba(128, 128, 128, 0.7)));
+			margin: 2px 0 0;
 			flex-shrink: 0;
-			border-radius: 2px;
-			border: 2px solid var(--ed-check-div-border, var(--text-muted));
 		}
-		.tht-sched-task .tht-check.is-checked {
-			background: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
-			border-color: var(--ed-check-done-bg, var(--button-primary-bg-color, var(--color-primary-500)));
+		.tht-sched-task.is-done .tht-card-action-btn {
+			background: var(--hab-fg);
+			border-color: var(--hab-fg);
+			color: var(--ed-check-done-fg, var(--button-primary-fg-color, #ffffff));
 		}
 		.tht-sched-habit.is-complete,
 		.tht-sched-task.is-done {
@@ -3708,7 +3707,8 @@ export function buildStyles() {
 			border-radius: 3px;
 			border: 2px solid var(--hab-fg);
 			background: transparent;
-			color: var(--hab-fg);
+			color: transparent;
+			margin: 0;
 		}
 		.tht-sched-habit-card.is-complete .tht-card-action-btn {
 			background: var(--hab-fg);
