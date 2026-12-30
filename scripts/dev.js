@@ -278,6 +278,10 @@ function push(jsCodeStr, jsonConfStr, cfgLabel = 'plugin.json') {
 
 	tab.Runtime.evaluate({ expression: expr, awaitPromise: true })
 		.then((res) => {
+			if (res.exceptionDetails) {
+				const ex = res.exceptionDetails.exception;
+				throw new Error(ex?.description || ex?.value || res.exceptionDetails.text || 'Exception in refreshPlugin');
+			}
 			if (res.result.type === 'object' && res.result.objectId) {
 				return tab.Runtime.getProperties({ objectId: res.result.objectId });
 			}
@@ -293,7 +297,9 @@ function push(jsCodeStr, jsonConfStr, cfgLabel = 'plugin.json') {
 				console.error('❌ Plugin reload failed:', errMsg || 'Unknown error');
 			}
 		})
-		.catch(console.error);
+		.catch((err) => {
+			console.error('❌ Plugin reload failed:', err?.message || err);
+		});
 }
 
 function hasCustomConfig(configPath) {
