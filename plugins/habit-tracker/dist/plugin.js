@@ -15383,6 +15383,162 @@ var plugins = (() => {
   }
   __name(openReportsModal, "openReportsModal");
 
+  // plugins/habit-tracker/src/planner-controller.js
+  function createPlannerController({
+    workspace,
+    plannerRepo = null,
+    initialIso = null,
+    todayIso = /* @__PURE__ */ __name(() => getLocalIsoDate(), "todayIso")
+  }) {
+    let viewMode = "day";
+    let currentIso = initialIso || todayIso();
+    let loadSeq = 0;
+    let activeRecord = null;
+    let activeSession = null;
+    let activeEntry = { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
+    let dayTaskMetas = [];
+    let cachedEvents = [];
+    const sessionsByIso = /* @__PURE__ */ new Map();
+    const daysByIso = /* @__PURE__ */ new Map();
+    const getVisibleRange = /* @__PURE__ */ __name((iso = currentIso, mode = viewMode) => {
+      if (mode === "month") {
+        const p = buildPeriodDates("month", iso);
+        return { startIso: p.startIso, endIso: p.endIso };
+      }
+      if (mode === "week") {
+        const s = getWeekStartIso(iso);
+        return { startIso: s, endIso: addDaysIso(s, 6) };
+      }
+      if (mode === "3days") {
+        return { startIso: iso, endIso: addDaysIso(iso, 2) };
+      }
+      return { startIso: iso, endIso: iso };
+    }, "getVisibleRange");
+    const getOrCreateDaySession = /* @__PURE__ */ __name((iso, rec) => {
+      if (!rec || typeof workspace.createDaySession !== "function") return null;
+      const existing = sessionsByIso.get(iso);
+      if (existing && existing.getState().record?.guid === rec.guid) {
+        return existing;
+      }
+      const session = workspace.createDaySession(rec, iso);
+      sessionsByIso.set(iso, session);
+      return session;
+    }, "getOrCreateDaySession");
+    const getVisibleIsoList = /* @__PURE__ */ __name((iso = currentIso, mode = viewMode) => {
+      if (mode === "day") return [iso];
+      if (mode === "3days") return [0, 1, 2].map((i) => addDaysIso(iso, i));
+      if (mode === "week") {
+        const s = getWeekStartIso(iso);
+        return [0, 1, 2, 3, 4, 5, 6].map((i) => addDaysIso(s, i));
+      }
+      const [y, m] = iso.split("-").map(Number);
+      const first = new Date(y, (m || 1) - 1, 1, 12, 0, 0);
+      const startCell = new Date(y, (m || 1) - 1, 1 - (first.getDay() + 6) % 7, 12, 0, 0);
+      const list = [];
+      for (let i = 0; i < 42; i++) {
+        list.push(getLocalIsoDate(new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i, 12, 0, 0)));
+      }
+      return list;
+    }, "getVisibleIsoList");
+    const flushAll = /* @__PURE__ */ __name(async () => {
+      for (const session of sessionsByIso.values()) {
+        await session.flush().catch(() => {
+        });
+      }
+      await activeSession?.flush?.().catch(() => {
+      });
+      workspace.flush?.();
+    }, "flushAll");
+    const load = /* @__PURE__ */ __name(async (iso = currentIso, nextMode = viewMode) => {
+      const seq = ++loadSeq;
+      const targetIso = iso || todayIso();
+      viewMode = nextMode || viewMode;
+      await flushAll();
+      const rec = await workspace.getRecordByIso(targetIso);
+      if (seq !== loadSeq) return false;
+      currentIso = targetIso;
+      activeRecord = rec;
+      if (activeRecord) {
+        activeSession = getOrCreateDaySession(currentIso, activeRecord);
+        activeEntry = activeSession ? activeSession.getEntry() : workspace.readEntry(activeRecord);
+      } else {
+        activeSession = null;
+        activeEntry = { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
+      }
+      const { startIso, endIso } = getVisibleRange(currentIso, viewMode);
+      const visibleIsos = getVisibleIsoList(currentIso, viewMode);
+      const [tasks, events, dayRecords] = await Promise.all([
+        plannerRepo ? plannerRepo.getTasksForDay(currentIso, activeRecord) : Promise.resolve([]),
+        plannerRepo ? plannerRepo.getEventsForRange(startIso, endIso) : Promise.resolve([]),
+        Promise.all(visibleIsos.map((dIso) => dIso === currentIso ? Promise.resolve(activeRecord) : workspace.getRecordByIso(dIso)))
+      ]);
+      if (seq !== loadSeq) return false;
+      dayTaskMetas = tasks || [];
+      cachedEvents = events || [];
+      daysByIso.clear();
+      visibleIsos.forEach((dIso, idx) => {
+        const dRec = dayRecords[idx] || null;
+        const session = dRec ? getOrCreateDaySession(dIso, dRec) : null;
+        const entry = session ? session.getEntry() : dRec ? workspace.readEntry(dRec) : { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
+        daysByIso.set(dIso, { iso: dIso, rec: dRec, session, entry });
+      });
+      return true;
+    }, "load");
+    const getDayData = /* @__PURE__ */ __name((iso) => daysByIso.get(iso) || {
+      iso,
+      rec: null,
+      session: null,
+      entry: { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] }
+    }, "getDayData");
+    const setHabitValue = /* @__PURE__ */ __name(async (iso, habitId, nextVal) => {
+      const targetIso = iso || currentIso;
+      const day = getDayData(targetIso);
+      if (day.session) {
+        day.session.setHabitValue(habitId, nextVal);
+        day.entry = day.session.getEntry();
+        if (targetIso === currentIso) activeEntry = day.entry;
+        return;
+      }
+      day.entry.values[habitId] = nextVal;
+      if (day.rec) await workspace.writeEntry(day.rec, day.entry);
+    }, "setHabitValue");
+    const setPeriodTags = /* @__PURE__ */ __name(async (iso, periodId, nextIds) => {
+      const targetIso = iso || currentIso;
+      const day = getDayData(targetIso);
+      if (day.session) {
+        day.session.setPeriodTags(periodId, nextIds);
+        day.entry = day.session.getEntry();
+        if (targetIso === currentIso) activeEntry = day.entry;
+        return;
+      }
+      day.entry.activities[periodId] = nextIds;
+      if (day.rec) await workspace.writeEntry(day.rec, day.entry);
+    }, "setPeriodTags");
+    return {
+      getViewMode: /* @__PURE__ */ __name(() => viewMode, "getViewMode"),
+      setViewMode: /* @__PURE__ */ __name((nextMode) => {
+        viewMode = nextMode;
+      }, "setViewMode"),
+      getCurrentIso: /* @__PURE__ */ __name(() => currentIso, "getCurrentIso"),
+      getActiveRecord: /* @__PURE__ */ __name(() => activeRecord, "getActiveRecord"),
+      getActiveSession: /* @__PURE__ */ __name(() => activeSession, "getActiveSession"),
+      getActiveEntry: /* @__PURE__ */ __name(() => activeEntry, "getActiveEntry"),
+      getDayTasks: /* @__PURE__ */ __name(() => dayTaskMetas, "getDayTasks"),
+      getEventsForDay: /* @__PURE__ */ __name((iso) => (cachedEvents || []).filter((ev) => ev.startIso <= iso && ev.endIso >= iso), "getEventsForDay"),
+      getOffPeriodsForDay: /* @__PURE__ */ __name((iso) => (workspace.getCatalog()?.offPeriods || []).filter(
+        (op) => op?.startDate && op?.endDate && iso >= op.startDate && iso <= op.endDate
+      ), "getOffPeriodsForDay"),
+      getDayData,
+      getVisibleRange,
+      getLoadSeq: /* @__PURE__ */ __name(() => loadSeq, "getLoadSeq"),
+      load,
+      setHabitValue,
+      setPeriodTags,
+      flushAll
+    };
+  }
+  __name(createPlannerController, "createPlannerController");
+
   // plugins/habit-tracker/src/planner-panel.js
   var MINUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
   function mountPlannerPanel(panel, ctx) {
@@ -15390,15 +15546,13 @@ var plugins = (() => {
     if (!root) return () => {
     };
     if (ctx.ui) ensureThymerUIStyles(ctx.ui);
+    const { workspace, plannerRepo } = ctx;
     let destroyed = false;
-    let loadSeq = 0;
-    let currentIso = ctx.initialIso || getLocalIsoDate();
-    let viewMode = "day";
-    let activeRecord = null;
-    let activeSession = null;
-    let activeEntry = { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
-    let dayTaskMetas = [];
-    let cachedEvents = [];
+    const ctrl = createPlannerController({
+      workspace,
+      plannerRepo,
+      initialIso: ctx.initialIso
+    });
     let didInitialScroll = false;
     const rafIds = /* @__PURE__ */ new Set();
     const timerIds = /* @__PURE__ */ new Set();
@@ -15498,48 +15652,9 @@ var plugins = (() => {
     const container = document.createElement("div");
     container.className = "tht-sched tui-scroll";
     root.appendChild(container);
-    const getVisibleRange = /* @__PURE__ */ __name(() => {
-      if (viewMode === "month") {
-        const p = buildPeriodDates("month", currentIso);
-        return { startIso: p.startIso, endIso: p.endIso };
-      }
-      if (viewMode === "week") {
-        const s = getWeekStartIso(currentIso);
-        return { startIso: s, endIso: addDaysIso(s, 6) };
-      }
-      if (viewMode === "3days") {
-        return { startIso: currentIso, endIso: addDaysIso(currentIso, 2) };
-      }
-      return { startIso: currentIso, endIso: currentIso };
-    }, "getVisibleRange");
-    const loadDayData = /* @__PURE__ */ __name(async (iso) => {
-      const seq = ++loadSeq;
-      const targetIso = iso || getLocalIsoDate();
-      if (activeSession) {
-        await activeSession.flush().catch(() => {
-        });
-      }
-      const rec = await ctx.getRecordByIso(targetIso);
-      if (destroyed || seq !== loadSeq) return false;
-      currentIso = targetIso;
-      activeRecord = rec;
-      if (activeRecord && typeof ctx.createSession === "function") {
-        activeSession = ctx.createSession(activeRecord, currentIso);
-        activeEntry = activeSession.getEntry();
-      } else {
-        activeSession = null;
-        activeEntry = activeRecord ? ctx.readEntry(activeRecord) : { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
-      }
-      dayTaskMetas = ctx.plannerRepo ? await ctx.plannerRepo.getTasksForDay(currentIso, activeRecord) : [];
-      if (destroyed || seq !== loadSeq) return false;
-      const { startIso, endIso } = getVisibleRange();
-      cachedEvents = ctx.plannerRepo ? await ctx.plannerRepo.getEventsForRange(startIso, endIso) : [];
-      if (destroyed || seq !== loadSeq) return false;
-      return true;
-    }, "loadDayData");
-    const switchDate = /* @__PURE__ */ __name(async (iso) => {
-      const ok = await loadDayData(iso);
-      if (ok) await render();
+    const switchDate = /* @__PURE__ */ __name(async (iso, nextMode = ctrl.getViewMode()) => {
+      const ok = await ctrl.load(iso, nextMode);
+      if (ok && !destroyed) render();
     }, "switchDate");
     const flushInputs = /* @__PURE__ */ __name(() => {
       const active = typeof document !== "undefined" ? document.activeElement : null;
@@ -15549,14 +15664,11 @@ var plugins = (() => {
         } catch {
         }
       }
-      activeSession?.flush?.();
-      ctx.onFlushCatalog?.();
+      ctrl.flushAll();
     }, "flushInputs");
-    const getEventsForDay = /* @__PURE__ */ __name((iso) => (cachedEvents || []).filter((ev) => ev.startIso <= iso && ev.endIso >= iso), "getEventsForDay");
-    const getOffPeriodsForDay = /* @__PURE__ */ __name((catalog2, iso) => (catalog2?.offPeriods || []).filter(
-      (op) => op?.startDate && op?.endDate && iso >= op.startDate && iso <= op.endDate
-    ), "getOffPeriodsForDay");
     const renderTopBar = /* @__PURE__ */ __name(() => {
+      const currentIso = ctrl.getCurrentIso();
+      const viewMode = ctrl.getViewMode();
       const dObj = fromIsoDate(currentIso);
       const isToday = currentIso === getLocalIsoDate();
       const yearStr = String(dObj.getFullYear());
@@ -15608,7 +15720,7 @@ var plugins = (() => {
           title: "Habit Tracker: Tracker",
           onClick: /* @__PURE__ */ __name(() => {
             flushInputs();
-            ctx.onOpenTracker?.(currentIso);
+            ctx.onNavigate?.("tracker", ctrl.getCurrentIso());
           }, "onClick")
         }),
         createButton({
@@ -15618,7 +15730,7 @@ var plugins = (() => {
           title: "Habit Tracker: Reports",
           onClick: /* @__PURE__ */ __name(() => {
             flushInputs();
-            ctx.onOpenReports?.();
+            ctx.onNavigate?.("reports");
           }, "onClick")
         }),
         createButton({
@@ -15628,7 +15740,7 @@ var plugins = (() => {
           title: "Habit Tracker: Settings",
           onClick: /* @__PURE__ */ __name(() => {
             flushInputs();
-            ctx.onOpenSettings?.();
+            ctx.onNavigate?.("settings");
           }, "onClick")
         })
       );
@@ -15646,11 +15758,8 @@ var plugins = (() => {
         b.setAttribute("aria-pressed", String(viewMode === m.id));
         b.textContent = m.label;
         b.addEventListener("click", () => {
-          if (viewMode === m.id) return;
-          viewMode = m.id;
-          loadDayData(currentIso).then((ok) => {
-            if (ok) render();
-          });
+          if (ctrl.getViewMode() === m.id) return;
+          switchDate(ctrl.getCurrentIso(), m.id);
         });
         seg.appendChild(b);
       }
@@ -15776,16 +15885,15 @@ var plugins = (() => {
           variant: "primary",
           onClick: /* @__PURE__ */ __name(async () => {
             closeActivePopover();
-            if (ctx.plannerRepo) {
-              await ctx.plannerRepo.updateEvent(ev, {
+            if (plannerRepo) {
+              await plannerRepo.updateEvent(ev, {
                 title: titleIn.value.trim() || ev.title,
                 startIso: draftStartIso,
                 endIso: draftEndIso,
                 startTime: draftStartTime,
                 endTime: draftEndTime
               });
-              await loadDayData(currentIso);
-              render();
+              await switchDate(ctrl.getCurrentIso());
             }
           }, "onClick")
         })
@@ -15821,15 +15929,14 @@ var plugins = (() => {
       }
       card.addEventListener("click", (clickEv) => {
         clickEv.stopPropagation();
-        if (ctx.plannerRepo) openEventEditPopover(ev, card);
+        if (plannerRepo) openEventEditPopover(ev, card);
         else ctx.onOpenRecord?.(ev.record);
       });
       return card;
     }, "renderEventCard");
     const renderTimedHabitRow = /* @__PURE__ */ __name((habit, durMin = 60, dayCtx = null) => {
-      const targetIso = dayCtx?.iso || currentIso;
-      const targetEntry = dayCtx?.entry || activeEntry;
-      const targetRec = dayCtx?.rec || activeRecord;
+      const targetIso = dayCtx?.iso || ctrl.getCurrentIso();
+      const targetEntry = dayCtx?.entry || ctrl.getActiveEntry();
       const wrap = document.createElement("div");
       wrap.className = `tht-sched-habit-card${durMin <= 45 ? " is-short" : ""}`;
       wrap.dataset.color = habit.color || "blue";
@@ -15853,23 +15960,15 @@ var plugins = (() => {
         timeBtn.addEventListener("click", (ev) => {
           ev.stopPropagation();
           openTimeEditPopover(`Time \u2014 ${habit.name}`, resolvedSched.startTime, resolvedSched.endTime, timeBtn, async (s, e) => {
-            await ctx.onUpdateHabitTime?.(habit.id, s, e);
+            await workspace.updateHabitTime?.(habit.id, s, e);
             render();
           });
         });
         head.appendChild(timeBtn);
       }
-      const ctrl = document.createElement("div");
-      ctrl.className = "tht-sched-habit-ctrl";
-      const commitHabitVal = /* @__PURE__ */ __name(async (nextVal) => {
-        if (targetIso === currentIso && activeSession) activeSession.setHabitValue(habit.id, nextVal);
-        else if (targetRec) {
-          targetEntry.values[habit.id] = nextVal;
-          await ctx.writeEntry(targetRec, targetEntry);
-        } else {
-          targetEntry.values[habit.id] = nextVal;
-        }
-      }, "commitHabitVal");
+      const ctrlEl = document.createElement("div");
+      ctrlEl.className = "tht-sched-habit-ctrl";
+      const commitHabitVal = /* @__PURE__ */ __name((nextVal) => ctrl.setHabitValue(targetIso, habit.id, nextVal), "commitHabitVal");
       if (habit.type === "checkbox") {
         const toggle = /* @__PURE__ */ __name(async () => {
           await commitHabitVal(targetEntry.values[habit.id] !== true);
@@ -15884,7 +15983,7 @@ var plugins = (() => {
         wrap.addEventListener("click", (ev) => {
           if (ev.target !== box && !box.contains(ev.target) && !ev.target.closest("button")) toggle();
         });
-        ctrl.appendChild(box);
+        ctrlEl.appendChild(box);
       } else if (habit.type === "number") {
         const cur = typeof val === "number" ? val : 0;
         const target = typeof habit.target === "number" && habit.target > 0 ? habit.target : 0;
@@ -15899,7 +15998,7 @@ var plugins = (() => {
           await commitHabitVal(cur + 1);
           render();
         });
-        ctrl.append(lbl, plus);
+        ctrlEl.append(lbl, plus);
       } else if (habit.type === "select" || habit.type === "multiselect") {
         const trigger = document.createElement("button");
         trigger.type = "button";
@@ -15910,16 +16009,17 @@ var plugins = (() => {
           openSelectDropdown({
             triggerEl: trigger,
             habit,
+            getOptions: /* @__PURE__ */ __name(() => workspace.getCatalog()?.habits?.find((h) => h.id === habit.id)?.options || habit.options || [], "getOptions"),
             getValue: /* @__PURE__ */ __name(() => targetEntry.values[habit.id], "getValue"),
             onChangeValue: /* @__PURE__ */ __name(async (nextVal) => {
               await commitHabitVal(nextVal);
               render();
             }, "onChangeValue"),
-            onAddOption: ctx.onAddOption,
-            onClose: ctx.onFlushCatalog
+            onAddOption: /* @__PURE__ */ __name((id, label) => workspace.addOption(id, label), "onAddOption"),
+            onClose: /* @__PURE__ */ __name(() => workspace.flush(), "onClose")
           });
         });
-        ctrl.appendChild(trigger);
+        ctrlEl.appendChild(trigger);
       } else if (habit.type === "quit") {
         const lbl = document.createElement("span");
         lbl.className = "tht-sched-num-lbl";
@@ -15932,7 +16032,7 @@ var plugins = (() => {
           const diffDays = Math.max(1, Math.floor((fromIsoDate(targetIso) - fromIsoDate(startIso)) / 864e5) + 1);
           lbl.textContent = formatQuitDaysSummary(diffDays, habit.target || 0).label;
         }
-        ctrl.appendChild(lbl);
+        ctrlEl.appendChild(lbl);
       } else {
         const inp = document.createElement("input");
         inp.type = "text";
@@ -15942,9 +16042,9 @@ var plugins = (() => {
         inp.addEventListener("blur", () => {
           if (inp.value !== (targetEntry.values[habit.id] || "")) commitHabitVal(inp.value);
         });
-        ctrl.appendChild(inp);
+        ctrlEl.appendChild(inp);
       }
-      wrap.append(head, ctrl);
+      wrap.append(head, ctrlEl);
       return wrap;
     }, "renderTimedHabitRow");
     const renderHourGutter = /* @__PURE__ */ __name(() => {
@@ -16052,8 +16152,12 @@ var plugins = (() => {
       return block;
     }, "createPlannerBlockCard");
     const renderDayView = /* @__PURE__ */ __name(() => {
-      const catalog2 = ctx.getCatalog();
-      const streaks = typeof ctx.getStreaks === "function" ? ctx.getStreaks() || {} : {};
+      const catalog2 = workspace.getCatalog();
+      const streaks = workspace.getStreaks() || {};
+      const currentIso = ctrl.getCurrentIso();
+      const activeEntry = ctrl.getActiveEntry();
+      const activeSession = ctrl.getActiveSession();
+      const dayTaskMetas = ctrl.getDayTasks();
       const shell = document.createElement("div");
       shell.className = "tht-sched-day-shell";
       const rail = document.createElement("div");
@@ -16065,7 +16169,7 @@ var plugins = (() => {
           onToday: /* @__PURE__ */ __name(() => switchDate(getLocalIsoDate()), "onToday")
         }).el
       );
-      const dayOffs = getOffPeriodsForDay(catalog2, currentIso);
+      const dayOffs = ctrl.getOffPeriodsForDay(currentIso);
       if (dayOffs.length > 0) {
         const offWrap = document.createElement("div");
         offWrap.className = "tht-sched-off-list";
@@ -16119,21 +16223,18 @@ var plugins = (() => {
           habList.className = "tht-sched-anytime-list";
           for (const h of anytimeHabits) {
             habList.appendChild(
-              buildHabitRow(
-                h,
-                activeEntry.values,
-                (habitId, nextVal) => {
-                  if (activeSession) activeSession.setHabitValue(habitId, nextVal);
-                  else activeEntry.values[habitId] = nextVal;
-                },
-                ctx.onAddOption,
-                ctx.onFlushCatalog,
-                streaks[h.id] || 0,
-                null,
-                activeEntry.extraHabits.includes(h.id),
-                null,
-                currentIso
-              )
+              buildHabitRow({
+                habit: h,
+                values: activeEntry.values,
+                dayIso: currentIso,
+                getOptions: /* @__PURE__ */ __name(() => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [], "getOptions"),
+                streakCount: streaks[h.id] || 0,
+                isExtra: activeEntry.extraHabits.includes(h.id),
+                emitChange: /* @__PURE__ */ __name((habitId, nextVal) => ctrl.setHabitValue(currentIso, habitId, nextVal), "emitChange"),
+                schedulePending: activeSession?.schedulePending,
+                flushPendingKey: activeSession?.flushPending,
+                onAddOption: /* @__PURE__ */ __name((id, label) => workspace.addOption(id, label), "onAddOption")
+              })
             );
           }
           habBody.appendChild(habList);
@@ -16146,7 +16247,7 @@ var plugins = (() => {
       main.className = "tht-sched-day-main";
       const periods = (catalog2.activities?.periods || []).filter((p) => (isPeriodActiveOnDate(p, currentIso) || activeEntry.activities?.[p.id]?.length > 0) && isPeriodScheduledForDate(p, currentIso, catalog2)).sort((a, b) => a.order - b.order);
       const allTags = catalog2.activities?.tags || [];
-      const dayEvents = getEventsForDay(currentIso);
+      const dayEvents = ctrl.getEventsForDay(currentIso);
       const allDayEvents = dayEvents.filter((ev) => !ev.startTime);
       const timedEvents = dayEvents.filter((ev) => Boolean(ev.startTime));
       if (allDayEvents.length > 0) {
@@ -16219,9 +16320,8 @@ var plugins = (() => {
           timeLabel: slot.label,
           onClick: /* @__PURE__ */ __name((anchor) => {
             openTimeEditPopover("Task time", pt.startTime, pt.endTime, anchor, async (s, e) => {
-              await ctx.plannerRepo?.updateTaskTime(pt, s, e, currentIso);
-              await loadDayData(currentIso);
-              render();
+              await plannerRepo?.updateTaskTime(pt, s, e, currentIso);
+              await switchDate(currentIso);
             });
           }, "onClick")
         });
@@ -16240,7 +16340,7 @@ var plugins = (() => {
           titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(ev.color || "blue")}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span>`,
           timeLabel,
           onClick: /* @__PURE__ */ __name((anchor) => {
-            if (ctx.plannerRepo) openEventEditPopover(ev, anchor);
+            if (plannerRepo) openEventEditPopover(ev, anchor);
             else ctx.onOpenRecord?.(ev.record);
           }, "onClick")
         });
@@ -16280,15 +16380,14 @@ var plugins = (() => {
             openSelectDropdown({
               triggerEl: trigger,
               habit: { id: period.id, type: "multiselect", options: allTags.filter((t) => t.active !== false) },
-              getOptions: /* @__PURE__ */ __name(() => (ctx.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false), "getOptions"),
+              getOptions: /* @__PURE__ */ __name(() => (workspace.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false), "getOptions"),
               getValue: /* @__PURE__ */ __name(() => activeEntry.activities[period.id] || [], "getValue"),
-              onChangeValue: /* @__PURE__ */ __name((nextIds) => {
-                if (activeSession) activeSession.setPeriodTags(period.id, nextIds);
-                else activeEntry.activities[period.id] = nextIds;
+              onChangeValue: /* @__PURE__ */ __name(async (nextIds) => {
+                await ctrl.setPeriodTags(currentIso, period.id, nextIds);
                 render();
               }, "onChangeValue"),
-              onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => ctx.onAddActivityTag(labelText), "onAddOption"),
-              onClose: ctx.onFlushCatalog
+              onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => workspace.addActivityTag(labelText), "onAddOption"),
+              onClose: /* @__PURE__ */ __name(() => workspace.flush(), "onClose")
             });
           });
           const block = createPlannerBlockCard({
@@ -16308,8 +16407,10 @@ var plugins = (() => {
       shell.append(rail, main);
       return shell;
     }, "renderDayView");
-    const renderMultiDayView = /* @__PURE__ */ __name(async () => {
-      const catalog2 = ctx.getCatalog();
+    const renderMultiDayView = /* @__PURE__ */ __name(() => {
+      const catalog2 = workspace.getCatalog();
+      const currentIso = ctrl.getCurrentIso();
+      const viewMode = ctrl.getViewMode();
       const numDays = viewMode === "3days" ? 3 : 7;
       const startIso = viewMode === "3days" ? currentIso : getWeekStartIso(currentIso);
       const todayIso = getLocalIsoDate();
@@ -16318,11 +16419,7 @@ var plugins = (() => {
       board.style.setProperty("--tht-wk-cols", String(numDays));
       const days = [];
       for (let i = 0; i < numDays; i++) {
-        const iso = addDaysIso(startIso, i);
-        const rec = iso === currentIso ? activeRecord : await ctx.getRecordByIso(iso);
-        if (destroyed) return board;
-        const entry = rec ? ctx.readEntry(rec) : { values: {}, activities: {}, extraHabits: [] };
-        days.push({ iso, rec, entry });
+        days.push(ctrl.getDayData(addDaysIso(startIso, i)));
       }
       const headRow = document.createElement("div");
       headRow.className = "tht-sched-week-head";
@@ -16340,8 +16437,7 @@ var plugins = (() => {
         btn.title = `Open ${day.iso} in Day view`;
         btn.innerHTML = `<span class="tht-sched-week-daynum">${dObj.getDate()}</span><span>${escapeHtml(dowLbl)}</span>${progHtml}`;
         btn.addEventListener("click", () => {
-          viewMode = "day";
-          switchDate(day.iso);
+          switchDate(day.iso, "day");
         });
         headRow.appendChild(btn);
       }
@@ -16359,12 +16455,7 @@ var plugins = (() => {
           item.addEventListener("click", async (ev) => {
             ev.stopPropagation();
             const nextVal = day.entry.values[h.id] !== true;
-            if (day.iso === currentIso && activeSession) {
-              activeSession.setHabitValue(h.id, nextVal);
-            } else {
-              day.entry.values[h.id] = nextVal;
-              await ctx.writeEntry(day.rec, day.entry);
-            }
+            await ctrl.setHabitValue(day.iso, h.id, nextVal);
             render();
           });
         }
@@ -16372,8 +16463,8 @@ var plugins = (() => {
       }, "renderMiniHabit");
       const anytimeCols = days.map((day) => ({
         habits: (catalog2.habits || []).filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog2, day.entry) && !formatHabitTimeRange(resolveScheduleForDate(h, day.iso))).sort((a, b) => a.order - b.order),
-        events: getEventsForDay(day.iso).filter((ev) => !ev.startTime),
-        offs: getOffPeriodsForDay(catalog2, day.iso)
+        events: ctrl.getEventsForDay(day.iso).filter((ev) => !ev.startTime),
+        offs: ctrl.getOffPeriodsForDay(day.iso)
       }));
       if (anytimeCols.some((c) => c.habits.length > 0 || c.events.length > 0 || c.offs.length > 0)) {
         const anyRow = document.createElement("div");
@@ -16405,7 +16496,7 @@ var plugins = (() => {
         if (day.iso === todayIso) appendNowLine(col);
         const hh = getHourHeight();
         const colTimedItems = [];
-        for (const ev of getEventsForDay(day.iso).filter((e) => Boolean(e.startTime))) {
+        for (const ev of ctrl.getEventsForDay(day.iso).filter((e) => Boolean(e.startTime))) {
           const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
           const durMin = Math.max(30, slot.endMin - slot.startMin);
           const topPx = snapTopPx((slot.startMin - GRID_START_HOUR * 60) / 60 * hh) + 1;
@@ -16419,7 +16510,7 @@ var plugins = (() => {
             titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(ev.color || "blue")}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span>`,
             timeLabel,
             onClick: /* @__PURE__ */ __name((anchor) => {
-              if (ctx.plannerRepo) openEventEditPopover(ev, anchor);
+              if (plannerRepo) openEventEditPopover(ev, anchor);
               else ctx.onOpenRecord?.(ev.record);
             }, "onClick")
           });
@@ -16455,21 +16546,14 @@ var plugins = (() => {
             openSelectDropdown({
               triggerEl: trigger,
               habit: { id: p.id, type: "multiselect", options: allTags.filter((t) => t.active !== false) },
-              getOptions: /* @__PURE__ */ __name(() => (ctx.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false), "getOptions"),
+              getOptions: /* @__PURE__ */ __name(() => (workspace.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false), "getOptions"),
               getValue: /* @__PURE__ */ __name(() => day.entry.activities?.[p.id] || [], "getValue"),
               onChangeValue: /* @__PURE__ */ __name(async (nextIds) => {
-                if (day.iso === currentIso && activeSession) {
-                  activeSession.setPeriodTags(p.id, nextIds);
-                } else if (day.rec) {
-                  day.entry.activities[p.id] = nextIds;
-                  await ctx.writeEntry(day.rec, day.entry);
-                } else {
-                  day.entry.activities[p.id] = nextIds;
-                }
+                await ctrl.setPeriodTags(day.iso, p.id, nextIds);
                 render();
               }, "onChangeValue"),
-              onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => ctx.onAddActivityTag(labelText), "onAddOption"),
-              onClose: ctx.onFlushCatalog
+              onAddOption: /* @__PURE__ */ __name(async (_id, labelText) => workspace.addActivityTag(labelText), "onAddOption"),
+              onClose: /* @__PURE__ */ __name(() => workspace.flush(), "onClose")
             });
           });
           const block = createPlannerBlockCard({
@@ -16489,9 +16573,9 @@ var plugins = (() => {
       board.appendChild(gridBody);
       return board;
     }, "renderMultiDayView");
-    const renderMonthView = /* @__PURE__ */ __name(async () => {
-      const catalog2 = ctx.getCatalog();
-      const anchor = fromIsoDate(currentIso);
+    const renderMonthView = /* @__PURE__ */ __name(() => {
+      const catalog2 = workspace.getCatalog();
+      const anchor = fromIsoDate(ctrl.getCurrentIso());
       const viewYear = anchor.getFullYear();
       const viewMonth = anchor.getMonth();
       const todayIso = getLocalIsoDate();
@@ -16513,20 +16597,17 @@ var plugins = (() => {
       for (let i = 0; i < 42; i++) {
         const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i, 12, 0, 0);
         const iso = getLocalIsoDate(cellDate);
-        const rec = iso === currentIso ? activeRecord : await ctx.getRecordByIso(iso);
-        if (destroyed) return grid;
-        const entry = rec ? ctx.readEntry(rec) : { values: {}, activities: {}, extraHabits: [] };
+        const { entry } = ctrl.getDayData(iso);
         const prog = computeDayProgress(catalog2, entry.values, iso, entry.extraHabits);
-        const events = getEventsForDay(iso);
-        const offs = getOffPeriodsForDay(catalog2, iso);
+        const events = ctrl.getEventsForDay(iso);
+        const offs = ctrl.getOffPeriodsForDay(iso);
         const cell = document.createElement("div");
         cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? " is-out" : ""}${iso === todayIso ? " is-today" : ""}`;
         cell.tabIndex = 0;
         cell.setAttribute("role", "button");
         cell.setAttribute("aria-label", `Open ${iso} in Day view`);
         const openMonthCellDay = /* @__PURE__ */ __name(() => {
-          viewMode = "day";
-          switchDate(iso);
+          switchDate(iso, "day");
         }, "openMonthCellDay");
         cell.addEventListener("click", openMonthCellDay);
         cell.addEventListener("keydown", (ev) => {
@@ -16561,11 +16642,11 @@ var plugins = (() => {
       return grid;
     }, "renderMonthView");
     const syncCrampedPlannerCards = /* @__PURE__ */ __name(() => {
-      if (destroyed || viewMode === "month") return;
+      if (destroyed || ctrl.getViewMode() === "month") return;
       const blocks = container.querySelectorAll(".tht-sched-block");
       for (const block of blocks) {
-        const ctrl = block.querySelector(".tht-sched-habit-ctrl, .tht-sched-act-trigger");
-        if (!ctrl) {
+        const ctrlEl = block.querySelector(".tht-sched-habit-ctrl, .tht-sched-act-trigger");
+        if (!ctrlEl) {
           block.classList.remove("is-tiny-slot");
           continue;
         }
@@ -16578,33 +16659,29 @@ var plugins = (() => {
     const isMobilePlanner = /* @__PURE__ */ __name(() => typeof window !== "undefined" && window.innerWidth <= 760, "isMobilePlanner");
     const onWindowResize = /* @__PURE__ */ __name(() => {
       if (destroyed) return;
-      if (isMobilePlanner() && viewMode !== "day") {
-        viewMode = "day";
+      if (isMobilePlanner() && ctrl.getViewMode() !== "day") {
+        ctrl.setViewMode("day");
         render();
         return;
       }
-      if (viewMode === "month") return;
+      if (ctrl.getViewMode() === "month") return;
       trackRaf(syncCrampedPlannerCards);
     }, "onWindowResize");
     window.addEventListener("resize", onWindowResize, { passive: true });
-    const render = /* @__PURE__ */ __name(async () => {
+    const render = /* @__PURE__ */ __name(() => {
       if (destroyed) return;
-      if (isMobilePlanner() && viewMode !== "day") {
-        viewMode = "day";
+      if (isMobilePlanner() && ctrl.getViewMode() !== "day") {
+        ctrl.setViewMode("day");
       }
-      const seq = loadSeq;
+      const viewMode = ctrl.getViewMode();
       closeActivePopover();
       container.innerHTML = "";
       container.appendChild(renderTopBar());
       if (viewMode === "month") {
-        const mo = await renderMonthView();
-        if (!destroyed && seq === loadSeq) container.appendChild(mo);
+        container.appendChild(renderMonthView());
       } else if (viewMode === "week" || viewMode === "3days") {
-        const wk = await renderMultiDayView();
-        if (!destroyed && seq === loadSeq) {
-          container.appendChild(wk);
-          trackRaf(syncCrampedPlannerCards);
-        }
+        container.appendChild(renderMultiDayView());
+        trackRaf(syncCrampedPlannerCards);
       } else {
         container.appendChild(renderDayView());
         trackRaf(syncCrampedPlannerCards);
@@ -16618,8 +16695,8 @@ var plugins = (() => {
     }, "render");
     const refresh = /* @__PURE__ */ __name(async () => {
       if (destroyed) return;
-      await loadDayData(currentIso);
-      if (!destroyed) render();
+      const ok = await ctrl.load(ctrl.getCurrentIso(), ctrl.getViewMode());
+      if (ok && !destroyed) render();
     }, "refresh");
     refresh();
     return {
@@ -16631,7 +16708,7 @@ var plugins = (() => {
         for (const id of timerIds) clearTimeout(id);
         timerIds.clear();
         window.removeEventListener("resize", onWindowResize);
-        activeSession?.flush?.();
+        ctrl.flushAll();
         closeActivePopover({ all: true });
       }, "destroy")
     };
@@ -16728,12 +16805,8 @@ var plugins = (() => {
         this._pendingPlannerIso = null;
         this._plannerHandle = mountPlannerPanel(panel, {
           initialIso,
-          getCatalog: /* @__PURE__ */ __name(() => this._workspace.getCatalog(), "getCatalog"),
-          getStreaks: /* @__PURE__ */ __name(() => this._workspace.getStreaks(), "getStreaks"),
-          getRecordByIso: /* @__PURE__ */ __name((iso) => this._workspace.getRecordByIso(iso), "getRecordByIso"),
-          createSession: /* @__PURE__ */ __name((rec, iso) => this._workspace.createDaySession(rec, iso), "createSession"),
+          workspace: this._workspace,
           plannerRepo: this._plannerRepo,
-          onUpdateHabitTime: /* @__PURE__ */ __name((habitId, startTime, endTime) => this._workspace.updateHabitTime(habitId, startTime, endTime), "onUpdateHabitTime"),
           onOpenRecord: /* @__PURE__ */ __name(async (rec) => {
             const guid = typeof rec === "string" ? rec : rec?.guid;
             if (!guid) return;
@@ -16747,17 +16820,12 @@ var plugins = (() => {
               });
             }
           }, "onOpenRecord"),
-          readEntry: /* @__PURE__ */ __name((rec) => this._workspace.readEntry(rec), "readEntry"),
-          writeEntry: /* @__PURE__ */ __name((rec, entry) => this._workspace.writeEntry(rec, entry), "writeEntry"),
-          onAddOption: /* @__PURE__ */ __name((habitId, label) => this._workspace.addOption(habitId, label), "onAddOption"),
-          onAddActivityTag: /* @__PURE__ */ __name((label) => this._workspace.addActivityTag(label), "onAddActivityTag"),
-          onFlushCatalog: /* @__PURE__ */ __name(() => {
-            if (!this._unloaded) this._workspace.flush();
-          }, "onFlushCatalog"),
-          ui: this.ui,
-          onOpenTracker: /* @__PURE__ */ __name((iso) => this._openTrackerForIso(iso || null), "onOpenTracker"),
-          onOpenSettings: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onOpenSettings"),
-          onOpenReports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "onOpenReports")
+          onNavigate: /* @__PURE__ */ __name((target, iso) => {
+            if (target === "tracker") this._openTrackerForIso(iso || null);
+            else if (target === "settings") this._openManageModal("active");
+            else if (target === "reports") this._openReportsModal("overview");
+          }, "onNavigate"),
+          ui: this.ui
         });
       });
     }

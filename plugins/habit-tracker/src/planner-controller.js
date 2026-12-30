@@ -1,0 +1,183 @@
+/**
+ * Deep, DOM-free controller for Habit Planner.
+ * Owns view-mode & visible-range state, parallel record/event/task loading,
+ * and unified multi-day TrackerSession mutations so edits on any visible day
+ * keep historyByDate, live streaks, and progress synchronized.
+ */
+
+import { getLocalIsoDate } from './schema.js';
+import { addDaysIso, buildPeriodDates } from './analytics.js';
+import { getWeekStartIso } from './planner-layout.js';
+
+export function createPlannerController({
+	workspace,
+	plannerRepo = null,
+	initialIso = null,
+	todayIso = () => getLocalIsoDate()
+}) {
+	let viewMode = 'day'; // 'day' | '3days' | 'week' | 'month'
+	let currentIso = initialIso || todayIso();
+	let loadSeq = 0;
+	let activeRecord = null;
+	let activeSession = null;
+	let activeEntry = { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] };
+	let dayTaskMetas = [];
+	let cachedEvents = [];
+	const sessionsByIso = new Map();
+	const daysByIso = new Map();
+
+	const getVisibleRange = (iso = currentIso, mode = viewMode) => {
+		if (mode === 'month') {
+			const p = buildPeriodDates('month', iso);
+			return { startIso: p.startIso, endIso: p.endIso };
+		}
+		if (mode === 'week') {
+			const s = getWeekStartIso(iso);
+			return { startIso: s, endIso: addDaysIso(s, 6) };
+		}
+		if (mode === '3days') {
+			return { startIso: iso, endIso: addDaysIso(iso, 2) };
+		}
+		return { startIso: iso, endIso: iso };
+	};
+
+	const getOrCreateDaySession = (iso, rec) => {
+		if (!rec || typeof workspace.createDaySession !== 'function') return null;
+		const existing = sessionsByIso.get(iso);
+		if (existing && existing.getState().record?.guid === rec.guid) {
+			return existing;
+		}
+		const session = workspace.createDaySession(rec, iso);
+		sessionsByIso.set(iso, session);
+		return session;
+	};
+
+	const getVisibleIsoList = (iso = currentIso, mode = viewMode) => {
+		if (mode === 'day') return [iso];
+		if (mode === '3days') return [0, 1, 2].map((i) => addDaysIso(iso, i));
+		if (mode === 'week') {
+			const s = getWeekStartIso(iso);
+			return [0, 1, 2, 3, 4, 5, 6].map((i) => addDaysIso(s, i));
+		}
+		// month: 42 cells starting Monday before the 1st of month
+		const [y, m] = iso.split('-').map(Number);
+		const first = new Date(y, (m || 1) - 1, 1, 12, 0, 0);
+		const startCell = new Date(y, (m || 1) - 1, 1 - ((first.getDay() + 6) % 7), 12, 0, 0);
+		const list = [];
+		for (let i = 0; i < 42; i++) {
+			list.push(getLocalIsoDate(new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i, 12, 0, 0)));
+		}
+		return list;
+	};
+
+	const flushAll = async () => {
+		for (const session of sessionsByIso.values()) {
+			await session.flush().catch(() => {});
+		}
+		await activeSession?.flush?.().catch(() => {});
+		workspace.flush?.();
+	};
+
+	const load = async (iso = currentIso, nextMode = viewMode) => {
+		const seq = ++loadSeq;
+		const targetIso = iso || todayIso();
+		viewMode = nextMode || viewMode;
+
+		await flushAll();
+		const rec = await workspace.getRecordByIso(targetIso);
+		if (seq !== loadSeq) return false;
+
+		currentIso = targetIso;
+		activeRecord = rec;
+		if (activeRecord) {
+			activeSession = getOrCreateDaySession(currentIso, activeRecord);
+			activeEntry = activeSession ? activeSession.getEntry() : workspace.readEntry(activeRecord);
+		} else {
+			activeSession = null;
+			activeEntry = { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] };
+		}
+
+		const { startIso, endIso } = getVisibleRange(currentIso, viewMode);
+		const visibleIsos = getVisibleIsoList(currentIso, viewMode);
+
+		const [tasks, events, dayRecords] = await Promise.all([
+			plannerRepo ? plannerRepo.getTasksForDay(currentIso, activeRecord) : Promise.resolve([]),
+			plannerRepo ? plannerRepo.getEventsForRange(startIso, endIso) : Promise.resolve([]),
+			Promise.all(visibleIsos.map((dIso) => (
+				dIso === currentIso
+					? Promise.resolve(activeRecord)
+					: workspace.getRecordByIso(dIso)
+			)))
+		]);
+		if (seq !== loadSeq) return false;
+
+		dayTaskMetas = tasks || [];
+		cachedEvents = events || [];
+		daysByIso.clear();
+
+		visibleIsos.forEach((dIso, idx) => {
+			const dRec = dayRecords[idx] || null;
+			const session = dRec ? getOrCreateDaySession(dIso, dRec) : null;
+			const entry = session
+				? session.getEntry()
+				: (dRec ? workspace.readEntry(dRec) : { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] });
+			daysByIso.set(dIso, { iso: dIso, rec: dRec, session, entry });
+		});
+
+		return true;
+	};
+
+	const getDayData = (iso) => daysByIso.get(iso) || {
+		iso,
+		rec: null,
+		session: null,
+		entry: { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] }
+	};
+
+	const setHabitValue = async (iso, habitId, nextVal) => {
+		const targetIso = iso || currentIso;
+		const day = getDayData(targetIso);
+		if (day.session) {
+			day.session.setHabitValue(habitId, nextVal);
+			day.entry = day.session.getEntry();
+			if (targetIso === currentIso) activeEntry = day.entry;
+			return;
+		}
+		day.entry.values[habitId] = nextVal;
+		if (day.rec) await workspace.writeEntry(day.rec, day.entry);
+	};
+
+	const setPeriodTags = async (iso, periodId, nextIds) => {
+		const targetIso = iso || currentIso;
+		const day = getDayData(targetIso);
+		if (day.session) {
+			day.session.setPeriodTags(periodId, nextIds);
+			day.entry = day.session.getEntry();
+			if (targetIso === currentIso) activeEntry = day.entry;
+			return;
+		}
+		day.entry.activities[periodId] = nextIds;
+		if (day.rec) await workspace.writeEntry(day.rec, day.entry);
+	};
+
+	return {
+		getViewMode: () => viewMode,
+		setViewMode: (nextMode) => { viewMode = nextMode; },
+		getCurrentIso: () => currentIso,
+		getActiveRecord: () => activeRecord,
+		getActiveSession: () => activeSession,
+		getActiveEntry: () => activeEntry,
+		getDayTasks: () => dayTaskMetas,
+		getEventsForDay: (iso) => (cachedEvents || []).filter((ev) => ev.startIso <= iso && ev.endIso >= iso),
+		getOffPeriodsForDay: (iso) => (workspace.getCatalog()?.offPeriods || []).filter(
+			(op) => op?.startDate && op?.endDate && iso >= op.startDate && iso <= op.endDate
+		),
+		getDayData,
+		getVisibleRange,
+		getLoadSeq: () => loadSeq,
+		load,
+		setHabitValue,
+		setPeriodTags,
+		flushAll
+	};
+}

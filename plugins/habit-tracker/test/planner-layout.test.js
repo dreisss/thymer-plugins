@@ -10,6 +10,7 @@ import {
 	computeOverlapColumns,
 	parseTaskMeta
 } from '../src/planner-layout.js';
+import { createPlannerController } from '../src/planner-controller.js';
 
 test('snapTopPx and snapSlotPx align to 16px base multiples', () => {
 	assert.equal(BASE_UNIT_PX, 16);
@@ -84,4 +85,53 @@ test('parseTaskMeta extracts label, link tags, overdue state, and times', () => 
 	assert.equal(meta.taskIso, '2026-12-28');
 	assert.equal(meta.isOverdue, true);
 	assert.equal(meta.startTime, '14:30');
+});
+
+test('createPlannerController preloads multi-day range and routes all day edits through session', async () => {
+	const sessionCalls = [];
+	const records = {
+		'2026-12-30': { guid: 'r30' },
+		'2026-12-31': { guid: 'r31' },
+		'2027-01-01': { guid: 'r01' }
+	};
+	const entries = {
+		r30: { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] },
+		r31: { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] },
+		r01: { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] }
+	};
+	const workspace = {
+		getCatalog: () => ({ habits: [], offPeriods: [] }),
+		getRecordByIso: async (iso) => records[iso] || null,
+		readEntry: (rec) => entries[rec.guid],
+		writeEntry: async () => true,
+		flush: () => {},
+		createDaySession: (rec, iso) => {
+			const entry = entries[rec.guid];
+			return {
+				getState: () => ({ record: rec, dayIso: iso }),
+				getEntry: () => entry,
+				setHabitValue: (habitId, val) => {
+					sessionCalls.push({ iso, habitId, val });
+					entry.values[habitId] = val;
+				},
+				setPeriodTags: (periodId, ids) => {
+					entry.activities[periodId] = ids;
+				},
+				flush: async () => {}
+			};
+		}
+	};
+	const plannerRepo = {
+		getTasksForDay: async () => [],
+		getEventsForRange: async (s, e) => [{ title: 'Trip', startIso: s, endIso: e }]
+	};
+
+	const ctrl = createPlannerController({ workspace, plannerRepo, initialIso: '2026-12-30' });
+	const ok = await ctrl.load('2026-12-30', '3days');
+	assert.equal(ok, true);
+	assert.equal(ctrl.getEventsForDay('2026-12-31').length, 1);
+
+	await ctrl.setHabitValue('2026-12-31', 'walk', true);
+	assert.deepEqual(sessionCalls, [{ iso: '2026-12-31', habitId: 'walk', val: true }]);
+	assert.equal(ctrl.getDayData('2026-12-31').entry.values.walk, true);
 });

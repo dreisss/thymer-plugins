@@ -53,21 +53,20 @@ import {
 const MINUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 import { renderSelectTriggerContent, openSelectDropdown } from './pill-select.js';
 import { buildHabitRow } from './tracker-section.js';
+import { createPlannerController } from './planner-controller.js';
 
 export function mountPlannerPanel(panel, ctx) {
 	const root = panel?.getElement?.();
 	if (!root) return () => {};
 	if (ctx.ui) ensureThymerUIStyles(ctx.ui);
 
+	const { workspace, plannerRepo } = ctx;
 	let destroyed = false;
-	let loadSeq = 0;
-	let currentIso = ctx.initialIso || getLocalIsoDate();
-	let viewMode = 'day'; // 'day' | '3days' | 'week' | 'month'
-	let activeRecord = null;
-	let activeSession = null;
-	let activeEntry = { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] };
-	let dayTaskMetas = [];
-	let cachedEvents = [];
+	const ctrl = createPlannerController({
+		workspace,
+		plannerRepo,
+		initialIso: ctx.initialIso
+	});
 	let didInitialScroll = false;
 	const rafIds = new Set();
 	const timerIds = new Set();
@@ -168,56 +167,9 @@ export function mountPlannerPanel(panel, ctx) {
 	container.className = 'tht-sched tui-scroll';
 	root.appendChild(container);
 
-	const getVisibleRange = () => {
-		if (viewMode === 'month') {
-			const p = buildPeriodDates('month', currentIso);
-			return { startIso: p.startIso, endIso: p.endIso };
-		}
-		if (viewMode === 'week') {
-			const s = getWeekStartIso(currentIso);
-			return { startIso: s, endIso: addDaysIso(s, 6) };
-		}
-		if (viewMode === '3days') {
-			return { startIso: currentIso, endIso: addDaysIso(currentIso, 2) };
-		}
-		return { startIso: currentIso, endIso: currentIso };
-	};
-
-	const loadDayData = async (iso) => {
-		const seq = ++loadSeq;
-		const targetIso = iso || getLocalIsoDate();
-		if (activeSession) {
-			await activeSession.flush().catch(() => {});
-		}
-		const rec = await ctx.getRecordByIso(targetIso);
-		if (destroyed || seq !== loadSeq) return false;
-
-		currentIso = targetIso;
-		activeRecord = rec;
-		if (activeRecord && typeof ctx.createSession === 'function') {
-			activeSession = ctx.createSession(activeRecord, currentIso);
-			activeEntry = activeSession.getEntry();
-		} else {
-			activeSession = null;
-			activeEntry = activeRecord ? ctx.readEntry(activeRecord) : { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] };
-		}
-
-		dayTaskMetas = ctx.plannerRepo
-			? await ctx.plannerRepo.getTasksForDay(currentIso, activeRecord)
-			: [];
-		if (destroyed || seq !== loadSeq) return false;
-
-		const { startIso, endIso } = getVisibleRange();
-		cachedEvents = ctx.plannerRepo
-			? await ctx.plannerRepo.getEventsForRange(startIso, endIso)
-			: [];
-		if (destroyed || seq !== loadSeq) return false;
-		return true;
-	};
-
-	const switchDate = async (iso) => {
-		const ok = await loadDayData(iso);
-		if (ok) await render();
+	const switchDate = async (iso, nextMode = ctrl.getViewMode()) => {
+		const ok = await ctrl.load(iso, nextMode);
+		if (ok && !destroyed) render();
 	};
 
 	const flushInputs = () => {
@@ -225,16 +177,12 @@ export function mountPlannerPanel(panel, ctx) {
 		if (active && root.contains(active) && typeof active.blur === 'function') {
 			try { active.blur(); } catch {}
 		}
-		activeSession?.flush?.();
-		ctx.onFlushCatalog?.();
+		ctrl.flushAll();
 	};
 
-	const getEventsForDay = (iso) => (cachedEvents || []).filter((ev) => ev.startIso <= iso && ev.endIso >= iso);
-	const getOffPeriodsForDay = (catalog, iso) => (catalog?.offPeriods || []).filter(
-		(op) => op?.startDate && op?.endDate && iso >= op.startDate && iso <= op.endDate
-	);
-
 	const renderTopBar = () => {
+		const currentIso = ctrl.getCurrentIso();
+		const viewMode = ctrl.getViewMode();
 		const dObj = fromIsoDate(currentIso);
 		const isToday = currentIso === getLocalIsoDate();
 		const yearStr = String(dObj.getFullYear());
@@ -293,21 +241,21 @@ export function mountPlannerPanel(panel, ctx) {
 				icon: 'ti-checkbox',
 				variant: 'ghost',
 				title: 'Habit Tracker: Tracker',
-				onClick: () => { flushInputs(); ctx.onOpenTracker?.(currentIso); }
+				onClick: () => { flushInputs(); ctx.onNavigate?.('tracker', ctrl.getCurrentIso()); }
 			}),
 			createButton({
 				label: 'Reports',
 				icon: 'ti-chart-bar',
 				variant: 'ghost',
 				title: 'Habit Tracker: Reports',
-				onClick: () => { flushInputs(); ctx.onOpenReports?.(); }
+				onClick: () => { flushInputs(); ctx.onNavigate?.('reports'); }
 			}),
 			createButton({
 				label: 'Settings',
 				icon: 'ti-settings',
 				variant: 'ghost',
 				title: 'Habit Tracker: Settings',
-				onClick: () => { flushInputs(); ctx.onOpenSettings?.(); }
+				onClick: () => { flushInputs(); ctx.onNavigate?.('settings'); }
 			})
 		);
 
@@ -325,9 +273,8 @@ export function mountPlannerPanel(panel, ctx) {
 			b.setAttribute('aria-pressed', String(viewMode === m.id));
 			b.textContent = m.label;
 			b.addEventListener('click', () => {
-				if (viewMode === m.id) return;
-				viewMode = m.id;
-				loadDayData(currentIso).then((ok) => { if (ok) render(); });
+				if (ctrl.getViewMode() === m.id) return;
+				switchDate(ctrl.getCurrentIso(), m.id);
 			});
 			seg.appendChild(b);
 		}
@@ -471,16 +418,15 @@ export function mountPlannerPanel(panel, ctx) {
 				variant: 'primary',
 				onClick: async () => {
 					closeActivePopover();
-					if (ctx.plannerRepo) {
-						await ctx.plannerRepo.updateEvent(ev, {
+					if (plannerRepo) {
+						await plannerRepo.updateEvent(ev, {
 							title: titleIn.value.trim() || ev.title,
 							startIso: draftStartIso,
 							endIso: draftEndIso,
 							startTime: draftStartTime,
 							endTime: draftEndTime
 						});
-						await loadDayData(currentIso);
-						render();
+						await switchDate(ctrl.getCurrentIso());
 					}
 				}
 			})
@@ -520,16 +466,15 @@ export function mountPlannerPanel(panel, ctx) {
 		}
 		card.addEventListener('click', (clickEv) => {
 			clickEv.stopPropagation();
-			if (ctx.plannerRepo) openEventEditPopover(ev, card);
+			if (plannerRepo) openEventEditPopover(ev, card);
 			else ctx.onOpenRecord?.(ev.record);
 		});
 		return card;
 	};
 
 	const renderTimedHabitRow = (habit, durMin = 60, dayCtx = null) => {
-		const targetIso = dayCtx?.iso || currentIso;
-		const targetEntry = dayCtx?.entry || activeEntry;
-		const targetRec = dayCtx?.rec || activeRecord;
+		const targetIso = dayCtx?.iso || ctrl.getCurrentIso();
+		const targetEntry = dayCtx?.entry || ctrl.getActiveEntry();
 		const wrap = document.createElement('div');
 		wrap.className = `tht-sched-habit-card${durMin <= 45 ? ' is-short' : ''}`;
 		wrap.dataset.color = habit.color || 'blue';
@@ -556,25 +501,17 @@ export function mountPlannerPanel(panel, ctx) {
 			timeBtn.addEventListener('click', (ev) => {
 				ev.stopPropagation();
 				openTimeEditPopover(`Time — ${habit.name}`, resolvedSched.startTime, resolvedSched.endTime, timeBtn, async (s, e) => {
-					await ctx.onUpdateHabitTime?.(habit.id, s, e);
+					await workspace.updateHabitTime?.(habit.id, s, e);
 					render();
 				});
 			});
 			head.appendChild(timeBtn);
 		}
 
-		const ctrl = document.createElement('div');
-		ctrl.className = 'tht-sched-habit-ctrl';
+		const ctrlEl = document.createElement('div');
+		ctrlEl.className = 'tht-sched-habit-ctrl';
 
-		const commitHabitVal = async (nextVal) => {
-			if (targetIso === currentIso && activeSession) activeSession.setHabitValue(habit.id, nextVal);
-			else if (targetRec) {
-				targetEntry.values[habit.id] = nextVal;
-				await ctx.writeEntry(targetRec, targetEntry);
-			} else {
-				targetEntry.values[habit.id] = nextVal;
-			}
-		};
+		const commitHabitVal = (nextVal) => ctrl.setHabitValue(targetIso, habit.id, nextVal);
 
 		if (habit.type === 'checkbox') {
 			const toggle = async () => {
@@ -588,7 +525,7 @@ export function mountPlannerPanel(panel, ctx) {
 				onChange: toggle
 			});
 			wrap.addEventListener('click', (ev) => { if (ev.target !== box && !box.contains(ev.target) && !ev.target.closest('button')) toggle(); });
-			ctrl.appendChild(box);
+			ctrlEl.appendChild(box);
 		} else if (habit.type === 'number') {
 			const cur = typeof val === 'number' ? val : 0;
 			const target = typeof habit.target === 'number' && habit.target > 0 ? habit.target : 0;
@@ -600,7 +537,7 @@ export function mountPlannerPanel(panel, ctx) {
 			plus.className = 'tht-card-action-btn';
 			plus.innerHTML = '<i class="ti ti-plus" aria-hidden="true"></i>';
 			plus.addEventListener('click', async () => { await commitHabitVal(cur + 1); render(); });
-			ctrl.append(lbl, plus);
+			ctrlEl.append(lbl, plus);
 		} else if (habit.type === 'select' || habit.type === 'multiselect') {
 			const trigger = document.createElement('button');
 			trigger.type = 'button';
@@ -611,13 +548,14 @@ export function mountPlannerPanel(panel, ctx) {
 				openSelectDropdown({
 					triggerEl: trigger,
 					habit,
+					getOptions: () => workspace.getCatalog()?.habits?.find((h) => h.id === habit.id)?.options || habit.options || [],
 					getValue: () => targetEntry.values[habit.id],
 					onChangeValue: async (nextVal) => { await commitHabitVal(nextVal); render(); },
-					onAddOption: ctx.onAddOption,
-					onClose: ctx.onFlushCatalog
+					onAddOption: (id, label) => workspace.addOption(id, label),
+					onClose: () => workspace.flush()
 				});
 			});
-			ctrl.appendChild(trigger);
+			ctrlEl.appendChild(trigger);
 		} else if (habit.type === 'quit') {
 			const lbl = document.createElement('span');
 			lbl.className = 'tht-sched-num-lbl';
@@ -630,7 +568,7 @@ export function mountPlannerPanel(panel, ctx) {
 				const diffDays = Math.max(1, Math.floor((fromIsoDate(targetIso) - fromIsoDate(startIso)) / 86400000) + 1);
 				lbl.textContent = formatQuitDaysSummary(diffDays, habit.target || 0).label;
 			}
-			ctrl.appendChild(lbl);
+			ctrlEl.appendChild(lbl);
 		} else {
 			const inp = document.createElement('input');
 			inp.type = 'text';
@@ -640,10 +578,10 @@ export function mountPlannerPanel(panel, ctx) {
 			inp.addEventListener('blur', () => {
 				if (inp.value !== (targetEntry.values[habit.id] || '')) commitHabitVal(inp.value);
 			});
-			ctrl.appendChild(inp);
+			ctrlEl.appendChild(inp);
 		}
 
-		wrap.append(head, ctrl);
+		wrap.append(head, ctrlEl);
 		return wrap;
 	};
 
@@ -760,8 +698,12 @@ export function mountPlannerPanel(panel, ctx) {
 	};
 
 	const renderDayView = () => {
-		const catalog = ctx.getCatalog();
-		const streaks = typeof ctx.getStreaks === 'function' ? (ctx.getStreaks() || {}) : {};
+		const catalog = workspace.getCatalog();
+		const streaks = workspace.getStreaks() || {};
+		const currentIso = ctrl.getCurrentIso();
+		const activeEntry = ctrl.getActiveEntry();
+		const activeSession = ctrl.getActiveSession();
+		const dayTaskMetas = ctrl.getDayTasks();
 		const shell = document.createElement('div');
 		shell.className = 'tht-sched-day-shell';
 
@@ -775,7 +717,7 @@ export function mountPlannerPanel(panel, ctx) {
 			}).el
 		);
 
-		const dayOffs = getOffPeriodsForDay(catalog, currentIso);
+		const dayOffs = ctrl.getOffPeriodsForDay(currentIso);
 		if (dayOffs.length > 0) {
 			const offWrap = document.createElement('div');
 			offWrap.className = 'tht-sched-off-list';
@@ -834,21 +776,18 @@ export function mountPlannerPanel(panel, ctx) {
 				habList.className = 'tht-sched-anytime-list';
 				for (const h of anytimeHabits) {
 					habList.appendChild(
-						buildHabitRow(
-							h,
-							activeEntry.values,
-							(habitId, nextVal) => {
-								if (activeSession) activeSession.setHabitValue(habitId, nextVal);
-								else activeEntry.values[habitId] = nextVal;
-							},
-							ctx.onAddOption,
-							ctx.onFlushCatalog,
-							streaks[h.id] || 0,
-							null,
-							activeEntry.extraHabits.includes(h.id),
-							null,
-							currentIso
-						)
+						buildHabitRow({
+							habit: h,
+							values: activeEntry.values,
+							dayIso: currentIso,
+							getOptions: () => workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [],
+							streakCount: streaks[h.id] || 0,
+							isExtra: activeEntry.extraHabits.includes(h.id),
+							emitChange: (habitId, nextVal) => ctrl.setHabitValue(currentIso, habitId, nextVal),
+							schedulePending: activeSession?.schedulePending,
+							flushPendingKey: activeSession?.flushPending,
+							onAddOption: (id, label) => workspace.addOption(id, label)
+						})
 					);
 				}
 				habBody.appendChild(habList);
@@ -865,7 +804,7 @@ export function mountPlannerPanel(panel, ctx) {
 			.filter((p) => (isPeriodActiveOnDate(p, currentIso) || (activeEntry.activities?.[p.id]?.length > 0)) && isPeriodScheduledForDate(p, currentIso, catalog))
 			.sort((a, b) => a.order - b.order);
 		const allTags = catalog.activities?.tags || [];
-		const dayEvents = getEventsForDay(currentIso);
+		const dayEvents = ctrl.getEventsForDay(currentIso);
 		const allDayEvents = dayEvents.filter((ev) => !ev.startTime);
 		const timedEvents = dayEvents.filter((ev) => Boolean(ev.startTime));
 
@@ -935,9 +874,8 @@ export function mountPlannerPanel(panel, ctx) {
 				timeLabel: slot.label,
 				onClick: (anchor) => {
 					openTimeEditPopover('Task time', pt.startTime, pt.endTime, anchor, async (s, e) => {
-						await ctx.plannerRepo?.updateTaskTime(pt, s, e, currentIso);
-						await loadDayData(currentIso);
-						render();
+						await plannerRepo?.updateTaskTime(pt, s, e, currentIso);
+						await switchDate(currentIso);
 					});
 				}
 			});
@@ -957,7 +895,7 @@ export function mountPlannerPanel(panel, ctx) {
 				titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(ev.color || 'blue')}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span>`,
 				timeLabel,
 				onClick: (anchor) => {
-					if (ctx.plannerRepo) openEventEditPopover(ev, anchor);
+					if (plannerRepo) openEventEditPopover(ev, anchor);
 					else ctx.onOpenRecord?.(ev.record);
 				}
 			});
@@ -1003,15 +941,14 @@ export function mountPlannerPanel(panel, ctx) {
 					openSelectDropdown({
 						triggerEl: trigger,
 						habit: { id: period.id, type: 'multiselect', options: allTags.filter((t) => t.active !== false) },
-						getOptions: () => (ctx.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
+						getOptions: () => (workspace.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
 						getValue: () => activeEntry.activities[period.id] || [],
-						onChangeValue: (nextIds) => {
-							if (activeSession) activeSession.setPeriodTags(period.id, nextIds);
-							else activeEntry.activities[period.id] = nextIds;
+						onChangeValue: async (nextIds) => {
+							await ctrl.setPeriodTags(currentIso, period.id, nextIds);
 							render();
 						},
-						onAddOption: async (_id, labelText) => ctx.onAddActivityTag(labelText),
-						onClose: ctx.onFlushCatalog
+						onAddOption: async (_id, labelText) => workspace.addActivityTag(labelText),
+						onClose: () => workspace.flush()
 					});
 				});
 
@@ -1035,8 +972,10 @@ export function mountPlannerPanel(panel, ctx) {
 		return shell;
 	};
 
-	const renderMultiDayView = async () => {
-		const catalog = ctx.getCatalog();
+	const renderMultiDayView = () => {
+		const catalog = workspace.getCatalog();
+		const currentIso = ctrl.getCurrentIso();
+		const viewMode = ctrl.getViewMode();
 		const numDays = viewMode === '3days' ? 3 : 7;
 		const startIso = viewMode === '3days' ? currentIso : getWeekStartIso(currentIso);
 		const todayIso = getLocalIsoDate();
@@ -1047,11 +986,7 @@ export function mountPlannerPanel(panel, ctx) {
 
 		const days = [];
 		for (let i = 0; i < numDays; i++) {
-			const iso = addDaysIso(startIso, i);
-			const rec = iso === currentIso ? activeRecord : await ctx.getRecordByIso(iso);
-			if (destroyed) return board;
-			const entry = rec ? ctx.readEntry(rec) : { values: {}, activities: {}, extraHabits: [] };
-			days.push({ iso, rec, entry });
+			days.push(ctrl.getDayData(addDaysIso(startIso, i)));
 		}
 
 		const headRow = document.createElement('div');
@@ -1072,7 +1007,7 @@ export function mountPlannerPanel(panel, ctx) {
 			btn.className = `tht-sched-week-dayhead${day.iso === todayIso ? ' is-today' : ''}`;
 			btn.title = `Open ${day.iso} in Day view`;
 			btn.innerHTML = `<span class="tht-sched-week-daynum">${dObj.getDate()}</span><span>${escapeHtml(dowLbl)}</span>${progHtml}`;
-			btn.addEventListener('click', () => { viewMode = 'day'; switchDate(day.iso); });
+			btn.addEventListener('click', () => { switchDate(day.iso, 'day'); });
 			headRow.appendChild(btn);
 		}
 		board.appendChild(headRow);
@@ -1091,12 +1026,7 @@ export function mountPlannerPanel(panel, ctx) {
 				item.addEventListener('click', async (ev) => {
 					ev.stopPropagation();
 					const nextVal = day.entry.values[h.id] !== true;
-					if (day.iso === currentIso && activeSession) {
-						activeSession.setHabitValue(h.id, nextVal);
-					} else {
-						day.entry.values[h.id] = nextVal;
-						await ctx.writeEntry(day.rec, day.entry);
-					}
+					await ctrl.setHabitValue(day.iso, h.id, nextVal);
 					render();
 				});
 			}
@@ -1107,8 +1037,8 @@ export function mountPlannerPanel(panel, ctx) {
 			habits: (catalog.habits || [])
 				.filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog, day.entry) && !formatHabitTimeRange(resolveScheduleForDate(h, day.iso)))
 				.sort((a, b) => a.order - b.order),
-			events: getEventsForDay(day.iso).filter((ev) => !ev.startTime),
-			offs: getOffPeriodsForDay(catalog, day.iso)
+			events: ctrl.getEventsForDay(day.iso).filter((ev) => !ev.startTime),
+			offs: ctrl.getOffPeriodsForDay(day.iso)
 		}));
 		if (anytimeCols.some((c) => c.habits.length > 0 || c.events.length > 0 || c.offs.length > 0)) {
 			const anyRow = document.createElement('div');
@@ -1143,7 +1073,7 @@ export function mountPlannerPanel(panel, ctx) {
 
 			const hh = getHourHeight();
 			const colTimedItems = [];
-			for (const ev of getEventsForDay(day.iso).filter((e) => Boolean(e.startTime))) {
+			for (const ev of ctrl.getEventsForDay(day.iso).filter((e) => Boolean(e.startTime))) {
 				const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
 				const durMin = Math.max(30, slot.endMin - slot.startMin);
 				const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
@@ -1157,7 +1087,7 @@ export function mountPlannerPanel(panel, ctx) {
 					titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(ev.color || 'blue')}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span>`,
 					timeLabel,
 					onClick: (anchor) => {
-						if (ctx.plannerRepo) openEventEditPopover(ev, anchor);
+						if (plannerRepo) openEventEditPopover(ev, anchor);
 						else ctx.onOpenRecord?.(ev.record);
 					}
 				});
@@ -1197,21 +1127,14 @@ export function mountPlannerPanel(panel, ctx) {
 					openSelectDropdown({
 						triggerEl: trigger,
 						habit: { id: p.id, type: 'multiselect', options: allTags.filter((t) => t.active !== false) },
-						getOptions: () => (ctx.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
+						getOptions: () => (workspace.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
 						getValue: () => day.entry.activities?.[p.id] || [],
 						onChangeValue: async (nextIds) => {
-							if (day.iso === currentIso && activeSession) {
-								activeSession.setPeriodTags(p.id, nextIds);
-							} else if (day.rec) {
-								day.entry.activities[p.id] = nextIds;
-								await ctx.writeEntry(day.rec, day.entry);
-							} else {
-								day.entry.activities[p.id] = nextIds;
-							}
+							await ctrl.setPeriodTags(day.iso, p.id, nextIds);
 							render();
 						},
-						onAddOption: async (_id, labelText) => ctx.onAddActivityTag(labelText),
-						onClose: ctx.onFlushCatalog
+						onAddOption: async (_id, labelText) => workspace.addActivityTag(labelText),
+						onClose: () => workspace.flush()
 					});
 				});
 				const block = createPlannerBlockCard({
@@ -1234,9 +1157,9 @@ export function mountPlannerPanel(panel, ctx) {
 		return board;
 	};
 
-	const renderMonthView = async () => {
-		const catalog = ctx.getCatalog();
-		const anchor = fromIsoDate(currentIso);
+	const renderMonthView = () => {
+		const catalog = workspace.getCatalog();
+		const anchor = fromIsoDate(ctrl.getCurrentIso());
 		const viewYear = anchor.getFullYear();
 		const viewMonth = anchor.getMonth();
 		const todayIso = getLocalIsoDate();
@@ -1263,19 +1186,17 @@ export function mountPlannerPanel(panel, ctx) {
 		for (let i = 0; i < 42; i++) {
 			const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i, 12, 0, 0);
 			const iso = getLocalIsoDate(cellDate);
-			const rec = iso === currentIso ? activeRecord : await ctx.getRecordByIso(iso);
-			if (destroyed) return grid;
-			const entry = rec ? ctx.readEntry(rec) : { values: {}, activities: {}, extraHabits: [] };
+			const { entry } = ctrl.getDayData(iso);
 			const prog = computeDayProgress(catalog, entry.values, iso, entry.extraHabits);
-			const events = getEventsForDay(iso);
-			const offs = getOffPeriodsForDay(catalog, iso);
+			const events = ctrl.getEventsForDay(iso);
+			const offs = ctrl.getOffPeriodsForDay(iso);
 
 			const cell = document.createElement('div');
 			cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? ' is-out' : ''}${iso === todayIso ? ' is-today' : ''}`;
 			cell.tabIndex = 0;
 			cell.setAttribute('role', 'button');
 			cell.setAttribute('aria-label', `Open ${iso} in Day view`);
-			const openMonthCellDay = () => { viewMode = 'day'; switchDate(iso); };
+			const openMonthCellDay = () => { switchDate(iso, 'day'); };
 			cell.addEventListener('click', openMonthCellDay);
 			cell.addEventListener('keydown', (ev) => {
 				if (ev.key === 'Enter' || ev.key === ' ') {
@@ -1312,11 +1233,11 @@ export function mountPlannerPanel(panel, ctx) {
 	};
 
 	const syncCrampedPlannerCards = () => {
-		if (destroyed || viewMode === 'month') return;
+		if (destroyed || ctrl.getViewMode() === 'month') return;
 		const blocks = container.querySelectorAll('.tht-sched-block');
 		for (const block of blocks) {
-			const ctrl = block.querySelector('.tht-sched-habit-ctrl, .tht-sched-act-trigger');
-			if (!ctrl) {
+			const ctrlEl = block.querySelector('.tht-sched-habit-ctrl, .tht-sched-act-trigger');
+			if (!ctrlEl) {
 				block.classList.remove('is-tiny-slot');
 				continue;
 			}
@@ -1334,34 +1255,30 @@ export function mountPlannerPanel(panel, ctx) {
 
 	const onWindowResize = () => {
 		if (destroyed) return;
-		if (isMobilePlanner() && viewMode !== 'day') {
-			viewMode = 'day';
+		if (isMobilePlanner() && ctrl.getViewMode() !== 'day') {
+			ctrl.setViewMode('day');
 			render();
 			return;
 		}
-		if (viewMode === 'month') return;
+		if (ctrl.getViewMode() === 'month') return;
 		trackRaf(syncCrampedPlannerCards);
 	};
 	window.addEventListener('resize', onWindowResize, { passive: true });
 
-	const render = async () => {
+	const render = () => {
 		if (destroyed) return;
-		if (isMobilePlanner() && viewMode !== 'day') {
-			viewMode = 'day';
+		if (isMobilePlanner() && ctrl.getViewMode() !== 'day') {
+			ctrl.setViewMode('day');
 		}
-		const seq = loadSeq;
+		const viewMode = ctrl.getViewMode();
 		closeActivePopover();
 		container.innerHTML = '';
 		container.appendChild(renderTopBar());
 		if (viewMode === 'month') {
-			const mo = await renderMonthView();
-			if (!destroyed && seq === loadSeq) container.appendChild(mo);
+			container.appendChild(renderMonthView());
 		} else if (viewMode === 'week' || viewMode === '3days') {
-			const wk = await renderMultiDayView();
-			if (!destroyed && seq === loadSeq) {
-				container.appendChild(wk);
-				trackRaf(syncCrampedPlannerCards);
-			}
+			container.appendChild(renderMultiDayView());
+			trackRaf(syncCrampedPlannerCards);
 		} else {
 			container.appendChild(renderDayView());
 			trackRaf(syncCrampedPlannerCards);
@@ -1376,8 +1293,8 @@ export function mountPlannerPanel(panel, ctx) {
 
 	const refresh = async () => {
 		if (destroyed) return;
-		await loadDayData(currentIso);
-		if (!destroyed) render();
+		const ok = await ctrl.load(ctrl.getCurrentIso(), ctrl.getViewMode());
+		if (ok && !destroyed) render();
 	};
 
 	refresh();
@@ -1391,7 +1308,7 @@ export function mountPlannerPanel(panel, ctx) {
 			for (const id of timerIds) clearTimeout(id);
 			timerIds.clear();
 			window.removeEventListener('resize', onWindowResize);
-			activeSession?.flush?.();
+			ctrl.flushAll();
 			closeActivePopover({ all: true });
 		}
 	};

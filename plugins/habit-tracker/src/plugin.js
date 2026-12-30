@@ -105,12 +105,8 @@ export class Plugin extends AppPlugin {
 			this._pendingPlannerIso = null;
 			this._plannerHandle = mountPlannerPanel(panel, {
 				initialIso,
-				getCatalog: () => this._workspace.getCatalog(),
-				getStreaks: () => this._workspace.getStreaks(),
-				getRecordByIso: (iso) => this._workspace.getRecordByIso(iso),
-				createSession: (rec, iso) => this._workspace.createDaySession(rec, iso),
+				workspace: this._workspace,
 				plannerRepo: this._plannerRepo,
-				onUpdateHabitTime: (habitId, startTime, endTime) => this._workspace.updateHabitTime(habitId, startTime, endTime),
 				onOpenRecord: async (rec) => {
 					const guid = typeof rec === 'string' ? rec : rec?.guid;
 					if (!guid) return;
@@ -124,17 +120,12 @@ export class Plugin extends AppPlugin {
 						});
 					}
 				},
-				readEntry: (rec) => this._workspace.readEntry(rec),
-				writeEntry: (rec, entry) => this._workspace.writeEntry(rec, entry),
-				onAddOption: (habitId, label) => this._workspace.addOption(habitId, label),
-				onAddActivityTag: (label) => this._workspace.addActivityTag(label),
-				onFlushCatalog: () => {
-					if (!this._unloaded) this._workspace.flush();
+				onNavigate: (target, iso) => {
+					if (target === 'tracker') this._openTrackerForIso(iso || null);
+					else if (target === 'settings') this._openManageModal('active');
+					else if (target === 'reports') this._openReportsModal('overview');
 				},
-				ui: this.ui,
-				onOpenTracker: (iso) => this._openTrackerForIso(iso || null),
-				onOpenSettings: () => this._openManageModal('active'),
-				onOpenReports: () => this._openReportsModal('overview')
+				ui: this.ui
 			});
 		});
 	}
