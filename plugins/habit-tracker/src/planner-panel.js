@@ -1239,16 +1239,22 @@ export function mountPlannerPanel(panel, ctx) {
 		const mobile = isMobilePlanner();
 		const blocks = container.querySelectorAll('.tht-sched-block');
 		for (const block of blocks) {
-			block.classList.remove('is-tiny-slot');
-			if (mobile) continue;
+			block.classList.remove('is-tiny-slot', 'is-mobile-stacked');
+			const headEl = block.querySelector('.tht-sched-block-head');
+			const titleEl = block.querySelector('.tht-habit-pill, .tht-sched-event-title');
+			const isOverflowing =
+				block.scrollWidth > block.clientWidth + 1 ||
+				(headEl && headEl.scrollWidth > headEl.clientWidth + 1) ||
+				(titleEl && titleEl.scrollWidth > titleEl.clientWidth + 1);
+			if (mobile) {
+				if (isOverflowing) block.classList.add('is-mobile-stacked');
+				continue;
+			}
 			const ctrlEl = block.querySelector('.tht-sched-habit-ctrl, .tht-sched-act-trigger');
 			if (!ctrlEl) continue;
-			const headEl = block.querySelector('.tht-sched-block-head');
-			const isCramped =
-				block.clientHeight < 24 ||
-				block.scrollWidth > block.clientWidth + 1 ||
-				(headEl && headEl.scrollWidth > headEl.clientWidth + 1);
-			if (isCramped) block.classList.add('is-tiny-slot');
+			if (block.clientHeight < 24 || isOverflowing) {
+				block.classList.add('is-tiny-slot');
+			}
 		}
 	};
 

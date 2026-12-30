@@ -4062,44 +4062,63 @@ export function buildStyles() {
 			.tht-sched-block {
 				left: 4px;
 				right: 4px;
-				padding: 7px 9px;
+				padding: 6px 9px;
 				gap: 4px;
-				height: auto !important;
-				min-height: 52px;
+				min-height: 44px;
 			}
 			.tht-sched-block.is-habit-slot {
-				padding: 7px 9px;
-				min-height: 64px;
-				justify-content: flex-start !important;
+				padding: 6px 9px;
+				min-height: 44px;
+				justify-content: flex-start;
 			}
-			.tht-sched-block-head {
+			.tht-sched-habit-card {
+				flex-direction: row;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+			}
+			.tht-sched-habit-card .tht-sched-block-head {
+				flex: 1 1 auto;
+				min-width: 0;
+			}
+			.tht-sched-habit-card .tht-sched-habit-ctrl {
+				flex: 0 0 auto;
+				margin-left: auto;
+			}
+			.tht-sched-habit-card .tht-card-action-btn {
+				width: 20px;
+				height: 20px;
+			}
+			.tht-sched-block.is-mobile-stacked {
+				height: auto !important;
+				min-height: 54px;
+			}
+			.tht-sched-block.is-habit-slot.is-mobile-stacked {
+				min-height: 68px;
+			}
+			.tht-sched-block.is-mobile-stacked .tht-sched-block-head {
 				flex-direction: column;
 				align-items: flex-start;
 				gap: 3px;
 				width: 100%;
 			}
-			.tht-sched-block-head .tht-habit-pill,
-			.tht-sched-block-head .tht-sched-event-title {
+			.tht-sched-block.is-mobile-stacked .tht-habit-pill,
+			.tht-sched-block.is-mobile-stacked .tht-sched-event-title {
 				max-width: 100%;
 			}
-			.tht-sched-habit-card,
-			.tht-sched-habit-card.is-short {
+			.tht-sched-block.is-mobile-stacked .tht-sched-habit-card {
 				flex-direction: column;
-				align-items: flex-start;
-				justify-content: flex-start;
-				gap: 5px;
+				align-items: stretch;
+				justify-content: space-between;
+				gap: 6px;
+				flex: 1 1 auto;
 			}
-			.tht-sched-habit-card.is-short .tht-sched-habit-ctrl {
-				margin-left: 0;
-			}
-			.tht-sched-habit-ctrl {
-				width: 100%;
-				justify-content: flex-start;
+			.tht-sched-block.is-mobile-stacked .tht-sched-habit-ctrl {
+				align-self: flex-end;
+				justify-content: flex-end;
+				margin-left: auto;
+				margin-top: auto;
 				gap: 8px;
-			}
-			.tht-sched-habit-card .tht-card-action-btn {
-				width: 20px;
-				height: 20px;
 			}
 			.tht-sched-block .tht-time-chip {
 				display: inline-flex !important;
