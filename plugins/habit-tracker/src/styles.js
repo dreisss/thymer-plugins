@@ -3959,6 +3959,15 @@ export function buildStyles() {
 		.tht-sched-mobile-bar {
 			display: none;
 		}
+		.tht-sched-multiday-bar {
+			display: flex;
+			align-items: center;
+			justify-content: flex-start;
+			margin-bottom: 12px;
+		}
+		.tht-sched-multiday-tabs {
+			display: inline-flex;
+		}
 		@media (max-width: 760px) {
 			.tht-sched {
 				padding: 18px 14px 24px;

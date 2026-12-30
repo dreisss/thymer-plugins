@@ -1038,6 +1038,36 @@ export function mountPlannerPanel(panel, ctx) {
 			days.push(ctrl.getDayData(addDaysIso(startIso, i)));
 		}
 
+		const activePeriods = (catalog.activities?.periods || []).filter((p) => p.active).sort((a, b) => a.order - b.order);
+		const allTags = catalog.activities?.tags || [];
+		const hasPeriods = activePeriods.length > 0;
+		const lane = hasPeriods ? mobileLane : 'schedule';
+
+		if (hasPeriods) {
+			const tabsWrap = document.createElement('div');
+			tabsWrap.className = 'tht-sched-multiday-bar';
+			const tabs = document.createElement('div');
+			tabs.className = 'tht-rep-segmented tht-sched-multiday-tabs';
+			for (const tab of [
+				{ id: 'schedule', label: 'Schedule' },
+				{ id: 'activities', label: 'Activities' }
+			]) {
+				const btn = document.createElement('button');
+				btn.type = 'button';
+				btn.className = `tht-rep-seg-btn${lane === tab.id ? ' is-active' : ''}`;
+				btn.setAttribute('aria-pressed', String(lane === tab.id));
+				btn.textContent = tab.label;
+				btn.addEventListener('click', () => {
+					if (mobileLane === tab.id) return;
+					mobileLane = tab.id;
+					render();
+				});
+				tabs.appendChild(btn);
+			}
+			tabsWrap.appendChild(tabs);
+			board.appendChild(tabsWrap);
+		}
+
 		const headRow = document.createElement('div');
 		headRow.className = 'tht-sched-week-head';
 		const corner = document.createElement('div');
@@ -1060,9 +1090,6 @@ export function mountPlannerPanel(panel, ctx) {
 			headRow.appendChild(btn);
 		}
 		board.appendChild(headRow);
-
-		const activePeriods = (catalog.activities?.periods || []).filter((p) => p.active).sort((a, b) => a.order - b.order);
-		const allTags = catalog.activities?.tags || [];
 
 		const renderMiniHabit = (day, h) => {
 			const ok = isHabitCompleted(h, day.entry.values?.[h.id]);
@@ -1089,7 +1116,7 @@ export function mountPlannerPanel(panel, ctx) {
 			events: ctrl.getEventsForDay(day.iso).filter((ev) => !ev.startTime),
 			offs: ctrl.getOffPeriodsForDay(day.iso)
 		}));
-		if (anytimeCols.some((c) => c.habits.length > 0 || c.events.length > 0 || c.offs.length > 0)) {
+		if (lane === 'schedule' && anytimeCols.some((c) => c.habits.length > 0 || c.events.length > 0 || c.offs.length > 0)) {
 			const anyRow = document.createElement('div');
 			anyRow.className = 'tht-sched-week-anyrow';
 			const anyCorner = document.createElement('div');
@@ -1122,81 +1149,85 @@ export function mountPlannerPanel(panel, ctx) {
 
 			const hh = getHourHeight();
 			const colTimedItems = [];
-			for (const ev of ctrl.getEventsForDay(day.iso).filter((e) => Boolean(e.startTime))) {
-				const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
-				const durMin = Math.max(30, slot.endMin - slot.startMin);
-				const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
-				const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
-				const timeLabel = ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
-				const evCard = createPlannerBlockCard({
-					color: ev.color || 'blue',
-					topPx,
-					heightPx,
-					className: 'is-compact',
-					titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(ev.color || 'blue')}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span>`,
-					timeLabel,
-					onClick: (anchor) => {
-						if (plannerRepo) openEventEditPopover(ev, anchor);
-						else ctx.onOpenRecord?.(ev.record);
-					}
+			if (lane === 'schedule') {
+				for (const ev of ctrl.getEventsForDay(day.iso).filter((e) => Boolean(e.startTime))) {
+					const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
+					const durMin = Math.max(30, slot.endMin - slot.startMin);
+					const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
+					const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
+					const timeLabel = ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
+					const evCard = createPlannerBlockCard({
+						color: ev.color || 'blue',
+						topPx,
+						heightPx,
+						className: 'is-compact',
+						titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(ev.color || 'blue')}"><i class="ti ti-calendar-event" aria-hidden="true"></i></span><span>${escapeHtml(ev.title)}</span>`,
+						timeLabel,
+						onClick: (anchor) => {
+							if (plannerRepo) openEventEditPopover(ev, anchor);
+							else ctx.onOpenRecord?.(ev.record);
+						}
+					});
+					colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
+				}
+
+				const dayTimedHabits = (catalog.habits || [])
+					.filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog, day.entry) && Boolean(formatHabitTimeRange(resolveScheduleForDate(h, day.iso))))
+					.sort((a, b) => a.order - b.order);
+				dayTimedHabits.forEach((h, idx) => {
+					const slot = parsePeriodSlot(h, idx, day.iso);
+					const durMin = Math.max(15, slot.endMin - slot.startMin);
+					const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
+					const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
+					const isSingleLine = heightPx <= SINGLE_LINE_CENTER_MAX_PX;
+					const block = document.createElement('div');
+					block.className = `tht-sched-block is-compact is-habit-slot${isSingleLine ? ' is-short-period' : ''}`;
+					block.dataset.color = h.color || 'blue';
+					block.style.top = `${topPx}px`;
+					block.style.height = `${heightPx}px`;
+					block.appendChild(renderTimedHabitRow(h, isSingleLine ? 30 : 60, day));
+					colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
 				});
-				colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
 			}
 
-			const dayTimedHabits = (catalog.habits || [])
-				.filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog, day.entry) && Boolean(formatHabitTimeRange(resolveScheduleForDate(h, day.iso))))
-				.sort((a, b) => a.order - b.order);
-			dayTimedHabits.forEach((h, idx) => {
-				const slot = parsePeriodSlot(h, idx, day.iso);
-				const durMin = Math.max(15, slot.endMin - slot.startMin);
-				const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
-				const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
-				const isSingleLine = heightPx <= SINGLE_LINE_CENTER_MAX_PX;
-				const block = document.createElement('div');
-				block.className = `tht-sched-block is-compact is-habit-slot${isSingleLine ? ' is-short-period' : ''}`;
-				block.dataset.color = h.color || 'blue';
-				block.style.top = `${topPx}px`;
-				block.style.height = `${heightPx}px`;
-				block.appendChild(renderTimedHabitRow(h, isSingleLine ? 30 : 60, day));
-				colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
-			});
-
-			activePeriods.forEach((p, idx) => {
-				if (!isPeriodActiveOnDate(p, day.iso) || !isPeriodScheduledForDate(p, day.iso, catalog)) return;
-				const slot = parsePeriodSlot(p, idx, day.iso);
-				const durMin = Math.max(30, slot.endMin - slot.startMin);
-				const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
-				const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
-				const trigger = document.createElement('button');
-				trigger.type = 'button';
-				trigger.className = 'tht-select-trigger tht-sched-act-trigger';
-				renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, day.entry.activities?.[p.id] || []);
-				trigger.addEventListener('click', (ev) => {
-					ev.stopPropagation();
-					openSelectDropdown({
-						triggerEl: trigger,
-						habit: { id: p.id, type: 'multiselect', options: allTags.filter((t) => t.active !== false) },
-						getOptions: () => (workspace.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
-						getValue: () => day.entry.activities?.[p.id] || [],
-						onChangeValue: async (nextIds) => {
-							await ctrl.setPeriodTags(day.iso, p.id, nextIds);
-							render();
-						},
-						onAddOption: async (_id, labelText) => workspace.addActivityTag(labelText),
-						onClose: () => workspace.flush()
+			if (lane === 'activities') {
+				activePeriods.forEach((p, idx) => {
+					if (!isPeriodActiveOnDate(p, day.iso) || !isPeriodScheduledForDate(p, day.iso, catalog)) return;
+					const slot = parsePeriodSlot(p, idx, day.iso);
+					const durMin = Math.max(30, slot.endMin - slot.startMin);
+					const topPx = snapTopPx(((slot.startMin - GRID_START_HOUR * 60) / 60) * hh) + 1;
+					const heightPx = Math.max(MIN_CARD_HEIGHT_PX, snapSlotPx((durMin / 60) * hh) - 2);
+					const trigger = document.createElement('button');
+					trigger.type = 'button';
+					trigger.className = 'tht-select-trigger tht-sched-act-trigger';
+					renderSelectTriggerContent(trigger, { type: 'multiselect', options: allTags }, day.entry.activities?.[p.id] || []);
+					trigger.addEventListener('click', (ev) => {
+						ev.stopPropagation();
+						openSelectDropdown({
+							triggerEl: trigger,
+							habit: { id: p.id, type: 'multiselect', options: allTags.filter((t) => t.active !== false) },
+							getOptions: () => (workspace.getCatalog()?.activities?.tags || []).filter((t) => t.active !== false),
+							getValue: () => day.entry.activities?.[p.id] || [],
+							onChangeValue: async (nextIds) => {
+								await ctrl.setPeriodTags(day.iso, p.id, nextIds);
+								render();
+							},
+							onAddOption: async (_id, labelText) => workspace.addActivityTag(labelText),
+							onClose: () => workspace.flush()
+						});
 					});
+					const block = createPlannerBlockCard({
+						color: p.color || 'blue',
+						topPx,
+						heightPx,
+						className: 'is-compact',
+						titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(p.color || 'blue')}">${renderIconHtml(p.icon)}</span><span>${escapeHtml(p.name)}</span>`,
+						timeLabel: slot.label,
+						bodyEl: trigger
+					});
+					colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
 				});
-				const block = createPlannerBlockCard({
-					color: p.color || 'blue',
-					topPx,
-					heightPx,
-					className: 'is-compact',
-					titleHtml: `<span class="tht-period-icon" data-color="${escapeHtml(p.color || 'blue')}">${renderIconHtml(p.icon)}</span><span>${escapeHtml(p.name)}</span>`,
-					timeLabel: slot.label,
-					bodyEl: trigger
-				});
-				colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
-			});
+			}
 
 			layoutTimedBlocks(col, colTimedItems, 3);
 			gridBody.appendChild(col);
@@ -1216,7 +1247,6 @@ export function mountPlannerPanel(panel, ctx) {
 		const firstOfMonth = new Date(viewYear, viewMonth, 1, 12, 0, 0);
 		const startCell = new Date(viewYear, viewMonth, 1 - ((firstOfMonth.getDay() + 6) % 7), 12, 0, 0);
 
-		const hasPeriods = periods.length > 0;
 		const grid = document.createElement('div');
 		grid.className = 'tht-sched-month-board';
 
