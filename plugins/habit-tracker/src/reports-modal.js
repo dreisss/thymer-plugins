@@ -33,6 +33,78 @@ import {
 	escapeHtml
 } from '../../../shared/thymer-ui/index.js';
 
+function renderKpiGrid(items) {
+	const kpis = document.createElement('div');
+	kpis.className = 'tht-rep-kpis';
+	for (const k of items) {
+		const card = document.createElement('div');
+		card.className = 'tht-rep-kpi';
+		card.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
+		kpis.appendChild(card);
+	}
+	return kpis;
+}
+
+function renderBreakdownBars(items, {
+	interactive = false,
+	prefSet = null,
+	total = 0,
+	onHover = null,
+	onClick = null,
+	onRowCreated = null
+} = {}) {
+	const list = document.createElement('div');
+	list.className = 'tht-rep-tag-bars';
+	const maxCount = items[0]?.count || 1;
+	for (const item of items) {
+		const row = document.createElement(interactive ? 'button' : 'div');
+		if (interactive) row.type = 'button';
+		row.className = `tht-rep-tag-row${interactive ? ' tht-rep-opt-row' : ''}`;
+		row.dataset.color = item.color;
+		if (interactive) row.title = 'Hover to preview days · Click to pin filter';
+		const barPct = Math.max(6, Math.round((item.count / maxCount) * 100));
+		const sharePct = item.pct !== undefined
+			? item.pct
+			: (total > 0 ? Math.round((item.count / total) * 100) : 0);
+		const starHtml = prefSet?.has(item.id)
+			? '<i class="ti ti-star tht-rep-pref-star" title="Preferred choice" aria-hidden="true"></i>'
+			: '';
+		row.innerHTML = `
+			<span class="tht-pill" data-color="${escapeHtml(item.color)}">
+				${item.icon ? `<span class="tht-pill-icon">${renderIconHtml(item.icon)}</span>` : ''}
+				<span>${escapeHtml(item.label)}</span>
+				${starHtml}
+			</span>
+			<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${barPct}%"></span></span>
+			<span class="tht-rep-tag-count">${item.count} · ${sharePct}%</span>
+		`;
+		if (interactive && onHover) {
+			row.addEventListener('mouseenter', () => onHover(item.id, true));
+			row.addEventListener('mouseleave', () => onHover(item.id, false));
+			row.addEventListener('focus', () => onHover(item.id, true));
+			row.addEventListener('blur', () => onHover(item.id, false));
+		}
+		if (interactive && onClick) {
+			row.addEventListener('click', () => onClick(item, row));
+		}
+		if (onRowCreated) onRowCreated(item, row);
+		list.appendChild(row);
+	}
+	return list;
+}
+
+function createHeatCell(pt, { todayIso, titleText, clickable, onOpen }) {
+	const cell = document.createElement('button');
+	cell.type = 'button';
+	cell.className = `tht-rep-heat-cell${pt.done ? ' is-done' : ''}${!pt.scheduled ? ' is-rest' : ''}${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
+	if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
+		cell.style.opacity = String(0.35 + pt.intensity * 0.65);
+	}
+	cell.title = titleText;
+	if (clickable) cell.addEventListener('click', () => onOpen(pt.iso));
+	return cell;
+}
+
 /**
  * Open the Habit Tracker Overview & Reports modal.
  * @param {{
@@ -231,20 +303,12 @@ export function openReportsModal({
 			return e && (Object.keys(e.values || {}).length > 0 || Object.keys(e.activities || {}).length > 0);
 		}).length;
 
-		const kpis = document.createElement('div');
-		kpis.className = 'tht-rep-kpis';
-		for (const k of [
+		pane.appendChild(renderKpiGrid([
 			{ label: 'Completion', value: `${avgRate}%` },
 			{ label: 'Best Active Streak', value: `${bestCurrentStreak}d` },
 			{ label: 'Days Logged', value: String(loggedDays) },
 			{ label: 'Total Completions', value: String(totalChecks) }
-		]) {
-			const card = document.createElement('div');
-			card.className = 'tht-rep-kpi';
-			card.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
-			kpis.appendChild(card);
-		}
-		pane.appendChild(kpis);
+		]));
 
 		// Per-habit cards
 		const cardsWrap = document.createElement('div');
@@ -529,16 +593,12 @@ export function openReportsModal({
 						}
 					}
 
-					const cell = document.createElement('button');
-					cell.type = 'button';
-					cell.className = `tht-rep-heat-cell${pt.done ? ' is-done' : ''}${!pt.scheduled ? ' is-rest' : ''}${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
-					if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
-						cell.style.opacity = String(0.35 + pt.intensity * 0.65);
-					}
-					cell.title = formatCellTitle(pt);
-					if (canOpenDay(pt.iso)) {
-						cell.addEventListener('click', () => openDayFromReport(pt.iso));
-					}
+					const cell = createHeatCell(pt, {
+						todayIso,
+						titleText: formatCellTitle(pt),
+						clickable: canOpenDay(pt.iso),
+						onOpen: openDayFromReport
+					});
 					dayCells.push({ el: cell, ids: getSelectedIds(pt), month: m });
 					heat.appendChild(cell);
 				});
@@ -550,16 +610,12 @@ export function openReportsModal({
 				const heat = document.createElement('div');
 				heat.className = 'tht-rep-heatmap is-month';
 				for (const pt of stats.series) {
-					const cell = document.createElement('button');
-					cell.type = 'button';
-					cell.className = `tht-rep-heat-cell${pt.done ? ' is-done' : ''}${!pt.scheduled ? ' is-rest' : ''}${pt.isFuture ? ' is-future' : ''}${pt.iso === todayIso ? ' is-today' : ''}`;
-					if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
-						cell.style.opacity = String(0.35 + pt.intensity * 0.65);
-					}
-					cell.title = formatCellTitle(pt);
-					if (canOpenDay(pt.iso)) {
-						cell.addEventListener('click', () => openDayFromReport(pt.iso));
-					}
+					const cell = createHeatCell(pt, {
+						todayIso,
+						titleText: formatCellTitle(pt),
+						clickable: canOpenDay(pt.iso),
+						onOpen: openDayFromReport
+					});
 					dayCells.push({ el: cell, ids: getSelectedIds(pt) });
 					heat.appendChild(cell);
 				}
@@ -636,57 +692,26 @@ export function openReportsModal({
 				bdHead.append(bdTitle, colorToggle);
 				bdWrap.appendChild(bdHead);
 
-				const optList = document.createElement('div');
-				optList.className = 'tht-rep-tag-bars';
-				const maxOptCount = stats.optionBreakdown.items[0].count || 1;
-				for (const item of stats.optionBreakdown.items) {
-					const row = document.createElement('button');
-					row.type = 'button';
-					row.className = 'tht-rep-tag-row tht-rep-opt-row';
-					row.dataset.color = item.color;
-					row.title = 'Hover to preview days · Click to pin filter';
-					const barPct = Math.max(6, Math.round((item.count / maxOptCount) * 100));
-					const starHtml = prefSet.has(item.id)
-						? `<i class="ti ti-star tht-rep-pref-star" title="Preferred choice" aria-hidden="true"></i>`
-						: '';
-					row.innerHTML = `
-						<span class="tht-pill" data-color="${escapeHtml(item.color)}">
-							${item.icon ? `<span class="tht-pill-icon">${renderIconHtml(item.icon)}</span>` : ''}
-							<span>${escapeHtml(item.label)}</span>
-							${starHtml}
-						</span>
-						<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${barPct}%"></span></span>
-						<span class="tht-rep-tag-count">${item.count} · ${item.pct}%</span>
-					`;
-					row.addEventListener('mouseenter', () => {
-						hoverOptionId = item.id;
-						syncChoiceVisuals();
-					});
-					row.addEventListener('mouseleave', () => {
-						if (hoverOptionId === item.id) {
+				const optList = renderBreakdownBars(stats.optionBreakdown.items, {
+					interactive: true,
+					prefSet,
+					onHover: (id, entering) => {
+						if (entering) {
+							hoverOptionId = id;
+							syncChoiceVisuals();
+						} else if (hoverOptionId === id) {
 							hoverOptionId = null;
 							syncChoiceVisuals();
 						}
-					});
-					row.addEventListener('focus', () => {
-						hoverOptionId = item.id;
-						syncChoiceVisuals();
-					});
-					row.addEventListener('blur', () => {
-						if (hoverOptionId === item.id) {
-							hoverOptionId = null;
-							syncChoiceVisuals();
-						}
-					});
-					row.addEventListener('click', () => {
+					},
+					onClick: (item) => {
 						const cur = pinnedOptionMap.get(habit.id);
 						if (cur === item.id) pinnedOptionMap.delete(habit.id);
 						else pinnedOptionMap.set(habit.id, item.id);
 						syncChoiceVisuals();
-					});
-					optRowEls.push({ id: item.id, row });
-					optList.appendChild(row);
-				}
+					},
+					onRowCreated: (item, row) => optRowEls.push({ id: item.id, row })
+				});
 				bdWrap.appendChild(optList);
 				card.appendChild(bdWrap);
 				syncChoiceVisuals();
@@ -807,20 +832,12 @@ export function openReportsModal({
 			return Object.values(act).some((arr) => Array.isArray(arr) && arr.length > 0);
 		}).length;
 
-		const actKpis = document.createElement('div');
-		actKpis.className = 'tht-rep-kpis';
-		for (const k of [
+		pane.appendChild(renderKpiGrid([
 			{ label: 'Activities Logged', value: String(totalTagLogs) },
 			{ label: 'Top Activity', value: topTagLabel },
 			{ label: 'Active Days', value: `${activeActivityDays}/${period.dates.length}` },
 			{ label: 'Unique Tags', value: String(tags.length) }
-		]) {
-			const c = document.createElement('div');
-			c.className = 'tht-rep-kpi';
-			c.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
-			actKpis.appendChild(c);
-		}
-		pane.appendChild(actKpis);
+		]));
 
 		// Top Activity Tags horizontal bars
 		const tagHeading = document.createElement('div');
@@ -831,26 +848,7 @@ export function openReportsModal({
 		if (tags.length === 0) {
 			pane.appendChild(createEmptyHint('No activities in this period.'));
 		} else {
-			const maxCount = tags[0].count || 1;
-			const tagList = document.createElement('div');
-			tagList.className = 'tht-rep-tag-bars';
-			for (const t of tags) {
-				const row = document.createElement('div');
-				row.className = 'tht-rep-tag-row';
-				row.dataset.color = t.color;
-				const pct = Math.max(6, Math.round((t.count / maxCount) * 100));
-				const share = totalTagLogs > 0 ? Math.round((t.count / totalTagLogs) * 100) : 0;
-				row.innerHTML = `
-					<span class="tht-pill" data-color="${escapeHtml(t.color)}">
-						${t.icon ? `<span class="tht-pill-icon">${renderIconHtml(t.icon)}</span>` : ''}
-						<span>${escapeHtml(t.label)}</span>
-					</span>
-					<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${pct}%"></span></span>
-					<span class="tht-rep-tag-count">${t.count} · ${share}%</span>
-				`;
-				tagList.appendChild(row);
-			}
-			pane.appendChild(tagList);
+			pane.appendChild(renderBreakdownBars(tags, { total: totalTagLogs }));
 		}
 
 		// Period coverage

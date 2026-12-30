@@ -12993,6 +12993,220 @@ var plugins = (() => {
     };
   }
   __name(createScheduleApplyControl, "createScheduleApplyControl");
+  function createScheduleSplitRow({
+    daysOfWeek = ALL_DAYS_OF_WEEK,
+    startTime = "",
+    endTime = "",
+    onDaysChange = null,
+    onTimeChange = null
+  } = {}) {
+    const splitRow = document.createElement("div");
+    splitRow.className = "tht-sched-split-row";
+    const daysCtrl = createWeekdayPills(daysOfWeek, onDaysChange, { stacked: true });
+    const timeCol = document.createElement("div");
+    timeCol.className = "tht-sched-col";
+    const timeLbl = document.createElement("span");
+    timeLbl.className = "tht-options-label";
+    timeLbl.textContent = "Planned time (optional)";
+    const timeRange = createTimeRangeInput({
+      startTime,
+      endTime,
+      onChange: onTimeChange
+    });
+    timeCol.append(timeLbl, timeRange.el);
+    splitRow.append(daysCtrl.el, timeCol);
+    return {
+      el: splitRow,
+      getDays: daysCtrl.getDays,
+      getStartTime: timeRange.getStartTime,
+      getEndTime: timeRange.getEndTime
+    };
+  }
+  __name(createScheduleSplitRow, "createScheduleSplitRow");
+  function createEditFooter({ applyControl = null, onDiscard, onFinish }) {
+    const footerRow = document.createElement("div");
+    footerRow.className = "tht-edit-footer-row";
+    const footerActs = document.createElement("div");
+    footerActs.className = "tht-edit-footer-actions";
+    footerActs.append(
+      createButton({
+        label: "Discard",
+        variant: "ghost",
+        title: "Discard changes",
+        onClick: onDiscard
+      }),
+      createIconButton({
+        icon: "ti-check",
+        label: "Finish editing",
+        variant: "primary",
+        title: "Finish editing",
+        onClick: onFinish
+      })
+    );
+    if (applyControl) footerRow.append(applyControl.el, footerActs);
+    else footerRow.append(footerActs);
+    return footerRow;
+  }
+  __name(createEditFooter, "createEditFooter");
+  function createHabitOptionsEditor({
+    initialOptions = [],
+    initialPreferredIds = [],
+    inlineRename = false,
+    removeIcon = "ti-circle-minus",
+    fallbackIcon = "ti-circle",
+    extraClass = "",
+    onChange = null
+  } = {}) {
+    const curOpts = Array.isArray(initialOptions) ? initialOptions.map((o) => ({ ...o })) : [];
+    const prefSet = new Set(Array.isArray(initialPreferredIds) ? initialPreferredIds : []);
+    const wrap = document.createElement("div");
+    wrap.className = `tht-options-editor${extraClass ? ` ${extraClass}` : ""}`;
+    const lbl = document.createElement("div");
+    lbl.className = "tht-options-label";
+    lbl.textContent = "Options";
+    const listEl = document.createElement("div");
+    listEl.className = inlineRename ? "tui-native-list" : "tht-options-editor";
+    const notify = /* @__PURE__ */ __name((structural) => {
+      if (typeof onChange === "function") {
+        onChange({
+          options: curOpts.map((o) => ({ ...o })),
+          preferredOptionIds: [...prefSet],
+          structural
+        });
+      }
+    }, "notify");
+    const renderRows = /* @__PURE__ */ __name(() => {
+      listEl.innerHTML = "";
+      const rowEls = [];
+      for (let oi = 0; oi < curOpts.length; oi++) {
+        const opt = curOpts[oi];
+        const isStar = prefSet.has(opt.id);
+        const row = document.createElement("div");
+        row.className = `tui-native-row${isStar ? " has-preferred" : ""}`;
+        const grip = createDragHandle("Drag to reorder option");
+        const ciPicker = createColorIconPicker({
+          color: opt.color || OPTION_COLORS[oi % OPTION_COLORS.length],
+          icon: inlineRename ? opt.icon || "" : opt.icon || "ti-circle",
+          colors: OPTION_COLORS,
+          fallbackIcon,
+          title: "Option color & icon",
+          onChange: /* @__PURE__ */ __name(({ color: c, icon: ic }) => {
+            opt.color = c;
+            opt.icon = !inlineRename && ic === "ti-circle" ? "" : ic;
+            notify(false);
+          }, "onChange")
+        });
+        let nameCtrl;
+        if (inlineRename) {
+          nameCtrl = createInlineRenameInput({
+            getValue: /* @__PURE__ */ __name(() => opt.label, "getValue"),
+            onCommit: /* @__PURE__ */ __name((trimmed) => {
+              opt.label = trimmed;
+              notify(false);
+            }, "onCommit")
+          });
+        } else {
+          nameCtrl = document.createElement("input");
+          nameCtrl.type = "text";
+          nameCtrl.className = "tui-input tui-input-inline";
+          nameCtrl.value = opt.label;
+          nameCtrl.placeholder = "Option name";
+          nameCtrl.addEventListener("input", () => {
+            opt.label = nameCtrl.value;
+            notify(false);
+          });
+        }
+        const starBtn = createIconButton({
+          icon: "ti-star",
+          variant: "ghost",
+          title: isStar ? "Preferred option (counts toward completion & streaks)" : "Mark as preferred option",
+          onClick: /* @__PURE__ */ __name(() => {
+            if (prefSet.has(opt.id)) prefSet.delete(opt.id);
+            else prefSet.add(opt.id);
+            if (!inlineRename) renderRows();
+            notify(true);
+          }, "onClick")
+        });
+        starBtn.classList.add("tht-opt-pref-btn");
+        if (isStar) starBtn.classList.add("is-preferred");
+        starBtn.setAttribute("aria-pressed", String(isStar));
+        starBtn.setAttribute("aria-label", isStar ? "Preferred option" : "Mark as preferred option");
+        const rmBtn = createIconButton({
+          icon: removeIcon,
+          variant: "ghost",
+          title: "Remove option",
+          onClick: /* @__PURE__ */ __name(() => {
+            curOpts.splice(oi, 1);
+            prefSet.delete(opt.id);
+            if (!inlineRename) renderRows();
+            notify(true);
+          }, "onClick")
+        });
+        rmBtn.classList.add("tht-opt-remove-btn");
+        const acts = document.createElement("div");
+        acts.className = "tui-native-row-actions";
+        acts.append(rmBtn, starBtn);
+        row.append(grip, ciPicker.el, nameCtrl, acts);
+        listEl.appendChild(row);
+        rowEls.push(row);
+      }
+      makeSortableList(listEl, {
+        items: rowEls,
+        onReorder: /* @__PURE__ */ __name((from, to) => {
+          const [moved] = curOpts.splice(from, 1);
+          curOpts.splice(to, 0, moved);
+          if (!inlineRename) renderRows();
+          notify(true);
+        }, "onReorder")
+      });
+    }, "renderRows");
+    const addRow = document.createElement("div");
+    addRow.className = "tui-add-inline-row";
+    const dashedSpacer = document.createElement("span");
+    dashedSpacer.className = "tui-drag-handle";
+    dashedSpacer.style.visibility = "hidden";
+    const dashedBox = document.createElement("span");
+    dashedBox.className = "tui-dashed-swatch";
+    const addInput = document.createElement("input");
+    addInput.type = "text";
+    addInput.className = "tui-input tui-input-inline";
+    addInput.placeholder = "Add an option\u2026";
+    const enterHint = document.createElement("span");
+    enterHint.className = "tui-enter-hint";
+    enterHint.textContent = "\u21B5";
+    const pushOption = /* @__PURE__ */ __name(() => {
+      const clean = addInput.value.trim();
+      if (!clean) return;
+      const id = generateUniqueId(clean, curOpts.map((o) => o.id), "opt");
+      curOpts.push({ id, label: clean, color: OPTION_COLORS[curOpts.length % OPTION_COLORS.length], icon: "" });
+      addInput.value = "";
+      if (!inlineRename) renderRows();
+      notify(true);
+      if (!inlineRename) addInput.focus();
+    }, "pushOption");
+    addInput.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") {
+        ev.preventDefault();
+        ev.stopPropagation();
+        pushOption();
+      }
+    });
+    addRow.append(dashedSpacer, dashedBox, addInput, enterHint);
+    const hint = document.createElement("div");
+    hint.className = "tht-options-hint";
+    hint.textContent = "Starred options count toward completion & streaks (if none are starred, any option counts).";
+    wrap.append(lbl, listEl, addRow, hint);
+    renderRows();
+    return {
+      el: wrap,
+      flushPending: /* @__PURE__ */ __name(() => {
+        if (addInput.value.trim()) pushOption();
+      }, "flushPending"),
+      getOptions: /* @__PURE__ */ __name(() => curOpts.map((o) => ({ ...o })), "getOptions"),
+      getPreferredIds: /* @__PURE__ */ __name(() => [...prefSet], "getPreferredIds")
+    };
+  }
+  __name(createHabitOptionsEditor, "createHabitOptionsEditor");
   var TYPE_META = {
     checkbox: { label: "Checkbox", icon: "ti-check" },
     number: { label: "Number", icon: "ti-hash" },
@@ -13169,18 +13383,8 @@ var plugins = (() => {
       });
       typeSelect.el.classList.add("tht-hab-select");
       row1.append(colorIconPicker.el, nameInput, groupSelect.el, typeSelect.el);
-      const schedSplitRow = document.createElement("div");
-      schedSplitRow.className = "tht-sched-split-row";
-      const timeCol = document.createElement("div");
-      timeCol.className = "tht-sched-col";
-      const timeLbl = document.createElement("span");
-      timeLbl.className = "tht-options-label";
-      timeLbl.textContent = "Planned time (optional)";
-      const timeRangeInput = createTimeRangeInput({
-        startTime: "",
-        endTime: ""
-      });
-      timeCol.append(timeLbl, timeRangeInput.el);
+      const schedSplitCtrl = createScheduleSplitRow({ daysOfWeek: normalizeDaysOfWeek() });
+      const schedSplitRow = schedSplitCtrl.el;
       const numGoalRow = document.createElement("div");
       numGoalRow.className = "tui-row-wrap tht-hab-meta-row";
       const targetInput = document.createElement("input");
@@ -13215,139 +13419,14 @@ var plugins = (() => {
       quitGoalInput.placeholder = "Milestone (e.g. 30 days, optional)";
       quitGoalInput.value = "";
       quitRow.append(quitStartLbl, quitStartPicker.el, quitGoalInput);
-      const selectedDays = new Set(normalizeDaysOfWeek());
-      const daysRow = document.createElement("div");
-      daysRow.className = "tht-sched-col";
-      const daysLbl = document.createElement("span");
-      daysLbl.className = "tht-options-label";
-      daysLbl.textContent = "Active days";
-      daysRow.append(daysLbl, createWeekdayPills(selectedDays, (nextDays) => {
-        selectedDays.clear();
-        for (const d of nextDays) selectedDays.add(d);
-      }).el);
-      schedSplitRow.append(daysRow, timeCol);
-      const draftOptions = [];
-      const draftPreferred = /* @__PURE__ */ new Set();
-      const optionsEditor = document.createElement("div");
-      optionsEditor.className = "tht-options-editor";
-      const optionsLabel = document.createElement("div");
-      optionsLabel.className = "tht-options-label";
-      optionsLabel.textContent = "Options";
-      const optionRowsWrap = document.createElement("div");
-      optionRowsWrap.className = "tht-options-editor";
-      const renderOptionRows = /* @__PURE__ */ __name(() => {
-        optionRowsWrap.innerHTML = "";
-        const optRowEls = [];
-        for (let idx = 0; idx < draftOptions.length; idx++) {
-          const opt = draftOptions[idx];
-          const optRow = document.createElement("div");
-          const isPref = draftPreferred.has(opt.id);
-          optRow.className = `tui-native-row${isPref ? " has-preferred" : ""}`;
-          const grip = createDragHandle("Drag to reorder option");
-          const ciPicker = createColorIconPicker({
-            color: opt.color,
-            icon: opt.icon || "ti-circle",
-            colors: OPTION_COLORS,
-            fallbackIcon: "ti-circle",
-            title: "Option color & icon",
-            onChange: /* @__PURE__ */ __name(({ color: nextColor, icon: nextIcon }) => {
-              opt.color = nextColor;
-              opt.icon = nextIcon === "ti-circle" ? "" : nextIcon;
-            }, "onChange")
-          });
-          const lblIn = document.createElement("input");
-          lblIn.type = "text";
-          lblIn.className = "tui-input tui-input-inline";
-          lblIn.value = opt.label;
-          lblIn.placeholder = "Option name";
-          lblIn.addEventListener("input", () => {
-            opt.label = lblIn.value;
-          });
-          const prefBtn = createIconButton({
-            icon: "ti-star",
-            variant: "ghost",
-            title: isPref ? "Preferred option (counts toward completion & streaks)" : "Mark as preferred option",
-            onClick: /* @__PURE__ */ __name(() => {
-              if (draftPreferred.has(opt.id)) draftPreferred.delete(opt.id);
-              else draftPreferred.add(opt.id);
-              renderOptionRows();
-            }, "onClick")
-          });
-          prefBtn.classList.add("tht-opt-pref-btn");
-          if (isPref) prefBtn.classList.add("is-preferred");
-          prefBtn.setAttribute("aria-pressed", String(isPref));
-          prefBtn.setAttribute("aria-label", isPref ? "Preferred option" : "Mark as preferred option");
-          const rmBtn = createIconButton({
-            icon: "ti-circle-minus",
-            variant: "ghost",
-            title: "Remove option",
-            onClick: /* @__PURE__ */ __name(() => {
-              draftPreferred.delete(opt.id);
-              draftOptions.splice(idx, 1);
-              renderOptionRows();
-            }, "onClick")
-          });
-          rmBtn.classList.add("tht-opt-remove-btn");
-          const acts = document.createElement("div");
-          acts.className = "tui-native-row-actions";
-          acts.append(rmBtn, prefBtn);
-          optRow.append(grip, ciPicker.el, lblIn, acts);
-          optionRowsWrap.appendChild(optRow);
-          optRowEls.push(optRow);
-        }
-        makeSortableList(optionRowsWrap, {
-          items: optRowEls,
-          onReorder: /* @__PURE__ */ __name((from, to) => {
-            const [moved] = draftOptions.splice(from, 1);
-            draftOptions.splice(to, 0, moved);
-            renderOptionRows();
-          }, "onReorder")
-        });
-      }, "renderOptionRows");
-      const addOptRow = document.createElement("div");
-      addOptRow.className = "tui-add-inline-row";
-      const dashedSpacer = document.createElement("span");
-      dashedSpacer.className = "tui-drag-handle";
-      dashedSpacer.style.visibility = "hidden";
-      const dashedBox = document.createElement("span");
-      dashedBox.className = "tui-dashed-swatch";
-      const newOptInput = document.createElement("input");
-      newOptInput.type = "text";
-      newOptInput.className = "tui-input tui-input-inline";
-      newOptInput.placeholder = "Add an option\u2026";
-      const enterHint = document.createElement("span");
-      enterHint.className = "tui-enter-hint";
-      enterHint.textContent = "\u21B5";
-      const pushDraftOption = /* @__PURE__ */ __name(() => {
-        const lbl = newOptInput.value.trim();
-        if (!lbl) return;
-        const id = generateUniqueId(lbl, draftOptions.map((o) => o.id), "opt");
-        const color = OPTION_COLORS[draftOptions.length % OPTION_COLORS.length];
-        draftOptions.push({ id, label: lbl, color, icon: "" });
-        newOptInput.value = "";
-        renderOptionRows();
-        newOptInput.focus();
-      }, "pushDraftOption");
-      newOptInput.addEventListener("keydown", (ev) => {
-        if (ev.key === "Enter") {
-          ev.preventDefault();
-          ev.stopPropagation();
-          pushDraftOption();
-        }
-      });
-      const prefHint = document.createElement("div");
-      prefHint.className = "tht-options-hint";
-      prefHint.textContent = "Starred options count toward completion & streaks (if none are starred, any option counts).";
-      addOptRow.append(dashedSpacer, dashedBox, newOptInput, enterHint);
-      optionsEditor.append(optionsLabel, optionRowsWrap, addOptRow, prefHint);
-      renderOptionRows();
+      const optionsCtrl = createHabitOptionsEditor();
+      const optionsEditor = optionsCtrl.el;
       const syncTypeFields = /* @__PURE__ */ __name(() => {
         const curType = typeSelect.getValue();
         const needsOpts = curType === "select" || curType === "multiselect";
         optionsEditor.style.display = needsOpts ? "" : "none";
         numGoalRow.style.display = curType === "number" ? "" : "none";
         quitRow.style.display = curType === "quit" ? "" : "none";
-        daysRow.style.display = "";
       }, "syncTypeFields");
       syncTypeFields();
       const submitHabit = /* @__PURE__ */ __name(() => {
@@ -13356,8 +13435,8 @@ var plugins = (() => {
           nameInput.focus();
           return;
         }
-        if (newOptInput.value.trim()) pushDraftOption();
-        const cleanOpts = draftOptions.map((o) => ({ id: o.id, label: String(o.label || "").trim(), color: o.color, icon: o.icon || "" })).filter((o) => o.label.length > 0);
+        optionsCtrl.flushPending();
+        const cleanOpts = optionsCtrl.getOptions().map((o) => ({ id: o.id, label: String(o.label || "").trim(), color: o.color, icon: o.icon || "" })).filter((o) => o.label.length > 0);
         const resolvedType = typeSelect.getValue();
         const payload = {
           name: cleanName,
@@ -13365,11 +13444,11 @@ var plugins = (() => {
           color: colorIconPicker.getColor(),
           groupId: groupSelect.getValue(),
           type: resolvedType,
-          daysOfWeek: [...selectedDays],
-          startTime: timeRangeInput.getStartTime(),
-          endTime: timeRangeInput.getEndTime(),
+          daysOfWeek: schedSplitCtrl.getDays(),
+          startTime: schedSplitCtrl.getStartTime(),
+          endTime: schedSplitCtrl.getEndTime(),
           options: cleanOpts,
-          preferredOptionIds: [...draftPreferred]
+          preferredOptionIds: optionsCtrl.getPreferredIds()
         };
         if (resolvedType === "number") {
           const parsedTarget = Number(targetInput.value);
@@ -13451,12 +13530,12 @@ var plugins = (() => {
           metaWrap.className = "tht-habit-row-meta";
           const typeLbl = TYPE_META[h.type]?.label || h.type;
           const schedLbl = formatScheduleLabel(h.daysOfWeek);
-          const timeLbl2 = formatHabitTimeRange(h);
+          const timeLbl = formatHabitTimeRange(h);
           const goalLbl = h.type === "number" && h.target > 0 ? `${h.target}${h.unit ? ` ${h.unit}` : ""}/day` : h.type === "quit" && h.target > 0 ? `${h.target}d milestone` : "";
           metaWrap.innerHTML = `
 					<span class="tht-type-chip">${escapeHtml(typeLbl)}</span>
 					<span class="tht-type-chip tht-sched-chip">${escapeHtml(schedLbl)}</span>
-					${timeLbl2 ? `<span class="tht-type-chip">${escapeHtml(timeLbl2)}</span>` : ""}
+					${timeLbl ? `<span class="tht-type-chip">${escapeHtml(timeLbl)}</span>` : ""}
 					${goalLbl ? `<span class="tht-type-chip">${escapeHtml(goalLbl)}</span>` : ""}
 				`;
           const acts = document.createElement("div");
@@ -13514,33 +13593,25 @@ var plugins = (() => {
             eMetaRow.appendChild(eGroupSelect.el);
             editBox.appendChild(eMetaRow);
             let eApplyCtrl = null;
-            const eSchedSplitRow = document.createElement("div");
-            eSchedSplitRow.className = "tht-sched-split-row";
-            const eDaysCtrl = createWeekdayPills(h.daysOfWeek, (nextDays) => {
-              commitCatalog(updateHabit(catalog2, h.id, {
-                daysOfWeek: nextDays,
-                effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
-              }), false);
-            }, { stacked: true });
-            const eTimeCol = document.createElement("div");
-            eTimeCol.className = "tht-sched-col";
-            const eTimeLbl = document.createElement("span");
-            eTimeLbl.className = "tht-options-label";
-            eTimeLbl.textContent = "Planned time (optional)";
-            const eTimeRange = createTimeRangeInput({
+            const eSchedSplitCtrl = createScheduleSplitRow({
+              daysOfWeek: h.daysOfWeek,
               startTime: h.startTime || "",
               endTime: h.endTime || "",
-              onChange: /* @__PURE__ */ __name(({ startTime: nextStart, endTime: nextEnd }) => {
+              onDaysChange: /* @__PURE__ */ __name((nextDays) => {
+                commitCatalog(updateHabit(catalog2, h.id, {
+                  daysOfWeek: nextDays,
+                  effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
+                }), false);
+              }, "onDaysChange"),
+              onTimeChange: /* @__PURE__ */ __name(({ startTime: nextStart, endTime: nextEnd }) => {
                 commitCatalog(updateHabit(catalog2, h.id, {
                   startTime: nextStart,
                   endTime: nextEnd,
                   effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
                 }), false);
-              }, "onChange")
+              }, "onTimeChange")
             });
-            eTimeCol.append(eTimeLbl, eTimeRange.el);
-            eSchedSplitRow.append(eDaysCtrl.el, eTimeCol);
-            editBox.appendChild(eSchedSplitRow);
+            editBox.appendChild(eSchedSplitCtrl.el);
             if (h.type === "number") {
               const eNumRow = document.createElement("div");
               eNumRow.className = "tui-row-wrap tht-hab-meta-row";
@@ -13599,138 +13670,31 @@ var plugins = (() => {
               eQuitRow.append(eQuitLbl, eQuitStart.el, eQuitGoal);
               editBox.appendChild(eQuitRow);
             } else if (h.type === "select" || h.type === "multiselect") {
-              const eOptsWrap = document.createElement("div");
-              eOptsWrap.className = "tht-options-editor tht-edit-options-sec";
-              const eOptsLbl = document.createElement("div");
-              eOptsLbl.className = "tht-options-label";
-              eOptsLbl.textContent = "Options";
-              const eOptsList = document.createElement("div");
-              eOptsList.className = "tui-native-list";
-              const curOpts = Array.isArray(h.options) ? h.options.map((o) => ({ ...o })) : [];
-              const prefSet = new Set(Array.isArray(h.preferredOptionIds) ? h.preferredOptionIds : []);
-              const eOptRowEls = [];
-              for (let oi = 0; oi < curOpts.length; oi++) {
-                const opt = curOpts[oi];
-                const isStar = prefSet.has(opt.id);
-                const oRow = document.createElement("div");
-                oRow.className = `tui-native-row${isStar ? " has-preferred" : ""}`;
-                const oGrip = createDragHandle("Drag to reorder option");
-                const oCi = createColorIconPicker({
-                  color: opt.color || OPTION_COLORS[oi % OPTION_COLORS.length],
-                  icon: opt.icon || "",
-                  colors: OPTION_COLORS,
-                  fallbackIcon: "ti-tag",
-                  title: "Option color & icon",
-                  onChange: /* @__PURE__ */ __name(({ color: c, icon: ic }) => {
-                    opt.color = c;
-                    opt.icon = ic;
-                    commitCatalog(updateHabit(catalog2, h.id, { options: curOpts }), false);
-                  }, "onChange")
-                });
-                const oLbl = createInlineRenameInput({
-                  getValue: /* @__PURE__ */ __name(() => opt.label, "getValue"),
-                  onCommit: /* @__PURE__ */ __name((trimmed) => {
-                    opt.label = trimmed;
-                    commitCatalog(updateHabit(catalog2, h.id, { options: curOpts }), false);
-                  }, "onCommit")
-                });
-                const oActs = document.createElement("div");
-                oActs.className = "tui-native-row-actions";
-                const starBtn = createIconButton({
-                  icon: "ti-star",
-                  variant: "ghost",
-                  title: isStar ? "Preferred option (counts as completed)" : "Mark as preferred option",
-                  onClick: /* @__PURE__ */ __name(() => {
-                    if (prefSet.has(opt.id)) prefSet.delete(opt.id);
-                    else prefSet.add(opt.id);
-                    commitCatalog(updateHabit(catalog2, h.id, { preferredOptionIds: [...prefSet] }));
-                  }, "onClick")
-                });
-                starBtn.classList.add("tht-opt-pref-btn");
-                if (isStar) starBtn.classList.add("is-preferred");
-                const rmBtn = createIconButton({
-                  icon: "ti-trash",
-                  variant: "ghost",
-                  title: "Remove option",
-                  onClick: /* @__PURE__ */ __name(() => {
-                    curOpts.splice(oi, 1);
-                    prefSet.delete(opt.id);
-                    commitCatalog(updateHabit(catalog2, h.id, { options: curOpts, preferredOptionIds: [...prefSet] }));
-                  }, "onClick")
-                });
-                rmBtn.classList.add("tht-opt-remove-btn");
-                oActs.append(rmBtn, starBtn);
-                oRow.append(oGrip, oCi.el, oLbl, oActs);
-                eOptsList.appendChild(oRow);
-                eOptRowEls.push(oRow);
-              }
-              makeSortableList(eOptsList, {
-                items: eOptRowEls,
-                onReorder: /* @__PURE__ */ __name((from, to) => {
-                  const [moved] = curOpts.splice(from, 1);
-                  curOpts.splice(to, 0, moved);
-                  commitCatalog(updateHabit(catalog2, h.id, { options: curOpts }));
-                }, "onReorder")
+              const eOptsCtrl = createHabitOptionsEditor({
+                initialOptions: h.options,
+                initialPreferredIds: h.preferredOptionIds,
+                inlineRename: true,
+                removeIcon: "ti-trash",
+                fallbackIcon: "ti-tag",
+                extraClass: "tht-edit-options-sec",
+                onChange: /* @__PURE__ */ __name(({ options, preferredOptionIds, structural }) => {
+                  commitCatalog(updateHabit(catalog2, h.id, { options, preferredOptionIds }), structural);
+                }, "onChange")
               });
-              const eAddRow = document.createElement("div");
-              eAddRow.className = "tui-add-inline-row";
-              const eDashedSpacer = document.createElement("span");
-              eDashedSpacer.className = "tui-drag-handle";
-              eDashedSpacer.style.visibility = "hidden";
-              const eDashed = document.createElement("span");
-              eDashed.className = "tui-dashed-swatch";
-              const eAddOpt = document.createElement("input");
-              eAddOpt.type = "text";
-              eAddOpt.className = "tui-input tui-input-inline";
-              eAddOpt.placeholder = "Add an option\u2026";
-              const eEnterHint = document.createElement("span");
-              eEnterHint.className = "tui-enter-hint";
-              eEnterHint.textContent = "\u21B5";
-              eAddOpt.addEventListener("keydown", (ev) => {
-                if (ev.key === "Enter") {
-                  ev.preventDefault();
-                  const lbl = eAddOpt.value.trim();
-                  if (!lbl) return;
-                  const id = generateUniqueId(lbl, curOpts.map((o) => o.id), "opt");
-                  curOpts.push({ id, label: lbl, color: OPTION_COLORS[curOpts.length % OPTION_COLORS.length], icon: "" });
-                  commitCatalog(updateHabit(catalog2, h.id, { options: curOpts }));
-                }
-              });
-              eAddRow.append(eDashedSpacer, eDashed, eAddOpt, eEnterHint);
-              const ePrefHint = document.createElement("div");
-              ePrefHint.className = "tht-options-hint";
-              ePrefHint.textContent = "Starred options count toward completion & streaks (if none are starred, any option counts).";
-              eOptsWrap.append(eOptsLbl, eOptsList, eAddRow, ePrefHint);
-              editBox.appendChild(eOptsWrap);
+              editBox.appendChild(eOptsCtrl.el);
             }
             eApplyCtrl = createScheduleApplyControl(h, (eff) => {
               commitCatalog(updateHabit(catalog2, h.id, { removeScheduleFrom: eff }));
             });
-            const eFooterRow = document.createElement("div");
-            eFooterRow.className = "tht-edit-footer-row";
-            const eFooterActs = document.createElement("div");
-            eFooterActs.className = "tht-edit-footer-actions";
-            eFooterActs.append(
-              createButton({
-                label: "Discard",
-                variant: "ghost",
-                title: "Discard changes",
-                onClick: /* @__PURE__ */ __name(() => discardEditSnapshot(), "onClick")
-              }),
-              createIconButton({
-                icon: "ti-check",
-                label: "Finish editing",
-                variant: "primary",
-                title: "Finish editing",
-                onClick: /* @__PURE__ */ __name(() => {
-                  editingHabitId = null;
-                  editingSnapshot = null;
-                  handle?.rerender();
-                }, "onClick")
-              })
-            );
-            eFooterRow.append(eApplyCtrl.el, eFooterActs);
-            editBox.appendChild(eFooterRow);
+            editBox.appendChild(createEditFooter({
+              applyControl: eApplyCtrl,
+              onDiscard: /* @__PURE__ */ __name(() => discardEditSnapshot(), "onDiscard"),
+              onFinish: /* @__PURE__ */ __name(() => {
+                editingHabitId = null;
+                editingSnapshot = null;
+                handle?.rerender();
+              }, "onFinish")
+            }));
             if (eApplyCtrl.historyEl) editBox.appendChild(eApplyCtrl.historyEl);
             gList.appendChild(editBox);
           }
@@ -13779,17 +13743,8 @@ var plugins = (() => {
       pName.type = "text";
       pName.className = "tui-input tht-hab-name-input";
       pName.placeholder = "New period name\u2026";
-      const pSchedSplit = document.createElement("div");
-      pSchedSplit.className = "tht-sched-split-row";
-      const pDaysCtrl = createWeekdayPills(ALL_DAYS_OF_WEEK, null, { stacked: true });
-      const pTimeCol = document.createElement("div");
-      pTimeCol.className = "tht-sched-col";
-      const pTimeLbl = document.createElement("span");
-      pTimeLbl.className = "tht-options-label";
-      pTimeLbl.textContent = "Planned time (optional)";
-      const pTimeRange = createTimeRangeInput();
-      pTimeCol.append(pTimeLbl, pTimeRange.el);
-      pSchedSplit.append(pDaysCtrl.el, pTimeCol);
+      const pSchedCtrl = createScheduleSplitRow({ daysOfWeek: ALL_DAYS_OF_WEEK });
+      const pSchedSplit = pSchedCtrl.el;
       const submitPeriod = /* @__PURE__ */ __name(() => {
         const clean = pName.value.trim();
         if (!clean) {
@@ -13800,9 +13755,9 @@ var plugins = (() => {
           name: clean,
           icon: pColorIconPicker.getIcon() || "ti-clock",
           color: pColorIconPicker.getColor(),
-          daysOfWeek: pDaysCtrl.getDays(),
-          startTime: pTimeRange.getStartTime(),
-          endTime: pTimeRange.getEndTime()
+          daysOfWeek: pSchedCtrl.getDays(),
+          startTime: pSchedCtrl.getStartTime(),
+          endTime: pSchedCtrl.getEndTime()
         }));
       }, "submitPeriod");
       pName.addEventListener("keydown", (ev) => {
@@ -13891,60 +13846,37 @@ var plugins = (() => {
           const editBox = document.createElement("div");
           editBox.className = "tht-off-edit tht-hab-edit-box";
           let pApplyCtrl = null;
-          const pSchedSplit2 = document.createElement("div");
-          pSchedSplit2.className = "tht-sched-split-row";
-          const eDaysCtrl = createWeekdayPills(p.daysOfWeek, (nextDays) => {
-            commitCatalog(updateActivityPeriod(catalog2, p.id, {
-              daysOfWeek: nextDays,
-              effectiveFrom: pApplyCtrl?.getEffectiveFrom() ?? null
-            }), false);
-          }, { stacked: true });
-          const eTimeCol = document.createElement("div");
-          eTimeCol.className = "tht-sched-col";
-          const eTimeLbl = document.createElement("span");
-          eTimeLbl.className = "tht-options-label";
-          eTimeLbl.textContent = "Planned time (optional)";
-          const eTimeRange = createTimeRangeInput({
+          const pSchedCtrl2 = createScheduleSplitRow({
+            daysOfWeek: p.daysOfWeek,
             startTime: p.startTime || "",
             endTime: p.endTime || "",
-            onChange: /* @__PURE__ */ __name(({ startTime: nextStart, endTime: nextEnd }) => {
+            onDaysChange: /* @__PURE__ */ __name((nextDays) => {
+              commitCatalog(updateActivityPeriod(catalog2, p.id, {
+                daysOfWeek: nextDays,
+                effectiveFrom: pApplyCtrl?.getEffectiveFrom() ?? null
+              }), false);
+            }, "onDaysChange"),
+            onTimeChange: /* @__PURE__ */ __name(({ startTime: nextStart, endTime: nextEnd }) => {
               commitCatalog(updateActivityPeriod(catalog2, p.id, {
                 startTime: nextStart,
                 endTime: nextEnd,
                 effectiveFrom: pApplyCtrl?.getEffectiveFrom() ?? null
               }), false);
-            }, "onChange")
+            }, "onTimeChange")
           });
-          eTimeCol.append(eTimeLbl, eTimeRange.el);
-          pSchedSplit2.append(eDaysCtrl.el, eTimeCol);
           pApplyCtrl = createScheduleApplyControl(p, (eff) => {
             commitCatalog(updateActivityPeriod(catalog2, p.id, { removeScheduleFrom: eff }));
           });
-          const pFooterRow = document.createElement("div");
-          pFooterRow.className = "tht-edit-footer-row";
-          const pFooterActs = document.createElement("div");
-          pFooterActs.className = "tht-edit-footer-actions";
-          pFooterActs.append(
-            createButton({
-              label: "Discard",
-              variant: "ghost",
-              title: "Discard changes",
-              onClick: /* @__PURE__ */ __name(() => discardEditSnapshot(), "onClick")
-            }),
-            createIconButton({
-              icon: "ti-check",
-              label: "Finish editing",
-              variant: "primary",
-              title: "Finish editing",
-              onClick: /* @__PURE__ */ __name(() => {
-                editingPeriodId = null;
-                editingSnapshot = null;
-                handle?.rerender();
-              }, "onClick")
-            })
-          );
-          pFooterRow.append(pApplyCtrl.el, pFooterActs);
-          editBox.append(pSchedSplit2, pFooterRow);
+          const pFooterRow = createEditFooter({
+            applyControl: pApplyCtrl,
+            onDiscard: /* @__PURE__ */ __name(() => discardEditSnapshot(), "onDiscard"),
+            onFinish: /* @__PURE__ */ __name(() => {
+              editingPeriodId = null;
+              editingSnapshot = null;
+              handle?.rerender();
+            }, "onFinish")
+          });
+          editBox.append(pSchedCtrl2.el, pFooterRow);
           if (pApplyCtrl.historyEl) editBox.appendChild(pApplyCtrl.historyEl);
           pList.appendChild(editBox);
         }
@@ -14426,31 +14358,14 @@ var plugins = (() => {
               (nextPids) => commitCatalog(updateOffPeriod(catalog2, p.id, { periodIds: nextPids }))
             ));
           }
-          const offFooter = document.createElement("div");
-          offFooter.className = "tht-edit-footer-row";
-          const offActs = document.createElement("div");
-          offActs.className = "tht-edit-footer-actions";
-          offActs.append(
-            createButton({
-              label: "Discard",
-              variant: "ghost",
-              title: "Discard changes",
-              onClick: /* @__PURE__ */ __name(() => discardEditSnapshot(), "onClick")
-            }),
-            createIconButton({
-              icon: "ti-check",
-              label: "Finish editing",
-              variant: "primary",
-              title: "Finish editing",
-              onClick: /* @__PURE__ */ __name(() => {
-                editingOffId = null;
-                editingSnapshot = null;
-                handle?.rerender();
-              }, "onClick")
-            })
-          );
-          offFooter.appendChild(offActs);
-          editBox.appendChild(offFooter);
+          editBox.appendChild(createEditFooter({
+            onDiscard: /* @__PURE__ */ __name(() => discardEditSnapshot(), "onDiscard"),
+            onFinish: /* @__PURE__ */ __name(() => {
+              editingOffId = null;
+              editingSnapshot = null;
+              handle?.rerender();
+            }, "onFinish")
+          }));
           wrap.appendChild(editBox);
         }
         list.appendChild(wrap);
@@ -14713,22 +14628,8 @@ var plugins = (() => {
       footerActions,
       ui,
       onBeforeEscape: /* @__PURE__ */ __name(() => {
-        if (editingHabitId) {
-          editingHabitId = null;
-          editingSnapshot = null;
-          handle?.rerender();
-          return true;
-        }
-        if (editingPeriodId) {
-          editingPeriodId = null;
-          editingSnapshot = null;
-          handle?.rerender();
-          return true;
-        }
-        if (editingOffId) {
-          editingOffId = null;
-          editingSnapshot = null;
-          handle?.rerender();
+        if (editingHabitId || editingPeriodId || editingOffId) {
+          discardEditSnapshot();
           return true;
         }
         return false;
@@ -14749,6 +14650,74 @@ var plugins = (() => {
   __name(openManageHabitsModal, "openManageHabitsModal");
 
   // plugins/habit-tracker/src/reports-modal.js
+  function renderKpiGrid(items) {
+    const kpis = document.createElement("div");
+    kpis.className = "tht-rep-kpis";
+    for (const k of items) {
+      const card = document.createElement("div");
+      card.className = "tht-rep-kpi";
+      card.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
+      kpis.appendChild(card);
+    }
+    return kpis;
+  }
+  __name(renderKpiGrid, "renderKpiGrid");
+  function renderBreakdownBars(items, {
+    interactive = false,
+    prefSet = null,
+    total = 0,
+    onHover = null,
+    onClick = null,
+    onRowCreated = null
+  } = {}) {
+    const list = document.createElement("div");
+    list.className = "tht-rep-tag-bars";
+    const maxCount = items[0]?.count || 1;
+    for (const item of items) {
+      const row = document.createElement(interactive ? "button" : "div");
+      if (interactive) row.type = "button";
+      row.className = `tht-rep-tag-row${interactive ? " tht-rep-opt-row" : ""}`;
+      row.dataset.color = item.color;
+      if (interactive) row.title = "Hover to preview days \xB7 Click to pin filter";
+      const barPct = Math.max(6, Math.round(item.count / maxCount * 100));
+      const sharePct = item.pct !== void 0 ? item.pct : total > 0 ? Math.round(item.count / total * 100) : 0;
+      const starHtml = prefSet?.has(item.id) ? '<i class="ti ti-star tht-rep-pref-star" title="Preferred choice" aria-hidden="true"></i>' : "";
+      row.innerHTML = `
+			<span class="tht-pill" data-color="${escapeHtml(item.color)}">
+				${item.icon ? `<span class="tht-pill-icon">${renderIconHtml(item.icon)}</span>` : ""}
+				<span>${escapeHtml(item.label)}</span>
+				${starHtml}
+			</span>
+			<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${barPct}%"></span></span>
+			<span class="tht-rep-tag-count">${item.count} \xB7 ${sharePct}%</span>
+		`;
+      if (interactive && onHover) {
+        row.addEventListener("mouseenter", () => onHover(item.id, true));
+        row.addEventListener("mouseleave", () => onHover(item.id, false));
+        row.addEventListener("focus", () => onHover(item.id, true));
+        row.addEventListener("blur", () => onHover(item.id, false));
+      }
+      if (interactive && onClick) {
+        row.addEventListener("click", () => onClick(item, row));
+      }
+      if (onRowCreated) onRowCreated(item, row);
+      list.appendChild(row);
+    }
+    return list;
+  }
+  __name(renderBreakdownBars, "renderBreakdownBars");
+  function createHeatCell(pt, { todayIso, titleText, clickable, onOpen }) {
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = `tht-rep-heat-cell${pt.done ? " is-done" : ""}${!pt.scheduled ? " is-rest" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
+    if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
+      cell.style.opacity = String(0.35 + pt.intensity * 0.65);
+    }
+    cell.title = titleText;
+    if (clickable) cell.addEventListener("click", () => onOpen(pt.iso));
+    return cell;
+  }
+  __name(createHeatCell, "createHeatCell");
   function openReportsModal({
     catalog: catalog2,
     entriesByDate = {},
@@ -14916,20 +14885,12 @@ var plugins = (() => {
         const e = entriesByDate[iso];
         return e && (Object.keys(e.values || {}).length > 0 || Object.keys(e.activities || {}).length > 0);
       }).length;
-      const kpis = document.createElement("div");
-      kpis.className = "tht-rep-kpis";
-      for (const k of [
+      pane.appendChild(renderKpiGrid([
         { label: "Completion", value: `${avgRate}%` },
         { label: "Best Active Streak", value: `${bestCurrentStreak}d` },
         { label: "Days Logged", value: String(loggedDays) },
         { label: "Total Completions", value: String(totalChecks) }
-      ]) {
-        const card = document.createElement("div");
-        card.className = "tht-rep-kpi";
-        card.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
-        kpis.appendChild(card);
-      }
-      pane.appendChild(kpis);
+      ]));
       const cardsWrap = document.createElement("div");
       cardsWrap.className = "tht-rep-cards";
       for (const { habit, stats } of allStats) {
@@ -15177,16 +15138,12 @@ var plugins = (() => {
                 lastLabelCol = col;
               }
             }
-            const cell = document.createElement("button");
-            cell.type = "button";
-            cell.className = `tht-rep-heat-cell${pt.done ? " is-done" : ""}${!pt.scheduled ? " is-rest" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
-            if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
-              cell.style.opacity = String(0.35 + pt.intensity * 0.65);
-            }
-            cell.title = formatCellTitle(pt);
-            if (canOpenDay(pt.iso)) {
-              cell.addEventListener("click", () => openDayFromReport(pt.iso));
-            }
+            const cell = createHeatCell(pt, {
+              todayIso,
+              titleText: formatCellTitle(pt),
+              clickable: canOpenDay(pt.iso),
+              onOpen: openDayFromReport
+            });
             dayCells.push({ el: cell, ids: getSelectedIds(pt), month: m });
             heat.appendChild(cell);
           });
@@ -15197,16 +15154,12 @@ var plugins = (() => {
           const heat = document.createElement("div");
           heat.className = "tht-rep-heatmap is-month";
           for (const pt of stats.series) {
-            const cell = document.createElement("button");
-            cell.type = "button";
-            cell.className = `tht-rep-heat-cell${pt.done ? " is-done" : ""}${!pt.scheduled ? " is-rest" : ""}${pt.isFuture ? " is-future" : ""}${pt.iso === todayIso ? " is-today" : ""}`;
-            if (pt.done && pt.intensity > 0 && pt.intensity < 1) {
-              cell.style.opacity = String(0.35 + pt.intensity * 0.65);
-            }
-            cell.title = formatCellTitle(pt);
-            if (canOpenDay(pt.iso)) {
-              cell.addEventListener("click", () => openDayFromReport(pt.iso));
-            }
+            const cell = createHeatCell(pt, {
+              todayIso,
+              titleText: formatCellTitle(pt),
+              clickable: canOpenDay(pt.iso),
+              onOpen: openDayFromReport
+            });
             dayCells.push({ el: cell, ids: getSelectedIds(pt) });
             heat.appendChild(cell);
           }
@@ -15272,55 +15225,26 @@ var plugins = (() => {
           });
           bdHead.append(bdTitle, colorToggle);
           bdWrap.appendChild(bdHead);
-          const optList = document.createElement("div");
-          optList.className = "tht-rep-tag-bars";
-          const maxOptCount = stats.optionBreakdown.items[0].count || 1;
-          for (const item of stats.optionBreakdown.items) {
-            const row = document.createElement("button");
-            row.type = "button";
-            row.className = "tht-rep-tag-row tht-rep-opt-row";
-            row.dataset.color = item.color;
-            row.title = "Hover to preview days \xB7 Click to pin filter";
-            const barPct = Math.max(6, Math.round(item.count / maxOptCount * 100));
-            const starHtml = prefSet.has(item.id) ? `<i class="ti ti-star tht-rep-pref-star" title="Preferred choice" aria-hidden="true"></i>` : "";
-            row.innerHTML = `
-						<span class="tht-pill" data-color="${escapeHtml(item.color)}">
-							${item.icon ? `<span class="tht-pill-icon">${renderIconHtml(item.icon)}</span>` : ""}
-							<span>${escapeHtml(item.label)}</span>
-							${starHtml}
-						</span>
-						<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${barPct}%"></span></span>
-						<span class="tht-rep-tag-count">${item.count} \xB7 ${item.pct}%</span>
-					`;
-            row.addEventListener("mouseenter", () => {
-              hoverOptionId = item.id;
-              syncChoiceVisuals();
-            });
-            row.addEventListener("mouseleave", () => {
-              if (hoverOptionId === item.id) {
+          const optList = renderBreakdownBars(stats.optionBreakdown.items, {
+            interactive: true,
+            prefSet,
+            onHover: /* @__PURE__ */ __name((id, entering) => {
+              if (entering) {
+                hoverOptionId = id;
+                syncChoiceVisuals();
+              } else if (hoverOptionId === id) {
                 hoverOptionId = null;
                 syncChoiceVisuals();
               }
-            });
-            row.addEventListener("focus", () => {
-              hoverOptionId = item.id;
-              syncChoiceVisuals();
-            });
-            row.addEventListener("blur", () => {
-              if (hoverOptionId === item.id) {
-                hoverOptionId = null;
-                syncChoiceVisuals();
-              }
-            });
-            row.addEventListener("click", () => {
+            }, "onHover"),
+            onClick: /* @__PURE__ */ __name((item) => {
               const cur = pinnedOptionMap.get(habit.id);
               if (cur === item.id) pinnedOptionMap.delete(habit.id);
               else pinnedOptionMap.set(habit.id, item.id);
               syncChoiceVisuals();
-            });
-            optRowEls.push({ id: item.id, row });
-            optList.appendChild(row);
-          }
+            }, "onClick"),
+            onRowCreated: /* @__PURE__ */ __name((item, row) => optRowEls.push({ id: item.id, row }), "onRowCreated")
+          });
           bdWrap.appendChild(optList);
           card.appendChild(bdWrap);
           syncChoiceVisuals();
@@ -15423,20 +15347,12 @@ var plugins = (() => {
         const act = entriesByDate[iso]?.activities || {};
         return Object.values(act).some((arr) => Array.isArray(arr) && arr.length > 0);
       }).length;
-      const actKpis = document.createElement("div");
-      actKpis.className = "tht-rep-kpis";
-      for (const k of [
+      pane.appendChild(renderKpiGrid([
         { label: "Activities Logged", value: String(totalTagLogs) },
         { label: "Top Activity", value: topTagLabel },
         { label: "Active Days", value: `${activeActivityDays}/${period.dates.length}` },
         { label: "Unique Tags", value: String(tags.length) }
-      ]) {
-        const c = document.createElement("div");
-        c.className = "tht-rep-kpi";
-        c.innerHTML = `<div class="tht-rep-kpi-val">${escapeHtml(k.value)}</div><div class="tht-rep-kpi-lbl">${escapeHtml(k.label)}</div>`;
-        actKpis.appendChild(c);
-      }
-      pane.appendChild(actKpis);
+      ]));
       const tagHeading = document.createElement("div");
       tagHeading.className = "tui-field-label";
       tagHeading.textContent = "Top Activities";
@@ -15444,26 +15360,7 @@ var plugins = (() => {
       if (tags.length === 0) {
         pane.appendChild(createEmptyHint("No activities in this period."));
       } else {
-        const maxCount = tags[0].count || 1;
-        const tagList = document.createElement("div");
-        tagList.className = "tht-rep-tag-bars";
-        for (const t of tags) {
-          const row = document.createElement("div");
-          row.className = "tht-rep-tag-row";
-          row.dataset.color = t.color;
-          const pct = Math.max(6, Math.round(t.count / maxCount * 100));
-          const share = totalTagLogs > 0 ? Math.round(t.count / totalTagLogs * 100) : 0;
-          row.innerHTML = `
-					<span class="tht-pill" data-color="${escapeHtml(t.color)}">
-						${t.icon ? `<span class="tht-pill-icon">${renderIconHtml(t.icon)}</span>` : ""}
-						<span>${escapeHtml(t.label)}</span>
-					</span>
-					<span class="tht-rep-tag-track"><span class="tht-rep-tag-fill" style="width:${pct}%"></span></span>
-					<span class="tht-rep-tag-count">${t.count} \xB7 ${share}%</span>
-				`;
-          tagList.appendChild(row);
-        }
-        pane.appendChild(tagList);
+        pane.appendChild(renderBreakdownBars(tags, { total: totalTagLogs }));
       }
       if (periods.length > 0) {
         const pHeading = document.createElement("div");
