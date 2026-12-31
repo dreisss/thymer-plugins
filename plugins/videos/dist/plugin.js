@@ -246,7 +246,7 @@ var plugins = (() => {
         return { target: explicit, text: explicit.dataset.tooltip };
       }
     }
-    const nameEl = startNode.closest(TRUNCATABLE_SELECTOR);
+    const nameEl = startNode.closest(TRUNCATABLE_SELECTOR) || startNode.closest(".tht-sched-event, .tht-sched-month-item")?.querySelector(".tht-sched-event-title > span, .tht-sched-month-item-lbl");
     if (nameEl) {
       const parentCard = nameEl.closest(".tht-card, .tht-sched-block");
       const hiddenByCompact = parentCard && (parentCard.classList.contains("is-no-name") || parentCard.classList.contains("is-ctrl-only"));

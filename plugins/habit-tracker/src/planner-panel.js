@@ -496,6 +496,13 @@ export function mountPlannerPanel(panel, ctx) {
 		return btn;
 	};
 
+	const createOffPill = (op) => {
+		const pill = document.createElement('span');
+		pill.className = 'tht-sched-off-pill';
+		pill.innerHTML = `<i class="ti ti-circle-minus" aria-hidden="true"></i><span>${escapeHtml(op.name)}</span>`;
+		return pill;
+	};
+
 	const openEventOrRecord = (ev, anchorEl) => {
 		if (plannerRepo) openEventEditPopover(ev, anchorEl);
 		else ctx.onOpenRecord?.(ev.record);
@@ -893,10 +900,7 @@ export function mountPlannerPanel(panel, ctx) {
 			const offWrap = document.createElement('div');
 			offWrap.className = 'tht-sched-off-list';
 			for (const op of dayOffs) {
-				const pill = document.createElement('span');
-				pill.className = 'tht-sched-off-pill';
-				pill.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(op.name)}</span>`;
-				offWrap.appendChild(pill);
+				offWrap.appendChild(createOffPill(op));
 			}
 			rail.appendChild(offWrap);
 		}
@@ -1205,10 +1209,7 @@ export function mountPlannerPanel(panel, ctx) {
 				const cell = document.createElement('div');
 				cell.className = 'tht-sched-week-anycell';
 				for (const op of anytimeCols[di].offs) {
-					const pill = document.createElement('span');
-					pill.className = 'tht-sched-off-pill';
-					pill.textContent = op.name;
-					cell.appendChild(pill);
+					cell.appendChild(createOffPill(op));
 				}
 				for (const ev of anytimeCols[di].events) {
 					cell.appendChild(renderEventCard(ev, { compact: true }));
@@ -1366,33 +1367,26 @@ export function mountPlannerPanel(panel, ctx) {
 		}));
 
 		const isSpanTab = monthTab === 'events' || monthTab === 'tasks';
-		const pinnedLowers = monthPinnedFilters.map((f) => f.trim().toLowerCase()).filter(Boolean);
-		const queryTrim = monthEventQuery.trim().toLowerCase();
-		const hasActiveFilter = pinnedLowers.length > 0 || Boolean(queryTrim);
-		const matchesQuery = (ev) => {
-			if (!hasActiveFilter) return true;
-			const title = String(ev.title || '').toLowerCase();
-			if (pinnedLowers.some((q) => title.includes(q))) return true;
-			if (queryTrim && title.includes(queryTrim)) return true;
-			return false;
+		const getFilterState = () => {
+			const pinnedLowers = monthPinnedFilters.map((f) => f.trim().toLowerCase()).filter(Boolean);
+			const queryTrim = monthEventQuery.trim().toLowerCase();
+			const hasActiveFilter = pinnedLowers.length > 0 || Boolean(queryTrim);
+			const matchesQuery = (ev) => {
+				if (!hasActiveFilter) return true;
+				const title = String(ev.title || '').toLowerCase();
+				if (pinnedLowers.some((q) => title.includes(q))) return true;
+				if (queryTrim && title.includes(queryTrim)) return true;
+				return false;
+			};
+			return { queryTrim, hasActiveFilter, matchesQuery };
 		};
 		let goToSlot = null;
+		const monthGridHost = document.createElement('div');
+		let renderMonthGrid = () => {};
 
 		if (isSpanTab) {
 			const searchWrap = document.createElement('div');
 			searchWrap.className = 'tht-sched-month-search';
-
-			const pinCurrentQuery = () => {
-				const raw = monthEventQuery.trim();
-				if (!raw) return;
-				const lower = raw.toLowerCase();
-				if (!monthPinnedFilters.some((f) => f.toLowerCase() === lower)) {
-					monthPinnedFilters = [...monthPinnedFilters, raw];
-				}
-				monthEventQuery = '';
-				render();
-				container.querySelector('.tht-sched-month-search-in')?.focus();
-			};
 
 			const inputBox = document.createElement('div');
 			inputBox.className = 'tht-month-search-box';
@@ -1403,56 +1397,30 @@ export function mountPlannerPanel(panel, ctx) {
 			searchIn.placeholder = monthTab === 'tasks' ? 'Filter tasks…' : 'Filter events…';
 			searchIn.value = monthEventQuery;
 			searchIn.setAttribute('aria-label', monthTab === 'tasks' ? 'Filter tasks' : 'Filter events');
-			searchIn.addEventListener('input', () => {
-				const caret = searchIn.selectionStart;
-				monthEventQuery = searchIn.value;
-				render();
-				const nextIn = container.querySelector('.tht-sched-month-search-in');
-				if (nextIn) {
-					nextIn.focus();
-					if (typeof caret === 'number') {
-						try { nextIn.setSelectionRange(caret, caret); } catch {}
-					}
-				}
-			});
-			searchIn.addEventListener('keydown', (ev) => {
-				if (ev.key === 'Enter' && monthEventQuery.trim()) {
-					ev.preventDefault();
-					pinCurrentQuery();
-				}
-			});
-			inputBox.appendChild(searchIn);
 
-			if (monthEventQuery.trim()) {
-				const clearBtn = document.createElement('button');
-				clearBtn.type = 'button';
-				clearBtn.className = 'tht-month-search-clear';
-				clearBtn.textContent = '×';
-				clearBtn.title = 'Clear search';
-				clearBtn.setAttribute('aria-label', 'Clear search');
-				clearBtn.addEventListener('click', () => {
-					monthEventQuery = '';
-					render();
-					container.querySelector('.tht-sched-month-search-in')?.focus();
-				});
-				inputBox.appendChild(clearBtn);
-			}
-			searchWrap.appendChild(inputBox);
+			const clearBtn = document.createElement('button');
+			clearBtn.type = 'button';
+			clearBtn.className = 'tht-month-search-clear';
+			clearBtn.textContent = '×';
+			clearBtn.title = 'Clear search';
+			clearBtn.setAttribute('aria-label', 'Clear search');
 
-			if (monthEventQuery.trim()) {
-				const pinBtn = document.createElement('button');
-				pinBtn.type = 'button';
-				pinBtn.className = 'tht-month-search-pin';
-				pinBtn.innerHTML = PIN_SVG;
-				pinBtn.title = 'Pin filter';
-				pinBtn.setAttribute('aria-label', 'Pin filter');
-				pinBtn.addEventListener('click', pinCurrentQuery);
-				searchWrap.appendChild(pinBtn);
-			}
+			const pinBtn = document.createElement('button');
+			pinBtn.type = 'button';
+			pinBtn.className = 'tht-month-search-pin';
+			pinBtn.innerHTML = PIN_SVG;
+			pinBtn.title = 'Pin filter';
+			pinBtn.setAttribute('aria-label', 'Pin filter');
 
-			if (monthPinnedFilters.length > 0) {
-				const chipsWrap = document.createElement('div');
-				chipsWrap.className = 'tht-month-pinned-list';
+			const chipsWrap = document.createElement('div');
+			chipsWrap.className = 'tht-month-pinned-list';
+
+			const syncFilterControls = () => {
+				const hasQuery = Boolean(monthEventQuery.trim());
+				clearBtn.style.display = hasQuery ? '' : 'none';
+				pinBtn.style.display = hasQuery ? '' : 'none';
+				chipsWrap.innerHTML = '';
+				chipsWrap.style.display = monthPinnedFilters.length > 0 ? '' : 'none';
 				for (const filterText of monthPinnedFilters) {
 					const chip = document.createElement('span');
 					chip.className = 'tht-month-filter-chip';
@@ -1465,23 +1433,82 @@ export function mountPlannerPanel(panel, ctx) {
 					rm.setAttribute('aria-label', `Remove filter ${filterText}`);
 					rm.addEventListener('click', () => {
 						monthPinnedFilters = monthPinnedFilters.filter((f) => f !== filterText);
-						render();
+						syncFilterControls();
+						renderMonthGrid();
 					});
 					chip.appendChild(rm);
 					chipsWrap.appendChild(chip);
 				}
-				searchWrap.appendChild(chipsWrap);
-			}
+			};
+
+			const pinCurrentQuery = () => {
+				const raw = monthEventQuery.trim();
+				if (!raw) return;
+				const lower = raw.toLowerCase();
+				if (!monthPinnedFilters.some((f) => f.toLowerCase() === lower)) {
+					monthPinnedFilters = [...monthPinnedFilters, raw];
+				}
+				monthEventQuery = '';
+				searchIn.value = '';
+				syncFilterControls();
+				renderMonthGrid();
+				searchIn.focus();
+			};
+
+			let isComposing = false;
+			searchIn.addEventListener('compositionstart', () => { isComposing = true; });
+			searchIn.addEventListener('compositionend', () => {
+				isComposing = false;
+				monthEventQuery = searchIn.value;
+				syncFilterControls();
+				renderMonthGrid();
+			});
+			searchIn.addEventListener('input', () => {
+				if (isComposing) return;
+				monthEventQuery = searchIn.value;
+				syncFilterControls();
+				renderMonthGrid();
+			});
+			searchIn.addEventListener('keydown', (ev) => {
+				if (isComposing) return;
+				if (ev.key === 'Enter' && monthEventQuery.trim()) {
+					ev.preventDefault();
+					pinCurrentQuery();
+				}
+			});
+			clearBtn.addEventListener('click', () => {
+				monthEventQuery = '';
+				searchIn.value = '';
+				syncFilterControls();
+				renderMonthGrid();
+				searchIn.focus();
+			});
+			pinBtn.addEventListener('click', pinCurrentQuery);
+
+			inputBox.append(searchIn, clearBtn);
+			searchWrap.append(inputBox, pinBtn, chipsWrap);
 
 			goToSlot = document.createElement('span');
 			goToSlot.className = 'tht-sched-month-goto-slot';
 			searchWrap.appendChild(goToSlot);
 			tabsBar.appendChild(searchWrap);
+			syncFilterControls();
 		}
 		wrap.appendChild(tabsBar);
+		wrap.appendChild(monthGridHost);
 
-		const grid = document.createElement('div');
-		grid.className = 'tht-sched-month-board';
+		const sortMonthTasks = (items) => [...items].sort((a, b) => {
+			if (Boolean(a.isDone) !== Boolean(b.isDone)) return a.isDone ? 1 : -1;
+			return String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' });
+		});
+
+		renderMonthGrid = () => {
+			monthGridHost.innerHTML = '';
+			if (goToSlot) goToSlot.innerHTML = '';
+			const { queryTrim, hasActiveFilter, matchesQuery } = getFilterState();
+
+			const grid = document.createElement('div');
+			grid.className = 'tht-sched-month-board';
 
 		const dowHead = document.createElement('div');
 		dowHead.className = 'tht-sched-month-head';
@@ -1646,9 +1673,16 @@ export function mountPlannerPanel(panel, ctx) {
 				if (isSpanTab) weekItems.push(...items);
 			}
 
-			const { spans, laneCount, spannedEvents } = isSpanTab
+			const packed = isSpanTab
 				? packMonthWeekSpans(weekDays.map((wd) => wd.iso), weekItems)
 				: { spans: [], laneCount: 0, spannedEvents: new Set() };
+			const spans = monthTab === 'tasks'
+				? packed.spans.filter((s) => s.lane < 4)
+				: packed.spans;
+			const laneCount = monthTab === 'tasks' ? Math.min(4, packed.laneCount) : packed.laneCount;
+			const spannedEvents = monthTab === 'tasks'
+				? new Set(spans.map((s) => s.event))
+				: packed.spannedEvents;
 
 			const weekRow = document.createElement('div');
 			weekRow.className = 'tht-sched-month-week';
@@ -1715,19 +1749,17 @@ export function mountPlannerPanel(panel, ctx) {
 					}
 					if (monthTab === 'events') {
 						for (const op of offs.slice(0, 1)) {
-							const opEl = document.createElement('span');
-							opEl.className = 'tht-sched-off-pill';
-							opEl.textContent = op.name;
-							body.appendChild(opEl);
+							body.appendChild(createOffPill(op));
 						}
 					}
-					const singleDayItems = sortByTimeWithAllDayFirst(
-						events
-							.filter((ev) => !spannedEvents.has(ev))
-							.map((ev) => ({ ev, sortTime: ev.startTime || '' }))
-					).map((x) => x.ev);
+					const singleDayRaw = events.filter((ev) => !spannedEvents.has(ev));
+					const singleDayItems = monthTab === 'tasks'
+						? sortMonthTasks(singleDayRaw)
+						: sortByTimeWithAllDayFirst(
+							singleDayRaw.map((ev) => ({ ev, sortTime: ev.startTime || '' }))
+						).map((x) => x.ev);
 					if (monthTab === 'tasks') {
-						const maxSingleSlots = Math.max(1, 5 - laneCount);
+						const maxSingleSlots = Math.max(0, 5 - laneCount);
 						if (singleDayItems.length > maxSingleSlots) {
 							const visibleCount = Math.max(0, maxSingleSlots - 1);
 							for (const ev of singleDayItems.slice(0, visibleCount)) {
@@ -1748,10 +1780,7 @@ export function mountPlannerPanel(panel, ctx) {
 								head.textContent = `${cellDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · ${events.length} task${events.length === 1 ? '' : 's'}`;
 								const list = document.createElement('div');
 								list.className = 'tht-month-more-list tui-scroll';
-								const allDayTasks = sortByTimeWithAllDayFirst(
-									events.map((ev) => ({ ev, sortTime: ev.startTime || '' }))
-								).map((x) => x.ev);
-								for (const t of allDayTasks) {
+								for (const t of sortMonthTasks(events)) {
 									list.appendChild(renderMonthSpanCard(t));
 								}
 								pop.append(head, list);
@@ -1770,10 +1799,7 @@ export function mountPlannerPanel(panel, ctx) {
 					}
 				} else if (monthTab === 'schedule') {
 					for (const op of offs.slice(0, 1)) {
-						const opEl = document.createElement('span');
-						opEl.className = 'tht-sched-off-pill';
-						opEl.textContent = op.name;
-						body.appendChild(opEl);
+						body.appendChild(createOffPill(op));
 					}
 					const schedItems = [];
 					for (const ev of events) {
@@ -1901,7 +1927,7 @@ export function mountPlannerPanel(panel, ctx) {
 			cellsGrid.appendChild(weekRow);
 		}
 		grid.appendChild(cellsGrid);
-		wrap.appendChild(grid);
+		monthGridHost.appendChild(grid);
 
 		if (isSpanTab && hasActiveFilter && monthMatchedSpanCount === 0 && goToSlot && plannerRepo) {
 			const renderGoToBestMatch = (allItems) => {
@@ -1909,25 +1935,39 @@ export function mountPlannerPanel(panel, ctx) {
 				goToSlot.innerHTML = '';
 				const matches = (allItems || []).filter(matchesQuery);
 				if (matches.length === 0) return;
-				const todayMs = fromIsoDate(todayIso).getTime();
-				matches.sort((a, b) => {
-					const aPrefix = String(a.title || '').toLowerCase().startsWith(queryTrim) ? 0 : 1;
-					const bPrefix = String(b.title || '').toLowerCase().startsWith(queryTrim) ? 0 : 1;
-					if (aPrefix !== bPrefix) return aPrefix - bPrefix;
-					const aDist = Math.abs(fromIsoDate(a.startIso).getTime() - todayMs);
-					const bDist = Math.abs(fromIsoDate(b.startIso).getTime() - todayMs);
-					return aDist - bDist;
-				});
-				const best = matches[0];
-				const shortDate = fromIsoDate(best.startIso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-				goToSlot.appendChild(
-					createButton({
-						label: `Go to ${best.title} (${shortDate})`,
-						icon: 'ti-arrow-right',
-						variant: 'ghost',
-						onClick: () => switchDate(best.startIso, 'month')
-					})
-				);
+				const viewCenterMs = new Date(viewYear, viewMonth, 15, 12, 0, 0).getTime();
+				const monthStartIso = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}-01`;
+				const byNearest = (a, b) => {
+					const aDist = Math.abs(fromIsoDate(a.startIso).getTime() - viewCenterMs);
+					const bDist = Math.abs(fromIsoDate(b.startIso).getTime() - viewCenterMs);
+					if (aDist !== bDist) return aDist - bDist;
+					const aPrefix = queryTrim && String(a.title || '').toLowerCase().startsWith(queryTrim) ? 0 : 1;
+					const bPrefix = queryTrim && String(b.title || '').toLowerCase().startsWith(queryTrim) ? 0 : 1;
+					return aPrefix - bPrefix;
+				};
+				const prevMatches = matches.filter((m) => m.startIso < monthStartIso).sort(byNearest);
+				const nextMatches = matches.filter((m) => m.startIso >= monthStartIso).sort(byNearest);
+				const sortedAll = [...matches].sort(byNearest);
+				const targets = [];
+				if (prevMatches[0] && nextMatches[0]) {
+					targets.push(
+						{ item: prevMatches[0], icon: 'ti-arrow-left' },
+						{ item: nextMatches[0], icon: 'ti-arrow-right' }
+					);
+				} else {
+					targets.push({ item: sortedAll[0], icon: sortedAll[0].startIso < monthStartIso ? 'ti-arrow-left' : 'ti-arrow-right' });
+				}
+				for (const { item: best, icon } of targets) {
+					const shortDate = fromIsoDate(best.startIso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+					goToSlot.appendChild(
+						createButton({
+							label: `Go to ${best.title} (${shortDate})`,
+							icon,
+							variant: 'ghost',
+							onClick: () => switchDate(best.startIso, 'month')
+						})
+					);
+				}
 			};
 			if (monthTab === 'tasks') {
 				if (cachedAllTasks) renderGoToBestMatch(cachedAllTasks);
@@ -1944,7 +1984,9 @@ export function mountPlannerPanel(panel, ctx) {
 					.catch(() => { loadingAllEvents = false; });
 			}
 		}
+		};
 
+		renderMonthGrid();
 		return wrap;
 	};
 

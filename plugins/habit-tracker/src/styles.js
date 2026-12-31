@@ -3585,7 +3585,7 @@ export function buildStyles() {
 		}
 		.tht-sched-event.is-compact {
 			flex-direction: row;
-			align-items: center;
+			align-items: flex-start;
 			justify-content: space-between;
 			gap: 6px;
 			padding: 3px 8px;
@@ -3604,9 +3604,10 @@ export function buildStyles() {
 		}
 		.tht-sched-event-title {
 			display: inline-flex;
-			align-items: center;
+			align-items: flex-start;
 			gap: 6px;
 			font-weight: 400;
+			flex: 1 1 auto;
 			min-width: 0;
 			max-width: 100%;
 		}
@@ -3614,10 +3615,15 @@ export function buildStyles() {
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
+			flex: 1 1 auto;
+			min-width: 0;
+			line-height: 1.35;
 		}
 		.tht-sched-event-title i {
 			color: var(--hab-fg, var(--color-primary-500));
 			flex-shrink: 0;
+			margin-top: 2px;
+			font-size: 13px;
 		}
 		.tht-sched-event-time {
 			font-size: 10.5px;
@@ -3632,16 +3638,20 @@ export function buildStyles() {
 		.tht-sched-off-pill {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
+			gap: 6px;
 			min-height: 28px;
 			padding: 3px 8px;
 			box-sizing: border-box;
 			border-radius: var(--radius-normal, 6px);
 			font-size: 12.5px;
-			font-weight: 500;
+			font-weight: 400;
 			background: var(--enum-yellow-bg, color-mix(in srgb, var(--enum-yellow-fg, #facc15) 16%, transparent));
 			color: var(--enum-yellow-fg, #facc15);
 			border: 1px solid color-mix(in srgb, var(--enum-yellow-fg, #facc15) 30%, transparent);
+		}
+		.tht-sched-off-pill i {
+			font-size: 13px;
+			flex-shrink: 0;
 		}
 		.tht-sched-week-prog {
 			font-size: 10.5px;
@@ -3956,6 +3966,7 @@ export function buildStyles() {
 		.tht-month-task-check.tui-check {
 			width: 14px;
 			height: 14px;
+			margin-top: 2px;
 			flex-shrink: 0;
 			border-color: var(--hab-fg, var(--color-primary-500));
 		}

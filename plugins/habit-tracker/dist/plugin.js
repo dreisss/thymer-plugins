@@ -1272,7 +1272,7 @@ var plugins = (() => {
         return { target: explicit, text: explicit.dataset.tooltip };
       }
     }
-    const nameEl = startNode.closest(TRUNCATABLE_SELECTOR);
+    const nameEl = startNode.closest(TRUNCATABLE_SELECTOR) || startNode.closest(".tht-sched-event, .tht-sched-month-item")?.querySelector(".tht-sched-event-title > span, .tht-sched-month-item-lbl");
     if (nameEl) {
       const parentCard = nameEl.closest(".tht-card, .tht-sched-block");
       const hiddenByCompact = parentCard && (parentCard.classList.contains("is-no-name") || parentCard.classList.contains("is-ctrl-only"));
@@ -10620,7 +10620,7 @@ var plugins = (() => {
 		}
 		.tht-sched-event.is-compact {
 			flex-direction: row;
-			align-items: center;
+			align-items: flex-start;
 			justify-content: space-between;
 			gap: 6px;
 			padding: 3px 8px;
@@ -10639,9 +10639,10 @@ var plugins = (() => {
 		}
 		.tht-sched-event-title {
 			display: inline-flex;
-			align-items: center;
+			align-items: flex-start;
 			gap: 6px;
 			font-weight: 400;
+			flex: 1 1 auto;
 			min-width: 0;
 			max-width: 100%;
 		}
@@ -10649,10 +10650,15 @@ var plugins = (() => {
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
+			flex: 1 1 auto;
+			min-width: 0;
+			line-height: 1.35;
 		}
 		.tht-sched-event-title i {
 			color: var(--hab-fg, var(--color-primary-500));
 			flex-shrink: 0;
+			margin-top: 2px;
+			font-size: 13px;
 		}
 		.tht-sched-event-time {
 			font-size: 10.5px;
@@ -10667,16 +10673,20 @@ var plugins = (() => {
 		.tht-sched-off-pill {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
+			gap: 6px;
 			min-height: 28px;
 			padding: 3px 8px;
 			box-sizing: border-box;
 			border-radius: var(--radius-normal, 6px);
 			font-size: 12.5px;
-			font-weight: 500;
+			font-weight: 400;
 			background: var(--enum-yellow-bg, color-mix(in srgb, var(--enum-yellow-fg, #facc15) 16%, transparent));
 			color: var(--enum-yellow-fg, #facc15);
 			border: 1px solid color-mix(in srgb, var(--enum-yellow-fg, #facc15) 30%, transparent);
+		}
+		.tht-sched-off-pill i {
+			font-size: 13px;
+			flex-shrink: 0;
 		}
 		.tht-sched-week-prog {
 			font-size: 10.5px;
@@ -10991,6 +11001,7 @@ var plugins = (() => {
 		.tht-month-task-check.tui-check {
 			width: 14px;
 			height: 14px;
+			margin-top: 2px;
 			flex-shrink: 0;
 			border-color: var(--hab-fg, var(--color-primary-500));
 		}
@@ -17362,6 +17373,12 @@ var plugins = (() => {
       });
       return btn;
     }, "createOpenNoteButton");
+    const createOffPill = /* @__PURE__ */ __name((op) => {
+      const pill = document.createElement("span");
+      pill.className = "tht-sched-off-pill";
+      pill.innerHTML = `<i class="ti ti-circle-minus" aria-hidden="true"></i><span>${escapeHtml(op.name)}</span>`;
+      return pill;
+    }, "createOffPill");
     const openEventOrRecord = /* @__PURE__ */ __name((ev, anchorEl) => {
       if (plannerRepo) openEventEditPopover(ev, anchorEl);
       else ctx.onOpenRecord?.(ev.record);
@@ -17740,10 +17757,7 @@ var plugins = (() => {
         const offWrap = document.createElement("div");
         offWrap.className = "tht-sched-off-list";
         for (const op of dayOffs) {
-          const pill = document.createElement("span");
-          pill.className = "tht-sched-off-pill";
-          pill.innerHTML = `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(op.name)}</span>`;
-          offWrap.appendChild(pill);
+          offWrap.appendChild(createOffPill(op));
         }
         rail.appendChild(offWrap);
       }
@@ -18023,10 +18037,7 @@ var plugins = (() => {
           const cell = document.createElement("div");
           cell.className = "tht-sched-week-anycell";
           for (const op of anytimeCols[di].offs) {
-            const pill = document.createElement("span");
-            pill.className = "tht-sched-off-pill";
-            pill.textContent = op.name;
-            cell.appendChild(pill);
+            cell.appendChild(createOffPill(op));
           }
           for (const ev of anytimeCols[di].events) {
             cell.appendChild(renderEventCard(ev, { compact: true }));
@@ -18167,31 +18178,26 @@ var plugins = (() => {
         render();
       }));
       const isSpanTab = monthTab === "events" || monthTab === "tasks";
-      const pinnedLowers = monthPinnedFilters.map((f) => f.trim().toLowerCase()).filter(Boolean);
-      const queryTrim = monthEventQuery.trim().toLowerCase();
-      const hasActiveFilter = pinnedLowers.length > 0 || Boolean(queryTrim);
-      const matchesQuery = /* @__PURE__ */ __name((ev) => {
-        if (!hasActiveFilter) return true;
-        const title = String(ev.title || "").toLowerCase();
-        if (pinnedLowers.some((q) => title.includes(q))) return true;
-        if (queryTrim && title.includes(queryTrim)) return true;
-        return false;
-      }, "matchesQuery");
+      const getFilterState = /* @__PURE__ */ __name(() => {
+        const pinnedLowers = monthPinnedFilters.map((f) => f.trim().toLowerCase()).filter(Boolean);
+        const queryTrim = monthEventQuery.trim().toLowerCase();
+        const hasActiveFilter = pinnedLowers.length > 0 || Boolean(queryTrim);
+        const matchesQuery = /* @__PURE__ */ __name((ev) => {
+          if (!hasActiveFilter) return true;
+          const title = String(ev.title || "").toLowerCase();
+          if (pinnedLowers.some((q) => title.includes(q))) return true;
+          if (queryTrim && title.includes(queryTrim)) return true;
+          return false;
+        }, "matchesQuery");
+        return { queryTrim, hasActiveFilter, matchesQuery };
+      }, "getFilterState");
       let goToSlot = null;
+      const monthGridHost = document.createElement("div");
+      let renderMonthGrid = /* @__PURE__ */ __name(() => {
+      }, "renderMonthGrid");
       if (isSpanTab) {
         const searchWrap = document.createElement("div");
         searchWrap.className = "tht-sched-month-search";
-        const pinCurrentQuery = /* @__PURE__ */ __name(() => {
-          const raw = monthEventQuery.trim();
-          if (!raw) return;
-          const lower = raw.toLowerCase();
-          if (!monthPinnedFilters.some((f) => f.toLowerCase() === lower)) {
-            monthPinnedFilters = [...monthPinnedFilters, raw];
-          }
-          monthEventQuery = "";
-          render();
-          container.querySelector(".tht-sched-month-search-in")?.focus();
-        }, "pinCurrentQuery");
         const inputBox = document.createElement("div");
         inputBox.className = "tht-month-search-box";
         const searchIn = document.createElement("input");
@@ -18200,56 +18206,26 @@ var plugins = (() => {
         searchIn.placeholder = monthTab === "tasks" ? "Filter tasks\u2026" : "Filter events\u2026";
         searchIn.value = monthEventQuery;
         searchIn.setAttribute("aria-label", monthTab === "tasks" ? "Filter tasks" : "Filter events");
-        searchIn.addEventListener("input", () => {
-          const caret = searchIn.selectionStart;
-          monthEventQuery = searchIn.value;
-          render();
-          const nextIn = container.querySelector(".tht-sched-month-search-in");
-          if (nextIn) {
-            nextIn.focus();
-            if (typeof caret === "number") {
-              try {
-                nextIn.setSelectionRange(caret, caret);
-              } catch {
-              }
-            }
-          }
-        });
-        searchIn.addEventListener("keydown", (ev) => {
-          if (ev.key === "Enter" && monthEventQuery.trim()) {
-            ev.preventDefault();
-            pinCurrentQuery();
-          }
-        });
-        inputBox.appendChild(searchIn);
-        if (monthEventQuery.trim()) {
-          const clearBtn = document.createElement("button");
-          clearBtn.type = "button";
-          clearBtn.className = "tht-month-search-clear";
-          clearBtn.textContent = "\xD7";
-          clearBtn.title = "Clear search";
-          clearBtn.setAttribute("aria-label", "Clear search");
-          clearBtn.addEventListener("click", () => {
-            monthEventQuery = "";
-            render();
-            container.querySelector(".tht-sched-month-search-in")?.focus();
-          });
-          inputBox.appendChild(clearBtn);
-        }
-        searchWrap.appendChild(inputBox);
-        if (monthEventQuery.trim()) {
-          const pinBtn = document.createElement("button");
-          pinBtn.type = "button";
-          pinBtn.className = "tht-month-search-pin";
-          pinBtn.innerHTML = PIN_SVG;
-          pinBtn.title = "Pin filter";
-          pinBtn.setAttribute("aria-label", "Pin filter");
-          pinBtn.addEventListener("click", pinCurrentQuery);
-          searchWrap.appendChild(pinBtn);
-        }
-        if (monthPinnedFilters.length > 0) {
-          const chipsWrap = document.createElement("div");
-          chipsWrap.className = "tht-month-pinned-list";
+        const clearBtn = document.createElement("button");
+        clearBtn.type = "button";
+        clearBtn.className = "tht-month-search-clear";
+        clearBtn.textContent = "\xD7";
+        clearBtn.title = "Clear search";
+        clearBtn.setAttribute("aria-label", "Clear search");
+        const pinBtn = document.createElement("button");
+        pinBtn.type = "button";
+        pinBtn.className = "tht-month-search-pin";
+        pinBtn.innerHTML = PIN_SVG;
+        pinBtn.title = "Pin filter";
+        pinBtn.setAttribute("aria-label", "Pin filter");
+        const chipsWrap = document.createElement("div");
+        chipsWrap.className = "tht-month-pinned-list";
+        const syncFilterControls = /* @__PURE__ */ __name(() => {
+          const hasQuery = Boolean(monthEventQuery.trim());
+          clearBtn.style.display = hasQuery ? "" : "none";
+          pinBtn.style.display = hasQuery ? "" : "none";
+          chipsWrap.innerHTML = "";
+          chipsWrap.style.display = monthPinnedFilters.length > 0 ? "" : "none";
           for (const filterText of monthPinnedFilters) {
             const chip = document.createElement("span");
             chip.className = "tht-month-filter-chip";
@@ -18262,440 +18238,507 @@ var plugins = (() => {
             rm.setAttribute("aria-label", `Remove filter ${filterText}`);
             rm.addEventListener("click", () => {
               monthPinnedFilters = monthPinnedFilters.filter((f) => f !== filterText);
-              render();
+              syncFilterControls();
+              renderMonthGrid();
             });
             chip.appendChild(rm);
             chipsWrap.appendChild(chip);
           }
-          searchWrap.appendChild(chipsWrap);
-        }
+        }, "syncFilterControls");
+        const pinCurrentQuery = /* @__PURE__ */ __name(() => {
+          const raw = monthEventQuery.trim();
+          if (!raw) return;
+          const lower = raw.toLowerCase();
+          if (!monthPinnedFilters.some((f) => f.toLowerCase() === lower)) {
+            monthPinnedFilters = [...monthPinnedFilters, raw];
+          }
+          monthEventQuery = "";
+          searchIn.value = "";
+          syncFilterControls();
+          renderMonthGrid();
+          searchIn.focus();
+        }, "pinCurrentQuery");
+        let isComposing = false;
+        searchIn.addEventListener("compositionstart", () => {
+          isComposing = true;
+        });
+        searchIn.addEventListener("compositionend", () => {
+          isComposing = false;
+          monthEventQuery = searchIn.value;
+          syncFilterControls();
+          renderMonthGrid();
+        });
+        searchIn.addEventListener("input", () => {
+          if (isComposing) return;
+          monthEventQuery = searchIn.value;
+          syncFilterControls();
+          renderMonthGrid();
+        });
+        searchIn.addEventListener("keydown", (ev) => {
+          if (isComposing) return;
+          if (ev.key === "Enter" && monthEventQuery.trim()) {
+            ev.preventDefault();
+            pinCurrentQuery();
+          }
+        });
+        clearBtn.addEventListener("click", () => {
+          monthEventQuery = "";
+          searchIn.value = "";
+          syncFilterControls();
+          renderMonthGrid();
+          searchIn.focus();
+        });
+        pinBtn.addEventListener("click", pinCurrentQuery);
+        inputBox.append(searchIn, clearBtn);
+        searchWrap.append(inputBox, pinBtn, chipsWrap);
         goToSlot = document.createElement("span");
         goToSlot.className = "tht-sched-month-goto-slot";
         searchWrap.appendChild(goToSlot);
         tabsBar.appendChild(searchWrap);
+        syncFilterControls();
       }
       wrap.appendChild(tabsBar);
-      const grid = document.createElement("div");
-      grid.className = "tht-sched-month-board";
-      const dowHead = document.createElement("div");
-      dowHead.className = "tht-sched-month-head";
-      for (const wd of ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]) {
-        const h = document.createElement("div");
-        h.className = "tht-sched-month-dow";
-        h.textContent = wd;
-        dowHead.appendChild(h);
-      }
-      grid.appendChild(dowHead);
-      const cellsGrid = document.createElement("div");
-      cellsGrid.className = "tht-sched-month-weeks";
-      const sortByTimeWithAllDayFirst = /* @__PURE__ */ __name((items) => [...items].sort((a, b) => {
-        const aAll = !a.sortTime;
-        const bAll = !b.sortTime;
-        if (aAll !== bAll) return aAll ? -1 : 1;
-        return String(a.sortTime || "").localeCompare(String(b.sortTime || ""));
-      }), "sortByTimeWithAllDayFirst");
-      const createCompactMonthItem = /* @__PURE__ */ __name(({
-        color = "blue",
-        iconHtml = "",
-        timeStr = "",
-        label = "",
-        valueHtml = "",
-        done = false,
-        checked = false,
-        onOpenNote = null,
-        openNoteTitle = "Open page",
-        onClick = null
-      }) => {
-        const el = document.createElement("div");
-        el.className = `tht-sched-month-item${done ? " is-done" : ""}${onClick ? " is-clickable" : ""}${valueHtml ? " has-value" : ""}`;
-        if (onClick) {
-          el.setAttribute("role", "button");
-          el.tabIndex = 0;
+      wrap.appendChild(monthGridHost);
+      const sortMonthTasks = /* @__PURE__ */ __name((items) => [...items].sort((a, b) => {
+        if (Boolean(a.isDone) !== Boolean(b.isDone)) return a.isDone ? 1 : -1;
+        return String(a.title || "").localeCompare(String(b.title || ""), void 0, { sensitivity: "base" });
+      }), "sortMonthTasks");
+      renderMonthGrid = /* @__PURE__ */ __name(() => {
+        monthGridHost.innerHTML = "";
+        if (goToSlot) goToSlot.innerHTML = "";
+        const { queryTrim, hasActiveFilter, matchesQuery } = getFilterState();
+        const grid = document.createElement("div");
+        grid.className = "tht-sched-month-board";
+        const dowHead = document.createElement("div");
+        dowHead.className = "tht-sched-month-head";
+        for (const wd of ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]) {
+          const h = document.createElement("div");
+          h.className = "tht-sched-month-dow";
+          h.textContent = wd;
+          dowHead.appendChild(h);
         }
-        el.dataset.color = color;
-        const checkBadge = checked ? '<span class="tht-sched-month-done-badge" aria-hidden="true"><i class="ti ti-check"></i></span>' : "";
-        const timeChip = timeStr ? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeStr)}</span></span>` : "";
-        const valSpan = valueHtml ? `<span class="tht-sched-month-val">${valueHtml}</span>` : "";
-        el.innerHTML = label ? `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}<span class="tht-sched-month-item-lbl">${escapeHtml(label)}</span>${timeChip}${valSpan}${checkBadge}` : `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}${valSpan}${checkBadge}${timeChip}`;
-        if (typeof onOpenNote === "function") {
-          el.appendChild(createOpenNoteButton({ title: openNoteTitle, onOpen: onOpenNote }));
-        }
-        if (onClick) {
-          el.addEventListener("click", (ev) => {
-            if (ev.target.closest(".tht-open-note-btn")) return;
-            ev.stopPropagation();
-            onClick(el);
-          });
-          el.addEventListener("keydown", (ev) => {
-            if (ev.target !== el) return;
-            if (ev.key === "Enter" || ev.key === " ") {
-              ev.preventDefault();
+        grid.appendChild(dowHead);
+        const cellsGrid = document.createElement("div");
+        cellsGrid.className = "tht-sched-month-weeks";
+        const sortByTimeWithAllDayFirst = /* @__PURE__ */ __name((items) => [...items].sort((a, b) => {
+          const aAll = !a.sortTime;
+          const bAll = !b.sortTime;
+          if (aAll !== bAll) return aAll ? -1 : 1;
+          return String(a.sortTime || "").localeCompare(String(b.sortTime || ""));
+        }), "sortByTimeWithAllDayFirst");
+        const createCompactMonthItem = /* @__PURE__ */ __name(({
+          color = "blue",
+          iconHtml = "",
+          timeStr = "",
+          label = "",
+          valueHtml = "",
+          done = false,
+          checked = false,
+          onOpenNote = null,
+          openNoteTitle = "Open page",
+          onClick = null
+        }) => {
+          const el = document.createElement("div");
+          el.className = `tht-sched-month-item${done ? " is-done" : ""}${onClick ? " is-clickable" : ""}${valueHtml ? " has-value" : ""}`;
+          if (onClick) {
+            el.setAttribute("role", "button");
+            el.tabIndex = 0;
+          }
+          el.dataset.color = color;
+          const checkBadge = checked ? '<span class="tht-sched-month-done-badge" aria-hidden="true"><i class="ti ti-check"></i></span>' : "";
+          const timeChip = timeStr ? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeStr)}</span></span>` : "";
+          const valSpan = valueHtml ? `<span class="tht-sched-month-val">${valueHtml}</span>` : "";
+          el.innerHTML = label ? `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}<span class="tht-sched-month-item-lbl">${escapeHtml(label)}</span>${timeChip}${valSpan}${checkBadge}` : `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}${valSpan}${checkBadge}${timeChip}`;
+          if (typeof onOpenNote === "function") {
+            el.appendChild(createOpenNoteButton({ title: openNoteTitle, onOpen: onOpenNote }));
+          }
+          if (onClick) {
+            el.addEventListener("click", (ev) => {
+              if (ev.target.closest(".tht-open-note-btn")) return;
+              ev.stopPropagation();
               onClick(el);
-            }
-          });
-        }
-        return el;
-      }, "createCompactMonthItem");
-      let monthMatchedSpanCount = 0;
-      const renderMonthSpanCard = /* @__PURE__ */ __name((item, { isSpan = false, contLeft = false, contRight = false, colSpan = null, lane = null } = {}) => {
-        if (monthTab === "events" && !isSpan) {
-          return renderEventCard(item, { compact: true, monthCompact: true });
-        }
-        const isTask = monthTab === "tasks";
-        const bar = document.createElement("div");
-        bar.setAttribute("role", "button");
-        bar.tabIndex = 0;
-        bar.className = `tht-sched-event is-compact is-month-compact${item.isDone ? " is-done" : ""}${isSpan ? ` tht-sched-month-span${contLeft ? " is-cont-left" : ""}${contRight ? " is-cont-right" : ""}` : ""}`;
-        bar.dataset.color = item.color || "blue";
-        if (colSpan) bar.style.gridColumn = colSpan;
-        if (lane !== null) bar.style.gridRow = String(lane);
-        const titleWrap = document.createElement("span");
-        titleWrap.className = "tht-sched-event-title";
-        if (isTask) {
-          const { el: cb, setChecked } = createCheckbox({
-            checked: Boolean(item.isDone),
-            label: item.title,
-            className: "tht-card-action-btn tht-month-task-check"
-          });
-          cb.addEventListener("click", (cbEv) => {
-            cbEv.preventDefault();
-            cbEv.stopPropagation();
-            const nextDone = !item.isDone;
-            item.isDone = nextDone;
-            item.color = nextDone ? "green" : item.isOverdue ? "red" : "blue";
-            setChecked(nextDone);
-            bar.classList.toggle("is-done", nextDone);
-            bar.dataset.color = item.color;
-            Promise.resolve(item.task?.setTaskStatus?.(nextDone ? "done" : "none")).catch(() => {
             });
-          });
-          titleWrap.appendChild(cb);
-        } else {
-          const ic = document.createElement("i");
-          ic.className = "ti ti-calendar-event";
-          ic.setAttribute("aria-hidden", "true");
-          titleWrap.appendChild(ic);
-        }
-        const titleTxt = document.createElement("span");
-        titleTxt.textContent = item.title;
-        titleWrap.appendChild(titleTxt);
-        bar.appendChild(titleWrap);
-        if (!isSpan && item.startTime) {
-          const timeEl = document.createElement("span");
-          timeEl.className = "tht-time-chip tht-sched-month-time";
-          timeEl.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(item.startTime)}</span>`;
-          bar.appendChild(timeEl);
-        }
-        if (item.record) {
-          bar.appendChild(createOpenNoteButton({
-            title: isTask ? "Open task page" : "Open event page",
-            onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(item.record), "onOpen")
-          }));
-        }
-        const onActivate = /* @__PURE__ */ __name(() => {
+            el.addEventListener("keydown", (ev) => {
+              if (ev.target !== el) return;
+              if (ev.key === "Enter" || ev.key === " ") {
+                ev.preventDefault();
+                onClick(el);
+              }
+            });
+          }
+          return el;
+        }, "createCompactMonthItem");
+        let monthMatchedSpanCount = 0;
+        const renderMonthSpanCard = /* @__PURE__ */ __name((item, { isSpan = false, contLeft = false, contRight = false, colSpan = null, lane = null } = {}) => {
+          if (monthTab === "events" && !isSpan) {
+            return renderEventCard(item, { compact: true, monthCompact: true });
+          }
+          const isTask = monthTab === "tasks";
+          const bar = document.createElement("div");
+          bar.setAttribute("role", "button");
+          bar.tabIndex = 0;
+          bar.className = `tht-sched-event is-compact is-month-compact${item.isDone ? " is-done" : ""}${isSpan ? ` tht-sched-month-span${contLeft ? " is-cont-left" : ""}${contRight ? " is-cont-right" : ""}` : ""}`;
+          bar.dataset.color = item.color || "blue";
+          if (colSpan) bar.style.gridColumn = colSpan;
+          if (lane !== null) bar.style.gridRow = String(lane);
+          const titleWrap = document.createElement("span");
+          titleWrap.className = "tht-sched-event-title";
           if (isTask) {
-            if (item.record) ctx.onOpenRecord?.(item.record);
+            const { el: cb, setChecked } = createCheckbox({
+              checked: Boolean(item.isDone),
+              label: item.title,
+              className: "tht-card-action-btn tht-month-task-check"
+            });
+            cb.addEventListener("click", (cbEv) => {
+              cbEv.preventDefault();
+              cbEv.stopPropagation();
+              const nextDone = !item.isDone;
+              item.isDone = nextDone;
+              item.color = nextDone ? "green" : item.isOverdue ? "red" : "blue";
+              setChecked(nextDone);
+              bar.classList.toggle("is-done", nextDone);
+              bar.dataset.color = item.color;
+              Promise.resolve(item.task?.setTaskStatus?.(nextDone ? "done" : "none")).catch(() => {
+              });
+            });
+            titleWrap.appendChild(cb);
           } else {
-            openEventOrRecord(item, bar);
+            const ic = document.createElement("i");
+            ic.className = "ti ti-calendar-event";
+            ic.setAttribute("aria-hidden", "true");
+            titleWrap.appendChild(ic);
           }
-        }, "onActivate");
-        bar.addEventListener("click", (clickEv) => {
-          if (clickEv.target.closest(".tht-open-note-btn, .tht-month-task-check")) return;
-          clickEv.stopPropagation();
-          onActivate();
-        });
-        bar.addEventListener("keydown", (keyEv) => {
-          if (keyEv.target !== bar) return;
-          if (keyEv.key === "Enter" || keyEv.key === " ") {
-            keyEv.preventDefault();
+          const titleTxt = document.createElement("span");
+          titleTxt.textContent = item.title;
+          titleWrap.appendChild(titleTxt);
+          bar.appendChild(titleWrap);
+          if (!isSpan && item.startTime) {
+            const timeEl = document.createElement("span");
+            timeEl.className = "tht-time-chip tht-sched-month-time";
+            timeEl.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(item.startTime)}</span>`;
+            bar.appendChild(timeEl);
+          }
+          if (item.record) {
+            bar.appendChild(createOpenNoteButton({
+              title: isTask ? "Open task page" : "Open event page",
+              onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(item.record), "onOpen")
+            }));
+          }
+          const onActivate = /* @__PURE__ */ __name(() => {
+            if (isTask) {
+              if (item.record) ctx.onOpenRecord?.(item.record);
+            } else {
+              openEventOrRecord(item, bar);
+            }
+          }, "onActivate");
+          bar.addEventListener("click", (clickEv) => {
+            if (clickEv.target.closest(".tht-open-note-btn, .tht-month-task-check")) return;
+            clickEv.stopPropagation();
             onActivate();
-          }
-        });
-        return bar;
-      }, "renderMonthSpanCard");
-      for (let w = 0; w < 6; w++) {
-        const weekDays = [];
-        const weekItems = [];
-        for (let d = 0; d < 7; d++) {
-          const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + w * 7 + d, 12, 0, 0);
-          const iso = getLocalIsoDate(cellDate);
-          const rawEvs = monthTab === "tasks" ? (cachedAllTasks || []).filter((t) => t.startIso <= iso && (t.endIso || t.startIso) >= iso) : ctrl.getEventsForDay(iso);
-          const items = isSpanTab && hasActiveFilter ? rawEvs.filter(matchesQuery) : rawEvs;
-          if (isSpanTab) monthMatchedSpanCount += items.length;
-          weekDays.push({ cellDate, iso, events: items });
-          if (isSpanTab) weekItems.push(...items);
-        }
-        const { spans, laneCount, spannedEvents } = isSpanTab ? packMonthWeekSpans(weekDays.map((wd) => wd.iso), weekItems) : { spans: [], laneCount: 0, spannedEvents: /* @__PURE__ */ new Set() };
-        const weekRow = document.createElement("div");
-        weekRow.className = "tht-sched-month-week";
-        const weekCells = document.createElement("div");
-        weekCells.className = "tht-sched-month-week-cells";
-        for (const { cellDate, iso, events } of weekDays) {
-          const { entry } = ctrl.getDayData(iso);
-          const offs = ctrl.getOffPeriodsForDay(iso);
-          const cell = document.createElement("div");
-          cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? " is-out" : ""}${iso === todayIso ? " is-today" : ""}`;
-          cell.addEventListener("click", (ev) => {
-            if (ev.target.closest('.tht-open-note-btn, .tht-sched-event, [role="button"]')) return;
-            ctx.onNavigate?.("tracker", iso);
           });
-          const top = document.createElement("div");
-          top.className = "tht-sched-month-cell-top";
-          const topLeft = document.createElement("div");
-          topLeft.className = "tht-sched-month-top-left";
-          const numSpan = document.createElement("span");
-          numSpan.className = "tht-sched-month-num";
-          numSpan.textContent = String(cellDate.getDate());
-          topLeft.append(
-            numSpan,
-            createOpenNoteButton({
-              title: `Open ${iso} in Journal`,
-              onOpen: /* @__PURE__ */ __name(() => {
-                const rec = ctrl.getDayData(iso)?.rec;
-                if (rec) ctx.onOpenRecord?.(rec);
-                else ctx.onNavigate?.("journal", iso);
-              }, "onOpen")
-            })
-          );
-          top.appendChild(topLeft);
-          if (monthTab === "schedule" || monthTab === "activities") {
-            const prog = monthTab === "activities" ? (() => {
-              const ap = computeActivitiesProgress(catalog2, entry.activities, iso);
-              return { done: ap.filled, total: ap.total };
-            })() : computeDayProgress(catalog2, entry.values, iso, entry.extraHabits, entry.skippedHabits);
-            if (prog.total > 0) {
-              const progSpan = document.createElement("span");
-              progSpan.className = `tht-sched-week-prog${prog.done === prog.total ? " is-complete" : ""}`;
-              progSpan.textContent = `${prog.done}/${prog.total}`;
-              top.appendChild(progSpan);
+          bar.addEventListener("keydown", (keyEv) => {
+            if (keyEv.target !== bar) return;
+            if (keyEv.key === "Enter" || keyEv.key === " ") {
+              keyEv.preventDefault();
+              onActivate();
             }
+          });
+          return bar;
+        }, "renderMonthSpanCard");
+        for (let w = 0; w < 6; w++) {
+          const weekDays = [];
+          const weekItems = [];
+          for (let d = 0; d < 7; d++) {
+            const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + w * 7 + d, 12, 0, 0);
+            const iso = getLocalIsoDate(cellDate);
+            const rawEvs = monthTab === "tasks" ? (cachedAllTasks || []).filter((t) => t.startIso <= iso && (t.endIso || t.startIso) >= iso) : ctrl.getEventsForDay(iso);
+            const items = isSpanTab && hasActiveFilter ? rawEvs.filter(matchesQuery) : rawEvs;
+            if (isSpanTab) monthMatchedSpanCount += items.length;
+            weekDays.push({ cellDate, iso, events: items });
+            if (isSpanTab) weekItems.push(...items);
           }
-          cell.appendChild(top);
-          const body = document.createElement("div");
-          body.className = "tht-sched-month-cell-body";
-          if (isSpanTab) {
-            if (laneCount > 0) {
-              const spacer = document.createElement("div");
-              spacer.className = "tht-sched-month-span-spacer";
-              spacer.style.height = `${laneCount * 30}px`;
-              body.appendChild(spacer);
-            }
-            if (monthTab === "events") {
-              for (const op of offs.slice(0, 1)) {
-                const opEl = document.createElement("span");
-                opEl.className = "tht-sched-off-pill";
-                opEl.textContent = op.name;
-                body.appendChild(opEl);
+          const packed = isSpanTab ? packMonthWeekSpans(weekDays.map((wd) => wd.iso), weekItems) : { spans: [], laneCount: 0, spannedEvents: /* @__PURE__ */ new Set() };
+          const spans = monthTab === "tasks" ? packed.spans.filter((s) => s.lane < 4) : packed.spans;
+          const laneCount = monthTab === "tasks" ? Math.min(4, packed.laneCount) : packed.laneCount;
+          const spannedEvents = monthTab === "tasks" ? new Set(spans.map((s) => s.event)) : packed.spannedEvents;
+          const weekRow = document.createElement("div");
+          weekRow.className = "tht-sched-month-week";
+          const weekCells = document.createElement("div");
+          weekCells.className = "tht-sched-month-week-cells";
+          for (const { cellDate, iso, events } of weekDays) {
+            const { entry } = ctrl.getDayData(iso);
+            const offs = ctrl.getOffPeriodsForDay(iso);
+            const cell = document.createElement("div");
+            cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? " is-out" : ""}${iso === todayIso ? " is-today" : ""}`;
+            cell.addEventListener("click", (ev) => {
+              if (ev.target.closest('.tht-open-note-btn, .tht-sched-event, [role="button"]')) return;
+              ctx.onNavigate?.("tracker", iso);
+            });
+            const top = document.createElement("div");
+            top.className = "tht-sched-month-cell-top";
+            const topLeft = document.createElement("div");
+            topLeft.className = "tht-sched-month-top-left";
+            const numSpan = document.createElement("span");
+            numSpan.className = "tht-sched-month-num";
+            numSpan.textContent = String(cellDate.getDate());
+            topLeft.append(
+              numSpan,
+              createOpenNoteButton({
+                title: `Open ${iso} in Journal`,
+                onOpen: /* @__PURE__ */ __name(() => {
+                  const rec = ctrl.getDayData(iso)?.rec;
+                  if (rec) ctx.onOpenRecord?.(rec);
+                  else ctx.onNavigate?.("journal", iso);
+                }, "onOpen")
+              })
+            );
+            top.appendChild(topLeft);
+            if (monthTab === "schedule" || monthTab === "activities") {
+              const prog = monthTab === "activities" ? (() => {
+                const ap = computeActivitiesProgress(catalog2, entry.activities, iso);
+                return { done: ap.filled, total: ap.total };
+              })() : computeDayProgress(catalog2, entry.values, iso, entry.extraHabits, entry.skippedHabits);
+              if (prog.total > 0) {
+                const progSpan = document.createElement("span");
+                progSpan.className = `tht-sched-week-prog${prog.done === prog.total ? " is-complete" : ""}`;
+                progSpan.textContent = `${prog.done}/${prog.total}`;
+                top.appendChild(progSpan);
               }
             }
-            const singleDayItems = sortByTimeWithAllDayFirst(
-              events.filter((ev) => !spannedEvents.has(ev)).map((ev) => ({ ev, sortTime: ev.startTime || "" }))
-            ).map((x) => x.ev);
-            if (monthTab === "tasks") {
-              const maxSingleSlots = Math.max(1, 5 - laneCount);
-              if (singleDayItems.length > maxSingleSlots) {
-                const visibleCount = Math.max(0, maxSingleSlots - 1);
-                for (const ev of singleDayItems.slice(0, visibleCount)) {
-                  body.appendChild(renderMonthSpanCard(ev));
+            cell.appendChild(top);
+            const body = document.createElement("div");
+            body.className = "tht-sched-month-cell-body";
+            if (isSpanTab) {
+              if (laneCount > 0) {
+                const spacer = document.createElement("div");
+                spacer.className = "tht-sched-month-span-spacer";
+                spacer.style.height = `${laneCount * 30}px`;
+                body.appendChild(spacer);
+              }
+              if (monthTab === "events") {
+                for (const op of offs.slice(0, 1)) {
+                  body.appendChild(createOffPill(op));
                 }
-                const hiddenCount = singleDayItems.length - visibleCount;
-                const moreBtn = document.createElement("button");
-                moreBtn.type = "button";
-                moreBtn.className = "tht-sched-month-more";
-                moreBtn.textContent = `+${hiddenCount} task${hiddenCount === 1 ? "" : "s"}`;
-                moreBtn.addEventListener("click", (moreEv) => {
-                  moreEv.preventDefault();
-                  moreEv.stopPropagation();
-                  const pop = document.createElement("div");
-                  pop.className = "tui-popover tht-month-more-popover";
-                  const head = document.createElement("div");
-                  head.className = "tht-month-more-head";
-                  head.textContent = `${cellDate.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} \xB7 ${events.length} task${events.length === 1 ? "" : "s"}`;
-                  const list = document.createElement("div");
-                  list.className = "tht-month-more-list tui-scroll";
-                  const allDayTasks = sortByTimeWithAllDayFirst(
-                    events.map((ev) => ({ ev, sortTime: ev.startTime || "" }))
-                  ).map((x) => x.ev);
-                  for (const t of allDayTasks) {
-                    list.appendChild(renderMonthSpanCard(t));
+              }
+              const singleDayRaw = events.filter((ev) => !spannedEvents.has(ev));
+              const singleDayItems = monthTab === "tasks" ? sortMonthTasks(singleDayRaw) : sortByTimeWithAllDayFirst(
+                singleDayRaw.map((ev) => ({ ev, sortTime: ev.startTime || "" }))
+              ).map((x) => x.ev);
+              if (monthTab === "tasks") {
+                const maxSingleSlots = Math.max(0, 5 - laneCount);
+                if (singleDayItems.length > maxSingleSlots) {
+                  const visibleCount = Math.max(0, maxSingleSlots - 1);
+                  for (const ev of singleDayItems.slice(0, visibleCount)) {
+                    body.appendChild(renderMonthSpanCard(ev));
                   }
-                  pop.append(head, list);
-                  mountPopover(pop, moreBtn, { minWidth: 260, maxWidth: 340 });
-                });
-                body.appendChild(moreBtn);
+                  const hiddenCount = singleDayItems.length - visibleCount;
+                  const moreBtn = document.createElement("button");
+                  moreBtn.type = "button";
+                  moreBtn.className = "tht-sched-month-more";
+                  moreBtn.textContent = `+${hiddenCount} task${hiddenCount === 1 ? "" : "s"}`;
+                  moreBtn.addEventListener("click", (moreEv) => {
+                    moreEv.preventDefault();
+                    moreEv.stopPropagation();
+                    const pop = document.createElement("div");
+                    pop.className = "tui-popover tht-month-more-popover";
+                    const head = document.createElement("div");
+                    head.className = "tht-month-more-head";
+                    head.textContent = `${cellDate.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} \xB7 ${events.length} task${events.length === 1 ? "" : "s"}`;
+                    const list = document.createElement("div");
+                    list.className = "tht-month-more-list tui-scroll";
+                    for (const t of sortMonthTasks(events)) {
+                      list.appendChild(renderMonthSpanCard(t));
+                    }
+                    pop.append(head, list);
+                    mountPopover(pop, moreBtn, { minWidth: 260, maxWidth: 340 });
+                  });
+                  body.appendChild(moreBtn);
+                } else {
+                  for (const ev of singleDayItems) {
+                    body.appendChild(renderMonthSpanCard(ev));
+                  }
+                }
               } else {
                 for (const ev of singleDayItems) {
                   body.appendChild(renderMonthSpanCard(ev));
                 }
               }
-            } else {
-              for (const ev of singleDayItems) {
-                body.appendChild(renderMonthSpanCard(ev));
+            } else if (monthTab === "schedule") {
+              for (const op of offs.slice(0, 1)) {
+                body.appendChild(createOffPill(op));
               }
-            }
-          } else if (monthTab === "schedule") {
-            for (const op of offs.slice(0, 1)) {
-              const opEl = document.createElement("span");
-              opEl.className = "tht-sched-off-pill";
-              opEl.textContent = op.name;
-              body.appendChild(opEl);
-            }
-            const schedItems = [];
-            for (const ev of events) {
-              schedItems.push({
-                sortTime: ev.startTime || "",
-                el: createCompactMonthItem({
-                  color: ev.color || "blue",
-                  iconHtml: '<i class="ti ti-calendar-event" aria-hidden="true"></i>',
-                  timeStr: ev.startTime || "",
-                  label: ev.title,
-                  onOpenNote: ev.record ? () => ctx.onOpenRecord?.(ev.record) : null,
-                  openNoteTitle: "Open event page"
-                })
+              const schedItems = [];
+              for (const ev of events) {
+                schedItems.push({
+                  sortTime: ev.startTime || "",
+                  el: createCompactMonthItem({
+                    color: ev.color || "blue",
+                    iconHtml: '<i class="ti ti-calendar-event" aria-hidden="true"></i>',
+                    timeStr: ev.startTime || "",
+                    label: ev.title,
+                    onOpenNote: ev.record ? () => ctx.onOpenRecord?.(ev.record) : null,
+                    openNoteTitle: "Open event page"
+                  })
+                });
+              }
+              const dayHabits = (catalog2.habits || []).filter((h) => {
+                const val = entry.values?.[h.id];
+                const filled = hasRecordedValue(h, val) || isHabitCompleted(h, val);
+                if (!filled) return false;
+                return (isHabitActiveOnDate(h, iso) || hasRecordedValue(h, val)) && isHabitScheduledForDate(h, iso, catalog2, entry);
               });
-            }
-            const dayHabits = (catalog2.habits || []).filter((h) => {
-              const val = entry.values?.[h.id];
-              const filled = hasRecordedValue(h, val) || isHabitCompleted(h, val);
-              if (!filled) return false;
-              return (isHabitActiveOnDate(h, iso) || hasRecordedValue(h, val)) && isHabitScheduledForDate(h, iso, catalog2, entry);
-            });
-            for (const h of dayHabits) {
-              const sched = resolveScheduleForDate(h, iso);
-              const val = entry.values?.[h.id];
-              const done = isHabitCompleted(h, val);
-              let valueHtml = "";
-              if (h.type === "select" || h.type === "multiselect") {
-                const selIds = Array.isArray(val) ? val : val ? [val] : [];
-                const opts = workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [];
-                const selOpts = selIds.map((id) => opts.find((o) => o.id === id)).filter(Boolean);
-                if (selOpts.length > 0) {
-                  valueHtml = selOpts.map((o) => `<span class="tht-pill tht-sched-month-pill" data-color="${escapeHtml(o.color || "blue")}">${o.icon ? renderIconHtml(o.icon) : ""}<span>${escapeHtml(o.label)}</span></span>`).join("");
-                }
-              } else if (h.type === "number") {
-                const cur = typeof val === "number" ? val : 0;
-                const target = typeof h.target === "number" && h.target > 0 ? h.target : 0;
-                if (cur > 0 || target > 0) {
-                  valueHtml = `<span class="tht-sched-month-numval">${target > 0 ? `${cur}/${target}` : cur}</span>`;
-                }
-              } else if (h.type === "quit") {
-                const startIso = normalizeQuitStartDate(h.quitStartedAt);
-                if (iso <= todayIso && iso >= startIso) {
-                  if (val === "slipped" || val?.slipped === true) {
-                    valueHtml = '<span class="tht-sched-month-numval">0d</span>';
-                  } else {
-                    const diffDays = Math.max(1, Math.floor((fromIsoDate(iso) - fromIsoDate(startIso)) / 864e5) + 1);
-                    valueHtml = `<span class="tht-sched-month-numval">${formatQuitDaysSummary(diffDays, h.target || 0).label}</span>`;
+              for (const h of dayHabits) {
+                const sched = resolveScheduleForDate(h, iso);
+                const val = entry.values?.[h.id];
+                const done = isHabitCompleted(h, val);
+                let valueHtml = "";
+                if (h.type === "select" || h.type === "multiselect") {
+                  const selIds = Array.isArray(val) ? val : val ? [val] : [];
+                  const opts = workspace.getCatalog()?.habits?.find((item) => item.id === h.id)?.options || h.options || [];
+                  const selOpts = selIds.map((id) => opts.find((o) => o.id === id)).filter(Boolean);
+                  if (selOpts.length > 0) {
+                    valueHtml = selOpts.map((o) => `<span class="tht-pill tht-sched-month-pill" data-color="${escapeHtml(o.color || "blue")}">${o.icon ? renderIconHtml(o.icon) : ""}<span>${escapeHtml(o.label)}</span></span>`).join("");
                   }
+                } else if (h.type === "number") {
+                  const cur = typeof val === "number" ? val : 0;
+                  const target = typeof h.target === "number" && h.target > 0 ? h.target : 0;
+                  if (cur > 0 || target > 0) {
+                    valueHtml = `<span class="tht-sched-month-numval">${target > 0 ? `${cur}/${target}` : cur}</span>`;
+                  }
+                } else if (h.type === "quit") {
+                  const startIso = normalizeQuitStartDate(h.quitStartedAt);
+                  if (iso <= todayIso && iso >= startIso) {
+                    if (val === "slipped" || val?.slipped === true) {
+                      valueHtml = '<span class="tht-sched-month-numval">0d</span>';
+                    } else {
+                      const diffDays = Math.max(1, Math.floor((fromIsoDate(iso) - fromIsoDate(startIso)) / 864e5) + 1);
+                      valueHtml = `<span class="tht-sched-month-numval">${formatQuitDaysSummary(diffDays, h.target || 0).label}</span>`;
+                    }
+                  }
+                } else if (typeof val === "string" && val.trim()) {
+                  valueHtml = `<span class="tht-sched-month-numval">${escapeHtml(val.trim())}</span>`;
                 }
-              } else if (typeof val === "string" && val.trim()) {
-                valueHtml = `<span class="tht-sched-month-numval">${escapeHtml(val.trim())}</span>`;
+                schedItems.push({
+                  sortTime: sched.startTime || "",
+                  el: createCompactMonthItem({
+                    color: h.color || "blue",
+                    iconHtml: renderIconHtml(h.icon),
+                    timeStr: sched.startTime || "",
+                    label: h.name,
+                    valueHtml,
+                    done,
+                    checked: h.type === "checkbox" && done
+                  })
+                });
               }
-              schedItems.push({
-                sortTime: sched.startTime || "",
-                el: createCompactMonthItem({
-                  color: h.color || "blue",
-                  iconHtml: renderIconHtml(h.icon),
-                  timeStr: sched.startTime || "",
-                  label: h.name,
-                  valueHtml,
-                  done,
-                  checked: h.type === "checkbox" && done
-                })
-              });
+              for (const item of sortByTimeWithAllDayFirst(schedItems)) body.appendChild(item.el);
+            } else if (monthTab === "activities") {
+              const periodItems = [];
+              const dayPeriods = activePeriods.filter((p) => isPeriodScheduledForDate(p, iso, catalog2));
+              for (const p of dayPeriods) {
+                const tagIds = Array.isArray(entry.activities?.[p.id]) ? entry.activities[p.id] : [];
+                if (tagIds.length === 0) continue;
+                const rawTime = String(p.time || "").trim();
+                const m = rawTime.match(/(\d{1,2}:\d{2})/);
+                const sortTime = m ? m[1].padStart(5, "0") : "";
+                const resolvedTags = tagIds.map((id) => allTags.find((t) => t.id === id)).filter(Boolean);
+                if (resolvedTags.length === 0) continue;
+                const valueHtml = resolvedTags.map((t) => `<span class="tht-pill tht-sched-month-pill" data-color="${escapeHtml(t.color || "blue")}">${t.icon ? renderIconHtml(t.icon) : ""}<span>${escapeHtml(t.label)}</span></span>`).join("");
+                periodItems.push({
+                  sortTime,
+                  el: createCompactMonthItem({
+                    color: p.color || "blue",
+                    iconHtml: renderIconHtml(p.icon),
+                    timeStr: sortTime,
+                    label: "",
+                    valueHtml,
+                    done: false
+                  })
+                });
+              }
+              for (const item of sortByTimeWithAllDayFirst(periodItems)) body.appendChild(item.el);
             }
-            for (const item of sortByTimeWithAllDayFirst(schedItems)) body.appendChild(item.el);
-          } else if (monthTab === "activities") {
-            const periodItems = [];
-            const dayPeriods = activePeriods.filter((p) => isPeriodScheduledForDate(p, iso, catalog2));
-            for (const p of dayPeriods) {
-              const tagIds = Array.isArray(entry.activities?.[p.id]) ? entry.activities[p.id] : [];
-              if (tagIds.length === 0) continue;
-              const rawTime = String(p.time || "").trim();
-              const m = rawTime.match(/(\d{1,2}:\d{2})/);
-              const sortTime = m ? m[1].padStart(5, "0") : "";
-              const resolvedTags = tagIds.map((id) => allTags.find((t) => t.id === id)).filter(Boolean);
-              if (resolvedTags.length === 0) continue;
-              const valueHtml = resolvedTags.map((t) => `<span class="tht-pill tht-sched-month-pill" data-color="${escapeHtml(t.color || "blue")}">${t.icon ? renderIconHtml(t.icon) : ""}<span>${escapeHtml(t.label)}</span></span>`).join("");
-              periodItems.push({
-                sortTime,
-                el: createCompactMonthItem({
-                  color: p.color || "blue",
-                  iconHtml: renderIconHtml(p.icon),
-                  timeStr: sortTime,
-                  label: "",
-                  valueHtml,
-                  done: false
+            cell.appendChild(body);
+            weekCells.appendChild(cell);
+          }
+          weekRow.appendChild(weekCells);
+          if (isSpanTab && spans.length > 0) {
+            const spansLayer = document.createElement("div");
+            spansLayer.className = "tht-sched-month-spans";
+            for (const span of spans) {
+              spansLayer.appendChild(
+                renderMonthSpanCard(span.event, {
+                  isSpan: true,
+                  contLeft: span.contLeft,
+                  contRight: span.contRight,
+                  colSpan: `${span.startCol + 1} / ${span.endCol + 2}`,
+                  lane: span.lane + 1
                 })
-              });
+              );
             }
-            for (const item of sortByTimeWithAllDayFirst(periodItems)) body.appendChild(item.el);
+            weekRow.appendChild(spansLayer);
           }
-          cell.appendChild(body);
-          weekCells.appendChild(cell);
+          cellsGrid.appendChild(weekRow);
         }
-        weekRow.appendChild(weekCells);
-        if (isSpanTab && spans.length > 0) {
-          const spansLayer = document.createElement("div");
-          spansLayer.className = "tht-sched-month-spans";
-          for (const span of spans) {
-            spansLayer.appendChild(
-              renderMonthSpanCard(span.event, {
-                isSpan: true,
-                contLeft: span.contLeft,
-                contRight: span.contRight,
-                colSpan: `${span.startCol + 1} / ${span.endCol + 2}`,
-                lane: span.lane + 1
-              })
-            );
-          }
-          weekRow.appendChild(spansLayer);
-        }
-        cellsGrid.appendChild(weekRow);
-      }
-      grid.appendChild(cellsGrid);
-      wrap.appendChild(grid);
-      if (isSpanTab && hasActiveFilter && monthMatchedSpanCount === 0 && goToSlot && plannerRepo) {
-        const renderGoToBestMatch = /* @__PURE__ */ __name((allItems) => {
-          if (destroyed || !goToSlot.isConnected) return;
-          goToSlot.innerHTML = "";
-          const matches = (allItems || []).filter(matchesQuery);
-          if (matches.length === 0) return;
-          const todayMs = fromIsoDate(todayIso).getTime();
-          matches.sort((a, b) => {
-            const aPrefix = String(a.title || "").toLowerCase().startsWith(queryTrim) ? 0 : 1;
-            const bPrefix = String(b.title || "").toLowerCase().startsWith(queryTrim) ? 0 : 1;
-            if (aPrefix !== bPrefix) return aPrefix - bPrefix;
-            const aDist = Math.abs(fromIsoDate(a.startIso).getTime() - todayMs);
-            const bDist = Math.abs(fromIsoDate(b.startIso).getTime() - todayMs);
-            return aDist - bDist;
-          });
-          const best = matches[0];
-          const shortDate = fromIsoDate(best.startIso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
-          goToSlot.appendChild(
-            createButton({
-              label: `Go to ${best.title} (${shortDate})`,
-              icon: "ti-arrow-right",
-              variant: "ghost",
-              onClick: /* @__PURE__ */ __name(() => switchDate(best.startIso, "month"), "onClick")
-            })
-          );
-        }, "renderGoToBestMatch");
-        if (monthTab === "tasks") {
-          if (cachedAllTasks) renderGoToBestMatch(cachedAllTasks);
-        } else if (cachedAllEvents) {
-          renderGoToBestMatch(cachedAllEvents);
-        } else if (!loadingAllEvents) {
-          loadingAllEvents = true;
-          plannerRepo.getEventsForRange(addDaysIso(todayIso, -730), addDaysIso(todayIso, 730)).then((all) => {
-            loadingAllEvents = false;
-            cachedAllEvents = all || [];
+        grid.appendChild(cellsGrid);
+        monthGridHost.appendChild(grid);
+        if (isSpanTab && hasActiveFilter && monthMatchedSpanCount === 0 && goToSlot && plannerRepo) {
+          const renderGoToBestMatch = /* @__PURE__ */ __name((allItems) => {
+            if (destroyed || !goToSlot.isConnected) return;
+            goToSlot.innerHTML = "";
+            const matches = (allItems || []).filter(matchesQuery);
+            if (matches.length === 0) return;
+            const viewCenterMs = new Date(viewYear, viewMonth, 15, 12, 0, 0).getTime();
+            const monthStartIso = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-01`;
+            const byNearest = /* @__PURE__ */ __name((a, b) => {
+              const aDist = Math.abs(fromIsoDate(a.startIso).getTime() - viewCenterMs);
+              const bDist = Math.abs(fromIsoDate(b.startIso).getTime() - viewCenterMs);
+              if (aDist !== bDist) return aDist - bDist;
+              const aPrefix = queryTrim && String(a.title || "").toLowerCase().startsWith(queryTrim) ? 0 : 1;
+              const bPrefix = queryTrim && String(b.title || "").toLowerCase().startsWith(queryTrim) ? 0 : 1;
+              return aPrefix - bPrefix;
+            }, "byNearest");
+            const prevMatches = matches.filter((m) => m.startIso < monthStartIso).sort(byNearest);
+            const nextMatches = matches.filter((m) => m.startIso >= monthStartIso).sort(byNearest);
+            const sortedAll = [...matches].sort(byNearest);
+            const targets = [];
+            if (prevMatches[0] && nextMatches[0]) {
+              targets.push(
+                { item: prevMatches[0], icon: "ti-arrow-left" },
+                { item: nextMatches[0], icon: "ti-arrow-right" }
+              );
+            } else {
+              targets.push({ item: sortedAll[0], icon: sortedAll[0].startIso < monthStartIso ? "ti-arrow-left" : "ti-arrow-right" });
+            }
+            for (const { item: best, icon } of targets) {
+              const shortDate = fromIsoDate(best.startIso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+              goToSlot.appendChild(
+                createButton({
+                  label: `Go to ${best.title} (${shortDate})`,
+                  icon,
+                  variant: "ghost",
+                  onClick: /* @__PURE__ */ __name(() => switchDate(best.startIso, "month"), "onClick")
+                })
+              );
+            }
+          }, "renderGoToBestMatch");
+          if (monthTab === "tasks") {
+            if (cachedAllTasks) renderGoToBestMatch(cachedAllTasks);
+          } else if (cachedAllEvents) {
             renderGoToBestMatch(cachedAllEvents);
-          }).catch(() => {
-            loadingAllEvents = false;
-          });
+          } else if (!loadingAllEvents) {
+            loadingAllEvents = true;
+            plannerRepo.getEventsForRange(addDaysIso(todayIso, -730), addDaysIso(todayIso, 730)).then((all) => {
+              loadingAllEvents = false;
+              cachedAllEvents = all || [];
+              renderGoToBestMatch(cachedAllEvents);
+            }).catch(() => {
+              loadingAllEvents = false;
+            });
+          }
         }
-      }
+      }, "renderMonthGrid");
+      renderMonthGrid();
       return wrap;
     }, "renderMonthView");
     const applyCompactPriority = /* @__PURE__ */ __name((el, { headEl, titleEl, nameSpan, ctrlEl, isFilled, canWrap = false, isBlock = false }) => {
