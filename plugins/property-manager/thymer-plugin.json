@@ -7,6 +7,7 @@
   "type": "global",
   "description": "Manage shared properties and Choice options across collections, apply reusable templates, reorder fields, and set defaults for new records.",
   "homepage": "https://github.com/dreisss/thymer-plugins/tree/main/plugins/property-manager",
+  "screenshot": "screenshot.png",
   "files": {
     "config": "plugin.json",
     "js": "dist/plugin.js"

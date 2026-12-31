@@ -2,6 +2,8 @@
 
 Centralized property manager for Thymer: synchronize shared properties and `Choice` options across collections, save and apply reusable property templates, rearrange collection fields, and configure default values on record creation.
 
+![Property Manager plugin for Thymer](screenshot.png)
+
 ## Features
 
 - **Workspace Discovery**: Automatically scans your collections for shared properties (grouped by field ID or matching name and type), flags drift between collections, and lets you import them in one click.
