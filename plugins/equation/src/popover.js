@@ -727,17 +727,13 @@ const popoverImpl = {
 
 			const afterCaret = this.getVisibleCaret(panelEl);
 			const afterRect = afterCaret ? afterCaret.getBoundingClientRect() : null;
-			const caretChanged = Boolean(
-				(!beforeRect && afterRect) ||
-				(beforeRect && afterRect && (Math.abs(beforeRect.left - afterRect.left) > 1 || Math.abs(beforeRect.top - afterRect.top) > 1))
-			);
-			const caretAtTarget = Boolean(
+			const caretMoved = Boolean(
+				beforeRect &&
 				afterRect &&
-				Math.abs(afterRect.left - px) <= 28 &&
-				Math.abs((afterRect.top + afterRect.height / 2) - py) <= 28
+				(Math.abs(beforeRect.left - afterRect.left) > 1 || Math.abs(beforeRect.top - afterRect.top) > 1)
 			);
 
-			if (pdNotPrevented && !caretChanged && !caretAtTarget) {
+			if (pdNotPrevented && !caretMoved) {
 				container.dispatchEvent(new MouseEvent('mousedown', mouseInit));
 				container.dispatchEvent(new MouseEvent('mouseup', { ...mouseInit, buttons: 0 }));
 				container.dispatchEvent(new MouseEvent('click', { ...mouseInit, buttons: 0 }));
