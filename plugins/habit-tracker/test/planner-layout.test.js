@@ -112,6 +112,17 @@ test('parseTaskMeta extracts label, link tags, overdue state, and times', () => 
 	}, '2026-12-30');
 	assert.equal(touchedLaterMeta.startIso, '2026-12-10');
 	assert.equal(touchedLaterMeta.endIso, '2026-12-10');
+
+	const refResolvedMeta = parseTaskMeta({
+		props: { done: 'none' },
+		segments: [
+			{ type: 'ref', text: { guid: 'g-free' } },
+			{ type: 'text', text: ' SESI ABC da ' },
+			{ type: 'ref', text: { guid: 'g-tap' } }
+		]
+	}, '2026-12-30', (guid) => ({ 'g-free': 'Freelance', 'g-tap': 'Tapajós Formaturas' }[guid] || ''));
+	assert.equal(refResolvedMeta.label, 'Freelance SESI ABC da Tapajós Formaturas');
+	assert.deepEqual(refResolvedMeta.linkTags, ['Freelance', 'Tapajós Formaturas']);
 });
 
 test('createPlannerController preloads multi-day range and routes all day edits through session', async () => {

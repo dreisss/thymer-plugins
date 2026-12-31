@@ -153,16 +153,32 @@ export function computeOverlapColumns(items, minDurationMin = 30) {
  * Extract display label, linked project/page tags, due date, overdue state,
  * and scheduled time range from a Thymer task line item.
  */
-export function parseTaskMeta(task, currentIso) {
+export function parseTaskMeta(task, currentIso, resolveRefTitle = null) {
 	const isDone = task?.isTaskCompleted?.() === true || task?.props?.done === 'done' || task?.status === 'done';
 	const textParts = [];
 	const linkTags = [];
 	for (const s of task?.segments || []) {
+		if (!s || s.type === 'datetime') continue;
 		if (typeof s.text === 'string') {
 			textParts.push(s.text);
-		} else if (s.text?.title) {
-			textParts.push(s.text.title);
-			linkTags.push(String(s.text.title).trim());
+		} else if (s.text && typeof s.text === 'object') {
+			const resolved = s.text.title
+				|| s.text.name
+				|| s.text.label
+				|| (s.text.guid && typeof resolveRefTitle === 'function' ? resolveRefTitle(s.text.guid) : '')
+				|| s.text.url
+				|| '';
+			if (resolved) {
+				const clean = String(resolved).trim();
+				textParts.push(clean);
+				if (s.type === 'ref' || s.type === 'linkobj' || s.type === 'mention' || s.text.guid) {
+					linkTags.push(clean);
+				}
+			}
+		} else if (typeof s.title === 'string' && s.title.trim()) {
+			const clean = s.title.trim();
+			textParts.push(clean);
+			linkTags.push(clean);
 		}
 	}
 	const label = textParts.join(' ').replace(/\s+/g, ' ').trim() || 'Untitled task';

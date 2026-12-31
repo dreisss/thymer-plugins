@@ -3942,6 +3942,58 @@ export function buildStyles() {
 			color: var(--hab-fg, var(--text-default));
 			white-space: nowrap;
 		}
+		.tht-month-task-check.tui-check {
+			width: 14px;
+			height: 14px;
+			flex-shrink: 0;
+			border-color: var(--hab-fg, var(--color-primary-500));
+		}
+		.tht-sched-event.is-done .tht-sched-event-title > span {
+			text-decoration: line-through;
+			opacity: 0.72;
+		}
+		.tht-sched-month-more {
+			display: inline-flex;
+			align-items: center;
+			justify-content: flex-start;
+			width: 100%;
+			height: 22px;
+			padding: 0 7px;
+			border: 1px dashed var(--thin-divider-color, var(--divider-color));
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 500;
+			cursor: pointer;
+			transition: color 80ms ease, background-color 80ms ease, border-color 80ms ease;
+		}
+		.tht-sched-month-more:hover {
+			color: var(--text-default);
+			background: color-mix(in srgb, var(--text-default) 6%, transparent);
+			border-color: var(--divider-color, var(--cards-border-color));
+		}
+		.tht-month-more-popover {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			padding: 10px;
+			max-height: 340px;
+		}
+		.tht-month-more-head {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: var(--text-default);
+			padding: 0 2px;
+		}
+		.tht-month-more-list {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			overflow-y: auto;
+			padding-right: 2px;
+		}
 		.tht-sched-block.is-compact {
 			left: 3px;
 			right: 3px;

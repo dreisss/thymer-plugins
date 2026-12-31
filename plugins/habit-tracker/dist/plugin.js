@@ -10920,6 +10920,58 @@ var plugins = (() => {
 			color: var(--hab-fg, var(--text-default));
 			white-space: nowrap;
 		}
+		.tht-month-task-check.tui-check {
+			width: 14px;
+			height: 14px;
+			flex-shrink: 0;
+			border-color: var(--hab-fg, var(--color-primary-500));
+		}
+		.tht-sched-event.is-done .tht-sched-event-title > span {
+			text-decoration: line-through;
+			opacity: 0.72;
+		}
+		.tht-sched-month-more {
+			display: inline-flex;
+			align-items: center;
+			justify-content: flex-start;
+			width: 100%;
+			height: 22px;
+			padding: 0 7px;
+			border: 1px dashed var(--thin-divider-color, var(--divider-color));
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			font-family: inherit;
+			font-size: 11.5px;
+			font-weight: 500;
+			cursor: pointer;
+			transition: color 80ms ease, background-color 80ms ease, border-color 80ms ease;
+		}
+		.tht-sched-month-more:hover {
+			color: var(--text-default);
+			background: color-mix(in srgb, var(--text-default) 6%, transparent);
+			border-color: var(--divider-color, var(--cards-border-color));
+		}
+		.tht-month-more-popover {
+			display: flex;
+			flex-direction: column;
+			gap: 8px;
+			padding: 10px;
+			max-height: 340px;
+		}
+		.tht-month-more-head {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: var(--text-default);
+			padding: 0 2px;
+		}
+		.tht-month-more-list {
+			display: flex;
+			flex-direction: column;
+			gap: 4px;
+			overflow-y: auto;
+			padding-right: 2px;
+		}
 		.tht-sched-block.is-compact {
 			left: 3px;
 			right: 3px;
@@ -11785,16 +11837,27 @@ var plugins = (() => {
     return out;
   }
   __name(computeOverlapColumns, "computeOverlapColumns");
-  function parseTaskMeta(task, currentIso) {
+  function parseTaskMeta(task, currentIso, resolveRefTitle = null) {
     const isDone = task?.isTaskCompleted?.() === true || task?.props?.done === "done" || task?.status === "done";
     const textParts = [];
     const linkTags = [];
     for (const s of task?.segments || []) {
+      if (!s || s.type === "datetime") continue;
       if (typeof s.text === "string") {
         textParts.push(s.text);
-      } else if (s.text?.title) {
-        textParts.push(s.text.title);
-        linkTags.push(String(s.text.title).trim());
+      } else if (s.text && typeof s.text === "object") {
+        const resolved = s.text.title || s.text.name || s.text.label || (s.text.guid && typeof resolveRefTitle === "function" ? resolveRefTitle(s.text.guid) : "") || s.text.url || "";
+        if (resolved) {
+          const clean = String(resolved).trim();
+          textParts.push(clean);
+          if (s.type === "ref" || s.type === "linkobj" || s.type === "mention" || s.text.guid) {
+            linkTags.push(clean);
+          }
+        }
+      } else if (typeof s.title === "string" && s.title.trim()) {
+        const clean = s.title.trim();
+        textParts.push(clean);
+        linkTags.push(clean);
       }
     }
     const label = textParts.join(" ").replace(/\s+/g, " ").trim() || "Untitled task";
@@ -12055,6 +12118,19 @@ var plugins = (() => {
         return false;
       }
     }, "updateEvent");
+    const refTitleCache = /* @__PURE__ */ new Map();
+    const resolveRefTitle = /* @__PURE__ */ __name((guid) => {
+      if (!guid) return "";
+      if (refTitleCache.has(guid)) return refTitleCache.get(guid);
+      let title = "";
+      try {
+        const rec = dataApi?.getRecord?.(guid);
+        title = (typeof rec?.getName === "function" ? rec.getName() : rec?.name) || "";
+      } catch {
+      }
+      refTitleCache.set(guid, title);
+      return title;
+    }, "resolveRefTitle");
     const getTasksForDay = /* @__PURE__ */ __name(async (iso, dayRecord = null) => {
       const seen = /* @__PURE__ */ new Set();
       const metas = [];
@@ -12063,7 +12139,7 @@ var plugins = (() => {
         const id = item.guid || `${sourceKind}:${metas.length}`;
         if (seen.has(id)) return null;
         seen.add(id);
-        const meta = parseTaskMeta(item, iso);
+        const meta = parseTaskMeta(item, iso, resolveRefTitle);
         metas.push(meta);
         return meta;
       }, "addTask");
@@ -12079,7 +12155,7 @@ var plugins = (() => {
           const res = await dataApi.searchByQuery("@task", 250);
           for (const item of res?.lines || []) {
             if (!item || item.type !== "task") continue;
-            const meta = parseTaskMeta(item, iso);
+            const meta = parseTaskMeta(item, iso, resolveRefTitle);
             if (!meta.taskIso) continue;
             if (meta.taskIso === iso || meta.isOverdue) {
               addTask(item, "upcoming");
@@ -12150,7 +12226,7 @@ var plugins = (() => {
         }
       }
       for (const [id, item] of byGuid.entries()) {
-        const meta = parseTaskMeta(item, todayIso || endIso || startIso);
+        const meta = parseTaskMeta(item, todayIso || endIso || startIso, resolveRefTitle);
         let record = null;
         try {
           record = item.getRecord?.() || null;
@@ -17977,9 +18053,43 @@ var plugins = (() => {
         bar.dataset.color = item.color || "blue";
         if (colSpan) bar.style.gridColumn = colSpan;
         if (lane !== null) bar.style.gridRow = String(lane);
-        const iconCls = isTask ? item.isDone ? "ti-square-check" : "ti-checkbox" : "ti-calendar-event";
-        const timePart = !isSpan && item.startTime ? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(item.startTime)}</span></span>` : "";
-        bar.innerHTML = `<span class="tht-sched-event-title"><i class="ti ${iconCls}" aria-hidden="true"></i><span>${escapeHtml(item.title)}</span></span>${timePart}`;
+        const titleWrap = document.createElement("span");
+        titleWrap.className = "tht-sched-event-title";
+        if (isTask) {
+          const { el: cb, setChecked } = createCheckbox({
+            checked: Boolean(item.isDone),
+            label: item.title,
+            className: "tht-card-action-btn tht-month-task-check"
+          });
+          cb.addEventListener("click", (cbEv) => {
+            cbEv.preventDefault();
+            cbEv.stopPropagation();
+            const nextDone = !item.isDone;
+            item.isDone = nextDone;
+            item.color = nextDone ? "green" : item.isOverdue ? "red" : "blue";
+            setChecked(nextDone);
+            bar.classList.toggle("is-done", nextDone);
+            bar.dataset.color = item.color;
+            Promise.resolve(item.task?.setTaskStatus?.(nextDone ? "done" : "none")).catch(() => {
+            });
+          });
+          titleWrap.appendChild(cb);
+        } else {
+          const ic = document.createElement("i");
+          ic.className = "ti ti-calendar-event";
+          ic.setAttribute("aria-hidden", "true");
+          titleWrap.appendChild(ic);
+        }
+        const titleTxt = document.createElement("span");
+        titleTxt.textContent = item.title;
+        titleWrap.appendChild(titleTxt);
+        bar.appendChild(titleWrap);
+        if (!isSpan && item.startTime) {
+          const timeEl = document.createElement("span");
+          timeEl.className = "tht-time-chip tht-sched-month-time";
+          timeEl.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(item.startTime)}</span>`;
+          bar.appendChild(timeEl);
+        }
         if (item.record) {
           bar.appendChild(createOpenNoteButton({
             title: isTask ? "Open task page" : "Open event page",
@@ -17994,7 +18104,7 @@ var plugins = (() => {
           }
         }, "onActivate");
         bar.addEventListener("click", (clickEv) => {
-          if (clickEv.target.closest(".tht-open-note-btn")) return;
+          if (clickEv.target.closest(".tht-open-note-btn, .tht-month-task-check")) return;
           clickEv.stopPropagation();
           onActivate();
         });
@@ -18085,8 +18195,47 @@ var plugins = (() => {
             const singleDayItems = sortByTimeWithAllDayFirst(
               events.filter((ev) => !spannedEvents.has(ev)).map((ev) => ({ ev, sortTime: ev.startTime || "" }))
             ).map((x) => x.ev);
-            for (const ev of singleDayItems) {
-              body.appendChild(renderMonthSpanCard(ev));
+            if (monthTab === "tasks") {
+              const maxSingleSlots = Math.max(1, 4 - laneCount);
+              if (singleDayItems.length > maxSingleSlots) {
+                const visibleCount = Math.max(0, maxSingleSlots - 1);
+                for (const ev of singleDayItems.slice(0, visibleCount)) {
+                  body.appendChild(renderMonthSpanCard(ev));
+                }
+                const hiddenCount = singleDayItems.length - visibleCount;
+                const moreBtn = document.createElement("button");
+                moreBtn.type = "button";
+                moreBtn.className = "tht-sched-month-more";
+                moreBtn.textContent = `+${hiddenCount} task${hiddenCount === 1 ? "" : "s"}`;
+                moreBtn.addEventListener("click", (moreEv) => {
+                  moreEv.preventDefault();
+                  moreEv.stopPropagation();
+                  const pop = document.createElement("div");
+                  pop.className = "tui-popover tht-month-more-popover";
+                  const head = document.createElement("div");
+                  head.className = "tht-month-more-head";
+                  head.textContent = `${cellDate.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })} \xB7 ${events.length} task${events.length === 1 ? "" : "s"}`;
+                  const list = document.createElement("div");
+                  list.className = "tht-month-more-list tui-scroll";
+                  const allDayTasks = sortByTimeWithAllDayFirst(
+                    events.map((ev) => ({ ev, sortTime: ev.startTime || "" }))
+                  ).map((x) => x.ev);
+                  for (const t of allDayTasks) {
+                    list.appendChild(renderMonthSpanCard(t));
+                  }
+                  pop.append(head, list);
+                  mountPopover(pop, moreBtn, { minWidth: 260, maxWidth: 340 });
+                });
+                body.appendChild(moreBtn);
+              } else {
+                for (const ev of singleDayItems) {
+                  body.appendChild(renderMonthSpanCard(ev));
+                }
+              }
+            } else {
+              for (const ev of singleDayItems) {
+                body.appendChild(renderMonthSpanCard(ev));
+              }
             }
           } else if (monthTab === "schedule") {
             for (const op of offs.slice(0, 1)) {

@@ -208,6 +208,19 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		}
 	};
 
+	const refTitleCache = new Map();
+	const resolveRefTitle = (guid) => {
+		if (!guid) return '';
+		if (refTitleCache.has(guid)) return refTitleCache.get(guid);
+		let title = '';
+		try {
+			const rec = dataApi?.getRecord?.(guid);
+			title = (typeof rec?.getName === 'function' ? rec.getName() : rec?.name) || '';
+		} catch {}
+		refTitleCache.set(guid, title);
+		return title;
+	};
+
 	const getTasksForDay = async (iso, dayRecord = null) => {
 		const seen = new Set();
 		const metas = [];
@@ -216,7 +229,7 @@ export function createPlannerRepository(dataApi, getCatalog) {
 			const id = item.guid || `${sourceKind}:${metas.length}`;
 			if (seen.has(id)) return null;
 			seen.add(id);
-			const meta = parseTaskMeta(item, iso);
+			const meta = parseTaskMeta(item, iso, resolveRefTitle);
 			metas.push(meta);
 			return meta;
 		};
@@ -233,7 +246,7 @@ export function createPlannerRepository(dataApi, getCatalog) {
 				const res = await dataApi.searchByQuery('@task', 250);
 				for (const item of res?.lines || []) {
 					if (!item || item.type !== 'task') continue;
-					const meta = parseTaskMeta(item, iso);
+					const meta = parseTaskMeta(item, iso, resolveRefTitle);
 					if (!meta.taskIso) continue;
 					if (meta.taskIso === iso || meta.isOverdue) {
 						addTask(item, 'upcoming');
@@ -307,7 +320,7 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		}
 
 		for (const [id, item] of byGuid.entries()) {
-			const meta = parseTaskMeta(item, todayIso || endIso || startIso);
+			const meta = parseTaskMeta(item, todayIso || endIso || startIso, resolveRefTitle);
 			let record = null;
 			try { record = item.getRecord?.() || null; } catch {}
 			let journalIso = '';

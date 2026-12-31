@@ -1480,13 +1480,44 @@ export function mountPlannerPanel(panel, ctx) {
 			bar.dataset.color = item.color || 'blue';
 			if (colSpan) bar.style.gridColumn = colSpan;
 			if (lane !== null) bar.style.gridRow = String(lane);
-			const iconCls = isTask
-				? (item.isDone ? 'ti-square-check' : 'ti-checkbox')
-				: 'ti-calendar-event';
-			const timePart = !isSpan && item.startTime
-				? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(item.startTime)}</span></span>`
-				: '';
-			bar.innerHTML = `<span class="tht-sched-event-title"><i class="ti ${iconCls}" aria-hidden="true"></i><span>${escapeHtml(item.title)}</span></span>${timePart}`;
+
+			const titleWrap = document.createElement('span');
+			titleWrap.className = 'tht-sched-event-title';
+			if (isTask) {
+				const { el: cb, setChecked } = createCheckbox({
+					checked: Boolean(item.isDone),
+					label: item.title,
+					className: 'tht-card-action-btn tht-month-task-check'
+				});
+				cb.addEventListener('click', (cbEv) => {
+					cbEv.preventDefault();
+					cbEv.stopPropagation();
+					const nextDone = !item.isDone;
+					item.isDone = nextDone;
+					item.color = nextDone ? 'green' : (item.isOverdue ? 'red' : 'blue');
+					setChecked(nextDone);
+					bar.classList.toggle('is-done', nextDone);
+					bar.dataset.color = item.color;
+					Promise.resolve(item.task?.setTaskStatus?.(nextDone ? 'done' : 'none')).catch(() => {});
+				});
+				titleWrap.appendChild(cb);
+			} else {
+				const ic = document.createElement('i');
+				ic.className = 'ti ti-calendar-event';
+				ic.setAttribute('aria-hidden', 'true');
+				titleWrap.appendChild(ic);
+			}
+			const titleTxt = document.createElement('span');
+			titleTxt.textContent = item.title;
+			titleWrap.appendChild(titleTxt);
+			bar.appendChild(titleWrap);
+
+			if (!isSpan && item.startTime) {
+				const timeEl = document.createElement('span');
+				timeEl.className = 'tht-time-chip tht-sched-month-time';
+				timeEl.innerHTML = `<i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(item.startTime)}</span>`;
+				bar.appendChild(timeEl);
+			}
 			if (item.record) {
 				bar.appendChild(createOpenNoteButton({
 					title: isTask ? 'Open task page' : 'Open event page',
@@ -1501,7 +1532,7 @@ export function mountPlannerPanel(panel, ctx) {
 				}
 			};
 			bar.addEventListener('click', (clickEv) => {
-				if (clickEv.target.closest('.tht-open-note-btn')) return;
+				if (clickEv.target.closest('.tht-open-note-btn, .tht-month-task-check')) return;
 				clickEv.stopPropagation();
 				onActivate();
 			});
@@ -1610,8 +1641,47 @@ export function mountPlannerPanel(panel, ctx) {
 							.filter((ev) => !spannedEvents.has(ev))
 							.map((ev) => ({ ev, sortTime: ev.startTime || '' }))
 					).map((x) => x.ev);
-					for (const ev of singleDayItems) {
-						body.appendChild(renderMonthSpanCard(ev));
+					if (monthTab === 'tasks') {
+						const maxSingleSlots = Math.max(1, 4 - laneCount);
+						if (singleDayItems.length > maxSingleSlots) {
+							const visibleCount = Math.max(0, maxSingleSlots - 1);
+							for (const ev of singleDayItems.slice(0, visibleCount)) {
+								body.appendChild(renderMonthSpanCard(ev));
+							}
+							const hiddenCount = singleDayItems.length - visibleCount;
+							const moreBtn = document.createElement('button');
+							moreBtn.type = 'button';
+							moreBtn.className = 'tht-sched-month-more';
+							moreBtn.textContent = `+${hiddenCount} task${hiddenCount === 1 ? '' : 's'}`;
+							moreBtn.addEventListener('click', (moreEv) => {
+								moreEv.preventDefault();
+								moreEv.stopPropagation();
+								const pop = document.createElement('div');
+								pop.className = 'tui-popover tht-month-more-popover';
+								const head = document.createElement('div');
+								head.className = 'tht-month-more-head';
+								head.textContent = `${cellDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })} · ${events.length} task${events.length === 1 ? '' : 's'}`;
+								const list = document.createElement('div');
+								list.className = 'tht-month-more-list tui-scroll';
+								const allDayTasks = sortByTimeWithAllDayFirst(
+									events.map((ev) => ({ ev, sortTime: ev.startTime || '' }))
+								).map((x) => x.ev);
+								for (const t of allDayTasks) {
+									list.appendChild(renderMonthSpanCard(t));
+								}
+								pop.append(head, list);
+								mountPopover(pop, moreBtn, { minWidth: 260, maxWidth: 340 });
+							});
+							body.appendChild(moreBtn);
+						} else {
+							for (const ev of singleDayItems) {
+								body.appendChild(renderMonthSpanCard(ev));
+							}
+						}
+					} else {
+						for (const ev of singleDayItems) {
+							body.appendChild(renderMonthSpanCard(ev));
+						}
 					}
 				} else if (monthTab === 'schedule') {
 					for (const op of offs.slice(0, 1)) {
