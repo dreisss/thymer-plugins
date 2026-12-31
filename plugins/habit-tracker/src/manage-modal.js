@@ -1683,10 +1683,9 @@ export function openManageHabitsModal({
 			item.classList.toggle('is-editing', isEditing);
 			acts.append(
 				createIconButton({
-					icon: isEditing ? 'ti-check' : 'ti-pencil',
-					label: isEditing ? 'Finish editing' : '',
-					variant: isEditing ? 'primary' : 'ghost',
-					title: isEditing ? 'Finish editing' : 'Edit period',
+					icon: isEditing ? 'ti-chevron-up' : 'ti-pencil',
+					variant: 'ghost',
+					title: isEditing ? 'Collapse editor' : 'Edit period',
 					onClick: () => {
 						if (isEditing) {
 							editingOffId = null;

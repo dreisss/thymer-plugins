@@ -42,6 +42,16 @@ To update later, use **Plugins → Check for updates** and review the release be
 - Inside the popup, click **Settings** (or run **Command Palette → `Habit Tracker: Settings`**) to manage habits, activities, periods, groups, **Planner & Events**, and archived items.
 - Inside the popup, click **Reports** (or run **Command Palette → `Habit Tracker: Reports`**) to view weekly, monthly, and yearly reports or export CSV/JSON.
 
+## Screenshots
+
+| Planner (`Day` / `3 Days` / `Week` / `Month`) | Reports (`Overview` / `Matrix` / `Activities` / `Memories`) |
+| --- | --- |
+| ![Habit Planner view](planner.png) | ![Habit Reports view](reports.png) |
+
+| Settings (`Habits` / `Activities` / `Time Off` / `Planner & Events`) |
+| --- |
+| ![Habit Tracker Settings view](settings.png) |
+
 ## Data and privacy
 
 Habit definitions and settings are stored in the plugin's workspace configuration. Daily habit values, activity logs, and memories are stored on each Journal day record in a hidden `tracker_data` property, so the history travels with your workspace data. The plugin does not send this information to an external service. Reports read the Journal history and exports are initiated by you.

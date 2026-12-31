@@ -8795,9 +8795,13 @@ var plugins = (() => {
 
 		.tht-rep-tag-row {
 			display: grid;
-			grid-template-columns: minmax(100px, 140px) minmax(0, 1fr) minmax(58px, auto);
+			grid-template-columns: minmax(100px, 165px) minmax(0, 1fr) minmax(58px, auto);
 			align-items: center;
 			gap: 10px;
+		}
+		.tht-rep-tag-row > .tht-pill {
+			max-width: 100%;
+			overflow: hidden;
 		}
 
 		.tht-rep-tag-track {
@@ -14261,10 +14265,9 @@ var plugins = (() => {
         item.classList.toggle("is-editing", isEditing);
         acts.append(
           createIconButton({
-            icon: isEditing ? "ti-check" : "ti-pencil",
-            label: isEditing ? "Finish editing" : "",
-            variant: isEditing ? "primary" : "ghost",
-            title: isEditing ? "Finish editing" : "Edit period",
+            icon: isEditing ? "ti-chevron-up" : "ti-pencil",
+            variant: "ghost",
+            title: isEditing ? "Collapse editor" : "Edit period",
             onClick: /* @__PURE__ */ __name(() => {
               if (isEditing) {
                 editingOffId = null;
@@ -15991,7 +15994,7 @@ var plugins = (() => {
         const m2 = endObj.toLocaleDateString("en-US", { month: "short" });
         mainTitle = m1 === m2 ? `${m1} ${dObj.getDate()} \u2013 ${endObj.getDate()},` : `${m1} ${dObj.getDate()} \u2013 ${m2} ${endObj.getDate()},`;
       } else if (viewMode === "month") {
-        mainTitle = `${dObj.toLocaleDateString("en-US", { month: "long" })},`;
+        mainTitle = dObj.toLocaleDateString("en-US", { month: "long" });
       } else {
         mainTitle = `W${getIsoWeekNumber(dObj)}, ${dObj.toLocaleDateString("en-US", { month: "long" })}`;
       }
@@ -17385,7 +17388,14 @@ var plugins = (() => {
       if (availW < 34) {
         el.classList.add("is-ctrl-only", "is-hover-ctrl-only");
       } else if (nameSpan && availForNameAtRest < minLegibleNamePx) {
-        el.classList.add("is-no-name");
+        if (timeEl && availW - iconW >= minLegibleNamePx) {
+          el.classList.add("is-no-time");
+        } else {
+          el.classList.add("is-no-name");
+          if (timeEl && iconW + timeW > availW) el.classList.add("is-no-time");
+        }
+      } else if (timeEl && iconW + timeW > availW) {
+        el.classList.add("is-no-time");
       }
       if (headNaturalW + ctrlW + 4 > availW || nameSpan && availForNameWithCtrl < minLegibleNamePx) {
         if (iconW + ctrlW + 4 <= availW) {
@@ -17423,7 +17433,7 @@ var plugins = (() => {
         applyCompactPriority(block, {
           headEl,
           titleEl,
-          nameSpan: block.querySelector(".tht-habit-name, .tht-sched-event-title > span"),
+          nameSpan: block.querySelector(".tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span:not(.tht-period-icon)"),
           ctrlEl,
           isFilled: block.dataset.filled === "1" || block.classList.contains("is-complete"),
           canWrap: Boolean(block.querySelector(".tht-sched-habit-card")),

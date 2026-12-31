@@ -2056,9 +2056,13 @@ export function buildStyles() {
 
 		.tht-rep-tag-row {
 			display: grid;
-			grid-template-columns: minmax(100px, 140px) minmax(0, 1fr) minmax(58px, auto);
+			grid-template-columns: minmax(100px, 165px) minmax(0, 1fr) minmax(58px, auto);
 			align-items: center;
 			gap: 10px;
+		}
+		.tht-rep-tag-row > .tht-pill {
+			max-width: 100%;
+			overflow: hidden;
 		}
 
 		.tht-rep-tag-track {
