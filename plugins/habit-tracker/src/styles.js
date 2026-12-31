@@ -2775,11 +2775,16 @@ export function buildStyles() {
 
 		/* ====== Schedule-style Habit Planner (full-width, theme-native, colorful) ====== */
 		:not(html):not(body):not(.panels):not(.panel):not([data-panel-id]):has(> .tht-sched),
-		:not(html):not(body):not(.panels):not(.panel):not([data-panel-id]):has(> * > .tht-sched) {
+		:not(html):not(body):not(.panels):not(.panel):not([data-panel-id]):has(> * > .tht-sched),
+		.layout-margin:has(.tht-sched),
+		html[data-mobile-type="phone"] .layout-margin:has(.tht-sched),
+		html[data-mobile-type="phone"] .editor-panel .layout-margin:has(.tht-sched) {
 			width: 100% !important;
 			max-width: none !important;
 			margin-left: 0 !important;
 			margin-right: 0 !important;
+			padding-left: 0 !important;
+			padding-right: 0 !important;
 			grid-column: 1 / -1 !important;
 			justify-self: stretch !important;
 		}
@@ -4134,7 +4139,7 @@ export function buildStyles() {
 		}
 		@media (max-width: 760px) {
 			.tht-sched {
-				padding: 10px 6px 24px;
+				padding: 10px max(12px, var(--mobile-visible-safe-area-right, 0px)) 24px max(12px, var(--mobile-visible-safe-area-left, 0px));
 			}
 			.tht-sched-anytime-list .tht-card-content {
 				height: auto;
@@ -4217,7 +4222,7 @@ export function buildStyles() {
 				font-size: 13px;
 			}
 			.tht-sched-allday {
-				padding: 8px 6px;
+				padding: 8px 0;
 			}
 			.tht-sched-allday-items .tht-sched-event {
 				max-width: 100%;
