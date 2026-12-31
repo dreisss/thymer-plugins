@@ -25,9 +25,10 @@ var plugins = (() => {
   });
 
   // shared/thymer-ui/tooltip.js
-  var PLUGIN_SCOPE_SELECTOR = ".tht-container, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]";
+  var PLUGIN_SCOPE_SELECTOR = ".tht-container, .tht-sched, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]";
   var TRUNCATABLE_SELECTOR = ".tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name";
   var GLOBAL_STATE_KEY = "__thymerSharedTooltipV1";
+  var TOOLTIP_VERSION = 2;
   function getGlobalState() {
     if (typeof window === "undefined") return null;
     if (!window[GLOBAL_STATE_KEY]) {
@@ -113,8 +114,11 @@ var plugins = (() => {
   function ensureThymerTooltip() {
     if (typeof document === "undefined") return;
     const state = getGlobalState();
-    if (!state || state.initialized) return;
+    if (!state) return;
+    if (state.initialized && (state.version || 1) >= TOOLTIP_VERSION) return;
+    if (typeof state.cleanup === "function") state.cleanup();
     state.initialized = true;
+    state.version = TOOLTIP_VERSION;
     const onOver = /* @__PURE__ */ __name((ev) => {
       const info = resolveTooltipInfo(ev.target);
       if (info) showTooltipFor(info);
@@ -126,15 +130,25 @@ var plugins = (() => {
       if (typeof Node !== "undefined" && rel instanceof Node && state.target.contains(rel)) return;
       hideThymerTooltip();
     }, "onOut");
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") hideThymerTooltip();
+    }, "onKeyDown");
     document.addEventListener("mouseover", onOver, { passive: true });
     document.addEventListener("mouseout", onOut, { passive: true });
     document.addEventListener("focusin", onOver, { passive: true });
     document.addEventListener("focusout", hideThymerTooltip, { passive: true });
     document.addEventListener("pointerdown", hideThymerTooltip, { passive: true, capture: true });
     document.addEventListener("scroll", hideThymerTooltip, { passive: true, capture: true });
-    document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape") hideThymerTooltip();
-    }, { passive: true });
+    document.addEventListener("keydown", onKeyDown, { passive: true });
+    state.cleanup = () => {
+      document.removeEventListener("mouseover", onOver, { passive: true });
+      document.removeEventListener("mouseout", onOut, { passive: true });
+      document.removeEventListener("focusin", onOver, { passive: true });
+      document.removeEventListener("focusout", hideThymerTooltip, { passive: true });
+      document.removeEventListener("pointerdown", hideThymerTooltip, { passive: true, capture: true });
+      document.removeEventListener("scroll", hideThymerTooltip, { passive: true, capture: true });
+      document.removeEventListener("keydown", onKeyDown, { passive: true });
+    };
   }
   __name(ensureThymerTooltip, "ensureThymerTooltip");
 

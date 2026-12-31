@@ -1231,9 +1231,10 @@ var plugins = (() => {
   __name(updateCalendarIntegration, "updateCalendarIntegration");
 
   // shared/thymer-ui/tooltip.js
-  var PLUGIN_SCOPE_SELECTOR = ".tht-container, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]";
+  var PLUGIN_SCOPE_SELECTOR = ".tht-container, .tht-sched, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]";
   var TRUNCATABLE_SELECTOR = ".tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name";
   var GLOBAL_STATE_KEY = "__thymerSharedTooltipV1";
+  var TOOLTIP_VERSION = 2;
   function getGlobalState() {
     if (typeof window === "undefined") return null;
     if (!window[GLOBAL_STATE_KEY]) {
@@ -1319,8 +1320,11 @@ var plugins = (() => {
   function ensureThymerTooltip() {
     if (typeof document === "undefined") return;
     const state = getGlobalState();
-    if (!state || state.initialized) return;
+    if (!state) return;
+    if (state.initialized && (state.version || 1) >= TOOLTIP_VERSION) return;
+    if (typeof state.cleanup === "function") state.cleanup();
     state.initialized = true;
+    state.version = TOOLTIP_VERSION;
     const onOver = /* @__PURE__ */ __name((ev) => {
       const info = resolveTooltipInfo(ev.target);
       if (info) showTooltipFor(info);
@@ -1332,15 +1336,25 @@ var plugins = (() => {
       if (typeof Node !== "undefined" && rel instanceof Node && state.target.contains(rel)) return;
       hideThymerTooltip();
     }, "onOut");
+    const onKeyDown = /* @__PURE__ */ __name((ev) => {
+      if (ev.key === "Escape") hideThymerTooltip();
+    }, "onKeyDown");
     document.addEventListener("mouseover", onOver, { passive: true });
     document.addEventListener("mouseout", onOut, { passive: true });
     document.addEventListener("focusin", onOver, { passive: true });
     document.addEventListener("focusout", hideThymerTooltip, { passive: true });
     document.addEventListener("pointerdown", hideThymerTooltip, { passive: true, capture: true });
     document.addEventListener("scroll", hideThymerTooltip, { passive: true, capture: true });
-    document.addEventListener("keydown", (ev) => {
-      if (ev.key === "Escape") hideThymerTooltip();
-    }, { passive: true });
+    document.addEventListener("keydown", onKeyDown, { passive: true });
+    state.cleanup = () => {
+      document.removeEventListener("mouseover", onOver, { passive: true });
+      document.removeEventListener("mouseout", onOut, { passive: true });
+      document.removeEventListener("focusin", onOver, { passive: true });
+      document.removeEventListener("focusout", hideThymerTooltip, { passive: true });
+      document.removeEventListener("pointerdown", hideThymerTooltip, { passive: true, capture: true });
+      document.removeEventListener("scroll", hideThymerTooltip, { passive: true, capture: true });
+      document.removeEventListener("keydown", onKeyDown, { passive: true });
+    };
   }
   __name(ensureThymerTooltip, "ensureThymerTooltip");
 
@@ -10253,13 +10267,22 @@ var plugins = (() => {
 		}
 		.tht-sched-allday-items .tht-sched-event,
 		.tht-sched-week-anycell .tht-sched-event {
-			width: auto;
-			height: 32px;
+			height: 28px;
+			min-height: 28px;
 			flex-direction: row;
 			align-items: center;
 			gap: 6px;
-			padding: 0 10px;
-			font-size: 13px;
+			padding: 3px 8px;
+			font-size: 12.5px;
+			min-width: 0;
+			overflow: hidden;
+		}
+		.tht-sched-allday-items .tht-sched-event {
+			width: auto;
+			max-width: 100%;
+		}
+		.tht-sched-week-anycell .tht-sched-event {
+			width: 100%;
 		}
 		.tht-sched-lane-heads {
 			display: grid;
@@ -10622,15 +10645,19 @@ var plugins = (() => {
 		}
 		.tht-sched-event.is-compact {
 			flex-direction: row;
-			align-items: flex-start;
+			align-items: center;
 			justify-content: space-between;
 			gap: 6px;
 			padding: 3px 8px;
-			font-size: 13px;
+			font-size: 12.5px;
+			min-height: 28px;
+			min-width: 0;
+			overflow: hidden;
 		}
 		.tht-sched-event.is-compact.is-timed {
 			flex-direction: column;
 			align-items: stretch;
+			min-height: 0;
 			left: 3px;
 			right: 3px;
 			padding: 4px 8px;
@@ -10641,7 +10668,7 @@ var plugins = (() => {
 		}
 		.tht-sched-event-title {
 			display: inline-flex;
-			align-items: flex-start;
+			align-items: center;
 			gap: 6px;
 			font-weight: 400;
 			flex: 1 1 auto;
@@ -10654,12 +10681,12 @@ var plugins = (() => {
 			white-space: nowrap;
 			flex: 1 1 auto;
 			min-width: 0;
-			line-height: 1.35;
+			line-height: 1.25;
 		}
 		.tht-sched-event-title i {
 			color: var(--hab-fg, var(--color-primary-500));
 			flex-shrink: 0;
-			margin-top: 2px;
+			margin-top: 0;
 			font-size: 13px;
 		}
 		.tht-sched-event-time {
@@ -10711,6 +10738,7 @@ var plugins = (() => {
 			border-radius: var(--radius-normal, 6px);
 			overflow: hidden;
 		}
+		.tht-sched-week-anycell .tht-sched-off-pill,
 		.tht-sched-month-cell-body .tht-sched-off-pill {
 			height: 28px;
 			min-height: 28px;
@@ -10803,6 +10831,7 @@ var plugins = (() => {
 			min-width: 0;
 			overflow: hidden;
 		}
+		.tht-sched-event.is-month-compact.tht-sched-month-span.is-cont-left,
 		.tht-sched-month-span.is-cont-left {
 			margin-left: 0;
 			border-left: none;

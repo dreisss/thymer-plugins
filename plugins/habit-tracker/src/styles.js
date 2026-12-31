@@ -3216,13 +3216,22 @@ export function buildStyles() {
 		}
 		.tht-sched-allday-items .tht-sched-event,
 		.tht-sched-week-anycell .tht-sched-event {
-			width: auto;
-			height: 32px;
+			height: 28px;
+			min-height: 28px;
 			flex-direction: row;
 			align-items: center;
 			gap: 6px;
-			padding: 0 10px;
-			font-size: 13px;
+			padding: 3px 8px;
+			font-size: 12.5px;
+			min-width: 0;
+			overflow: hidden;
+		}
+		.tht-sched-allday-items .tht-sched-event {
+			width: auto;
+			max-width: 100%;
+		}
+		.tht-sched-week-anycell .tht-sched-event {
+			width: 100%;
 		}
 		.tht-sched-lane-heads {
 			display: grid;
@@ -3585,15 +3594,19 @@ export function buildStyles() {
 		}
 		.tht-sched-event.is-compact {
 			flex-direction: row;
-			align-items: flex-start;
+			align-items: center;
 			justify-content: space-between;
 			gap: 6px;
 			padding: 3px 8px;
-			font-size: 13px;
+			font-size: 12.5px;
+			min-height: 28px;
+			min-width: 0;
+			overflow: hidden;
 		}
 		.tht-sched-event.is-compact.is-timed {
 			flex-direction: column;
 			align-items: stretch;
+			min-height: 0;
 			left: 3px;
 			right: 3px;
 			padding: 4px 8px;
@@ -3604,7 +3617,7 @@ export function buildStyles() {
 		}
 		.tht-sched-event-title {
 			display: inline-flex;
-			align-items: flex-start;
+			align-items: center;
 			gap: 6px;
 			font-weight: 400;
 			flex: 1 1 auto;
@@ -3617,12 +3630,12 @@ export function buildStyles() {
 			white-space: nowrap;
 			flex: 1 1 auto;
 			min-width: 0;
-			line-height: 1.35;
+			line-height: 1.25;
 		}
 		.tht-sched-event-title i {
 			color: var(--hab-fg, var(--color-primary-500));
 			flex-shrink: 0;
-			margin-top: 2px;
+			margin-top: 0;
 			font-size: 13px;
 		}
 		.tht-sched-event-time {
@@ -3674,6 +3687,7 @@ export function buildStyles() {
 			border-radius: var(--radius-normal, 6px);
 			overflow: hidden;
 		}
+		.tht-sched-week-anycell .tht-sched-off-pill,
 		.tht-sched-month-cell-body .tht-sched-off-pill {
 			height: 28px;
 			min-height: 28px;
@@ -3766,6 +3780,7 @@ export function buildStyles() {
 			min-width: 0;
 			overflow: hidden;
 		}
+		.tht-sched-event.is-month-compact.tht-sched-month-span.is-cont-left,
 		.tht-sched-month-span.is-cont-left {
 			margin-left: 0;
 			border-left: none;
