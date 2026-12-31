@@ -16746,9 +16746,12 @@ var plugins = (() => {
       plannerRepo,
       initialIso: ctx.initialIso
     });
+    if (ctx.initialViewMode && !isMobilePlanner()) {
+      ctrl.setViewMode(ctx.initialViewMode);
+    }
     let didInitialScroll = false;
     let mobileLane = "schedule";
-    let monthTab = "events";
+    let monthTab = ctx.initialMonthTab || "events";
     let monthEventQuery = "";
     let cachedAllEvents = null;
     let loadingAllEvents = false;
@@ -18576,6 +18579,12 @@ var plugins = (() => {
     refresh();
     return {
       refresh,
+      setView: /* @__PURE__ */ __name(({ viewMode, monthTab: nextMonthTab, iso } = {}) => {
+        if (destroyed) return;
+        if (nextMonthTab) monthTab = nextMonthTab;
+        const targetMode = viewMode && !isMobilePlanner() ? viewMode : ctrl.getViewMode();
+        switchDate(iso || ctrl.getCurrentIso(), targetMode);
+      }, "setView"),
       destroy: /* @__PURE__ */ __name(() => {
         destroyed = true;
         for (const id of rafIds) cancelAnimationFrame(id);
@@ -18677,9 +18686,13 @@ var plugins = (() => {
       this.ui.registerCustomPanelType("habit-planner", (panel) => {
         this._plannerHandle?.destroy?.();
         const initialIso = this._pendingPlannerIso || getLocalIsoDate();
+        const pendingView = this._pendingPlannerView || null;
         this._pendingPlannerIso = null;
+        this._pendingPlannerView = null;
         this._plannerHandle = mountPlannerPanel(panel, {
           initialIso,
+          initialViewMode: pendingView?.viewMode || null,
+          initialMonthTab: pendingView?.monthTab || null,
           workspace: this._workspace,
           plannerRepo: this._plannerRepo,
           onOpenRecord: /* @__PURE__ */ __name(async (rec) => {
@@ -18705,12 +18718,22 @@ var plugins = (() => {
         });
       });
     }
-    async _openPlannerPanel(targetIso = null) {
+    async _openPlannerPanel(targetIso = null, viewOpts = null) {
       await this._workspace.flush();
       this._pendingPlannerIso = targetIso || null;
+      this._pendingPlannerView = viewOpts || null;
       let panel = this.ui?.getActivePanel?.();
       if (!panel && typeof this.ui?.createPanel === "function") {
         panel = await this.ui.createPanel();
+      }
+      if (panel?.getCustomType?.() === "habit-planner" && this._plannerHandle?.setView && viewOpts) {
+        this._pendingPlannerView = null;
+        this._plannerHandle.setView({
+          viewMode: viewOpts.viewMode,
+          monthTab: viewOpts.monthTab,
+          iso: targetIso || void 0
+        });
+        return;
       }
       panel?.navigateToCustomType?.("habit-planner");
     }
@@ -18725,6 +18748,11 @@ var plugins = (() => {
           label: "Habit Tracker: Planner",
           icon: "calendar-event",
           onSelected: /* @__PURE__ */ __name(() => this._openPlannerPanel(), "onSelected")
+        }),
+        this.ui.addCommandPaletteCommand({
+          label: "Habit Tracker: Tasks Calendar",
+          icon: "checkbox",
+          onSelected: /* @__PURE__ */ __name(() => this._openPlannerPanel(null, { viewMode: "month", monthTab: "tasks" }), "onSelected")
         }),
         this.ui.addCommandPaletteCommand({
           label: "Habit Tracker: Settings",

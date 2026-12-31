@@ -102,9 +102,13 @@ export class Plugin extends AppPlugin {
 		this.ui.registerCustomPanelType('habit-planner', (panel) => {
 			this._plannerHandle?.destroy?.();
 			const initialIso = this._pendingPlannerIso || getLocalIsoDate();
+			const pendingView = this._pendingPlannerView || null;
 			this._pendingPlannerIso = null;
+			this._pendingPlannerView = null;
 			this._plannerHandle = mountPlannerPanel(panel, {
 				initialIso,
+				initialViewMode: pendingView?.viewMode || null,
+				initialMonthTab: pendingView?.monthTab || null,
 				workspace: this._workspace,
 				plannerRepo: this._plannerRepo,
 				onOpenRecord: async (rec) => {
@@ -131,12 +135,22 @@ export class Plugin extends AppPlugin {
 		});
 	}
 
-	async _openPlannerPanel(targetIso = null) {
+	async _openPlannerPanel(targetIso = null, viewOpts = null) {
 		await this._workspace.flush();
 		this._pendingPlannerIso = targetIso || null;
+		this._pendingPlannerView = viewOpts || null;
 		let panel = this.ui?.getActivePanel?.();
 		if (!panel && typeof this.ui?.createPanel === 'function') {
 			panel = await this.ui.createPanel();
+		}
+		if (panel?.getCustomType?.() === 'habit-planner' && this._plannerHandle?.setView && viewOpts) {
+			this._pendingPlannerView = null;
+			this._plannerHandle.setView({
+				viewMode: viewOpts.viewMode,
+				monthTab: viewOpts.monthTab,
+				iso: targetIso || undefined
+			});
+			return;
 		}
 		panel?.navigateToCustomType?.('habit-planner');
 	}
@@ -152,6 +166,11 @@ export class Plugin extends AppPlugin {
 				label: 'Habit Tracker: Planner',
 				icon: 'calendar-event',
 				onSelected: () => this._openPlannerPanel()
+			}),
+			this.ui.addCommandPaletteCommand({
+				label: 'Habit Tracker: Tasks Calendar',
+				icon: 'checkbox',
+				onSelected: () => this._openPlannerPanel(null, { viewMode: 'month', monthTab: 'tasks' })
 			}),
 			this.ui.addCommandPaletteCommand({
 				label: 'Habit Tracker: Settings',

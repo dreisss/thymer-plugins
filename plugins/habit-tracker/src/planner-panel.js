@@ -69,9 +69,12 @@ export function mountPlannerPanel(panel, ctx) {
 		plannerRepo,
 		initialIso: ctx.initialIso
 	});
+	if (ctx.initialViewMode && !isMobilePlanner()) {
+		ctrl.setViewMode(ctx.initialViewMode);
+	}
 	let didInitialScroll = false;
 	let mobileLane = 'schedule'; // 'schedule' | 'activities'
-	let monthTab = 'events'; // 'events' | 'tasks' | 'schedule' | 'activities'
+	let monthTab = ctx.initialMonthTab || 'events'; // 'events' | 'tasks' | 'schedule' | 'activities'
 	let monthEventQuery = '';
 	let cachedAllEvents = null;
 	let loadingAllEvents = false;
@@ -2062,6 +2065,12 @@ export function mountPlannerPanel(panel, ctx) {
 
 	return {
 		refresh,
+		setView: ({ viewMode, monthTab: nextMonthTab, iso } = {}) => {
+			if (destroyed) return;
+			if (nextMonthTab) monthTab = nextMonthTab;
+			const targetMode = viewMode && !isMobilePlanner() ? viewMode : ctrl.getViewMode();
+			switchDate(iso || ctrl.getCurrentIso(), targetMode);
+		},
 		destroy: () => {
 			destroyed = true;
 			for (const id of rafIds) cancelAnimationFrame(id);
