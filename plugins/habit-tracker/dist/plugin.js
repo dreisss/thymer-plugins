@@ -3182,32 +3182,41 @@ var plugins = (() => {
 				flex-shrink: 0;
 				border-right: none;
 				border-bottom: 1px solid var(--sidebar-divider-color, var(--divider-color));
-				padding: calc(12px + env(safe-area-inset-top, 0px)) 12px 8px;
-				max-height: 36%;
+				padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 8px;
 				-webkit-overflow-scrolling: touch;
 				overscroll-behavior: contain;
 			}
 			.tui-settings-brand {
-				padding: 0 36px 8px 4px;
+				padding: 0 36px 6px 2px;
 			}
 			.tui-settings-search {
 				margin-bottom: 8px;
-				font-size: 16px;
-				padding: 8px 10px;
+				height: 34px;
+				font-size: 14px;
+				padding: 6px 10px;
 			}
 			.tui-nav-list {
 				display: flex;
-				flex-wrap: wrap;
+				flex-wrap: nowrap;
+				overflow-x: auto;
 				gap: 4px;
+				scrollbar-width: none;
+				-webkit-overflow-scrolling: touch;
+			}
+			.tui-nav-list::-webkit-scrollbar {
+				display: none;
 			}
 			.tui-nav-group {
 				display: none;
 			}
 			.tui-nav-btn {
+				flex: 0 0 auto;
 				width: auto;
 				margin-bottom: 0;
-				padding: 6px 10px;
-				font-size: 12.5px;
+				min-height: 32px;
+				padding: 5px 10px;
+				font-size: 13px;
+				white-space: nowrap;
 			}
 			.tui-settings-scroll {
 				padding: 16px 14px 18px;
@@ -3226,44 +3235,52 @@ var plugins = (() => {
 			.tui-select-btn,
 			.tui-icon-picker-btn {
 				min-height: 36px;
+				height: 36px;
+				padding: 0 14px;
 				font-size: 13.5px;
 			}
 			.tui-settings-foot .tui-btn-has-icon .tui-btn-lbl {
 				display: none;
 			}
 			.tui-settings-foot .tui-btn-has-icon {
-				min-width: 38px;
+				width: 36px;
+				min-width: 36px;
 				height: 36px;
-				padding: 0 10px;
+				padding: 0;
 				justify-content: center;
 			}
 			.tui-icon-btn:not(.tui-icon-btn-labeled) {
 				width: 36px;
 				height: 36px;
+				padding: 0;
 				font-size: 16px;
 			}
 			.tui-icon-btn:not(.tui-icon-btn-labeled) svg {
 				width: 16px;
 				height: 16px;
 			}
-			.tui-icon-btn.tui-icon-btn-labeled {
+			.tui-icon-btn.tui-icon-btn-labeled,
+			.tui-icon-btn.tui-btn-primary.tui-icon-btn-labeled {
 				width: auto;
+				min-height: 36px;
 				height: 36px;
-				padding: 0 12px;
-				font-size: 13px;
+				padding: 0 14px;
+				font-size: 13.5px;
 			}
 			.tui-icon-btn.tui-btn-primary:not(.tui-icon-btn-labeled) {
 				width: 36px;
 				height: 36px;
-			}
-			.tui-icon-btn.tui-btn-primary.tui-icon-btn-labeled {
-				height: 36px;
-				padding: 0 14px;
+				padding: 0;
 			}
 			.tui-color-swatch-btn,
 			.tui-ci-btn {
-				width: 36px;
-				height: 36px;
+				width: 32px;
+				height: 32px;
+			}
+			.tui-native-row {
+				gap: 8px;
+				padding: 7px 8px;
+				font-size: 14px;
 			}
 			.tui-drag-handle {
 				width: 28px;
@@ -8341,6 +8358,8 @@ var plugins = (() => {
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
+			font-size: 14px;
+			font-weight: 500;
 			line-height: 1.3;
 		}
 
@@ -9284,12 +9303,19 @@ var plugins = (() => {
 			}
 			.tht-period-row .tht-control {
 				flex: 0 1 auto;
-				max-width: 52%;
+				max-width: 56%;
 				min-width: 0;
+				margin-left: auto;
+				display: flex;
+				justify-content: flex-end;
 			}
 			.tht-period-row .tht-select-trigger {
 				width: auto;
 				max-width: 100%;
+				justify-content: flex-end;
+				text-align: right;
+			}
+			.tht-period-row .tht-select-trigger .tht-select-pills {
 				justify-content: flex-end;
 			}
 			.tht-pill-remove {
@@ -11155,7 +11181,22 @@ var plugins = (() => {
 		}
 		@media (max-width: 760px) {
 			.tht-sched {
-				padding: 18px 14px 24px;
+				padding: 10px 6px 24px;
+			}
+			.tht-sched-anytime-list .tht-card-content {
+				height: auto;
+				min-height: 44px;
+				padding: 7px 10px;
+			}
+			.tht-sched-anytime-list .tht-habit-pill {
+				font-size: 13.5px;
+				padding: 3px 8px;
+			}
+			.tht-sched-day-rail .tht-memory-textarea {
+				font-size: 14px;
+				line-height: 1.45;
+				min-height: 84px;
+				padding: 10px 12px;
 			}
 			.tht-sched-topbar {
 				flex-wrap: nowrap;
@@ -11414,7 +11455,7 @@ var plugins = (() => {
 			.tui-native-row:has(.tht-habit-row-tail) .tht-habit-row-tail {
 				width: 100%;
 				justify-content: space-between;
-				padding-left: 26px;
+				padding-left: 40px;
 				box-sizing: border-box;
 				gap: 8px;
 			}

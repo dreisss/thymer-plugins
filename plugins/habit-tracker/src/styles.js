@@ -1323,6 +1323,8 @@ export function buildStyles() {
 			overflow: hidden;
 			text-overflow: ellipsis;
 			white-space: nowrap;
+			font-size: 14px;
+			font-weight: 500;
 			line-height: 1.3;
 		}
 
@@ -2266,12 +2268,19 @@ export function buildStyles() {
 			}
 			.tht-period-row .tht-control {
 				flex: 0 1 auto;
-				max-width: 52%;
+				max-width: 56%;
 				min-width: 0;
+				margin-left: auto;
+				display: flex;
+				justify-content: flex-end;
 			}
 			.tht-period-row .tht-select-trigger {
 				width: auto;
 				max-width: 100%;
+				justify-content: flex-end;
+				text-align: right;
+			}
+			.tht-period-row .tht-select-trigger .tht-select-pills {
 				justify-content: flex-end;
 			}
 			.tht-pill-remove {
@@ -4137,7 +4146,22 @@ export function buildStyles() {
 		}
 		@media (max-width: 760px) {
 			.tht-sched {
-				padding: 18px 14px 24px;
+				padding: 10px 6px 24px;
+			}
+			.tht-sched-anytime-list .tht-card-content {
+				height: auto;
+				min-height: 44px;
+				padding: 7px 10px;
+			}
+			.tht-sched-anytime-list .tht-habit-pill {
+				font-size: 13.5px;
+				padding: 3px 8px;
+			}
+			.tht-sched-day-rail .tht-memory-textarea {
+				font-size: 14px;
+				line-height: 1.45;
+				min-height: 84px;
+				padding: 10px 12px;
 			}
 			.tht-sched-topbar {
 				flex-wrap: nowrap;
@@ -4396,7 +4420,7 @@ export function buildStyles() {
 			.tui-native-row:has(.tht-habit-row-tail) .tht-habit-row-tail {
 				width: 100%;
 				justify-content: space-between;
-				padding-left: 26px;
+				padding-left: 40px;
 				box-sizing: border-box;
 				gap: 8px;
 			}
