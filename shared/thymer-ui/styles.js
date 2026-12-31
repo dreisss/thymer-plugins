@@ -635,15 +635,10 @@ export function buildThymerUICSS() {
 
 		.tui-icon-btn-labeled {
 			width: auto;
-			height: 28px;
-			padding: 0 9px;
-			font-size: 12px;
-			gap: 5px;
-		}
-
-		.tui-icon-btn-labeled.tui-btn-primary {
 			height: 30px;
 			padding: 0 12px;
+			font-size: 12.5px;
+			gap: 5px;
 		}
 
 		/* ====== Custom Select, Icon Picker & Color Swatch ====== */

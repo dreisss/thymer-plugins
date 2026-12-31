@@ -2057,23 +2057,22 @@ export function openManageHabitsModal({
 			.sort();
 
 		const card = document.createElement('div');
-		card.className = 'tui-settings-card';
-		card.style.display = 'flex';
-		card.style.flexDirection = 'column';
+		card.className = 'tui-section-card';
 		card.style.gap = '12px';
+		card.style.marginBottom = '0';
 
 		const scopeRow = document.createElement('div');
-		scopeRow.className = 'tui-row';
+		scopeRow.className = 'tui-row-wrap';
 		scopeRow.style.justifyContent = 'space-between';
-		scopeRow.style.flexWrap = 'wrap';
 		scopeRow.style.gap = '10px';
 
 		const scopeLbl = document.createElement('span');
-		scopeLbl.className = 'tui-field-label';
+		scopeLbl.className = 'tht-setting-row-label';
 		scopeLbl.textContent = 'Export range';
 
 		const scopeSelect = createSelect({
 			value: exportScope,
+			minWidth: 190,
 			options: [
 				{ value: 'month', label: 'By month', icon: 'ti-calendar-event' },
 				{ value: 'range', label: 'Custom date range', icon: 'ti-calendar-event' },
@@ -2098,12 +2097,11 @@ export function openManageHabitsModal({
 			slug = `month-${exportMonthAnchor.slice(0, 7)}`;
 
 			const navRow = document.createElement('div');
-			navRow.className = 'tui-row';
+			navRow.className = 'tui-row-wrap';
 			navRow.style.justifyContent = 'space-between';
-			navRow.style.flexWrap = 'wrap';
 			navRow.style.gap = '10px';
 			const mLbl = document.createElement('span');
-			mLbl.className = 'tui-field-label';
+			mLbl.className = 'tht-setting-row-label';
 			mLbl.textContent = 'Month';
 			const nav = createDateNavigator({
 				value: exportMonthAnchor,
@@ -2115,7 +2113,7 @@ export function openManageHabitsModal({
 				onNext: () => { exportMonthAnchor = shiftPeriodAnchor('month', exportMonthAnchor, 1); handle?.rerender(); },
 				onSelectDate: (iso) => { exportMonthAnchor = iso; handle?.rerender(); }
 			});
-			navRow.append(mLbl, nav.el);
+			navRow.append(mLbl, nav);
 			card.appendChild(navRow);
 		} else if (exportScope === 'range') {
 			const sIso = exportStartIso <= exportEndIso ? exportStartIso : exportEndIso;
@@ -2133,47 +2131,38 @@ export function openManageHabitsModal({
 			periodLabel = `${sIso} to ${eIso}`;
 			slug = `${sIso}_to_${eIso}`;
 
-			const rangeRow = document.createElement('div');
-			rangeRow.className = 'tui-row-wrap';
-			rangeRow.style.gap = '10px';
-			rangeRow.style.alignItems = 'center';
+			const makeDateRow = (labelText, isoVal, titleText, onPick) => {
+				const row = document.createElement('div');
+				row.className = 'tui-row-wrap';
+				row.style.justifyContent = 'space-between';
+				row.style.gap = '10px';
 
-			const fromLbl = document.createElement('span');
-			fromLbl.className = 'tui-field-label';
-			fromLbl.textContent = 'From';
-			const fromPicker = createDateTimePicker({
-				value: exportStartIso,
-				includeTime: false,
-				allowTimeToggle: false,
-				title: 'Start date',
-				onChange: (iso) => {
-					const d = new Date(iso);
-					if (!Number.isNaN(d.getTime())) {
-						exportStartIso = getLocalIsoDate(d);
-						handle?.rerender();
+				const lbl = document.createElement('span');
+				lbl.className = 'tht-setting-row-label';
+				lbl.textContent = labelText;
+
+				const picker = createDateTimePicker({
+					value: fromIsoDate(isoVal),
+					includeTime: false,
+					allowTimeToggle: false,
+					title: titleText,
+					onChange: (nextIso) => {
+						const d = new Date(nextIso);
+						if (!Number.isNaN(d.getTime())) {
+							onPick(getLocalIsoDate(d));
+							handle?.rerender();
+						}
 					}
-				}
-			});
+				});
 
-			const toLbl = document.createElement('span');
-			toLbl.className = 'tui-field-label';
-			toLbl.textContent = 'To';
-			const toPicker = createDateTimePicker({
-				value: exportEndIso,
-				includeTime: false,
-				allowTimeToggle: false,
-				title: 'End date',
-				onChange: (iso) => {
-					const d = new Date(iso);
-					if (!Number.isNaN(d.getTime())) {
-						exportEndIso = getLocalIsoDate(d);
-						handle?.rerender();
-					}
-				}
-			});
+				row.append(lbl, picker.el);
+				return row;
+			};
 
-			rangeRow.append(fromLbl, fromPicker.el, toLbl, toPicker.el);
-			card.appendChild(rangeRow);
+			card.append(
+				makeDateRow('Start date', exportStartIso, 'Start date', (iso) => { exportStartIso = iso; }),
+				makeDateRow('End date', exportEndIso, 'End date', (iso) => { exportEndIso = iso; })
+			);
 		} else {
 			if (allRecordedDates.length > 0) {
 				const first = allRecordedDates[0];
@@ -2199,6 +2188,7 @@ export function openManageHabitsModal({
 
 		const summary = document.createElement('div');
 		summary.className = 'tui-field-desc';
+		summary.style.margin = '2px 0 0';
 		summary.textContent = targetDates.length > 0
 			? `${loggedCount} logged day${loggedCount === 1 ? '' : 's'} across ${targetDates.length} day${targetDates.length === 1 ? '' : 's'} (${periodLabel}).`
 			: 'No recorded Journal entries found for this selection.';
@@ -2207,6 +2197,7 @@ export function openManageHabitsModal({
 		const btnRow = document.createElement('div');
 		btnRow.className = 'tui-row-wrap';
 		btnRow.style.gap = '8px';
+		btnRow.style.paddingTop = '2px';
 
 		const csvBtn = createIconButton({
 			icon: 'ti-download',
