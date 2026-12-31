@@ -910,7 +910,7 @@ const popoverImpl = {
 			// (usando margem >= 2px após `nextRect.left` para não cair na área de `caret-input-ref` do bloco <a>)
 			const nextRect = this.getNextSiblingStartRect(el);
 			if (nextRect && nextRect.height > 0) {
-				const inset = Math.max(2, Math.min(4, nextRect.width * 0.5));
+				const inset = Math.max(3, Math.min(5, nextRect.width * 0.75));
 				return { x: Math.max(2, nextRect.left + inset), y: nextRect.top + nextRect.height / 2, useFallback: false };
 			}
 			// 2º: se há outro bloco vizinho [eq1][eq2] colado à direita, posiciona exatamente na divisória entre os dois
@@ -939,41 +939,7 @@ const popoverImpl = {
 			}
 		}
 
-		// Also place native DOM Selection on the adjacent text node when available so Thymer's caret appears immediately
-		try {
-			const sel = window.getSelection?.();
-			if (sel && lineEl) {
-				const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT, {
-					acceptNode: (n) => {
-						if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
-						const p = n.parentElement;
-						if (!p || p.closest('.teq-inline, .listview-caret-self')) return NodeFilter.FILTER_REJECT;
-						return NodeFilter.FILTER_ACCEPT;
-					}
-				});
-				let targetNode = null;
-				let targetOffset = 0;
-				let tn;
-				while ((tn = walker.nextNode())) {
-					const pos = widgetEl.compareDocumentPosition(tn);
-					if (side === 'before' && (pos & Node.DOCUMENT_POSITION_PRECEDING)) {
-						targetNode = tn;
-						targetOffset = tn.nodeValue.length;
-					} else if (side === 'after' && (pos & Node.DOCUMENT_POSITION_FOLLOWING)) {
-						targetNode = tn;
-						targetOffset = 0;
-						break;
-					}
-				}
-				if (targetNode) {
-					const r2 = document.createRange();
-					r2.setStart(targetNode, targetOffset);
-					r2.collapse(true);
-					sel.removeAllRanges();
-					sel.addRange(r2);
-				}
-			}
-		} catch {}
+		try { window.getSelection()?.removeAllRanges(); } catch {}
 
 		// Garante foco real de teclado no editor do Thymer logo após posicionar o caret
 		this.restoreThymerEditorFocus(activePanelEl, savedFocusEl);

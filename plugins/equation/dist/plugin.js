@@ -5609,7 +5609,7 @@ var plugins = (() => {
         }
         const nextRect = this.getNextSiblingStartRect(el);
         if (nextRect && nextRect.height > 0) {
-          const inset = Math.max(2, Math.min(4, nextRect.width * 0.5));
+          const inset = Math.max(3, Math.min(5, nextRect.width * 0.75));
           return { x: Math.max(2, nextRect.left + inset), y: nextRect.top + nextRect.height / 2, useFallback: false };
         }
         const neighborAfter = this.findNeighborEquation(el, "after");
@@ -5632,38 +5632,7 @@ var plugins = (() => {
         }
       }
       try {
-        const sel = window.getSelection?.();
-        if (sel && lineEl) {
-          const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_TEXT, {
-            acceptNode: /* @__PURE__ */ __name((n) => {
-              if (!n.nodeValue) return NodeFilter.FILTER_REJECT;
-              const p = n.parentElement;
-              if (!p || p.closest(".teq-inline, .listview-caret-self")) return NodeFilter.FILTER_REJECT;
-              return NodeFilter.FILTER_ACCEPT;
-            }, "acceptNode")
-          });
-          let targetNode = null;
-          let targetOffset = 0;
-          let tn;
-          while (tn = walker.nextNode()) {
-            const pos = widgetEl.compareDocumentPosition(tn);
-            if (side === "before" && pos & Node.DOCUMENT_POSITION_PRECEDING) {
-              targetNode = tn;
-              targetOffset = tn.nodeValue.length;
-            } else if (side === "after" && pos & Node.DOCUMENT_POSITION_FOLLOWING) {
-              targetNode = tn;
-              targetOffset = 0;
-              break;
-            }
-          }
-          if (targetNode) {
-            const r2 = document.createRange();
-            r2.setStart(targetNode, targetOffset);
-            r2.collapse(true);
-            sel.removeAllRanges();
-            sel.addRange(r2);
-          }
-        }
+        window.getSelection()?.removeAllRanges();
       } catch {
       }
       this.restoreThymerEditorFocus(activePanelEl, savedFocusEl);
