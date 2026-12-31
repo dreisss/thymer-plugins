@@ -5599,7 +5599,8 @@ var plugins = (() => {
               return { x: Math.max(2, prevRect.right - 0.5), y: prevMidY, useFallback: false };
             }
           }
-          return { x: Math.max(2, er.left + 0.5), y: midY, useFallback: true };
+          const minLeft = lineRect ? Math.max(2, lineRect.left + 1) : 2;
+          return { x: Math.max(minLeft, er.left - 1), y: midY, useFallback: true };
         }
         const nextRect = this.getNextSiblingStartRect(el);
         if (nextRect && nextRect.height > 0) {

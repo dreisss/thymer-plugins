@@ -898,9 +898,10 @@ const popoverImpl = {
 						return { x: Math.max(2, prevRect.right - 0.5), y: prevMidY, useFallback: false };
 					}
 				}
-				// Bloco no início da linha: despacha diretamente no container de texto (span.lineitem-text)
-				// na borda esquerda do bloco, evitando cair fora em div.line-div
-				return { x: Math.max(2, er.left + 0.5), y: midY, useFallback: true };
+				// Bloco no início da linha ou com espaço largo à esquerda: despacha no container de texto
+				// imediatamente à esquerda da borda do bloco (nunca dentro de <a>)
+				const minLeft = lineRect ? Math.max(2, lineRect.left + 1) : 2;
+				return { x: Math.max(minLeft, er.left - 1), y: midY, useFallback: true };
 			}
 
 			// Saída à direita:
