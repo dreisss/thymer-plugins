@@ -202,6 +202,49 @@ export function shiftPeriodAnchor(mode, anchorIso, delta) {
  * @param {string} [todayIso]
  * @returns {{current: number, best: number}}
  */
+function getMondayWeekKey(iso) {
+	const d = fromIsoDate(iso);
+	const dow = (d.getDay() + 6) % 7;
+	d.setDate(d.getDate() - dow);
+	return toIsoDate(d);
+}
+
+function getWeekDoneCount(weekKey, doneSet) {
+	let count = 0;
+	for (let i = 0; i < 7; i++) {
+		if (doneSet.has(addDaysIso(weekKey, i))) count++;
+	}
+	return count;
+}
+
+function shouldBreakStreakOnMiss(habit, iso, doneSet, entriesByDate, catalog, currentWeekKey, weekCountCache) {
+	if (!isHabitScheduledForDate(habit, iso, catalog, entriesByDate?.[iso])) return false;
+	const wt = Number(habit?.weeklyTarget);
+	if (Number.isInteger(wt) && wt >= 1 && wt <= 7) {
+		const wk = getMondayWeekKey(iso);
+		if (wk === currentWeekKey) return false;
+		let count = weekCountCache.get(wk);
+		if (count === undefined) {
+			count = getWeekDoneCount(wk, doneSet);
+			weekCountCache.set(wk, count);
+		}
+		return count < wt;
+	}
+	return true;
+}
+
+export function computeWeeklyHabitProgress(habit, entriesByDate, dayIso) {
+	const target = Number(habit?.weeklyTarget);
+	if (!habit || !Number.isInteger(target) || target < 1 || target > 7 || !dayIso) return null;
+	const wk = getMondayWeekKey(dayIso);
+	let done = 0;
+	for (let i = 0; i < 7; i++) {
+		const iso = addDaysIso(wk, i);
+		if (isHabitCompleted(habit, entriesByDate?.[iso]?.values?.[habit.id], iso)) done++;
+	}
+	return { done, target };
+}
+
 export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate(), catalog = null) {
 	if (habit?.type === 'quit') {
 		const rawStart = String(habit.quitStartedAt || '').trim();
@@ -253,6 +296,8 @@ export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoD
 	const doneSet = new Set(doneDates);
 	doneDates.sort();
 	const earliestIso = doneDates[0];
+	const currentWeekKey = getMondayWeekKey(todayIso);
+	const weekCountCache = new Map();
 
 	// Current streak: walk backwards from today (today itself is optional if not yet completed)
 	let current = 0;
@@ -261,12 +306,9 @@ export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoD
 	while (cursor >= earliestIso && safety < 4000) {
 		safety++;
 		const done = doneSet.has(cursor);
-		const scheduled = isHabitScheduledForDate(habit, cursor, catalog, entriesByDate?.[cursor]);
 		if (done) {
 			current++;
-		} else if (cursor === todayIso) {
-			// Today hasn't ended yet — don't break streak if today is still pending
-		} else if (scheduled) {
+		} else if (cursor !== todayIso && shouldBreakStreakOnMiss(habit, cursor, doneSet, entriesByDate, catalog, currentWeekKey, weekCountCache)) {
 			break;
 		}
 		cursor = addDaysIso(cursor, -1);
@@ -283,7 +325,7 @@ export function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoD
 		if (doneSet.has(walk)) {
 			run++;
 			if (run > best) best = run;
-		} else if (isHabitScheduledForDate(habit, walk, catalog, entriesByDate?.[walk])) {
+		} else if (shouldBreakStreakOnMiss(habit, walk, doneSet, entriesByDate, catalog, currentWeekKey, weekCountCache)) {
 			run = 0;
 		}
 		walk = addDaysIso(walk, 1);
@@ -297,6 +339,8 @@ export function computeCurrentHabitStreak(habit, entriesByDate, todayIso, catalo
 	if (habit?.type === 'quit') return computeHabitStreak(habit, entriesByDate, todayIso, catalog).current;
 	if (!completionIndex?.dates?.size || !completionIndex.earliestIso) return 0;
 
+	const currentWeekKey = getMondayWeekKey(todayIso);
+	const weekCountCache = new Map();
 	let current = 0;
 	let cursor = todayIso;
 	let safety = 0;
@@ -304,7 +348,7 @@ export function computeCurrentHabitStreak(habit, entriesByDate, todayIso, catalo
 		safety++;
 		if (completionIndex.dates.has(cursor)) {
 			current++;
-		} else if (cursor !== todayIso && isHabitScheduledForDate(habit, cursor, catalog, entriesByDate?.[cursor])) {
+		} else if (cursor !== todayIso && shouldBreakStreakOnMiss(habit, cursor, completionIndex.dates, entriesByDate, catalog, currentWeekKey, weekCountCache)) {
 			break;
 		}
 		cursor = addDaysIso(cursor, -1);

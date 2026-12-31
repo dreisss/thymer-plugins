@@ -48,6 +48,7 @@ import {
 	buildPeriodDates,
 	computeHabitStreak,
 	computeCurrentHabitStreak,
+	computeWeeklyHabitProgress,
 	computeHabitStats,
 	computeOptionBreakdown,
 	computeNumericLineChartData,
@@ -115,7 +116,7 @@ test('daily entry codec round-trips all 5 types and strips empty values', () => 
 	});
 
 	assert.equal(serializeDailyEntry({ values: { read: false, empty_text: '', arr: [] } }), '');
-	assert.deepEqual(parseDailyEntry('not-json'), { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] });
+	assert.deepEqual(parseDailyEntry('not-json'), { v: 1, values: {}, activities: {}, memory: '', extraHabits: [], skippedHabits: [] });
 
 	const withActivities = serializeDailyEntry({
 		values: { read: true },
@@ -127,7 +128,8 @@ test('daily entry codec round-trips all 5 types and strips empty values', () => 
 		values: { read: true },
 		activities: { morning: ['coding', 'reading'] },
 		memory: 'Finished habit tracker',
-		extraHabits: []
+		extraHabits: [],
+		skippedHabits: []
 	});
 });
 
@@ -652,4 +654,56 @@ test('current streak index matches full calculation across missed and extra days
 	entries['2026-12-19'] = { values: { wake_up: true } };
 	index.dates.add('2026-12-19');
 	assert.equal(computeCurrentHabitStreak(habit, entries, '2026-12-21', catalog, index), computeHabitStreak(habit, entries, '2026-12-21', catalog).current);
+});
+
+test('skippedHabits round-trips, excludes day progress, and preserves streaks', () => {
+	const catalog = normalizeCatalog(null);
+	const targetHabit = catalog.habits.find((h) => h.type === 'checkbox');
+	const raw = serializeDailyEntry({
+		v: 1,
+		values: { [targetHabit.id]: true },
+		skippedHabits: [targetHabit.id]
+	});
+	const parsed = parseDailyEntry(raw);
+	assert.deepEqual(parsed.skippedHabits, [targetHabit.id]);
+	assert.equal(isHabitScheduledForDate(targetHabit, '2026-12-20', catalog, parsed), false);
+
+	const progBefore = computeDayProgress(catalog, {}, '2026-12-20', [], []);
+	const progSkipped = computeDayProgress(catalog, {}, '2026-12-20', [], [targetHabit.id]);
+	assert.equal(progSkipped.total, progBefore.total - 1);
+
+	const entries = {
+		'2026-12-19': { values: { [targetHabit.id]: true } },
+		'2026-12-20': { values: {}, skippedHabits: [targetHabit.id] },
+		'2026-12-21': { values: { [targetHabit.id]: true } }
+	};
+	assert.equal(computeHabitStreak(targetHabit, entries, '2026-12-21', catalog).current, 2);
+});
+
+test('weeklyTarget formats schedule label, tracks weekly progress, and preserves streaks across met weeks', () => {
+	let catalog = addHabit(normalizeCatalog(null), {
+		name: 'Gym',
+		groupId: 'health',
+		type: 'checkbox',
+		weeklyTarget: 3
+	});
+	const gym = catalog.habits.find((h) => h.name === 'Gym');
+	assert.equal(gym.weeklyTarget, 3);
+	assert.equal(formatScheduleLabel(gym.daysOfWeek, gym.weeklyTarget), '3× / week');
+
+	// Week of 2026-12-14 (Mon) to 2026-12-20 (Sun): 3 completions (Mon, Wed, Fri)
+	// Current week starting 2026-12-21 (Mon): 1 completion on Mon 2026-12-21
+	const entries = {
+		'2026-12-14': { values: { [gym.id]: true } },
+		'2026-12-16': { values: { [gym.id]: true } },
+		'2026-12-18': { values: { [gym.id]: true } },
+		'2026-12-21': { values: { [gym.id]: true } }
+	};
+	assert.deepEqual(computeWeeklyHabitProgress(gym, entries, '2026-12-18'), { done: 3, target: 3 });
+	assert.deepEqual(computeWeeklyHabitProgress(gym, entries, '2026-12-21'), { done: 1, target: 3 });
+	assert.equal(computeHabitStreak(gym, entries, '2026-12-22', catalog).current, 4);
+
+	// Past week with only 2 completions (< 3) breaks the streak
+	delete entries['2026-12-18'];
+	assert.equal(computeHabitStreak(gym, entries, '2026-12-22', catalog).current, 1);
 });

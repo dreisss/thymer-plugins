@@ -15,6 +15,7 @@ import {
 	normalizeQuitStartDate,
 	getLocalIsoDate
 } from './schema.js';
+import { computeWeeklyHabitProgress } from './analytics.js';
 import { setIconContent, renderIconHtml, mountPopover, closeActivePopover, escapeHtml, CHECK_SVG, PLUS_SVG, createCheckbox } from '../../../shared/thymer-ui/index.js';
 import { renderSelectTriggerContent, openSelectDropdown } from './pill-select.js';
 
@@ -66,6 +67,7 @@ export function createTrackerSection(opts) {
 	const streaks = workspace.getStreaks();
 	const values = { ...(entry.values || {}) };
 	const extraHabits = Array.isArray(entry.extraHabits) ? entry.extraHabits : [];
+	const skippedHabits = Array.isArray(entry.skippedHabits) ? entry.skippedHabits : [];
 
 	const container = document.createElement('div');
 	container.className = 'tht-container';
@@ -85,7 +87,7 @@ export function createTrackerSection(opts) {
 	badge.className = 'tht-badge';
 
 	const refreshBadge = () => {
-		const { done, total } = computeDayProgress(workspace.getCatalog(), values, dayIso, extraHabits);
+		const { done, total } = computeDayProgress(workspace.getCatalog(), values, dayIso, extraHabits, skippedHabits);
 		if (total === 0) {
 			badge.style.display = 'none';
 			return;
@@ -155,7 +157,7 @@ export function createTrackerSection(opts) {
 		body.innerHTML = '';
 		groupRefreshers.length = 0;
 		const activeCatalog = workspace.getCatalog();
-		const rawGroups = getVisibleGroupsForDay(activeCatalog, values, dayIso, extraHabits);
+		const rawGroups = getVisibleGroupsForDay(activeCatalog, values, dayIso, extraHabits, skippedHabits);
 		const visibleGroups = rawGroups
 			.map(({ group, habits }) => {
 				const filtered = habits.filter((h) => {
@@ -234,19 +236,24 @@ export function createTrackerSection(opts) {
 				rowsEl.className = 'tht-group-rows';
 
 				for (const habit of habits) {
+					const historyByDate = workspace.getHistoryByDate?.() || {};
 					rowsEl.appendChild(buildHabitRow({
 						habit,
 						values,
 						dayIso,
 						getOptions: () => workspace.getCatalog()?.habits?.find((h) => h.id === habit.id)?.options || habit.options || [],
 						streakCount: streaks[habit.id] || 0,
+						weeklyProgress: computeWeeklyHabitProgress(habit, historyByDate, dayIso),
 						isExtra: extraHabits.includes(habit.id),
+						isSkipped: skippedHabits.includes(habit.id),
 						emitChange,
 						schedulePending: session.schedulePending,
 						flushPendingKey: session.flushPending,
 						onAddOption: (id, label) => workspace.addOption(id, label),
 						onResetQuit: (id, atIso) => workspace.resetQuit(id, atIso),
-						onRemoveExtraHabit: (id) => session.removeExtraHabit(id)
+						onRemoveExtraHabit: (id) => session.removeExtraHabit(id),
+						onSkipHabit: (id) => session.skipHabitForDay(id),
+						onUnskipHabit: (id) => session.unskipHabitForDay(id)
 					}));
 				}
 
@@ -255,7 +262,7 @@ export function createTrackerSection(opts) {
 			}
 		}
 
-		const unscheduled = getUnscheduledActiveHabitsForDay(activeCatalog, values, dayIso, extraHabits);
+		const unscheduled = getUnscheduledActiveHabitsForDay(activeCatalog, values, dayIso, extraHabits, skippedHabits);
 		if (unscheduled.length > 0) {
 			const extraRow = document.createElement('div');
 			extraRow.className = 'tht-extra-row';
@@ -295,18 +302,23 @@ export function buildHabitRow({
 	dayIso = null,
 	getOptions = null,
 	streakCount = 0,
+	weeklyProgress = null,
 	isExtra = false,
+	isSkipped = false,
 	emitChange,
 	schedulePending = null,
 	flushPendingKey = null,
 	onAddOption = null,
 	onResetQuit = null,
-	onRemoveExtraHabit = null
+	onRemoveExtraHabit = null,
+	onSkipHabit = null,
+	onUnskipHabit = null
 }) {
 	const card = document.createElement('div');
 	card.className = 'tht-card';
 	card.dataset.color = habit.color || 'blue';
 	if (!habit.active) card.classList.add('is-archived');
+	if (isSkipped) card.classList.add('is-skipped');
 
 	const fillBg = document.createElement('div');
 	fillBg.className = 'tht-card-fill';
@@ -356,7 +368,21 @@ export function buildHabitRow({
 		streakEl.innerHTML = `<span>${streakCount}</span><i class="ti ti-flame" aria-hidden="true"></i>`;
 		left.appendChild(streakEl);
 	}
-	if (!habit.active) {
+	if (weeklyProgress && Number.isFinite(weeklyProgress.target)) {
+		const wkPill = document.createElement('span');
+		wkPill.className = 'tht-weekly-pill';
+		if (weeklyProgress.done >= weeklyProgress.target) wkPill.classList.add('is-met');
+		wkPill.textContent = `${weeklyProgress.done}/${weeklyProgress.target} wk`;
+		wkPill.title = `Weekly goal: ${weeklyProgress.done} of ${weeklyProgress.target} days this week`;
+		left.appendChild(wkPill);
+	}
+	if (isSkipped) {
+		const restTag = document.createElement('span');
+		restTag.className = 'tht-extra-tag';
+		restTag.textContent = 'Rest day';
+		restTag.title = 'Skipped for this day without breaking your streak';
+		left.appendChild(restTag);
+	} else if (!habit.active) {
 		const archived = document.createElement('span');
 		archived.className = 'tht-archived-tag';
 		archived.textContent = 'archived';
@@ -672,6 +698,38 @@ export function buildHabitRow({
 			if (ev.key === 'Enter') input.blur();
 		});
 		right.appendChild(input);
+	}
+
+	if (isSkipped) {
+		right.innerHTML = '';
+		card.style.cursor = '';
+		applyProgress(0, false);
+		if (typeof onUnskipHabit === 'function') {
+			const undoBtn = document.createElement('button');
+			undoBtn.type = 'button';
+			undoBtn.className = 'tht-undo-skip-btn';
+			undoBtn.textContent = 'Undo';
+			undoBtn.title = 'Restore habit for this day';
+			undoBtn.addEventListener('click', (ev) => {
+				ev.preventDefault();
+				ev.stopPropagation();
+				onUnskipHabit(habit.id);
+			});
+			right.appendChild(undoBtn);
+		}
+	} else if (habit.active && !hasRecordedValue(habit, values[habit.id]) && typeof onSkipHabit === 'function') {
+		const skipBtn = document.createElement('button');
+		skipBtn.type = 'button';
+		skipBtn.className = 'tht-skip-btn';
+		skipBtn.title = 'Rest today (keep streak)';
+		skipBtn.setAttribute('aria-label', `Skip ${habit.name} for today`);
+		skipBtn.innerHTML = '<i class="ti ti-circle-minus" aria-hidden="true"></i>';
+		skipBtn.addEventListener('click', (ev) => {
+			ev.preventDefault();
+			ev.stopPropagation();
+			onSkipHabit(habit.id);
+		});
+		right.prepend(skipBtn);
 	}
 
 	content.append(left, right);

@@ -4332,6 +4332,152 @@ export function buildStyles() {
 			.tht-sched-util-right .tui-btn-has-icon .ti {
 				font-size: 16px;
 			}
+			.tui-native-row:has(.tht-habit-row-tail) {
+				flex-wrap: wrap;
+				row-gap: 6px;
+				align-items: center;
+			}
+			.tui-native-row:has(.tht-habit-row-tail) .tht-list-item-main {
+				flex: 1 1 calc(100% - 40px);
+				min-width: 0;
+			}
+			.tui-native-row:has(.tht-habit-row-tail) .tht-habit-row-tail {
+				width: 100%;
+				justify-content: space-between;
+				padding-left: 26px;
+				box-sizing: border-box;
+				gap: 8px;
+			}
+			.tui-native-row:has(.tht-habit-row-tail) .tht-habit-row-meta {
+				flex-wrap: wrap;
+				opacity: 1 !important;
+				pointer-events: auto !important;
+			}
+			.tui-native-row:has(.tht-habit-row-tail) .tht-habit-row-actions {
+				position: static;
+				transform: none;
+				opacity: 1;
+				pointer-events: auto;
+			}
+		}
+
+		.tht-weekly-pill {
+			display: inline-flex;
+			align-items: center;
+			height: 20px;
+			padding: 0 7px;
+			border-radius: 999px;
+			font-size: 11px;
+			font-weight: 500;
+			color: var(--text-muted);
+			background: color-mix(in srgb, var(--text-default) 6%, transparent);
+			white-space: nowrap;
+			flex-shrink: 0;
+		}
+		.tht-weekly-pill.is-met {
+			color: var(--hab-fg, var(--color-primary-500));
+			background: color-mix(in srgb, var(--hab-fg, var(--color-primary-500)) 14%, transparent);
+		}
+		.tht-card.is-skipped {
+			opacity: 0.72;
+		}
+		.tht-skip-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 14px;
+			cursor: pointer;
+			opacity: 0;
+			transition: opacity 90ms ease, background-color 80ms ease, color 80ms ease;
+		}
+		.tht-card:hover .tht-skip-btn,
+		.tht-card:focus-within .tht-skip-btn,
+		.tht-skip-btn:focus-visible {
+			opacity: 1;
+		}
+		.tht-skip-btn:hover {
+			color: var(--text-default);
+			background: color-mix(in srgb, var(--text-default) 8%, transparent);
+		}
+		@media (pointer: coarse) {
+			.tht-skip-btn {
+				opacity: 0.85;
+				width: 28px;
+				height: 28px;
+			}
+		}
+		.tht-undo-skip-btn {
+			height: 24px;
+			padding: 0 9px;
+			border-radius: var(--radius-normal, 5px);
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12px;
+			font-weight: 500;
+			cursor: pointer;
+		}
+		.tht-undo-skip-btn:hover {
+			background: color-mix(in srgb, var(--text-default) 8%, transparent);
+		}
+		.tht-today-btn {
+			height: 26px !important;
+			min-height: 26px !important;
+			padding: 0 9px !important;
+			font-size: 12px !important;
+		}
+		.tht-month-search-clear {
+			position: relative;
+			margin-left: -26px;
+			margin-right: 4px;
+			width: 20px;
+			height: 20px;
+			border: none;
+			border-radius: 999px;
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 14px;
+			line-height: 1;
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.tht-month-search-clear:hover {
+			color: var(--text-default);
+			background: color-mix(in srgb, var(--text-default) 10%, transparent);
+		}
+		.tht-toast {
+			position: fixed;
+			left: 50%;
+			bottom: 20px;
+			transform: translateX(-50%);
+			z-index: 2147483640;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 7px 14px;
+			border-radius: 999px;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color));
+			color: var(--text-default);
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			box-shadow: var(--popover-shadow, 0 8px 24px rgba(0, 0, 0, 0.25));
+			font-size: 12.5px;
+			font-weight: 500;
+			pointer-events: none;
+			transition: opacity 160ms ease, transform 160ms ease;
+		}
+		.tht-toast.is-leaving {
+			opacity: 0;
+			transform: translateX(-50%) translateY(6px);
 		}
 
 		@media (prefers-reduced-motion: reduce) {

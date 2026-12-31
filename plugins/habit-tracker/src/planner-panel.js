@@ -260,6 +260,18 @@ export function mountPlannerPanel(panel, ctx) {
 		}
 		leftGroup.appendChild(heading);
 
+		if (viewMode === 'day' && !isToday) {
+			leftGroup.appendChild(
+				createButton({
+					label: 'Today',
+					variant: 'default',
+					className: 'tht-today-btn',
+					title: 'Jump to Today',
+					onClick: () => switchDate(getLocalIsoDate())
+				})
+			);
+		}
+
 		if (viewMode !== 'day') {
 			const stepIso = (delta) => (
 				viewMode === 'month'
@@ -1129,7 +1141,7 @@ export function mountPlannerPanel(panel, ctx) {
 		for (const day of days) {
 			const dObj = fromIsoDate(day.iso);
 			const dowLbl = dObj.toLocaleDateString('en-US', { weekday: 'short' }).toUpperCase();
-			const prog = computeDayProgress(catalog, day.entry.values, day.iso, day.entry.extraHabits);
+			const prog = computeDayProgress(catalog, day.entry.values, day.iso, day.entry.extraHabits, day.entry.skippedHabits);
 			const progHtml = prog.total > 0
 				? `<span class="tht-sched-week-prog${prog.done === prog.total ? ' is-complete' : ''}">${prog.done}/${prog.total}</span>`
 				: '';
@@ -1335,6 +1347,21 @@ export function mountPlannerPanel(panel, ctx) {
 			});
 			searchWrap.appendChild(searchIn);
 
+			if (monthEventQuery.trim()) {
+				const clearBtn = document.createElement('button');
+				clearBtn.type = 'button';
+				clearBtn.className = 'tht-month-search-clear';
+				clearBtn.textContent = '×';
+				clearBtn.title = 'Clear search';
+				clearBtn.setAttribute('aria-label', 'Clear search');
+				clearBtn.addEventListener('click', () => {
+					monthEventQuery = '';
+					render();
+					container.querySelector('.tht-sched-month-search-in')?.focus();
+				});
+				searchWrap.appendChild(clearBtn);
+			}
+
 			goToSlot = document.createElement('span');
 			goToSlot.className = 'tht-sched-month-goto-slot';
 			searchWrap.appendChild(goToSlot);
@@ -1435,7 +1462,7 @@ export function mountPlannerPanel(panel, ctx) {
 
 			for (const { cellDate, iso, events } of weekDays) {
 				const { entry } = ctrl.getDayData(iso);
-				const prog = computeDayProgress(catalog, entry.values, iso, entry.extraHabits);
+				const prog = computeDayProgress(catalog, entry.values, iso, entry.extraHabits, entry.skippedHabits);
 				const offs = ctrl.getOffPeriodsForDay(iso);
 
 				const cell = document.createElement('div');

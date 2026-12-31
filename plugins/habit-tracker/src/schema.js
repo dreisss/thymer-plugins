@@ -178,6 +178,9 @@ export function isPeriodScheduledForDate(period, isoDate, catalog = null) {
 
 export function isHabitScheduledForDate(habit, isoDate, catalog = null, entry = null) {
 	if (!isoDate || typeof isoDate !== 'string') return true;
+	if (Array.isArray(entry?.skippedHabits) && habit?.id && entry.skippedHabits.includes(habit.id)) {
+		return false;
+	}
 	if (Array.isArray(entry?.extraHabits) && habit?.id && entry.extraHabits.includes(habit.id)) {
 		return true;
 	}
@@ -200,7 +203,15 @@ export function isHabitScheduledForDate(habit, isoDate, catalog = null, entry = 
  * @param {number[]|undefined} daysOfWeek
  * @returns {string}
  */
-export function formatScheduleLabel(daysOfWeek) {
+export function normalizeWeeklyTarget(val) {
+	const num = Number(val);
+	if (!Number.isInteger(num) || num < 1 || num > 7) return null;
+	return num;
+}
+
+export function formatScheduleLabel(daysOfWeek, weeklyTarget = null) {
+	const wt = normalizeWeeklyTarget(weeklyTarget);
+	if (wt && wt < 7) return `${wt}× / week`;
 	const days = normalizeDaysOfWeek(daysOfWeek);
 	if (days.length === 7) return 'All week';
 
@@ -555,6 +566,7 @@ export function normalizeCatalog(raw) {
 			color,
 			type,
 			daysOfWeek: normalizeDaysOfWeek(h.daysOfWeek),
+			weeklyTarget: normalizeWeeklyTarget(h.weeklyTarget),
 			startTime: hStart,
 			endTime: hEnd,
 			active: h.active !== false,
@@ -671,7 +683,7 @@ function normalizeCalendarIntegration(raw) {
  * @returns {{v: number, values: Record<string, any>, activities: Record<string, string[]>, memory: string}}
  */
 export function parseDailyEntry(rawText) {
-	const empty = { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] };
+	const empty = { v: 1, values: {}, activities: {}, memory: '', extraHabits: [], skippedHabits: [] };
 	if (!rawText || typeof rawText !== 'string') return empty;
 	const trimmed = rawText.trim();
 	if (!trimmed) return empty;
@@ -694,7 +706,10 @@ export function parseDailyEntry(rawText) {
 			const extraHabits = Array.isArray(parsed.extraHabits)
 				? [...new Set(parsed.extraHabits.filter((id) => typeof id === 'string' && id.trim().length > 0))]
 				: [];
-			return { v: 1, values, activities, memory, extraHabits };
+			const skippedHabits = Array.isArray(parsed.skippedHabits)
+				? [...new Set(parsed.skippedHabits.filter((id) => typeof id === 'string' && id.trim().length > 0))]
+				: [];
+			return { v: 1, values, activities, memory, extraHabits, skippedHabits };
 		}
 	} catch {
 		// Ignore corrupted JSON and return clean entry
@@ -704,7 +719,7 @@ export function parseDailyEntry(rawText) {
 
 /**
  * Serialize a daily entry to a compact JSON string, omitting empty values.
- * @param {{v?: number, values?: Record<string, any>, activities?: Record<string, string[]>, memory?: string, extraHabits?: string[]}} entry
+ * @param {{v?: number, values?: Record<string, any>, activities?: Record<string, string[]>, memory?: string, extraHabits?: string[], skippedHabits?: string[]}} entry
  * @returns {string}
  */
 export function serializeDailyEntry(entry) {
@@ -728,15 +743,19 @@ export function serializeDailyEntry(entry) {
 	const cleanExtraHabits = Array.isArray(entry?.extraHabits)
 		? [...new Set(entry.extraHabits.filter((id) => typeof id === 'string' && id.trim().length > 0))]
 		: [];
+	const cleanSkippedHabits = Array.isArray(entry?.skippedHabits)
+		? [...new Set(entry.skippedHabits.filter((id) => typeof id === 'string' && id.trim().length > 0))]
+		: [];
 
 	const hasValues = Object.keys(cleanValues).length > 0;
 	const hasActivities = Object.keys(cleanActivities).length > 0;
-	if (!hasValues && !hasActivities && !memory && cleanExtraHabits.length === 0) return '';
+	if (!hasValues && !hasActivities && !memory && cleanExtraHabits.length === 0 && cleanSkippedHabits.length === 0) return '';
 
 	const payload = { v: 1, values: cleanValues };
 	if (hasActivities) payload.activities = cleanActivities;
 	if (memory) payload.memory = memory;
 	if (cleanExtraHabits.length > 0) payload.extraHabits = cleanExtraHabits;
+	if (cleanSkippedHabits.length > 0) payload.skippedHabits = cleanSkippedHabits;
 	return JSON.stringify(payload);
 }
 
@@ -867,8 +886,12 @@ export function resetQuitHabit(catalog, habitId, atIso = getLocalIsoDate()) {
  * @param {string|null} [dayIso]
  * @returns {Array<{group: any, habits: Array<any>}>}
  */
-export function getVisibleGroupsForDay(catalog, values = {}, dayIso = null, extraHabits = []) {
-	const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
+export function getVisibleGroupsForDay(catalog, values = {}, dayIso = null, extraHabits = [], skippedHabits = []) {
+	const cleanSkipped = Array.isArray(skippedHabits) ? skippedHabits : [];
+	const entry = {
+		extraHabits: Array.isArray(extraHabits) ? extraHabits : [],
+		skippedHabits: cleanSkipped
+	};
 	const byGroup = new Map();
 	for (const g of catalog.groups) {
 		byGroup.set(g.id, []);
@@ -876,8 +899,9 @@ export function getVisibleGroupsForDay(catalog, values = {}, dayIso = null, extr
 
 	for (const habit of catalog.habits) {
 		const val = values[habit.id];
+		const isSkipped = cleanSkipped.includes(habit.id);
 		const scheduled = isHabitScheduledForDate(habit, dayIso, catalog, entry);
-		const isVisible = (habit.active && scheduled) || hasRecordedValue(habit, val);
+		const isVisible = (habit.active && (scheduled || isSkipped)) || hasRecordedValue(habit, val);
 		if (!isVisible) continue;
 		const bucket = byGroup.get(habit.groupId) || byGroup.get(catalog.groups[0]?.id);
 		if (bucket) bucket.push(habit);
@@ -897,11 +921,16 @@ export function getVisibleGroupsForDay(catalog, values = {}, dayIso = null, extr
  * Return active habits that are currently unscheduled/paused on `dayIso` and have no recorded value.
  * Used to populate the "+ Extraordinary" picker for extraordinary days.
  */
-export function getUnscheduledActiveHabitsForDay(catalog, values = {}, dayIso = null, extraHabits = []) {
-	const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
+export function getUnscheduledActiveHabitsForDay(catalog, values = {}, dayIso = null, extraHabits = [], skippedHabits = []) {
+	const cleanSkipped = Array.isArray(skippedHabits) ? skippedHabits : [];
+	const entry = {
+		extraHabits: Array.isArray(extraHabits) ? extraHabits : [],
+		skippedHabits: cleanSkipped
+	};
 	return (catalog?.habits || [])
 		.filter((habit) => {
 			if (!habit.active) return false;
+			if (cleanSkipped.includes(habit.id)) return false;
 			if (isHabitScheduledForDate(habit, dayIso, catalog, entry)) return false;
 			if (hasRecordedValue(habit, values[habit.id])) return false;
 			return true;
@@ -915,10 +944,14 @@ export function getUnscheduledActiveHabitsForDay(catalog, values = {}, dayIso = 
  * @param {Record<string, any>} values
  * @param {string|null} [dayIso]
  * @param {string[]} [extraHabits]
+ * @param {string[]} [skippedHabits]
  * @returns {{done: number, total: number}}
  */
-export function computeDayProgress(catalog, values = {}, dayIso = null, extraHabits = []) {
-	const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
+export function computeDayProgress(catalog, values = {}, dayIso = null, extraHabits = [], skippedHabits = []) {
+	const entry = {
+		extraHabits: Array.isArray(extraHabits) ? extraHabits : [],
+		skippedHabits: Array.isArray(skippedHabits) ? skippedHabits : []
+	};
 	const todayIso = getLocalIsoDate();
 	let done = 0;
 	let total = 0;
@@ -962,6 +995,7 @@ export function addHabit(catalog, input) {
 			: OPTION_COLORS[next.habits.length % OPTION_COLORS.length],
 		type,
 		daysOfWeek: normalizeDaysOfWeek(input.daysOfWeek),
+		weeklyTarget: normalizeWeeklyTarget(input.weeklyTarget),
 		startTime,
 		endTime,
 		active: true,
@@ -1037,6 +1071,9 @@ export function updateHabit(catalog, habitId, patch) {
 		habit.groupId = patch.groupId;
 	}
 	patchItemSchedule(habit, patch);
+	if (patch.weeklyTarget !== undefined) {
+		habit.weeklyTarget = normalizeWeeklyTarget(patch.weeklyTarget);
+	}
 	if (habit.type === 'number' || patch.type === 'number') {
 		if (patch.target !== undefined) {
 			const tNum = Number(patch.target);

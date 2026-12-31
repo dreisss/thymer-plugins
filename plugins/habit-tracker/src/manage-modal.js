@@ -219,17 +219,38 @@ function createScheduleApplyControl(item, onRemoveSnapshot) {
 	};
 }
 
+function showSettingsToast(message) {
+	if (!message || typeof document === 'undefined') return;
+	document.querySelectorAll('.tht-toast').forEach((el) => el.remove());
+	const toast = document.createElement('div');
+	toast.className = 'tht-toast';
+	toast.setAttribute('role', 'status');
+	toast.innerHTML = `<i class="ti ti-check" aria-hidden="true"></i><span>${escapeHtml(message)}</span>`;
+	document.body.appendChild(toast);
+	setTimeout(() => {
+		toast.classList.add('is-leaving');
+		setTimeout(() => toast.remove(), 180);
+	}, 2000);
+}
+
 function createScheduleSplitRow({
 	daysOfWeek = ALL_DAYS_OF_WEEK,
+	weeklyTarget = null,
+	showWeeklyTarget = false,
 	startTime = '',
 	endTime = '',
 	onDaysChange = null,
+	onWeeklyTargetChange = null,
 	onTimeChange = null
 } = {}) {
 	const splitRow = document.createElement('div');
 	splitRow.className = 'tht-sched-split-row';
 
 	const daysCtrl = createWeekdayPills(daysOfWeek, onDaysChange, { stacked: true });
+
+	let currentWeeklyTarget = Number.isInteger(Number(weeklyTarget)) && Number(weeklyTarget) >= 1 && Number(weeklyTarget) <= 6
+		? Number(weeklyTarget)
+		: null;
 
 	const timeCol = document.createElement('div');
 	timeCol.className = 'tht-sched-col';
@@ -244,9 +265,34 @@ function createScheduleSplitRow({
 	timeCol.append(timeLbl, timeRange.el);
 
 	splitRow.append(daysCtrl.el, timeCol);
+
+	if (showWeeklyTarget) {
+		const wkCol = document.createElement('div');
+		wkCol.className = 'tht-sched-col';
+		const wkLbl = document.createElement('span');
+		wkLbl.className = 'tht-options-label';
+		wkLbl.textContent = 'Weekly goal';
+		const wkSelect = createSelect({
+			value: currentWeeklyTarget ? String(currentWeeklyTarget) : '',
+			minWidth: 124,
+			title: 'Flexible weekly frequency',
+			options: [
+				{ value: '', label: 'Fixed days', icon: 'ti-calendar-event' },
+				...[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `${n}× / week`, icon: 'ti-repeat' }))
+			],
+			onChange: (val) => {
+				currentWeeklyTarget = val ? Number(val) : null;
+				if (typeof onWeeklyTargetChange === 'function') onWeeklyTargetChange(currentWeeklyTarget);
+			}
+		});
+		wkCol.append(wkLbl, wkSelect.el);
+		splitRow.appendChild(wkCol);
+	}
+
 	return {
 		el: splitRow,
 		getDays: daysCtrl.getDays,
+		getWeeklyTarget: () => currentWeeklyTarget,
 		getStartTime: timeRange.getStartTime,
 		getEndTime: timeRange.getEndTime
 	};
@@ -670,8 +716,11 @@ export function openManageHabitsModal({
 
 		row1.append(colorIconPicker.el, nameInput, groupSelect.el, typeSelect.el);
 
-		// Schedule row: Active days (left) + Planned time (right)
-		const schedSplitCtrl = createScheduleSplitRow({ daysOfWeek: normalizeDaysOfWeek() });
+		// Schedule row: Active days (left) + Planned time + Weekly goal
+		const schedSplitCtrl = createScheduleSplitRow({
+			daysOfWeek: normalizeDaysOfWeek(),
+			showWeeklyTarget: true
+		});
 		const schedSplitRow = schedSplitCtrl.el;
 
 		// Optional daily target & unit for Number habits
@@ -752,6 +801,7 @@ export function openManageHabitsModal({
 				groupId: groupSelect.getValue(),
 				type: resolvedType,
 				daysOfWeek: schedSplitCtrl.getDays(),
+				weeklyTarget: schedSplitCtrl.getWeeklyTarget(),
 				startTime: schedSplitCtrl.getStartTime(),
 				endTime: schedSplitCtrl.getEndTime(),
 				options: cleanOpts,
@@ -850,7 +900,7 @@ export function openManageHabitsModal({
 				const metaWrap = document.createElement('div');
 				metaWrap.className = 'tht-habit-row-meta';
 				const typeLbl = TYPE_META[h.type]?.label || h.type;
-				const schedLbl = formatScheduleLabel(h.daysOfWeek);
+				const schedLbl = formatScheduleLabel(h.daysOfWeek, h.weeklyTarget);
 				const timeLbl = formatHabitTimeRange(h);
 				const goalLbl = h.type === 'number' && h.target > 0
 					? `${h.target}${h.unit ? ` ${h.unit}` : ''}/day`
@@ -926,12 +976,19 @@ export function openManageHabitsModal({
 					let eApplyCtrl = null;
 					const eSchedSplitCtrl = createScheduleSplitRow({
 						daysOfWeek: h.daysOfWeek,
+						weeklyTarget: h.weeklyTarget || null,
+						showWeeklyTarget: true,
 						startTime: h.startTime || '',
 						endTime: h.endTime || '',
 						onDaysChange: (nextDays) => {
 							commitCatalog(updateHabit(catalog, h.id, {
 								daysOfWeek: nextDays,
 								effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
+							}), false);
+						},
+						onWeeklyTargetChange: (nextWeeklyTarget) => {
+							commitCatalog(updateHabit(catalog, h.id, {
+								weeklyTarget: nextWeeklyTarget
 							}), false);
 						},
 						onTimeChange: ({ startTime: nextStart, endTime: nextEnd }) => {
@@ -2210,6 +2267,7 @@ export function openManageHabitsModal({
 					exportReportAsCsv(catalog, entriesByDate, targetDates),
 					'text/csv;charset=utf-8'
 				);
+				showSettingsToast('CSV exported');
 			}
 		});
 		const jsonBtn = createIconButton({
@@ -2223,6 +2281,7 @@ export function openManageHabitsModal({
 					exportReportAsJson(catalog, entriesByDate, targetDates, periodLabel),
 					'application/json;charset=utf-8'
 				);
+				showSettingsToast('JSON exported');
 			}
 		});
 		if (targetDates.length === 0) {

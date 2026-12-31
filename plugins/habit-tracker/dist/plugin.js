@@ -177,6 +177,9 @@ var plugins = (() => {
   __name(isPeriodScheduledForDate, "isPeriodScheduledForDate");
   function isHabitScheduledForDate(habit, isoDate, catalog2 = null, entry = null) {
     if (!isoDate || typeof isoDate !== "string") return true;
+    if (Array.isArray(entry?.skippedHabits) && habit?.id && entry.skippedHabits.includes(habit.id)) {
+      return false;
+    }
     if (Array.isArray(entry?.extraHabits) && habit?.id && entry.extraHabits.includes(habit.id)) {
       return true;
     }
@@ -193,7 +196,15 @@ var plugins = (() => {
     return true;
   }
   __name(isHabitScheduledForDate, "isHabitScheduledForDate");
-  function formatScheduleLabel(daysOfWeek) {
+  function normalizeWeeklyTarget(val) {
+    const num = Number(val);
+    if (!Number.isInteger(num) || num < 1 || num > 7) return null;
+    return num;
+  }
+  __name(normalizeWeeklyTarget, "normalizeWeeklyTarget");
+  function formatScheduleLabel(daysOfWeek, weeklyTarget = null) {
+    const wt = normalizeWeeklyTarget(weeklyTarget);
+    if (wt && wt < 7) return `${wt}\xD7 / week`;
     const days = normalizeDaysOfWeek(daysOfWeek);
     if (days.length === 7) return "All week";
     const set = new Set(days);
@@ -476,6 +487,7 @@ var plugins = (() => {
         color,
         type,
         daysOfWeek: normalizeDaysOfWeek(h.daysOfWeek),
+        weeklyTarget: normalizeWeeklyTarget(h.weeklyTarget),
         startTime: hStart,
         endTime: hEnd,
         active: h.active !== false,
@@ -582,7 +594,7 @@ var plugins = (() => {
   }
   __name(normalizeCatalog, "normalizeCatalog");
   function parseDailyEntry(rawText) {
-    const empty = { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
+    const empty = { v: 1, values: {}, activities: {}, memory: "", extraHabits: [], skippedHabits: [] };
     if (!rawText || typeof rawText !== "string") return empty;
     const trimmed = rawText.trim();
     if (!trimmed) return empty;
@@ -601,7 +613,8 @@ var plugins = (() => {
         }
         const memory = typeof parsed.memory === "string" ? parsed.memory : "";
         const extraHabits = Array.isArray(parsed.extraHabits) ? [...new Set(parsed.extraHabits.filter((id) => typeof id === "string" && id.trim().length > 0))] : [];
-        return { v: 1, values, activities, memory, extraHabits };
+        const skippedHabits = Array.isArray(parsed.skippedHabits) ? [...new Set(parsed.skippedHabits.filter((id) => typeof id === "string" && id.trim().length > 0))] : [];
+        return { v: 1, values, activities, memory, extraHabits, skippedHabits };
       }
     } catch {
     }
@@ -625,13 +638,15 @@ var plugins = (() => {
     }
     const memory = typeof entry?.memory === "string" ? entry.memory.trim() : "";
     const cleanExtraHabits = Array.isArray(entry?.extraHabits) ? [...new Set(entry.extraHabits.filter((id) => typeof id === "string" && id.trim().length > 0))] : [];
+    const cleanSkippedHabits = Array.isArray(entry?.skippedHabits) ? [...new Set(entry.skippedHabits.filter((id) => typeof id === "string" && id.trim().length > 0))] : [];
     const hasValues = Object.keys(cleanValues).length > 0;
     const hasActivities = Object.keys(cleanActivities).length > 0;
-    if (!hasValues && !hasActivities && !memory && cleanExtraHabits.length === 0) return "";
+    if (!hasValues && !hasActivities && !memory && cleanExtraHabits.length === 0 && cleanSkippedHabits.length === 0) return "";
     const payload = { v: 1, values: cleanValues };
     if (hasActivities) payload.activities = cleanActivities;
     if (memory) payload.memory = memory;
     if (cleanExtraHabits.length > 0) payload.extraHabits = cleanExtraHabits;
+    if (cleanSkippedHabits.length > 0) payload.skippedHabits = cleanSkippedHabits;
     return JSON.stringify(payload);
   }
   __name(serializeDailyEntry, "serializeDailyEntry");
@@ -693,16 +708,21 @@ var plugins = (() => {
     return next;
   }
   __name(resetQuitHabit, "resetQuitHabit");
-  function getVisibleGroupsForDay(catalog2, values = {}, dayIso = null, extraHabits = []) {
-    const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
+  function getVisibleGroupsForDay(catalog2, values = {}, dayIso = null, extraHabits = [], skippedHabits = []) {
+    const cleanSkipped = Array.isArray(skippedHabits) ? skippedHabits : [];
+    const entry = {
+      extraHabits: Array.isArray(extraHabits) ? extraHabits : [],
+      skippedHabits: cleanSkipped
+    };
     const byGroup = /* @__PURE__ */ new Map();
     for (const g of catalog2.groups) {
       byGroup.set(g.id, []);
     }
     for (const habit of catalog2.habits) {
       const val = values[habit.id];
+      const isSkipped = cleanSkipped.includes(habit.id);
       const scheduled = isHabitScheduledForDate(habit, dayIso, catalog2, entry);
-      const isVisible = habit.active && scheduled || hasRecordedValue(habit, val);
+      const isVisible = habit.active && (scheduled || isSkipped) || hasRecordedValue(habit, val);
       if (!isVisible) continue;
       const bucket = byGroup.get(habit.groupId) || byGroup.get(catalog2.groups[0]?.id);
       if (bucket) bucket.push(habit);
@@ -717,18 +737,26 @@ var plugins = (() => {
     return result;
   }
   __name(getVisibleGroupsForDay, "getVisibleGroupsForDay");
-  function getUnscheduledActiveHabitsForDay(catalog2, values = {}, dayIso = null, extraHabits = []) {
-    const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
+  function getUnscheduledActiveHabitsForDay(catalog2, values = {}, dayIso = null, extraHabits = [], skippedHabits = []) {
+    const cleanSkipped = Array.isArray(skippedHabits) ? skippedHabits : [];
+    const entry = {
+      extraHabits: Array.isArray(extraHabits) ? extraHabits : [],
+      skippedHabits: cleanSkipped
+    };
     return (catalog2?.habits || []).filter((habit) => {
       if (!habit.active) return false;
+      if (cleanSkipped.includes(habit.id)) return false;
       if (isHabitScheduledForDate(habit, dayIso, catalog2, entry)) return false;
       if (hasRecordedValue(habit, values[habit.id])) return false;
       return true;
     }).sort((a, b) => a.order - b.order);
   }
   __name(getUnscheduledActiveHabitsForDay, "getUnscheduledActiveHabitsForDay");
-  function computeDayProgress(catalog2, values = {}, dayIso = null, extraHabits = []) {
-    const entry = { extraHabits: Array.isArray(extraHabits) ? extraHabits : [] };
+  function computeDayProgress(catalog2, values = {}, dayIso = null, extraHabits = [], skippedHabits = []) {
+    const entry = {
+      extraHabits: Array.isArray(extraHabits) ? extraHabits : [],
+      skippedHabits: Array.isArray(skippedHabits) ? skippedHabits : []
+    };
     const todayIso = getLocalIsoDate();
     let done = 0;
     let total = 0;
@@ -763,6 +791,7 @@ var plugins = (() => {
       color: OPTION_COLORS.includes(input.color) ? input.color : OPTION_COLORS[next.habits.length % OPTION_COLORS.length],
       type,
       daysOfWeek: normalizeDaysOfWeek(input.daysOfWeek),
+      weeklyTarget: normalizeWeeklyTarget(input.weeklyTarget),
       startTime,
       endTime,
       active: true,
@@ -831,6 +860,9 @@ var plugins = (() => {
       habit.groupId = patch.groupId;
     }
     patchItemSchedule(habit, patch);
+    if (patch.weeklyTarget !== void 0) {
+      habit.weeklyTarget = normalizeWeeklyTarget(patch.weeklyTarget);
+    }
     if (habit.type === "number" || patch.type === "number") {
       if (patch.target !== void 0) {
         const tNum = Number(patch.target);
@@ -5849,6 +5881,49 @@ var plugins = (() => {
     return toIsoDate(d);
   }
   __name(shiftPeriodAnchor, "shiftPeriodAnchor");
+  function getMondayWeekKey(iso) {
+    const d = fromIsoDate(iso);
+    const dow = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - dow);
+    return toIsoDate(d);
+  }
+  __name(getMondayWeekKey, "getMondayWeekKey");
+  function getWeekDoneCount(weekKey, doneSet) {
+    let count = 0;
+    for (let i = 0; i < 7; i++) {
+      if (doneSet.has(addDaysIso(weekKey, i))) count++;
+    }
+    return count;
+  }
+  __name(getWeekDoneCount, "getWeekDoneCount");
+  function shouldBreakStreakOnMiss(habit, iso, doneSet, entriesByDate, catalog2, currentWeekKey, weekCountCache) {
+    if (!isHabitScheduledForDate(habit, iso, catalog2, entriesByDate?.[iso])) return false;
+    const wt = Number(habit?.weeklyTarget);
+    if (Number.isInteger(wt) && wt >= 1 && wt <= 7) {
+      const wk = getMondayWeekKey(iso);
+      if (wk === currentWeekKey) return false;
+      let count = weekCountCache.get(wk);
+      if (count === void 0) {
+        count = getWeekDoneCount(wk, doneSet);
+        weekCountCache.set(wk, count);
+      }
+      return count < wt;
+    }
+    return true;
+  }
+  __name(shouldBreakStreakOnMiss, "shouldBreakStreakOnMiss");
+  function computeWeeklyHabitProgress(habit, entriesByDate, dayIso) {
+    const target = Number(habit?.weeklyTarget);
+    if (!habit || !Number.isInteger(target) || target < 1 || target > 7 || !dayIso) return null;
+    const wk = getMondayWeekKey(dayIso);
+    let done = 0;
+    for (let i = 0; i < 7; i++) {
+      const iso = addDaysIso(wk, i);
+      if (isHabitCompleted(habit, entriesByDate?.[iso]?.values?.[habit.id], iso)) done++;
+    }
+    return { done, target };
+  }
+  __name(computeWeeklyHabitProgress, "computeWeeklyHabitProgress");
   function computeHabitStreak(habit, entriesByDate, todayIso = getLocalIsoDate(), catalog2 = null) {
     if (habit?.type === "quit") {
       const rawStart = String(habit.quitStartedAt || "").trim();
@@ -5896,17 +5971,17 @@ var plugins = (() => {
     const doneSet = new Set(doneDates);
     doneDates.sort();
     const earliestIso = doneDates[0];
+    const currentWeekKey = getMondayWeekKey(todayIso);
+    const weekCountCache = /* @__PURE__ */ new Map();
     let current = 0;
     let cursor = todayIso;
     let safety = 0;
     while (cursor >= earliestIso && safety < 4e3) {
       safety++;
       const done = doneSet.has(cursor);
-      const scheduled = isHabitScheduledForDate(habit, cursor, catalog2, entriesByDate?.[cursor]);
       if (done) {
         current++;
-      } else if (cursor === todayIso) {
-      } else if (scheduled) {
+      } else if (cursor !== todayIso && shouldBreakStreakOnMiss(habit, cursor, doneSet, entriesByDate, catalog2, currentWeekKey, weekCountCache)) {
         break;
       }
       cursor = addDaysIso(cursor, -1);
@@ -5921,7 +5996,7 @@ var plugins = (() => {
       if (doneSet.has(walk)) {
         run++;
         if (run > best) best = run;
-      } else if (isHabitScheduledForDate(habit, walk, catalog2, entriesByDate?.[walk])) {
+      } else if (shouldBreakStreakOnMiss(habit, walk, doneSet, entriesByDate, catalog2, currentWeekKey, weekCountCache)) {
         run = 0;
       }
       walk = addDaysIso(walk, 1);
@@ -5932,6 +6007,8 @@ var plugins = (() => {
   function computeCurrentHabitStreak(habit, entriesByDate, todayIso, catalog2, completionIndex) {
     if (habit?.type === "quit") return computeHabitStreak(habit, entriesByDate, todayIso, catalog2).current;
     if (!completionIndex?.dates?.size || !completionIndex.earliestIso) return 0;
+    const currentWeekKey = getMondayWeekKey(todayIso);
+    const weekCountCache = /* @__PURE__ */ new Map();
     let current = 0;
     let cursor = todayIso;
     let safety = 0;
@@ -5939,7 +6016,7 @@ var plugins = (() => {
       safety++;
       if (completionIndex.dates.has(cursor)) {
         current++;
-      } else if (cursor !== todayIso && isHabitScheduledForDate(habit, cursor, catalog2, entriesByDate?.[cursor])) {
+      } else if (cursor !== todayIso && shouldBreakStreakOnMiss(habit, cursor, completionIndex.dates, entriesByDate, catalog2, currentWeekKey, weekCountCache)) {
         break;
       }
       cursor = addDaysIso(cursor, -1);
@@ -6280,7 +6357,8 @@ var plugins = (() => {
         ...entry,
         values: { ...entry?.values || {} },
         activities: { ...entry?.activities || {} },
-        extraHabits: Array.isArray(entry?.extraHabits) ? [...entry.extraHabits] : []
+        extraHabits: Array.isArray(entry?.extraHabits) ? [...entry.extraHabits] : [],
+        skippedHabits: Array.isArray(entry?.skippedHabits) ? [...entry.skippedHabits] : []
       };
       const p = Promise.resolve(writeEntry(rec, snapshot)).catch(() => {
       });
@@ -6323,7 +6401,13 @@ var plugins = (() => {
       }
     }, "syncHistory");
     const notifyProgress = /* @__PURE__ */ __name((entry) => {
-      const progress = computeDayProgress(getCatalog(), entry.values, activeDayIso, entry.extraHabits);
+      const progress = computeDayProgress(
+        getCatalog(),
+        entry.values,
+        activeDayIso,
+        entry.extraHabits,
+        entry.skippedHabits
+      );
       onProgressChange?.(activeRecord, activeDayIso, progress);
       return progress;
     }, "notifyProgress");
@@ -6365,6 +6449,28 @@ var plugins = (() => {
       onRerender?.();
       return { entry, progress, changed: true };
     }, "removeExtraHabit");
+    const skipHabitForDay = /* @__PURE__ */ __name((habitId) => {
+      const entry = activeEntry;
+      const prev = Array.isArray(entry.skippedHabits) ? entry.skippedHabits : [];
+      if (prev.includes(habitId)) return { entry, changed: false };
+      entry.skippedHabits = [...prev, habitId];
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      const progress = notifyProgress(entry);
+      onRerender?.();
+      return { entry, progress, changed: true };
+    }, "skipHabitForDay");
+    const unskipHabitForDay = /* @__PURE__ */ __name((habitId) => {
+      const entry = activeEntry;
+      const prev = Array.isArray(entry.skippedHabits) ? entry.skippedHabits : [];
+      if (!prev.includes(habitId)) return { entry, changed: false };
+      entry.skippedHabits = prev.filter((id) => id !== habitId);
+      persistEntry(activeRecord, entry);
+      syncHistory(entry);
+      const progress = notifyProgress(entry);
+      onRerender?.();
+      return { entry, progress, changed: true };
+    }, "unskipHabitForDay");
     const setPeriodTags = /* @__PURE__ */ __name((periodId, tagIds) => {
       const entry = activeEntry;
       entry.activities[periodId] = tagIds;
@@ -6396,6 +6502,8 @@ var plugins = (() => {
       setHabitValue,
       addExtraHabit,
       removeExtraHabit,
+      skipHabitForDay,
+      unskipHabitForDay,
       setPeriodTags,
       setMemory,
       selectDate,
@@ -11066,6 +11174,152 @@ var plugins = (() => {
 			.tht-sched-util-right .tui-btn-has-icon .ti {
 				font-size: 16px;
 			}
+			.tui-native-row:has(.tht-habit-row-tail) {
+				flex-wrap: wrap;
+				row-gap: 6px;
+				align-items: center;
+			}
+			.tui-native-row:has(.tht-habit-row-tail) .tht-list-item-main {
+				flex: 1 1 calc(100% - 40px);
+				min-width: 0;
+			}
+			.tui-native-row:has(.tht-habit-row-tail) .tht-habit-row-tail {
+				width: 100%;
+				justify-content: space-between;
+				padding-left: 26px;
+				box-sizing: border-box;
+				gap: 8px;
+			}
+			.tui-native-row:has(.tht-habit-row-tail) .tht-habit-row-meta {
+				flex-wrap: wrap;
+				opacity: 1 !important;
+				pointer-events: auto !important;
+			}
+			.tui-native-row:has(.tht-habit-row-tail) .tht-habit-row-actions {
+				position: static;
+				transform: none;
+				opacity: 1;
+				pointer-events: auto;
+			}
+		}
+
+		.tht-weekly-pill {
+			display: inline-flex;
+			align-items: center;
+			height: 20px;
+			padding: 0 7px;
+			border-radius: 999px;
+			font-size: 11px;
+			font-weight: 500;
+			color: var(--text-muted);
+			background: color-mix(in srgb, var(--text-default) 6%, transparent);
+			white-space: nowrap;
+			flex-shrink: 0;
+		}
+		.tht-weekly-pill.is-met {
+			color: var(--hab-fg, var(--color-primary-500));
+			background: color-mix(in srgb, var(--hab-fg, var(--color-primary-500)) 14%, transparent);
+		}
+		.tht-card.is-skipped {
+			opacity: 0.72;
+		}
+		.tht-skip-btn {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 24px;
+			height: 24px;
+			padding: 0;
+			border: none;
+			border-radius: var(--radius-normal, 5px);
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 14px;
+			cursor: pointer;
+			opacity: 0;
+			transition: opacity 90ms ease, background-color 80ms ease, color 80ms ease;
+		}
+		.tht-card:hover .tht-skip-btn,
+		.tht-card:focus-within .tht-skip-btn,
+		.tht-skip-btn:focus-visible {
+			opacity: 1;
+		}
+		.tht-skip-btn:hover {
+			color: var(--text-default);
+			background: color-mix(in srgb, var(--text-default) 8%, transparent);
+		}
+		@media (pointer: coarse) {
+			.tht-skip-btn {
+				opacity: 0.85;
+				width: 28px;
+				height: 28px;
+			}
+		}
+		.tht-undo-skip-btn {
+			height: 24px;
+			padding: 0 9px;
+			border-radius: var(--radius-normal, 5px);
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			background: transparent;
+			color: var(--text-default);
+			font-family: inherit;
+			font-size: 12px;
+			font-weight: 500;
+			cursor: pointer;
+		}
+		.tht-undo-skip-btn:hover {
+			background: color-mix(in srgb, var(--text-default) 8%, transparent);
+		}
+		.tht-today-btn {
+			height: 26px !important;
+			min-height: 26px !important;
+			padding: 0 9px !important;
+			font-size: 12px !important;
+		}
+		.tht-month-search-clear {
+			position: relative;
+			margin-left: -26px;
+			margin-right: 4px;
+			width: 20px;
+			height: 20px;
+			border: none;
+			border-radius: 999px;
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 14px;
+			line-height: 1;
+			cursor: pointer;
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+		}
+		.tht-month-search-clear:hover {
+			color: var(--text-default);
+			background: color-mix(in srgb, var(--text-default) 10%, transparent);
+		}
+		.tht-toast {
+			position: fixed;
+			left: 50%;
+			bottom: 20px;
+			transform: translateX(-50%);
+			z-index: 2147483640;
+			display: inline-flex;
+			align-items: center;
+			gap: 6px;
+			padding: 7px 14px;
+			border-radius: 999px;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color));
+			color: var(--text-default);
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			box-shadow: var(--popover-shadow, 0 8px 24px rgba(0, 0, 0, 0.25));
+			font-size: 12.5px;
+			font-weight: 500;
+			pointer-events: none;
+			transition: opacity 160ms ease, transform 160ms ease;
+		}
+		.tht-toast.is-leaving {
+			opacity: 0;
+			transform: translateX(-50%) translateY(6px);
 		}
 
 		@media (prefers-reduced-motion: reduce) {
@@ -11903,6 +12157,7 @@ var plugins = (() => {
     const streaks = workspace.getStreaks();
     const values = { ...entry.values || {} };
     const extraHabits = Array.isArray(entry.extraHabits) ? entry.extraHabits : [];
+    const skippedHabits = Array.isArray(entry.skippedHabits) ? entry.skippedHabits : [];
     const container = document.createElement("div");
     container.className = "tht-container";
     container.dataset.recordGuid = recordGuid;
@@ -11915,7 +12170,7 @@ var plugins = (() => {
     const badge = document.createElement("span");
     badge.className = "tht-badge";
     const refreshBadge = /* @__PURE__ */ __name(() => {
-      const { done, total } = computeDayProgress(workspace.getCatalog(), values, dayIso, extraHabits);
+      const { done, total } = computeDayProgress(workspace.getCatalog(), values, dayIso, extraHabits, skippedHabits);
       if (total === 0) {
         badge.style.display = "none";
         return;
@@ -11975,7 +12230,7 @@ var plugins = (() => {
       body.innerHTML = "";
       groupRefreshers.length = 0;
       const activeCatalog = workspace.getCatalog();
-      const rawGroups = getVisibleGroupsForDay(activeCatalog, values, dayIso, extraHabits);
+      const rawGroups = getVisibleGroupsForDay(activeCatalog, values, dayIso, extraHabits, skippedHabits);
       const visibleGroups = rawGroups.map(({ group, habits }) => {
         const filtered = habits.filter((h) => {
           if (statusFilter === "all") return true;
@@ -12038,26 +12293,31 @@ var plugins = (() => {
           const rowsEl = document.createElement("div");
           rowsEl.className = "tht-group-rows";
           for (const habit of habits) {
+            const historyByDate = workspace.getHistoryByDate?.() || {};
             rowsEl.appendChild(buildHabitRow({
               habit,
               values,
               dayIso,
               getOptions: /* @__PURE__ */ __name(() => workspace.getCatalog()?.habits?.find((h) => h.id === habit.id)?.options || habit.options || [], "getOptions"),
               streakCount: streaks[habit.id] || 0,
+              weeklyProgress: computeWeeklyHabitProgress(habit, historyByDate, dayIso),
               isExtra: extraHabits.includes(habit.id),
+              isSkipped: skippedHabits.includes(habit.id),
               emitChange,
               schedulePending: session.schedulePending,
               flushPendingKey: session.flushPending,
               onAddOption: /* @__PURE__ */ __name((id, label) => workspace.addOption(id, label), "onAddOption"),
               onResetQuit: /* @__PURE__ */ __name((id, atIso) => workspace.resetQuit(id, atIso), "onResetQuit"),
-              onRemoveExtraHabit: /* @__PURE__ */ __name((id) => session.removeExtraHabit(id), "onRemoveExtraHabit")
+              onRemoveExtraHabit: /* @__PURE__ */ __name((id) => session.removeExtraHabit(id), "onRemoveExtraHabit"),
+              onSkipHabit: /* @__PURE__ */ __name((id) => session.skipHabitForDay(id), "onSkipHabit"),
+              onUnskipHabit: /* @__PURE__ */ __name((id) => session.unskipHabitForDay(id), "onUnskipHabit")
             }));
           }
           groupEl.append(groupBtn, rowsEl);
           body.appendChild(groupEl);
         }
       }
-      const unscheduled = getUnscheduledActiveHabitsForDay(activeCatalog, values, dayIso, extraHabits);
+      const unscheduled = getUnscheduledActiveHabitsForDay(activeCatalog, values, dayIso, extraHabits, skippedHabits);
       if (unscheduled.length > 0) {
         const extraRow = document.createElement("div");
         extraRow.className = "tht-extra-row";
@@ -12094,18 +12354,23 @@ var plugins = (() => {
     dayIso = null,
     getOptions = null,
     streakCount = 0,
+    weeklyProgress = null,
     isExtra = false,
+    isSkipped = false,
     emitChange,
     schedulePending = null,
     flushPendingKey = null,
     onAddOption = null,
     onResetQuit = null,
-    onRemoveExtraHabit = null
+    onRemoveExtraHabit = null,
+    onSkipHabit = null,
+    onUnskipHabit = null
   }) {
     const card = document.createElement("div");
     card.className = "tht-card";
     card.dataset.color = habit.color || "blue";
     if (!habit.active) card.classList.add("is-archived");
+    if (isSkipped) card.classList.add("is-skipped");
     const fillBg = document.createElement("div");
     fillBg.className = "tht-card-fill";
     card.appendChild(fillBg);
@@ -12146,7 +12411,21 @@ var plugins = (() => {
       streakEl.innerHTML = `<span>${streakCount}</span><i class="ti ti-flame" aria-hidden="true"></i>`;
       left.appendChild(streakEl);
     }
-    if (!habit.active) {
+    if (weeklyProgress && Number.isFinite(weeklyProgress.target)) {
+      const wkPill = document.createElement("span");
+      wkPill.className = "tht-weekly-pill";
+      if (weeklyProgress.done >= weeklyProgress.target) wkPill.classList.add("is-met");
+      wkPill.textContent = `${weeklyProgress.done}/${weeklyProgress.target} wk`;
+      wkPill.title = `Weekly goal: ${weeklyProgress.done} of ${weeklyProgress.target} days this week`;
+      left.appendChild(wkPill);
+    }
+    if (isSkipped) {
+      const restTag = document.createElement("span");
+      restTag.className = "tht-extra-tag";
+      restTag.textContent = "Rest day";
+      restTag.title = "Skipped for this day without breaking your streak";
+      left.appendChild(restTag);
+    } else if (!habit.active) {
       const archived = document.createElement("span");
       archived.className = "tht-archived-tag";
       archived.textContent = "archived";
@@ -12436,6 +12715,37 @@ var plugins = (() => {
         if (ev.key === "Enter") input.blur();
       });
       right.appendChild(input);
+    }
+    if (isSkipped) {
+      right.innerHTML = "";
+      card.style.cursor = "";
+      applyProgress(0, false);
+      if (typeof onUnskipHabit === "function") {
+        const undoBtn = document.createElement("button");
+        undoBtn.type = "button";
+        undoBtn.className = "tht-undo-skip-btn";
+        undoBtn.textContent = "Undo";
+        undoBtn.title = "Restore habit for this day";
+        undoBtn.addEventListener("click", (ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          onUnskipHabit(habit.id);
+        });
+        right.appendChild(undoBtn);
+      }
+    } else if (habit.active && !hasRecordedValue(habit, values[habit.id]) && typeof onSkipHabit === "function") {
+      const skipBtn = document.createElement("button");
+      skipBtn.type = "button";
+      skipBtn.className = "tht-skip-btn";
+      skipBtn.title = "Rest today (keep streak)";
+      skipBtn.setAttribute("aria-label", `Skip ${habit.name} for today`);
+      skipBtn.innerHTML = '<i class="ti ti-circle-minus" aria-hidden="true"></i>';
+      skipBtn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        onSkipHabit(habit.id);
+      });
+      right.prepend(skipBtn);
     }
     content.append(left, right);
     card.appendChild(content);
@@ -12985,16 +13295,34 @@ var plugins = (() => {
     };
   }
   __name(createScheduleApplyControl, "createScheduleApplyControl");
+  function showSettingsToast(message) {
+    if (!message || typeof document === "undefined") return;
+    document.querySelectorAll(".tht-toast").forEach((el) => el.remove());
+    const toast = document.createElement("div");
+    toast.className = "tht-toast";
+    toast.setAttribute("role", "status");
+    toast.innerHTML = `<i class="ti ti-check" aria-hidden="true"></i><span>${escapeHtml(message)}</span>`;
+    document.body.appendChild(toast);
+    setTimeout(() => {
+      toast.classList.add("is-leaving");
+      setTimeout(() => toast.remove(), 180);
+    }, 2e3);
+  }
+  __name(showSettingsToast, "showSettingsToast");
   function createScheduleSplitRow({
     daysOfWeek = ALL_DAYS_OF_WEEK,
+    weeklyTarget = null,
+    showWeeklyTarget = false,
     startTime = "",
     endTime = "",
     onDaysChange = null,
+    onWeeklyTargetChange = null,
     onTimeChange = null
   } = {}) {
     const splitRow = document.createElement("div");
     splitRow.className = "tht-sched-split-row";
     const daysCtrl = createWeekdayPills(daysOfWeek, onDaysChange, { stacked: true });
+    let currentWeeklyTarget = Number.isInteger(Number(weeklyTarget)) && Number(weeklyTarget) >= 1 && Number(weeklyTarget) <= 6 ? Number(weeklyTarget) : null;
     const timeCol = document.createElement("div");
     timeCol.className = "tht-sched-col";
     const timeLbl = document.createElement("span");
@@ -13007,9 +13335,32 @@ var plugins = (() => {
     });
     timeCol.append(timeLbl, timeRange.el);
     splitRow.append(daysCtrl.el, timeCol);
+    if (showWeeklyTarget) {
+      const wkCol = document.createElement("div");
+      wkCol.className = "tht-sched-col";
+      const wkLbl = document.createElement("span");
+      wkLbl.className = "tht-options-label";
+      wkLbl.textContent = "Weekly goal";
+      const wkSelect = createSelect({
+        value: currentWeeklyTarget ? String(currentWeeklyTarget) : "",
+        minWidth: 124,
+        title: "Flexible weekly frequency",
+        options: [
+          { value: "", label: "Fixed days", icon: "ti-calendar-event" },
+          ...[1, 2, 3, 4, 5, 6].map((n) => ({ value: String(n), label: `${n}\xD7 / week`, icon: "ti-repeat" }))
+        ],
+        onChange: /* @__PURE__ */ __name((val) => {
+          currentWeeklyTarget = val ? Number(val) : null;
+          if (typeof onWeeklyTargetChange === "function") onWeeklyTargetChange(currentWeeklyTarget);
+        }, "onChange")
+      });
+      wkCol.append(wkLbl, wkSelect.el);
+      splitRow.appendChild(wkCol);
+    }
     return {
       el: splitRow,
       getDays: daysCtrl.getDays,
+      getWeeklyTarget: /* @__PURE__ */ __name(() => currentWeeklyTarget, "getWeeklyTarget"),
       getStartTime: timeRange.getStartTime,
       getEndTime: timeRange.getEndTime
     };
@@ -13383,7 +13734,10 @@ var plugins = (() => {
       });
       typeSelect.el.classList.add("tht-hab-select");
       row1.append(colorIconPicker.el, nameInput, groupSelect.el, typeSelect.el);
-      const schedSplitCtrl = createScheduleSplitRow({ daysOfWeek: normalizeDaysOfWeek() });
+      const schedSplitCtrl = createScheduleSplitRow({
+        daysOfWeek: normalizeDaysOfWeek(),
+        showWeeklyTarget: true
+      });
       const schedSplitRow = schedSplitCtrl.el;
       const numGoalRow = document.createElement("div");
       numGoalRow.className = "tui-row-wrap tht-hab-meta-row";
@@ -13445,6 +13799,7 @@ var plugins = (() => {
           groupId: groupSelect.getValue(),
           type: resolvedType,
           daysOfWeek: schedSplitCtrl.getDays(),
+          weeklyTarget: schedSplitCtrl.getWeeklyTarget(),
           startTime: schedSplitCtrl.getStartTime(),
           endTime: schedSplitCtrl.getEndTime(),
           options: cleanOpts,
@@ -13529,7 +13884,7 @@ var plugins = (() => {
           const metaWrap = document.createElement("div");
           metaWrap.className = "tht-habit-row-meta";
           const typeLbl = TYPE_META[h.type]?.label || h.type;
-          const schedLbl = formatScheduleLabel(h.daysOfWeek);
+          const schedLbl = formatScheduleLabel(h.daysOfWeek, h.weeklyTarget);
           const timeLbl = formatHabitTimeRange(h);
           const goalLbl = h.type === "number" && h.target > 0 ? `${h.target}${h.unit ? ` ${h.unit}` : ""}/day` : h.type === "quit" && h.target > 0 ? `${h.target}d milestone` : "";
           metaWrap.innerHTML = `
@@ -13595,6 +13950,8 @@ var plugins = (() => {
             let eApplyCtrl = null;
             const eSchedSplitCtrl = createScheduleSplitRow({
               daysOfWeek: h.daysOfWeek,
+              weeklyTarget: h.weeklyTarget || null,
+              showWeeklyTarget: true,
               startTime: h.startTime || "",
               endTime: h.endTime || "",
               onDaysChange: /* @__PURE__ */ __name((nextDays) => {
@@ -13603,6 +13960,11 @@ var plugins = (() => {
                   effectiveFrom: eApplyCtrl?.getEffectiveFrom() ?? null
                 }), false);
               }, "onDaysChange"),
+              onWeeklyTargetChange: /* @__PURE__ */ __name((nextWeeklyTarget) => {
+                commitCatalog(updateHabit(catalog2, h.id, {
+                  weeklyTarget: nextWeeklyTarget
+                }), false);
+              }, "onWeeklyTargetChange"),
               onTimeChange: /* @__PURE__ */ __name(({ startTime: nextStart, endTime: nextEnd }) => {
                 commitCatalog(updateHabit(catalog2, h.id, {
                   startTime: nextStart,
@@ -14758,6 +15120,7 @@ var plugins = (() => {
             exportReportAsCsv(catalog2, entriesByDate, targetDates),
             "text/csv;charset=utf-8"
           );
+          showSettingsToast("CSV exported");
         }, "onClick")
       });
       const jsonBtn = createIconButton({
@@ -14771,6 +15134,7 @@ var plugins = (() => {
             exportReportAsJson(catalog2, entriesByDate, targetDates, periodLabel),
             "application/json;charset=utf-8"
           );
+          showSettingsToast("JSON exported");
         }, "onClick")
       });
       if (targetDates.length === 0) {
@@ -16224,6 +16588,17 @@ var plugins = (() => {
         );
       }
       leftGroup.appendChild(heading);
+      if (viewMode === "day" && !isToday) {
+        leftGroup.appendChild(
+          createButton({
+            label: "Today",
+            variant: "default",
+            className: "tht-today-btn",
+            title: "Jump to Today",
+            onClick: /* @__PURE__ */ __name(() => switchDate(getLocalIsoDate()), "onClick")
+          })
+        );
+      }
       if (viewMode !== "day") {
         const stepIso = /* @__PURE__ */ __name((delta) => viewMode === "month" ? shiftPeriodAnchor("month", currentIso, delta) : addDaysIso(currentIso, delta * (viewMode === "week" ? 7 : 3)), "stepIso");
         leftGroup.appendChild(
@@ -17036,7 +17411,7 @@ var plugins = (() => {
       for (const day of days) {
         const dObj = fromIsoDate(day.iso);
         const dowLbl = dObj.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase();
-        const prog = computeDayProgress(catalog2, day.entry.values, day.iso, day.entry.extraHabits);
+        const prog = computeDayProgress(catalog2, day.entry.values, day.iso, day.entry.extraHabits, day.entry.skippedHabits);
         const progHtml = prog.total > 0 ? `<span class="tht-sched-week-prog${prog.done === prog.total ? " is-complete" : ""}">${prog.done}/${prog.total}</span>` : "";
         const dayHead = document.createElement("div");
         dayHead.className = `tht-sched-week-dayhead${day.iso === todayIso ? " is-today" : ""}`;
@@ -17219,6 +17594,20 @@ var plugins = (() => {
           }
         });
         searchWrap.appendChild(searchIn);
+        if (monthEventQuery.trim()) {
+          const clearBtn = document.createElement("button");
+          clearBtn.type = "button";
+          clearBtn.className = "tht-month-search-clear";
+          clearBtn.textContent = "\xD7";
+          clearBtn.title = "Clear search";
+          clearBtn.setAttribute("aria-label", "Clear search");
+          clearBtn.addEventListener("click", () => {
+            monthEventQuery = "";
+            render();
+            container.querySelector(".tht-sched-month-search-in")?.focus();
+          });
+          searchWrap.appendChild(clearBtn);
+        }
         goToSlot = document.createElement("span");
         goToSlot.className = "tht-sched-month-goto-slot";
         searchWrap.appendChild(goToSlot);
@@ -17305,7 +17694,7 @@ var plugins = (() => {
         weekCells.className = "tht-sched-month-week-cells";
         for (const { cellDate, iso, events } of weekDays) {
           const { entry } = ctrl.getDayData(iso);
-          const prog = computeDayProgress(catalog2, entry.values, iso, entry.extraHabits);
+          const prog = computeDayProgress(catalog2, entry.values, iso, entry.extraHabits, entry.skippedHabits);
           const offs = ctrl.getOffPeriodsForDay(iso);
           const cell = document.createElement("div");
           cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? " is-out" : ""}${iso === todayIso ? " is-today" : ""}`;

@@ -60,7 +60,8 @@ export function createTrackerSession({
 			...entry,
 			values: { ...(entry?.values || {}) },
 			activities: { ...(entry?.activities || {}) },
-			extraHabits: Array.isArray(entry?.extraHabits) ? [...entry.extraHabits] : []
+			extraHabits: Array.isArray(entry?.extraHabits) ? [...entry.extraHabits] : [],
+			skippedHabits: Array.isArray(entry?.skippedHabits) ? [...entry.skippedHabits] : []
 		};
 		const p = Promise.resolve(writeEntry(rec, snapshot)).catch(() => {});
 		pendingWrite = pendingWrite.then(() => p, () => p);
@@ -107,7 +108,13 @@ export function createTrackerSession({
 	};
 
 	const notifyProgress = (entry) => {
-		const progress = computeDayProgress(getCatalog(), entry.values, activeDayIso, entry.extraHabits);
+		const progress = computeDayProgress(
+			getCatalog(),
+			entry.values,
+			activeDayIso,
+			entry.extraHabits,
+			entry.skippedHabits
+		);
 		onProgressChange?.(activeRecord, activeDayIso, progress);
 		return progress;
 	};
@@ -155,6 +162,30 @@ export function createTrackerSession({
 		return { entry, progress, changed: true };
 	};
 
+	const skipHabitForDay = (habitId) => {
+		const entry = activeEntry;
+		const prev = Array.isArray(entry.skippedHabits) ? entry.skippedHabits : [];
+		if (prev.includes(habitId)) return { entry, changed: false };
+		entry.skippedHabits = [...prev, habitId];
+		persistEntry(activeRecord, entry);
+		syncHistory(entry);
+		const progress = notifyProgress(entry);
+		onRerender?.();
+		return { entry, progress, changed: true };
+	};
+
+	const unskipHabitForDay = (habitId) => {
+		const entry = activeEntry;
+		const prev = Array.isArray(entry.skippedHabits) ? entry.skippedHabits : [];
+		if (!prev.includes(habitId)) return { entry, changed: false };
+		entry.skippedHabits = prev.filter((id) => id !== habitId);
+		persistEntry(activeRecord, entry);
+		syncHistory(entry);
+		const progress = notifyProgress(entry);
+		onRerender?.();
+		return { entry, progress, changed: true };
+	};
+
 	const setPeriodTags = (periodId, tagIds) => {
 		const entry = activeEntry;
 		entry.activities[periodId] = tagIds;
@@ -190,6 +221,8 @@ export function createTrackerSession({
 		setHabitValue,
 		addExtraHabit,
 		removeExtraHabit,
+		skipHabitForDay,
+		unskipHabitForDay,
 		setPeriodTags,
 		setMemory,
 		selectDate,
