@@ -11,6 +11,7 @@
  *   --all                         # Target all plugins (with --once)
  *   --push-config                 # Also push plugin.json on startup & JS changes
  *   --print-code                  # Print JS & JSON before pushing
+ *   --force                       # Bypass Hot Reload plugin-name mismatch check
  *   --port=9222                   # Chrome remote debugging port (default: 9222)
  */
 import esbuild from 'esbuild';
@@ -32,6 +33,7 @@ const once = args.includes('--once');
 const buildAll = args.includes('--all');
 const pushConfig = args.includes('--push-config');
 const printCode = args.includes('--print-code');
+const forceMismatch = args.includes('--force');
 const portArg = args.find((a) => a.startsWith('--port='));
 const debugPort = portArg ? Number(portArg.slice('--port='.length)) || 9222 : 9222;
 const positional = args.filter((a) => !a.startsWith('--'));
@@ -201,12 +203,6 @@ if (once) {
 }
 
 /* -------- live dev + Hot Reload -------- */
-fs.mkdirSync(path.dirname(target.devOutFile), { recursive: true });
-const buildCtx = await esbuild.context(createEsbuildOptions(target, false));
-await buildCtx.rebuild();
-await buildCtx.watch();
-console.log(`🛠  Watching "${target.name}" (${path.relative(ROOT, target.dir)})...`);
-
 let tab;
 try {
 	tab = await CDP({ port: debugPort });
@@ -225,44 +221,110 @@ try {
 	process.exit(1);
 }
 
-try {
+function normalizePluginKey(value) {
+	return String(value || '')
+		.normalize('NFD')
+		.replace(/[\u0300-\u036f]/g, '')
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, '');
+}
+
+function getExpectedPluginInfo(paths) {
+	const names = new Set([paths.name]);
+	let displayName = paths.name;
+	for (const file of [paths.configFile, paths.manifestFile]) {
+		if (!fs.existsSync(file)) continue;
+		try {
+			const parsed = JSON.parse(fs.readFileSync(file, 'utf8'));
+			if (parsed?.name) {
+				names.add(parsed.name);
+				if (file === paths.configFile) displayName = parsed.name;
+			}
+			if (parsed?.id) names.add(parsed.id);
+		} catch {}
+	}
+	const keys = new Set([...names].map(normalizePluginKey).filter(Boolean));
+	return { displayName, keys };
+}
+
+const expectedPlugin = getExpectedPluginInfo(target);
+
+async function readDebugPing() {
 	const result = await tab.Runtime.evaluate({
 		expression: 'window.debugPing()',
-		awaitPromise: true
+		awaitPromise: true,
+		returnByValue: true
 	});
+	const val = result?.result?.value;
+	if (!val || typeof val !== 'object' || val.answer !== 'pong') {
+		return null;
+	}
+	return val;
+}
 
-	if (result.result.type !== 'object' || !result.result.objectId) {
+function checkHotReloadTarget(ping) {
+	if (!ping) {
+		console.error('❌ Thymer app not loaded in debugger instance');
+		console.error('Make sure DevTools is closed inside your debug Chrome window.');
+		return false;
+	}
+	if (!ping.hotReloadEnabled) {
+		console.log('⚠️  Please enable Hot Reload for your plugin in Thymer:');
+		console.log('   1. Open Command Palette → Plugins');
+		console.log(`   2. Select "${expectedPlugin.displayName}" → Edit Code → Developer Tools`);
+		console.log('   3. Click "Enable Plugin Hot Reload"');
+		return false;
+	}
+	const remoteName = String(ping.name || '').trim();
+	const remoteKey = normalizePluginKey(remoteName);
+	if (!forceMismatch && remoteKey && !expectedPlugin.keys.has(remoteKey)) {
+		console.error('❌ Hot Reload target mismatch — refusing to push!');
+		console.error(`   Thymer Hot Reload is currently enabled on: "${remoteName}"`);
+		console.error(`   You are trying to push:                    "${expectedPlugin.displayName}" (plugins/${target.name})`);
+		console.error('   Pushing now would overwrite the wrong plugin in memory and run duplicate instances.');
+		console.error('   To fix:');
+		console.error(`     1. In Thymer: Plugins → "${expectedPlugin.displayName}" → Edit Code → Developer Tools`);
+		console.error('     2. Click "Enable Plugin Hot Reload"');
+		console.error(`     3. Re-run: npm run dev ${target.name} (or pass --force to override)`);
+		return false;
+	}
+	return true;
+}
+
+try {
+	const ping = await readDebugPing();
+	if (!ping) {
 		console.error('❌ Thymer app not loaded in debugger instance');
 		console.error('Make sure DevTools is closed inside your debug Chrome window.');
 		process.exit(1);
 	}
-
-	const props = await tab.Runtime.getProperties({ objectId: result.result.objectId });
-	const getProp = (k) => props.result.find((p) => p.name === k)?.value?.value;
-
-	if (getProp('answer') !== 'pong') {
-		console.error('❌ Thymer app not loaded in debugger instance');
-		process.exit(1);
-	}
 	console.log('✅ App loaded in debugger instance');
-
-	if (!getProp('hotReloadEnabled')) {
-		console.log('⚠️  Please enable Hot Reload for your plugin in Thymer:');
-		console.log('   1. Open Command Palette → Plugins');
-		console.log('   2. Select your plugin → Edit Code → Developer Tools');
-		console.log('   3. Click "Enable Plugin Hot Reload"');
+	if (!checkHotReloadTarget(ping)) {
 		process.exit(1);
 	}
-
-	const pluginType = getProp('isGlobal') ? 'Global Plugin' : 'Collection Plugin';
-	console.log(`✅ Hot Reload enabled for '${getProp('name')}' (${pluginType})`);
-	console.log(`✅ Edit files in plugins/${target.name}/src/ or plugin.json to push changes live`);
+	const pluginType = ping.isGlobal ? 'Global Plugin' : 'Collection Plugin';
+	console.log(`✅ Hot Reload enabled for '${ping.name}' (${pluginType})`);
 } catch {
 	console.error('❌ Thymer app not loaded in debugger instance');
 	process.exit(1);
 }
 
-function push(jsCodeStr, jsonConfStr, cfgLabel = 'plugin.json') {
+fs.mkdirSync(path.dirname(target.devOutFile), { recursive: true });
+const buildCtx = await esbuild.context(createEsbuildOptions(target, false));
+await buildCtx.rebuild();
+await buildCtx.watch();
+console.log(`🛠  Watching "${target.name}" (${path.relative(ROOT, target.dir)})...`);
+console.log(`✅ Edit files in plugins/${target.name}/src/ or plugin.json to push changes live`);
+
+async function push(jsCodeStr, jsonConfStr, cfgLabel = 'plugin.json') {
+	try {
+		const ping = await readDebugPing();
+		if (!checkHotReloadTarget(ping)) return;
+	} catch (err) {
+		console.error('❌ Could not verify Hot Reload target:', err?.message || err);
+		return;
+	}
+
 	console.log(`⚡ Pushing "${target.name}" to Thymer (code + ${cfgLabel})...`);
 
 	if (printCode) {
