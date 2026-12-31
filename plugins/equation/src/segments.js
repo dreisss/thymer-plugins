@@ -252,11 +252,6 @@ export function findBoundaryDollarToken(segments, caretOffset, dir) {
 	return null;
 }
 
-export function upgradeLegacyDollarsInSegments(segments) {
-	const res = convertDollarTokensInSegments(segments, null, true, null);
-	return { changed: res.changed, segments: res.segments };
-}
-
 /**
  * Divide os segmentos de uma linha ao redor da equação `targetEqIndex` em:
  * `before` (conteúdo antes), `eqSeg` (a equação isolada) e `after` (conteúdo depois).
