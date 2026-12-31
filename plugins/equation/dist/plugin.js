@@ -4150,7 +4150,7 @@ var plugins = (() => {
   function buildCSS() {
     return buildThymerUICSS() + /* css */
     `
-		body.teq-editing-active .listview-caret-self {
+		body.teq-editing-active .listview-caret-self:not(.teq-caret) {
 			opacity: 0 !important;
 			visibility: hidden !important;
 			pointer-events: none !important;
@@ -4422,9 +4422,37 @@ var plugins = (() => {
 			background: transparent;
 			color: transparent;
 			-webkit-text-fill-color: transparent;
-			caret-color: var(--color-primary-500, var(--text-default));
+			caret-color: transparent !important;
 			user-select: text;
 			-webkit-user-select: text;
+		}
+
+		.teq-caret-mirror {
+			visibility: hidden !important;
+			pointer-events: none !important;
+			z-index: 0;
+		}
+
+		.teq-caret-anchor {
+			display: inline-block;
+			width: 0;
+		}
+
+		.teq-caret {
+			position: absolute;
+			pointer-events: none;
+			z-index: 3;
+			margin: 0;
+			box-sizing: border-box;
+			display: none;
+			transition: left 55ms cubic-bezier(0.2, 0.9, 0.3, 1), top 55ms cubic-bezier(0.2, 0.9, 0.3, 1), height 55ms cubic-bezier(0.2, 0.9, 0.3, 1), rotate 0.1s ease-in-out;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.teq-caret {
+				transition: none !important;
+				animation: none !important;
+			}
 		}
 
 		/* Sele\xE7\xE3o 100% leg\xEDvel e sincronizada com o tema atual (--selection-bg / --selection-fg) */
@@ -4834,6 +4862,12 @@ var plugins = (() => {
       const backdrop = document.createElement("pre");
       backdrop.className = "teq-hl-backdrop";
       backdrop.setAttribute("aria-hidden", "true");
+      const caretMirror = document.createElement("pre");
+      caretMirror.className = "teq-hl-backdrop teq-caret-mirror";
+      caretMirror.setAttribute("aria-hidden", "true");
+      const caretEl = document.createElement("div");
+      caretEl.className = "teq-caret listview-caret listview-caret-self caret-blink";
+      caretEl.setAttribute("aria-hidden", "true");
       const textarea = document.createElement("textarea");
       textarea.className = "teq-textarea tui-scroll";
       textarea.rows = 1;
@@ -4845,7 +4879,9 @@ var plugins = (() => {
       textarea.setAttribute("autocorrect", "off");
       textarea.value = latex || "";
       wrap.appendChild(backdrop);
+      wrap.appendChild(caretMirror);
       wrap.appendChild(textarea);
+      wrap.appendChild(caretEl);
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
       doneBtn.className = "teq-done-btn";
@@ -4943,14 +4979,52 @@ var plugins = (() => {
       };
       document.body.classList.add("teq-editing-active");
       this.clearTallCaret();
+      const syncCaret = /* @__PURE__ */ __name((restartBlink = false) => {
+        if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) {
+          caretEl.style.display = "none";
+          return;
+        }
+        const focused = document.activeElement === textarea;
+        const start = textarea.selectionStart ?? 0;
+        const end = textarea.selectionEnd ?? 0;
+        if (!focused || start !== end) {
+          caretEl.style.display = "none";
+          return;
+        }
+        const val = textarea.value || "";
+        caretMirror.textContent = "";
+        caretMirror.appendChild(document.createTextNode(val.slice(0, start)));
+        const anchor = document.createElement("span");
+        anchor.className = "teq-caret-anchor";
+        anchor.textContent = "\u200B";
+        caretMirror.appendChild(anchor);
+        caretMirror.appendChild(document.createTextNode(val.slice(start)));
+        const left = Math.max(0, (anchor.offsetLeft || 0) - (textarea.scrollLeft || 0));
+        const top = Math.max(0, (anchor.offsetTop || 0) - (textarea.scrollTop || 0));
+        const height = anchor.offsetHeight || 20;
+        caretEl.style.left = `${left}px`;
+        caretEl.style.top = `${top}px`;
+        caretEl.style.height = `${height}px`;
+        caretEl.style.display = "block";
+        if (restartBlink) {
+          caretEl.classList.remove("caret-blink");
+          requestAnimationFrame(() => {
+            if (this.activeSession?.textareaEl === textarea && !this.activeSession.closing) {
+              caretEl.classList.add("caret-blink");
+            }
+          });
+        }
+      }, "syncCaret");
       const resize = /* @__PURE__ */ __name(() => {
         textarea.style.height = "auto";
         const minH = isMobileViewport() ? 36 : 30;
         const h = Math.min(180, Math.max(minH, textarea.scrollHeight));
         textarea.style.height = `${h}px`;
         backdrop.style.height = `${h}px`;
+        caretMirror.style.height = `${h}px`;
         backdrop.scrollTop = textarea.scrollTop;
         backdrop.scrollLeft = textarea.scrollLeft;
+        syncCaret(false);
       }, "resize");
       const closeAC = /* @__PURE__ */ __name(() => {
         if (!this.activeSession) return;
@@ -5006,6 +5080,7 @@ var plugins = (() => {
         closeAC();
         syncPreview();
         textarea.focus({ preventScroll: true });
+        syncCaret(true);
       }, "applyAC");
       const renderDocPanel = /* @__PURE__ */ __name((docEl, item) => {
         if (!docEl || !item) return;
@@ -5173,11 +5248,19 @@ var plugins = (() => {
       textarea.addEventListener("input", () => {
         syncPreview(false);
         updateAC();
+        syncCaret(true);
       });
       textarea.addEventListener("scroll", () => {
         backdrop.scrollTop = textarea.scrollTop;
         backdrop.scrollLeft = textarea.scrollLeft;
+        syncCaret(false);
       }, { passive: true });
+      textarea.addEventListener("keyup", () => syncCaret(true));
+      textarea.addEventListener("click", () => syncCaret(true));
+      textarea.addEventListener("focus", () => syncCaret(true));
+      textarea.addEventListener("blur", () => {
+        caretEl.style.display = "none";
+      });
       textarea.addEventListener("keydown", (e) => {
         e.stopPropagation();
         if (this.activeSession?.acItems?.length > 0) {
@@ -5237,7 +5320,9 @@ var plugins = (() => {
           e.preventDefault();
           cancelPreview();
           this.closePopover(true, "before");
+          return;
         }
+        requestAnimationFrame(() => syncCaret(true));
       });
       doneBtn.addEventListener("click", (e) => {
         e.preventDefault();
@@ -5258,7 +5343,7 @@ var plugins = (() => {
           };
         }
       }
-      const focusInput = /* @__PURE__ */ __name(() => {
+      const applyInitialSelection = /* @__PURE__ */ __name(() => {
         if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
         try {
           window.getSelection()?.removeAllRanges();
@@ -5270,13 +5355,23 @@ var plugins = (() => {
         } else {
           textarea.setSelectionRange(textarea.value.length, textarea.value.length);
         }
+        syncCaret(true);
         this.positionPopover();
-      }, "focusInput");
-      requestAnimationFrame(focusInput);
+      }, "applyInitialSelection");
+      applyInitialSelection();
+      requestAnimationFrame(() => {
+        if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
+        if (document.activeElement !== textarea) {
+          applyInitialSelection();
+        } else {
+          syncCaret(false);
+          this.positionPopover();
+        }
+      });
       if (isNew) {
         setTimeout(() => {
           if (this.activeSession?.textareaEl === textarea && !this.activeSession.closing && document.activeElement !== textarea) {
-            focusInput();
+            applyInitialSelection();
           }
         }, 75);
       }
@@ -5466,11 +5561,14 @@ var plugins = (() => {
      * funcione imediatamente após fechar o popover (sem travar até apertar setas).
      */
     restoreThymerEditorFocus(panelEl = null, savedFocusEl = null) {
-      const isValidFocusTarget = /* @__PURE__ */ __name((el) => el && el.isConnected && el !== document.body && el !== document.documentElement && !el.closest?.(".teq-popover, .teq-modal-backdrop"), "isValidFocusTarget");
-      let target = isValidFocusTarget(savedFocusEl) ? savedFocusEl : isValidFocusTarget(this.lastThymerFocusEl) ? this.lastThymerFocusEl : null;
+      const isEditableHost = /* @__PURE__ */ __name((el) => el && el.isConnected && el !== document.body && el !== document.documentElement && !el.closest?.(".teq-popover, .teq-modal-backdrop") && (el.id === "virtualinput-wrapper" || el.tagName === "LISTVIEW-EDITOR" || el.isContentEditable || el.tagName === "TEXTAREA" && !el.classList?.contains("teq-textarea")), "isEditableHost");
+      let target = isEditableHost(savedFocusEl) ? savedFocusEl : isEditableHost(this.lastThymerFocusEl) ? this.lastThymerFocusEl : null;
+      if (!target && typeof document !== "undefined") {
+        target = document.getElementById("virtualinput-wrapper");
+      }
       if (!target && panelEl) {
         target = /** @type {HTMLElement|null} */
-        panelEl.querySelector('[contenteditable="true"], textarea:not(.teq-textarea)');
+        panelEl.querySelector('listview-editor, [contenteditable="true"], textarea:not(.teq-textarea)');
       }
       if (target) {
         try {
@@ -5834,6 +5932,13 @@ var plugins = (() => {
         get: /* @__PURE__ */ __name(() => state.lastThymerFocusEl, "get"),
         set: /* @__PURE__ */ __name((v) => {
           state.lastThymerFocusEl = v;
+        }, "set"),
+        enumerable: true
+      },
+      isSyntheticPlacement: {
+        get: /* @__PURE__ */ __name(() => Boolean(adapter.isSyntheticPlacement), "get"),
+        set: /* @__PURE__ */ __name((v) => {
+          adapter.isSyntheticPlacement = Boolean(v);
         }, "set"),
         enumerable: true
       }

@@ -70,7 +70,7 @@ function createMockElement(tag = 'div', opts = {}) {
 		},
 		focus() {},
 		blur() {},
-		setSelectionRange() {},
+		setSelectionRange(s, e) { this.selectionStart = s; this.selectionEnd = e; },
 		get className() { return classList.toArray().join(' '); },
 		set className(v) {
 			classList.toArray().forEach((c) => classList.remove(c));
@@ -796,5 +796,69 @@ describe('Plugin performance & behavior regression tests', () => {
 		});
 		assert.equal(globalThis.katex.renderCount, 2, 'Enter must flush pending preview synchronously');
 		assert.equal(plugin.activeSession, null);
+	});
+
+	it('propagates isSyntheticPlacement to host, selects all on open, and restores #virtualinput-wrapper focus', async () => {
+		const lineEl = createMockElement('div', { classes: ['line-div'] });
+		const widgetEl = createMockElement('a', { classes: ['teq-inline'], dataset: { teqLatex: 'E = mc^2' } });
+		lineEl.appendChild(widgetEl);
+		env.body.appendChild(lineEl);
+
+		const virtualInput = createMockElement('div', { attrs: { id: 'virtualinput-wrapper' } });
+		let viFocused = 0;
+		virtualInput.focus = () => { viFocused++; };
+		env.body.appendChild(virtualInput);
+
+		// Verify getElementById finds #virtualinput-wrapper in mock document
+		const origGetById = globalThis.document.getElementById;
+		const origPointerEvent = globalThis.PointerEvent;
+		const origMouseEvent = globalThis.MouseEvent;
+		globalThis.document.getElementById = (id) => (id === 'virtualinput-wrapper' ? virtualInput : origGetById?.(id) || null);
+		globalThis.PointerEvent = class PointerEvent { constructor(type, init) { this.type = type; Object.assign(this, init); } };
+		globalThis.MouseEvent = class MouseEvent { constructor(type, init) { this.type = type; Object.assign(this, init); } };
+
+		try {
+			await plugin.openPopover({ widgetEl, latex: 'E = mc^2', isNew: false, occIndex: 0, lineEl, entryMode: 'after' });
+			const ta = plugin.activeSession.textareaEl;
+			assert.equal(ta.selectionStart, 0);
+			assert.equal(ta.selectionEnd, 'E = mc^2'.length);
+
+			// Check Thymer-native caret element & CSS scoping
+			const caretEl = plugin.activeSession.popoverEl.querySelector('.teq-caret');
+			assert.ok(caretEl, 'popover editor must include .teq-caret');
+			assert.ok(caretEl.classList.contains('listview-caret-self'));
+			const css = env.getInjectedCSS();
+			assert.ok(css.includes('body.teq-editing-active .listview-caret-self:not(.teq-caret)'));
+
+			// Verify isSyntheticPlacement propagates to plugin during dispatchSingleSyntheticClick
+			let observedHostFlag = false;
+			lineEl.dispatchEvent = () => {
+				if (plugin.isSyntheticPlacement) observedHostFlag = true;
+				return true;
+			};
+			plugin.popoverController.dispatchSingleSyntheticClick(lineEl, 10, 10);
+			assert.equal(observedHostFlag, true, 'isSyntheticPlacement must be visible on plugin during synthetic click');
+			assert.equal(plugin.isSyntheticPlacement, false);
+
+			// Verify ArrowLeft at (0, 0) exits to before and restores #virtualinput-wrapper focus
+			ta.setSelectionRange(0, 0);
+			ta.dispatchEvent({
+				type: 'keydown',
+				key: 'ArrowLeft',
+				shiftKey: false,
+				ctrlKey: false,
+				metaKey: false,
+				preventDefault() {},
+				stopPropagation() {}
+			});
+			assert.equal(plugin.activeSession, null);
+			const restored = plugin.popoverController.restoreThymerEditorFocus(null, null);
+			assert.equal(restored, virtualInput);
+			assert.ok(viFocused > 0, '#virtualinput-wrapper should receive focus');
+		} finally {
+			globalThis.document.getElementById = origGetById;
+			globalThis.PointerEvent = origPointerEvent;
+			globalThis.MouseEvent = origMouseEvent;
+		}
 	});
 });

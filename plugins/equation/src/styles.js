@@ -9,7 +9,7 @@ import { buildThymerUICSS } from '../../../shared/thymer-ui/index.js';
 
 export function buildCSS() {
 	return buildThymerUICSS() + /* css */ `
-		body.teq-editing-active .listview-caret-self {
+		body.teq-editing-active .listview-caret-self:not(.teq-caret) {
 			opacity: 0 !important;
 			visibility: hidden !important;
 			pointer-events: none !important;
@@ -281,9 +281,37 @@ export function buildCSS() {
 			background: transparent;
 			color: transparent;
 			-webkit-text-fill-color: transparent;
-			caret-color: var(--color-primary-500, var(--text-default));
+			caret-color: transparent !important;
 			user-select: text;
 			-webkit-user-select: text;
+		}
+
+		.teq-caret-mirror {
+			visibility: hidden !important;
+			pointer-events: none !important;
+			z-index: 0;
+		}
+
+		.teq-caret-anchor {
+			display: inline-block;
+			width: 0;
+		}
+
+		.teq-caret {
+			position: absolute;
+			pointer-events: none;
+			z-index: 3;
+			margin: 0;
+			box-sizing: border-box;
+			display: none;
+			transition: left 55ms cubic-bezier(0.2, 0.9, 0.3, 1), top 55ms cubic-bezier(0.2, 0.9, 0.3, 1), height 55ms cubic-bezier(0.2, 0.9, 0.3, 1), rotate 0.1s ease-in-out;
+		}
+
+		@media (prefers-reduced-motion: reduce) {
+			.teq-caret {
+				transition: none !important;
+				animation: none !important;
+			}
 		}
 
 		/* Seleção 100% legível e sincronizada com o tema atual (--selection-bg / --selection-fg) */

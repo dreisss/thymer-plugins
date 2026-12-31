@@ -81,6 +81,14 @@ const popoverImpl = {
 		backdrop.className = 'teq-hl-backdrop';
 		backdrop.setAttribute('aria-hidden', 'true');
 
+		const caretMirror = document.createElement('pre');
+		caretMirror.className = 'teq-hl-backdrop teq-caret-mirror';
+		caretMirror.setAttribute('aria-hidden', 'true');
+
+		const caretEl = document.createElement('div');
+		caretEl.className = 'teq-caret listview-caret listview-caret-self caret-blink';
+		caretEl.setAttribute('aria-hidden', 'true');
+
 		const textarea = document.createElement('textarea');
 		textarea.className = 'teq-textarea tui-scroll';
 		textarea.rows = 1;
@@ -93,7 +101,9 @@ const popoverImpl = {
 		textarea.value = latex || '';
 
 		wrap.appendChild(backdrop);
+		wrap.appendChild(caretMirror);
 		wrap.appendChild(textarea);
+		wrap.appendChild(caretEl);
 
 		const doneBtn = document.createElement('button');
 		doneBtn.type = 'button';
@@ -203,14 +213,54 @@ const popoverImpl = {
 		document.body.classList.add('teq-editing-active');
 		this.clearTallCaret();
 
+		const syncCaret = (restartBlink = false) => {
+			if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) {
+				caretEl.style.display = 'none';
+				return;
+			}
+			const focused = document.activeElement === textarea;
+			const start = textarea.selectionStart ?? 0;
+			const end = textarea.selectionEnd ?? 0;
+			if (!focused || start !== end) {
+				caretEl.style.display = 'none';
+				return;
+			}
+			const val = textarea.value || '';
+			caretMirror.textContent = '';
+			caretMirror.appendChild(document.createTextNode(val.slice(0, start)));
+			const anchor = document.createElement('span');
+			anchor.className = 'teq-caret-anchor';
+			anchor.textContent = '\u200b';
+			caretMirror.appendChild(anchor);
+			caretMirror.appendChild(document.createTextNode(val.slice(start)));
+
+			const left = Math.max(0, (anchor.offsetLeft || 0) - (textarea.scrollLeft || 0));
+			const top = Math.max(0, (anchor.offsetTop || 0) - (textarea.scrollTop || 0));
+			const height = anchor.offsetHeight || 20;
+			caretEl.style.left = `${left}px`;
+			caretEl.style.top = `${top}px`;
+			caretEl.style.height = `${height}px`;
+			caretEl.style.display = 'block';
+			if (restartBlink) {
+				caretEl.classList.remove('caret-blink');
+				requestAnimationFrame(() => {
+					if (this.activeSession?.textareaEl === textarea && !this.activeSession.closing) {
+						caretEl.classList.add('caret-blink');
+					}
+				});
+			}
+		};
+
 		const resize = () => {
 			textarea.style.height = 'auto';
 			const minH = isMobileViewport() ? 36 : 30;
 			const h = Math.min(180, Math.max(minH, textarea.scrollHeight));
 			textarea.style.height = `${h}px`;
 			backdrop.style.height = `${h}px`;
+			caretMirror.style.height = `${h}px`;
 			backdrop.scrollTop = textarea.scrollTop;
 			backdrop.scrollLeft = textarea.scrollLeft;
+			syncCaret(false);
 		};
 
 		const closeAC = () => {
@@ -272,6 +322,7 @@ const popoverImpl = {
 			closeAC();
 			syncPreview();
 			textarea.focus({ preventScroll: true });
+			syncCaret(true);
 		};
 
 		const renderDocPanel = (docEl, item) => {
@@ -449,11 +500,16 @@ const popoverImpl = {
 			}, 32);
 		};
 
-		textarea.addEventListener('input', () => { syncPreview(false); updateAC(); });
+		textarea.addEventListener('input', () => { syncPreview(false); updateAC(); syncCaret(true); });
 		textarea.addEventListener('scroll', () => {
 			backdrop.scrollTop = textarea.scrollTop;
 			backdrop.scrollLeft = textarea.scrollLeft;
+			syncCaret(false);
 		}, { passive: true });
+		textarea.addEventListener('keyup', () => syncCaret(true));
+		textarea.addEventListener('click', () => syncCaret(true));
+		textarea.addEventListener('focus', () => syncCaret(true));
+		textarea.addEventListener('blur', () => { caretEl.style.display = 'none'; });
 
 		textarea.addEventListener('keydown', (e) => {
 			e.stopPropagation();
@@ -523,7 +579,10 @@ const popoverImpl = {
 				e.preventDefault();
 				cancelPreview();
 				this.closePopover(true, 'before');
+				return;
 			}
+
+			requestAnimationFrame(() => syncCaret(true));
 		});
 
 		doneBtn.addEventListener('click', (e) => {
@@ -549,7 +608,7 @@ const popoverImpl = {
 		}
 
 		// 2º move o foco exclusivamente para o textarea e só então seleciona o conteúdo interno
-		const focusInput = () => {
+		const applyInitialSelection = () => {
 			if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
 			try { window.getSelection()?.removeAllRanges(); } catch {}
 			textarea.focus({ preventScroll: true });
@@ -558,14 +617,24 @@ const popoverImpl = {
 			} else {
 				textarea.setSelectionRange(textarea.value.length, textarea.value.length);
 			}
+			syncCaret(true);
 			this.positionPopover();
 		};
 
-		requestAnimationFrame(focusInput);
+		applyInitialSelection();
+		requestAnimationFrame(() => {
+			if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
+			if (document.activeElement !== textarea) {
+				applyInitialSelection();
+			} else {
+				syncCaret(false);
+				this.positionPopover();
+			}
+		});
 		if (isNew) {
 			setTimeout(() => {
 				if (this.activeSession?.textareaEl === textarea && !this.activeSession.closing && document.activeElement !== textarea) {
-					focusInput();
+					applyInitialSelection();
 				}
 			}, 75);
 		}
@@ -772,20 +841,29 @@ const popoverImpl = {
 	 * funcione imediatamente após fechar o popover (sem travar até apertar setas).
 	 */
 	restoreThymerEditorFocus(panelEl = null, savedFocusEl = null) {
-		const isValidFocusTarget = (el) =>
+		const isEditableHost = (el) =>
 			el &&
 			el.isConnected &&
 			el !== document.body &&
 			el !== document.documentElement &&
-			!el.closest?.('.teq-popover, .teq-modal-backdrop');
+			!el.closest?.('.teq-popover, .teq-modal-backdrop') &&
+			(
+				el.id === 'virtualinput-wrapper' ||
+				el.tagName === 'LISTVIEW-EDITOR' ||
+				el.isContentEditable ||
+				(el.tagName === 'TEXTAREA' && !el.classList?.contains('teq-textarea'))
+			);
 
-		let target = isValidFocusTarget(savedFocusEl)
+		let target = isEditableHost(savedFocusEl)
 			? savedFocusEl
-			: (isValidFocusTarget(this.lastThymerFocusEl) ? this.lastThymerFocusEl : null);
+			: (isEditableHost(this.lastThymerFocusEl) ? this.lastThymerFocusEl : null);
 
+		if (!target && typeof document !== 'undefined') {
+			target = document.getElementById('virtualinput-wrapper');
+		}
 		if (!target && panelEl) {
 			target = /** @type {HTMLElement|null} */ (
-				panelEl.querySelector('[contenteditable="true"], textarea:not(.teq-textarea)')
+				panelEl.querySelector('listview-editor, [contenteditable="true"], textarea:not(.teq-textarea)')
 			);
 		}
 		if (target) {
@@ -1170,6 +1248,11 @@ export function createEquationPopoverController(adapter) {
 		lastThymerFocusEl: {
 			get: () => state.lastThymerFocusEl,
 			set: (v) => { state.lastThymerFocusEl = v; },
+			enumerable: true
+		},
+		isSyntheticPlacement: {
+			get: () => Boolean(adapter.isSyntheticPlacement),
+			set: (v) => { adapter.isSyntheticPlacement = Boolean(v); },
 			enumerable: true
 		}
 	});
