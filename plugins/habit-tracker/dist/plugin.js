@@ -8124,6 +8124,22 @@ var plugins = (() => {
 			.tht-habit-row-tail {
 				gap: 6px;
 			}
+			.tui-native-row:has(.tht-habit-row-tail) {
+				flex-wrap: wrap;
+				row-gap: 6px;
+				padding-top: 6px;
+				padding-bottom: 6px;
+			}
+			.tui-native-row:has(.tht-habit-row-tail) .tui-input-inline {
+				flex: 1 1 140px;
+				min-width: 120px;
+			}
+			.tui-native-row:has(.tht-habit-row-tail) .tht-habit-row-tail {
+				flex: 1 0 100%;
+				justify-content: space-between;
+				padding-left: 26px;
+				box-sizing: border-box;
+			}
 			.tht-habit-row-actions {
 				position: static;
 				transform: none;
@@ -10943,8 +10959,9 @@ var plugins = (() => {
 				gap: 4px;
 				min-height: 44px;
 			}
-			.tht-sched-block.is-habit-slot {
-				padding: 6px 9px;
+			.tht-sched-block.is-habit-slot,
+			.tht-sched-block.is-habit-slot.is-short-period {
+				padding: 8px 10px;
 				min-height: 44px;
 				justify-content: flex-start;
 			}
@@ -10956,13 +10973,15 @@ var plugins = (() => {
 				gap: 6px;
 				padding: 8px 10px;
 			}
-			.tht-sched-block .tht-sched-block-head {
+			.tht-sched-block .tht-sched-block-head,
+			.tht-sched-habit-card .tht-sched-block-head {
 				flex: 0 0 auto;
 				flex-direction: column;
 				align-items: flex-start;
 				gap: 4px;
 				width: 100%;
 				min-width: 0;
+				overflow: visible;
 			}
 			.tht-sched-block .tht-sched-block-title,
 			.tht-sched-block .tht-habit-pill,
@@ -10976,6 +10995,7 @@ var plugins = (() => {
 				justify-content: flex-start;
 				gap: 6px;
 				flex: 1 1 auto;
+				overflow: visible;
 			}
 			.tht-sched-habit-card .tht-sched-habit-ctrl {
 				flex: 0 0 auto;
@@ -10983,6 +11003,7 @@ var plugins = (() => {
 				justify-content: flex-end;
 				margin-left: 0;
 				gap: 8px;
+				overflow: visible;
 			}
 			.tht-sched-habit-card .tht-card-action-btn {
 				width: 20px;
