@@ -18864,6 +18864,7 @@ var plugins = (() => {
       this._triggerCtrl.startObserver();
       this._workspace.initJournal().then(() => {
         if (!this._unloaded) {
+          this._syncSidebarItems();
           this._workspace.refreshStreaks().then(() => {
             if (!this._unloaded) this._triggerCtrl.syncAllPanels(true);
           });
@@ -18903,7 +18904,7 @@ var plugins = (() => {
       }
       this._sidebarHandles = [];
     }
-    _syncSidebarItems() {
+    _syncSidebarItems(catalogOverride = null) {
       if (this._unloaded || typeof this.ui?.addSidebarItem !== "function") return;
       for (const handle of this._sidebarHandles || []) {
         try {
@@ -18912,7 +18913,7 @@ var plugins = (() => {
         }
       }
       this._sidebarHandles = [];
-      const prefs = this._workspace?.getCatalog?.()?.sidebarShortcuts || {};
+      const prefs = (catalogOverride || this._workspace?.getCatalog?.())?.sidebarShortcuts || {};
       const handlers = {
         tracker: /* @__PURE__ */ __name(() => this._openTrackerForIso(), "tracker"),
         planner: /* @__PURE__ */ __name(() => this._openPlannerPanel(), "planner"),
@@ -19033,6 +19034,7 @@ var plugins = (() => {
         this.events.on("reload", () => {
           const prevVer = this._workspace.getCatalogVersion();
           this._workspace.handleReload();
+          this._syncSidebarItems();
           if (this._workspace.getCatalogVersion() !== prevVer) {
             scheduleSync();
           }
@@ -19138,7 +19140,7 @@ var plugins = (() => {
         onChangeCatalog: /* @__PURE__ */ __name((nextCatalog) => {
           this._workspace.stage(nextCatalog);
           this._triggerCtrl.syncAllPanels(true);
-          this._syncSidebarItems();
+          this._syncSidebarItems(nextCatalog);
         }, "onChangeCatalog"),
         onOpenTracker: /* @__PURE__ */ __name(async () => {
           await this._workspace.flush();
@@ -19155,6 +19157,7 @@ var plugins = (() => {
         onClose: /* @__PURE__ */ __name(async () => {
           if (!this._unloaded) {
             await this._workspace.endEdit();
+            this._syncSidebarItems();
             this._triggerCtrl.syncAllPanels(true);
             this._schedulePlannerRefresh();
           }

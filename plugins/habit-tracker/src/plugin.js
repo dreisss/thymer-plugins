@@ -69,6 +69,7 @@ export class Plugin extends AppPlugin {
 
 		this._workspace.initJournal().then(() => {
 			if (!this._unloaded) {
+				this._syncSidebarItems();
 				this._workspace.refreshStreaks().then(() => {
 					if (!this._unloaded) this._triggerCtrl.syncAllPanels(true);
 				});
@@ -104,14 +105,14 @@ export class Plugin extends AppPlugin {
 		this._sidebarHandles = [];
 	}
 
-	_syncSidebarItems() {
+	_syncSidebarItems(catalogOverride = null) {
 		if (this._unloaded || typeof this.ui?.addSidebarItem !== 'function') return;
 		for (const handle of this._sidebarHandles || []) {
 			try { handle?.remove?.(); } catch {}
 		}
 		this._sidebarHandles = [];
 
-		const prefs = this._workspace?.getCatalog?.()?.sidebarShortcuts || {};
+		const prefs = (catalogOverride || this._workspace?.getCatalog?.())?.sidebarShortcuts || {};
 		const handlers = {
 			tracker: () => this._openTrackerForIso(),
 			planner: () => this._openPlannerPanel(),
@@ -238,6 +239,7 @@ export class Plugin extends AppPlugin {
 			this.events.on('reload', () => {
 				const prevVer = this._workspace.getCatalogVersion();
 				this._workspace.handleReload();
+				this._syncSidebarItems();
 				if (this._workspace.getCatalogVersion() !== prevVer) {
 					scheduleSync();
 				}
@@ -351,7 +353,7 @@ export class Plugin extends AppPlugin {
 			onChangeCatalog: (nextCatalog) => {
 				this._workspace.stage(nextCatalog);
 				this._triggerCtrl.syncAllPanels(true);
-				this._syncSidebarItems();
+				this._syncSidebarItems(nextCatalog);
 			},
 			onOpenTracker: async () => {
 				await this._workspace.flush();
@@ -368,6 +370,7 @@ export class Plugin extends AppPlugin {
 			onClose: async () => {
 				if (!this._unloaded) {
 					await this._workspace.endEdit();
+					this._syncSidebarItems();
 					this._triggerCtrl.syncAllPanels(true);
 					this._schedulePlannerRefresh();
 				}
