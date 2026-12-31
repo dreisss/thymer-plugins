@@ -715,9 +715,9 @@ test('sidebarShortcuts defaults all shortcuts on and toggles individual buttons 
 	for (const item of SIDEBAR_SHORTCUTS) {
 		assert.equal(catalog.sidebarShortcuts[item.id], true);
 	}
-	catalog = setSidebarShortcutEnabled(catalog, 'calendar', false);
-	assert.equal(catalog.sidebarShortcuts.calendar, false);
-	assert.equal(catalog.sidebarShortcuts.tasks, true);
+	catalog = setSidebarShortcutEnabled(catalog, 'planner', false);
+	assert.equal(catalog.sidebarShortcuts.planner, false);
+	assert.equal(catalog.sidebarShortcuts.reports, true);
 	const reloaded = normalizeCatalog(catalog);
-	assert.equal(reloaded.sidebarShortcuts.calendar, false);
+	assert.equal(reloaded.sidebarShortcuts.planner, false);
 });

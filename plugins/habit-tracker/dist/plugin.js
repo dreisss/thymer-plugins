@@ -456,20 +456,6 @@ var plugins = (() => {
       description: "Open the Daily / 3-Day / Week / Month planner."
     },
     {
-      id: "calendar",
-      label: "Events Calendar",
-      icon: "ti-calendar-event",
-      tooltip: "Open Events Calendar",
-      description: "Jump directly to Planner: Month \u2192 Events."
-    },
-    {
-      id: "tasks",
-      label: "Tasks Calendar",
-      icon: "ti-checkbox",
-      tooltip: "Open Tasks Calendar",
-      description: "Jump directly to Planner: Month \u2192 Tasks."
-    },
-    {
       id: "reports",
       label: "Reports",
       icon: "ti-chart-bar",
@@ -18930,8 +18916,6 @@ var plugins = (() => {
       const handlers = {
         tracker: /* @__PURE__ */ __name(() => this._openTrackerForIso(), "tracker"),
         planner: /* @__PURE__ */ __name(() => this._openPlannerPanel(), "planner"),
-        calendar: /* @__PURE__ */ __name(() => this._openPlannerPanel(null, { viewMode: "month", monthTab: "events" }), "calendar"),
-        tasks: /* @__PURE__ */ __name(() => this._openPlannerPanel(null, { viewMode: "month", monthTab: "tasks" }), "tasks"),
         reports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "reports")
       };
       for (const item of SIDEBAR_SHORTCUTS) {

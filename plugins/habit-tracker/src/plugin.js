@@ -115,8 +115,6 @@ export class Plugin extends AppPlugin {
 		const handlers = {
 			tracker: () => this._openTrackerForIso(),
 			planner: () => this._openPlannerPanel(),
-			calendar: () => this._openPlannerPanel(null, { viewMode: 'month', monthTab: 'events' }),
-			tasks: () => this._openPlannerPanel(null, { viewMode: 'month', monthTab: 'tasks' }),
 			reports: () => this._openReportsModal('overview')
 		};
 

@@ -525,20 +525,6 @@ export const SIDEBAR_SHORTCUTS = [
 		description: 'Open the Daily / 3-Day / Week / Month planner.'
 	},
 	{
-		id: 'calendar',
-		label: 'Events Calendar',
-		icon: 'ti-calendar-event',
-		tooltip: 'Open Events Calendar',
-		description: 'Jump directly to Planner: Month → Events.'
-	},
-	{
-		id: 'tasks',
-		label: 'Tasks Calendar',
-		icon: 'ti-checkbox',
-		tooltip: 'Open Tasks Calendar',
-		description: 'Jump directly to Planner: Month → Tasks.'
-	},
-	{
 		id: 'reports',
 		label: 'Reports',
 		icon: 'ti-chart-bar',
