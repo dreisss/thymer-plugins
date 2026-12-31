@@ -11,14 +11,14 @@ Shared UI helpers used across plugins in this repository so settings screens and
 - `openDialog(opts)` — compact modal dialog for prompts and confirmations (built on `createModalShell`).
 - `createSyncedConfigStore(opts)` / `createThymerCustomConfigStore(opts)` — reload-safe Global Plugin configuration store with workspace-scoped `localStorage` timestamp guard, editing-session deferred flush, `reload` race protection, and optional migration from legacy local mirrors.
 - `ensureThymerUIStyles(ui)` — injects and updates the shared stylesheet once per document (including the `.tui-scroll` ASCII shade scrollbar, `:focus-visible` rings, `prefers-reduced-motion` rules, and the shared Thymer-native `.tui-tooltip` controller).
-- `ensureThymerTooltip()` / `hideThymerTooltip()` / `setTooltip(el, text)` — shared Thymer-native floating tooltip that replaces browser `title` tooltips inside plugin UIs and reveals truncated labels without overflow clipping.
+- `ensureThymerTooltip()` / `hideThymerTooltip()` / `setTooltip(el, text)` — shared Thymer-native floating tooltip (`350ms` initial hover delay, right-to-left slide + fade, suppressed on text buttons and touch devices) that replaces browser `title` tooltips inside plugin UIs and reveals truncated labels without overflow clipping.
 - `buildThymerUICSS()` — returns the shared CSS string.
 
 ### Components
 - `createPageHeader(title, description)` — standard heading and description block.
 - `createToggleRow({ title, description, checked, onChange })` — native Thymer toggle switch row.
 - `createEmptyHint(text)` — dashed empty-state box.
-- `createButton({ label, variant, onClick, title, disabled })` — `default`, `primary`, `ghost`, or `danger` button.
+- `createButton({ label, icon, variant, onClick, title, disabled, className })` — `default`, `primary`, `ghost`, or `danger` button.
 - `createCheckbox({ checked, label, className, onChange })` — native Thymer-style square checkbox (`15×15px`) using shared `CHECK_SVG`.
 - `createCodeEditor({ value, placeholder, onInput })` — monospace textarea with line numbers.
 - `CHECK_SVG`, `PLUS_SVG`, `GRIP_SVG` — shared inline `currentColor` UI SVG icons.

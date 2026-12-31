@@ -6,14 +6,14 @@ Prepared copy for the Thymer community plugin directory and Discord. The directo
 
 **To:** team@thymer.com
 
-**Subject:** Community plugin directory submission — four Thymer plugins
+**Subject:** Community plugin directory submission — three Thymer plugins
 
 Hello Thymer team,
 
 Could you add these public Global Plugins to the community plugin directory?
 
 - **Equation** — inline and block LaTeX with KaTeX rendering, a live editor, autocomplete, and custom macros. Suggested categories: Editor, Productivity. Install: <https://github.com/dreisss/thymer-plugins/tree/main/plugins/equation>
-- **Habit Tracker** — journal-based habits, activities, memories, streaks, and reports. Suggested categories: Journal, Productivity. Install: <https://github.com/dreisss/thymer-plugins/tree/main/plugins/habit-tracker>
+- **Habit Tracker** — journal-based habits, activities, memories, Day/3-Day/Week/Month planner, streaks, and reports. Suggested categories: Journal, Productivity. Install: <https://github.com/dreisss/thymer-plugins/tree/main/plugins/habit-tracker>
 - **Property Manager** — manage shared collection properties and Choice options, templates, field order, and defaults. Suggested categories: Collections, Productivity. Install: <https://github.com/dreisss/thymer-plugins/tree/main/plugins/property-manager>
 
 Each link points to a public GitHub folder with a `thymer-plugin.json` manifest, installable bundle, and user guide. The manifest includes the plugin name, version, author, description, and homepage.

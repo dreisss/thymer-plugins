@@ -8509,7 +8509,9 @@ var plugins = (() => {
       const cr = caret.getBoundingClientRect();
       const cx = (cr.left + cr.right) / 2;
       const cy = (cr.top + cr.bottom) / 2;
-      for (const w of (panelEl || document).querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
+      const caretLineEl = this.findLineUnderCaret(panelEl, caret);
+      const scope = caretLineEl || panelEl || document;
+      for (const w of scope.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
         const el = (
           /** @type {HTMLElement} */
           w
@@ -8537,7 +8539,8 @@ var plugins = (() => {
         const cr = caret.getBoundingClientRect();
         const cy = (cr.top + cr.bottom) / 2;
         const caretLineEl = this.findLineUnderCaret(panelEl, caret);
-        for (const w of (panelEl || document).querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
+        const scope = caretLineEl || panelEl || document;
+        for (const w of scope.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
           const el = (
             /** @type {HTMLElement} */
             w

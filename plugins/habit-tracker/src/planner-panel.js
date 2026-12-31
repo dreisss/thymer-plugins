@@ -882,6 +882,41 @@ export function mountPlannerPanel(panel, ctx) {
 		return habList;
 	};
 
+	const createTimedEventBlock = (ev, hh, { compact = false } = {}) => {
+		const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
+		const { topPx, heightPx } = computeBlockRect(slot, hh, 30);
+		const timeLabel = ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
+		const iconCls = escapeHtml(ev.icon || 'ti-calendar-event');
+		const evCard = createPlannerBlockCard({
+			color: ev.color || 'blue',
+			topPx,
+			heightPx,
+			className: compact ? 'is-compact' : '',
+			titleHtml: `<i class="ti ${iconCls}" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`,
+			timeLabel,
+			onOpenNote: ev.record ? () => ctx.onOpenRecord?.(ev.record) : null,
+			openNoteTitle: ev.isJournalLine ? 'Open journal page' : 'Open event page',
+			onClick: (anchor) => openEventOrRecord(ev, anchor)
+		});
+		return { startMin: slot.startMin, endMin: slot.endMin, el: evCard };
+	};
+
+	const createTimedHabitBlock = (habit, idx, dayCtx, hh, { compact = false } = {}) => {
+		const targetIso = dayCtx?.iso || ctrl.getCurrentIso();
+		const targetEntry = dayCtx?.entry || ctrl.getActiveEntry();
+		const slot = parsePeriodSlot(habit, idx, targetIso);
+		const { topPx, heightPx } = computeBlockRect(slot, hh, 15);
+		const isSingleLine = heightPx <= SINGLE_LINE_CENTER_MAX_PX;
+		const block = document.createElement('div');
+		block.className = `tht-sched-block${compact ? ' is-compact' : ''} is-habit-slot${isSingleLine ? ' is-short-period' : ''}`;
+		block.dataset.color = habit.color || 'blue';
+		block.dataset.filled = hasRecordedValue(habit, targetEntry.values?.[habit.id]) ? '1' : '0';
+		block.style.top = `${topPx}px`;
+		block.style.height = `${heightPx}px`;
+		block.appendChild(renderTimedHabitRow(habit, dayCtx));
+		return { startMin: slot.startMin, endMin: slot.endMin, el: block };
+	};
+
 	const renderDayView = () => {
 		const catalog = workspace.getCatalog();
 		const streaks = workspace.getStreaks() || {};
@@ -1081,34 +1116,11 @@ export function mountPlannerPanel(panel, ctx) {
 		}
 
 		for (const ev of timedEvents) {
-			const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
-			const { topPx, heightPx } = computeBlockRect(slot, hh, 30);
-			const timeLabel = ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
-			const evCard = createPlannerBlockCard({
-				color: ev.color || 'blue',
-				topPx,
-				heightPx,
-				titleHtml: `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`,
-				timeLabel,
-				onOpenNote: ev.record ? () => ctx.onOpenRecord?.(ev.record) : null,
-				openNoteTitle: 'Open event page',
-				onClick: (anchor) => openEventOrRecord(ev, anchor)
-			});
-			dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
+			dayTimedItems.push(createTimedEventBlock(ev, hh, { compact: false }));
 		}
 
 		timedHabits.forEach((h, idx) => {
-			const slot = parsePeriodSlot(h, idx, currentIso);
-			const { topPx, heightPx } = computeBlockRect(slot, hh, 15);
-			const isSingleLine = heightPx <= SINGLE_LINE_CENTER_MAX_PX;
-			const block = document.createElement('div');
-			block.className = `tht-sched-block is-habit-slot${isSingleLine ? ' is-short-period' : ''}`;
-			block.dataset.color = h.color || 'blue';
-			block.dataset.filled = hasRecordedValue(h, activeEntry.values?.[h.id]) ? '1' : '0';
-			block.style.top = `${topPx}px`;
-			block.style.height = `${heightPx}px`;
-			block.appendChild(renderTimedHabitRow(h));
-			dayTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
+			dayTimedItems.push(createTimedHabitBlock(h, idx, null, hh, { compact: false }));
 		});
 
 		layoutTimedBlocks(dayCol, dayTimedItems, 5);
@@ -1264,38 +1276,14 @@ export function mountPlannerPanel(panel, ctx) {
 			const colTimedItems = [];
 			if (lane === 'schedule') {
 				for (const ev of ctrl.getEventsForDay(day.iso).filter((e) => Boolean(e.startTime))) {
-					const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
-					const { topPx, heightPx } = computeBlockRect(slot, hh, 30);
-					const timeLabel = ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
-					const evCard = createPlannerBlockCard({
-						color: ev.color || 'blue',
-						topPx,
-						heightPx,
-						className: 'is-compact',
-						titleHtml: `<i class="ti ti-calendar-event" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`,
-						timeLabel,
-						onOpenNote: ev.record ? () => ctx.onOpenRecord?.(ev.record) : null,
-						openNoteTitle: 'Open event page',
-						onClick: (anchor) => openEventOrRecord(ev, anchor)
-					});
-					colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: evCard });
+					colTimedItems.push(createTimedEventBlock(ev, hh, { compact: true }));
 				}
 
 				const dayTimedHabits = (catalog.habits || [])
 					.filter((h) => (isHabitActiveOnDate(h, day.iso) || hasRecordedValue(h, day.entry.values?.[h.id])) && isHabitScheduledForDate(h, day.iso, catalog, day.entry) && Boolean(formatHabitTimeRange(resolveScheduleForDate(h, day.iso))))
 					.sort((a, b) => a.order - b.order);
 				dayTimedHabits.forEach((h, idx) => {
-					const slot = parsePeriodSlot(h, idx, day.iso);
-					const { topPx, heightPx } = computeBlockRect(slot, hh, 15);
-					const isSingleLine = heightPx <= SINGLE_LINE_CENTER_MAX_PX;
-					const block = document.createElement('div');
-					block.className = `tht-sched-block is-compact is-habit-slot${isSingleLine ? ' is-short-period' : ''}`;
-					block.dataset.color = h.color || 'blue';
-					block.dataset.filled = hasRecordedValue(h, day.entry.values?.[h.id]) ? '1' : '0';
-					block.style.top = `${topPx}px`;
-					block.style.height = `${heightPx}px`;
-					block.appendChild(renderTimedHabitRow(h, day));
-					colTimedItems.push({ startMin: slot.startMin, endMin: slot.endMin, el: block });
+					colTimedItems.push(createTimedHabitBlock(h, idx, day, hh, { compact: true }));
 				});
 			}
 
