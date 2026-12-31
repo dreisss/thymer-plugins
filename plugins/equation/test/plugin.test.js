@@ -906,4 +906,30 @@ describe('Plugin performance & behavior regression tests', () => {
 		mockCaretRect = { left: 701.3, right: 705.4, top: 230, bottom: 250, width: 4.1, height: 20 };
 		assert.equal(plugin.findAdjacentEquation('left')?.el, widgetEl);
 	});
+
+	it('unloads any previous active instance on reload so duplicate window listeners never accumulate', () => {
+		let prevUnloaded = false;
+		const origUnload = plugin.onUnload.bind(plugin);
+		plugin.onUnload = () => {
+			prevUnloaded = true;
+			origUnload();
+		};
+		const second = new PluginClass();
+		second.onLoad();
+		assert.equal(prevUnloaded, true, 'loading a second instance must unload the prior instance');
+		assert.equal(globalThis.window.__teqActiveInstance, second);
+		second.onUnload();
+		assert.equal(globalThis.window.__teqActiveInstance, null);
+	});
+
+	it('ignores .teq-caret popover caret in getVisibleCaret and attachCaretObserver', () => {
+		const popCaret = createMockElement('div', {
+			classes: ['teq-caret', 'listview-caret', 'listview-caret-self'],
+			getBoundingClientRect: () => ({ left: 20, top: 20, right: 22, bottom: 40, width: 2, height: 20 })
+		});
+		env.body.appendChild(popCaret);
+		assert.equal(plugin.getVisibleCaret(null), null);
+		plugin.attachCaretObserver(popCaret);
+		assert.equal(plugin.caretObservers.has(popCaret), false);
+	});
 });

@@ -67,6 +67,14 @@ export class Plugin extends AppPlugin {
 	}
 
 	onLoad() {
+		// Garante instância única mesmo se o Hot Reload do Thymer recriar o plugin sem chamar onUnload() na anterior
+		if (typeof window !== 'undefined') {
+			const prev = window.__teqActiveInstance;
+			if (prev && prev !== this) {
+				try { prev.onUnload?.(); } catch {}
+			}
+			window.__teqActiveInstance = this;
+		}
 		this._katexRenderer = createKaTeXRenderer({
 			getCompiled: () => this.compiled,
 			cdns: KATEX_CDNS,
@@ -216,6 +224,9 @@ export class Plugin extends AppPlugin {
 
 	onUnload() {
 		this.unloaded = true;
+		if (typeof window !== 'undefined' && window.__teqActiveInstance === this) {
+			window.__teqActiveInstance = null;
+		}
 		try { this.closePopover(false, 'none'); } catch {}
 		try { this.closeSettingsModal(); } catch {}
 
@@ -1338,7 +1349,7 @@ export class Plugin extends AppPlugin {
 	}
 
 	attachCaretObserver(caretEl) {
-		if (!caretEl || this.caretObservers.has(caretEl)) return;
+		if (!caretEl || caretEl.classList?.contains('teq-caret') || this.caretObservers.has(caretEl)) return;
 		// Prune detached caret observers to prevent memory & observer leaks across panel navigations
 		for (const [el, obs] of this.caretObservers.entries()) {
 			if (!el.isConnected) {
@@ -2285,6 +2296,7 @@ export class Plugin extends AppPlugin {
 		const carets = (panelEl || document).querySelectorAll('.listview-caret-self');
 		for (const c of carets) {
 			const el = /** @type {HTMLElement} */ (c);
+			if (el.classList?.contains('teq-caret')) continue;
 			const r = el.getBoundingClientRect();
 			if (r.width === 0 && r.height === 0) continue;
 			const cs = window.getComputedStyle(el);

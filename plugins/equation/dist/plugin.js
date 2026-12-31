@@ -6476,6 +6476,16 @@ var plugins = (() => {
       return this._katexRenderer?.getCache?.() || /* @__PURE__ */ new Map();
     }
     onLoad() {
+      if (typeof window !== "undefined") {
+        const prev = window.__teqActiveInstance;
+        if (prev && prev !== this) {
+          try {
+            prev.onUnload?.();
+          } catch {
+          }
+        }
+        window.__teqActiveInstance = this;
+      }
       this._katexRenderer = createKaTeXRenderer({
         getCompiled: /* @__PURE__ */ __name(() => this.compiled, "getCompiled"),
         cdns: KATEX_CDNS,
@@ -6611,6 +6621,9 @@ var plugins = (() => {
     }
     onUnload() {
       this.unloaded = true;
+      if (typeof window !== "undefined" && window.__teqActiveInstance === this) {
+        window.__teqActiveInstance = null;
+      }
       try {
         this.closePopover(false, "none");
       } catch {
@@ -7763,7 +7776,7 @@ var plugins = (() => {
       }
     }
     attachCaretObserver(caretEl) {
-      if (!caretEl || this.caretObservers.has(caretEl)) return;
+      if (!caretEl || caretEl.classList?.contains("teq-caret") || this.caretObservers.has(caretEl)) return;
       for (const [el, obs2] of this.caretObservers.entries()) {
         if (!el.isConnected) {
           try {
@@ -8633,6 +8646,7 @@ var plugins = (() => {
           /** @type {HTMLElement} */
           c
         );
+        if (el.classList?.contains("teq-caret")) continue;
         const r = el.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
         const cs = window.getComputedStyle(el);
