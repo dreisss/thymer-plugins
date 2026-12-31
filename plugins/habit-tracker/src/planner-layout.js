@@ -166,11 +166,33 @@ export function parseTaskMeta(task, currentIso) {
 		}
 	}
 	const label = textParts.join(' ').replace(/\s+/g, ' ').trim() || 'Untitled task';
+	const normIso = (raw) => {
+		const s = String(raw || '').trim();
+		if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+		return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+	};
 	const dtSeg = (task?.segments || []).find((s) => s.type === 'datetime');
-	const rawD = String(dtSeg?.text?.d || '').trim();
-	const taskIso = /^\d{8}$/.test(rawD)
-		? `${rawD.slice(0, 4)}-${rawD.slice(4, 6)}-${rawD.slice(6, 8)}`
-		: (/^\d{4}-\d{2}-\d{2}$/.test(rawD) ? rawD : '');
+	const taskIso = normIso(dtSeg?.text?.d);
+	const rangeEndIso = normIso(dtSeg?.text?.r?.d);
+	let completedIso = '';
+	if (isDone) {
+		const rawComp = task?.props?.completed_at || task?.getUpdatedAt?.();
+		if (rawComp instanceof Date && !Number.isNaN(rawComp.getTime())) {
+			const y = rawComp.getFullYear();
+			const m = String(rawComp.getMonth() + 1).padStart(2, '0');
+			const d = String(rawComp.getDate()).padStart(2, '0');
+			completedIso = `${y}-${m}-${d}`;
+		} else if (typeof rawComp === 'string') {
+			completedIso = normIso(rawComp.slice(0, 10));
+		}
+	}
+	let startIso = taskIso || completedIso || '';
+	let endIso = startIso;
+	if (startIso && rangeEndIso && rangeEndIso > endIso) endIso = rangeEndIso;
+	if (isDone && completedIso && startIso) {
+		if (completedIso < startIso) startIso = completedIso;
+		if (completedIso > endIso) endIso = completedIso;
+	}
 	const isOverdue = Boolean(taskIso && currentIso && taskIso < currentIso && !isDone);
 
 	const rawStart = dtSeg?.text?.t?.t || (typeof task?.props?.time === 'string' ? task.props.time : '');
@@ -190,7 +212,7 @@ export function parseTaskMeta(task, currentIso) {
 	} else {
 		startTime = normTime(rawStart);
 	}
-	return { task, isDone, isOverdue, taskIso, label, linkTags, startTime, endTime };
+	return { task, isDone, isOverdue, taskIso, startIso, endIso, completedIso, label, linkTags, startTime, endTime };
 }
 
 /**

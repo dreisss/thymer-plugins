@@ -84,8 +84,22 @@ test('parseTaskMeta extracts label, link tags, overdue state, and times', () => 
 	assert.equal(meta.label, 'Enviar fotos Tapajós Formaturas');
 	assert.deepEqual(meta.linkTags, ['Tapajós Formaturas']);
 	assert.equal(meta.taskIso, '2026-12-28');
+	assert.equal(meta.startIso, '2026-12-28');
+	assert.equal(meta.endIso, '2026-12-28');
 	assert.equal(meta.isOverdue, true);
 	assert.equal(meta.startTime, '14:30');
+
+	const completedMeta = parseTaskMeta({
+		props: { done: 'done' },
+		getUpdatedAt: () => new Date(2026, 11, 30, 10, 0, 0),
+		segments: [
+			{ type: 'text', text: 'Finish report' },
+			{ type: 'datetime', text: { d: '20261226' } }
+		]
+	}, '2026-12-30');
+	assert.equal(completedMeta.isDone, true);
+	assert.equal(completedMeta.startIso, '2026-12-26');
+	assert.equal(completedMeta.endIso, '2026-12-30');
 });
 
 test('createPlannerController preloads multi-day range and routes all day edits through session', async () => {

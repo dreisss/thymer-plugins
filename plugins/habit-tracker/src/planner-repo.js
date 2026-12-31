@@ -249,6 +249,46 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		});
 	};
 
+	const getTasksForRange = async (startIso = '', endIso = '', todayIso = '') => {
+		const items = [];
+		const seen = new Set();
+		if (dataApi && typeof dataApi.searchByQuery === 'function') {
+			try {
+				const res = await dataApi.searchByQuery('@task', 500);
+				for (const item of res?.lines || []) {
+					if (!item || item.type !== 'task') continue;
+					const id = item.guid || `task:${items.length}`;
+					if (seen.has(id)) continue;
+					seen.add(id);
+					const meta = parseTaskMeta(item, todayIso || endIso || startIso);
+					if (!meta.startIso) continue;
+					const tStart = meta.startIso;
+					const tEnd = meta.endIso || tStart;
+					if (startIso && endIso && (tEnd < startIso || tStart > endIso)) continue;
+					let record = null;
+					try { record = item.getRecord?.() || null; } catch {}
+					items.push({
+						guid: id,
+						title: meta.label,
+						startIso: tStart,
+						endIso: tEnd,
+						startTime: meta.startTime || '',
+						endTime: meta.endTime || '',
+						isDone: meta.isDone,
+						isOverdue: meta.isOverdue,
+						color: meta.isDone ? 'green' : (meta.isOverdue ? 'red' : 'blue'),
+						task: item,
+						record
+					});
+				}
+			} catch {}
+		}
+		return items.sort((a, b) => {
+			if (a.startIso !== b.startIso) return a.startIso.localeCompare(b.startIso);
+			return String(a.startTime || '').localeCompare(String(b.startTime || ''));
+		});
+	};
+
 	const updateTaskTime = async (pt, startTime, endTime, fallbackIso) => {
 		const task = pt?.task;
 		if (!task) return false;
@@ -329,6 +369,7 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		getEventsForRange,
 		updateEvent,
 		getTasksForDay,
+		getTasksForRange,
 		updateTaskTime,
 		createColorChoiceField
 	};
