@@ -158,10 +158,10 @@ export function openEquationSettingsModal({ settings, ui, onSave }) {
 				}
 
 				if (activeTab === 'environments') {
-					scrollPane.innerHTML = `
-						<h2 class="tui-page-title">Environments</h2>
-						<p class="tui-page-desc">Wrap <code>\\begin{name}...\\end{name}</code> blocks with custom LaTeX.</p>
-					`;
+					scrollPane.appendChild(createPageHeader({
+						title: 'Environments',
+						description: 'Wrap \\begin{name}...\\end{name} blocks with custom LaTeX.'
+					}));
 					const list = document.createElement('div');
 					list.className = 'tui-native-list';
 					if (draft.environments.length === 0) {
@@ -220,10 +220,10 @@ export function openEquationSettingsModal({ settings, ui, onSave }) {
 				}
 
 				if (activeTab === 'counters') {
-					scrollPane.innerHTML = `
-						<h2 class="tui-page-title">Counters</h2>
-						<p class="tui-page-desc">Page-scoped counters for <code>\\stepcounter</code>, <code>\\setcounter</code>, and <code>\\the&lt;name&gt;</code>.</p>
-					`;
+					scrollPane.appendChild(createPageHeader({
+						title: 'Counters',
+						description: 'Page-scoped counters for \\stepcounter, \\setcounter, and \\the<name>.'
+					}));
 					const list = document.createElement('div');
 					list.className = 'tui-native-list';
 					if (draft.counters.length === 0) {

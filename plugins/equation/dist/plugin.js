@@ -28,7 +28,7 @@ var plugins = (() => {
   var PLUGIN_SCOPE_SELECTOR = ".tht-container, .tht-sched, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]";
   var TRUNCATABLE_SELECTOR = ".tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name";
   var GLOBAL_STATE_KEY = "__thymerSharedTooltipV1";
-  var TOOLTIP_VERSION = 5;
+  var TOOLTIP_VERSION = 6;
   var INITIAL_HOVER_DELAY_MS = 350;
   var WARM_WINDOW_MS = 450;
   function getGlobalState() {
@@ -93,7 +93,7 @@ var plugins = (() => {
     return text.trim();
   }
   __name(getVisibleButtonText, "getVisibleButtonText");
-  function resolveTooltipInfo(startNode) {
+  function resolveTooltipCandidate(startNode) {
     if (typeof Element === "undefined" || !(startNode instanceof Element)) return null;
     if (!startNode.closest(PLUGIN_SCOPE_SELECTOR)) return null;
     const explicit = startNode.closest("[data-tooltip], [title]");
@@ -106,30 +106,42 @@ var plugins = (() => {
         }
       }
       if (explicit.dataset.tooltip) {
-        const txt = explicit.dataset.tooltip.trim();
-        if (explicit.tagName === "BUTTON") {
-          const visibleText = getVisibleButtonText(explicit);
-          if (/\p{L}/u.test(visibleText) && explicit.scrollWidth <= explicit.clientWidth) {
-            return null;
-          }
-        }
-        return { target: explicit, text: txt };
+        return {
+          target: explicit,
+          resolve: /* @__PURE__ */ __name(() => {
+            const txt = explicit.dataset.tooltip?.trim();
+            if (!txt) return null;
+            if (explicit.tagName === "BUTTON") {
+              const visibleText = getVisibleButtonText(explicit);
+              if (/\p{L}/u.test(visibleText) && explicit.scrollWidth <= explicit.clientWidth) {
+                return null;
+              }
+            }
+            return { target: explicit, text: txt };
+          }, "resolve")
+        };
       }
     }
     const nameEl = startNode.closest(TRUNCATABLE_SELECTOR) || startNode.closest(".tht-sched-event, .tht-sched-month-item")?.querySelector(".tht-sched-event-title > span, .tht-sched-month-item-lbl");
     if (nameEl) {
-      const parentCard = nameEl.closest(".tht-card, .tht-sched-block, .tht-sched-event, .tht-sched-month-item");
-      const titleWrap = nameEl.closest(".tht-sched-event-title");
-      const hiddenByCompact = parentCard && (parentCard.classList.contains("is-no-name") || parentCard.classList.contains("is-ctrl-only"));
-      const isOverflowing = nameEl.scrollWidth > nameEl.clientWidth || titleWrap && titleWrap.scrollWidth > titleWrap.clientWidth || parentCard && parentCard.scrollWidth > parentCard.clientWidth;
-      if (hiddenByCompact || isOverflowing) {
-        const txt = nameEl.textContent?.trim();
-        if (txt) return { target: nameEl, text: txt };
-      }
+      return {
+        target: nameEl,
+        resolve: /* @__PURE__ */ __name(() => {
+          const parentCard = nameEl.closest(".tht-card, .tht-sched-block, .tht-sched-event, .tht-sched-month-item");
+          const titleWrap = nameEl.closest(".tht-sched-event-title");
+          const hiddenByCompact = parentCard && (parentCard.classList.contains("is-no-name") || parentCard.classList.contains("is-ctrl-only"));
+          const isOverflowing = nameEl.scrollWidth > nameEl.clientWidth || titleWrap && titleWrap.scrollWidth > titleWrap.clientWidth || parentCard && parentCard.scrollWidth > parentCard.clientWidth;
+          if (hiddenByCompact || isOverflowing) {
+            const txt = nameEl.textContent?.trim();
+            if (txt) return { target: nameEl, text: txt };
+          }
+          return null;
+        }, "resolve")
+      };
     }
     return null;
   }
-  __name(resolveTooltipInfo, "resolveTooltipInfo");
+  __name(resolveTooltipCandidate, "resolveTooltipCandidate");
   function showTooltipFor(info) {
     const state = getGlobalState();
     if (!state || !info || !info.text || typeof document === "undefined" || !document.body) {
@@ -174,32 +186,40 @@ var plugins = (() => {
     if (typeof state.cleanup === "function") state.cleanup();
     state.initialized = true;
     state.version = TOOLTIP_VERSION;
-    const scheduleShow = /* @__PURE__ */ __name((info, immediate = false) => {
-      if (!info) {
+    const scheduleShow = /* @__PURE__ */ __name((cand, immediate = false) => {
+      if (!cand) {
         hideThymerTooltip();
         return;
       }
-      if (state.target === info.target && state.el?.classList.contains("is-visible")) return;
+      if (state.target === cand.target && state.el?.classList.contains("is-visible")) {
+        const liveInfo = cand.resolve();
+        if (!liveInfo) {
+          hideThymerTooltip();
+        } else if (state.el.textContent !== liveInfo.text) {
+          showTooltipFor(liveInfo);
+        }
+        return;
+      }
       clearHoverTimer(state);
       const isWarm = Boolean(state.target) || Date.now() - (state.lastHiddenAt || 0) < WARM_WINDOW_MS;
       const delay = immediate ? 0 : isWarm ? 50 : INITIAL_HOVER_DELAY_MS;
       if (delay === 0) {
-        showTooltipFor(info);
+        showTooltipFor(cand.resolve());
         return;
       }
-      state.pendingTarget = info.target;
+      state.pendingTarget = cand.target;
       state.hoverTimer = setTimeout(() => {
         state.hoverTimer = null;
-        if (state.pendingTarget !== info.target || !info.target.isConnected) return;
+        if (state.pendingTarget !== cand.target || !cand.target.isConnected) return;
         state.pendingTarget = null;
-        showTooltipFor(info);
+        showTooltipFor(cand.resolve());
       }, delay);
     }, "scheduleShow");
     const onOver = /* @__PURE__ */ __name((ev) => {
-      scheduleShow(resolveTooltipInfo(ev.target), false);
+      scheduleShow(resolveTooltipCandidate(ev.target), false);
     }, "onOver");
     const onFocusIn = /* @__PURE__ */ __name((ev) => {
-      scheduleShow(resolveTooltipInfo(ev.target), true);
+      scheduleShow(resolveTooltipCandidate(ev.target), true);
     }, "onFocusIn");
     const onOut = /* @__PURE__ */ __name((ev) => {
       const rel = ev.relatedTarget;
@@ -2388,12 +2408,12 @@ var plugins = (() => {
     return "";
   }
   __name(getButtonVariantClass, "getButtonVariantClass");
-  function createButton({ label, icon = "", variant = "default", onClick, title, disabled = false }) {
+  function createButton({ label, icon = "", variant = "default", onClick, title, disabled = false, className = "" }) {
     const btn = document.createElement("button");
     btn.type = "button";
     const variantCls = getButtonVariantClass(variant);
     const baseClass = variantCls ? `tui-btn ${variantCls}` : "tui-btn";
-    btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
+    btn.className = `${icon ? `${baseClass} tui-btn-has-icon` : baseClass}${className ? ` ${className}` : ""}`;
     if (icon) {
       btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
       btn.setAttribute("aria-label", label);
@@ -2517,9 +2537,11 @@ var plugins = (() => {
   }
   __name(closeActivePopover, "closeActivePopover");
   var cachedAvailableIcons = null;
+  var hasScannedAvailableIcons = false;
   function getAvailableTablerIcons() {
-    if (cachedAvailableIcons !== null) return cachedAvailableIcons;
+    if (hasScannedAvailableIcons) return cachedAvailableIcons;
     if (typeof document === "undefined" || !document.styleSheets) return null;
+    hasScannedAvailableIcons = true;
     const found = /* @__PURE__ */ new Set();
     const tiRuleRe = /\.ti-([a-z0-9-]+)(?:::?before)/gi;
     const scanRules = /* @__PURE__ */ __name((rules) => {
@@ -6129,10 +6151,10 @@ var plugins = (() => {
           return;
         }
         if (activeTab === "environments") {
-          scrollPane.innerHTML = `
-						<h2 class="tui-page-title">Environments</h2>
-						<p class="tui-page-desc">Wrap <code>\\begin{name}...\\end{name}</code> blocks with custom LaTeX.</p>
-					`;
+          scrollPane.appendChild(createPageHeader({
+            title: "Environments",
+            description: "Wrap \\begin{name}...\\end{name} blocks with custom LaTeX."
+          }));
           const list = document.createElement("div");
           list.className = "tui-native-list";
           if (draft.environments.length === 0) {
@@ -6205,10 +6227,10 @@ var plugins = (() => {
           return;
         }
         if (activeTab === "counters") {
-          scrollPane.innerHTML = `
-						<h2 class="tui-page-title">Counters</h2>
-						<p class="tui-page-desc">Page-scoped counters for <code>\\stepcounter</code>, <code>\\setcounter</code>, and <code>\\the&lt;name&gt;</code>.</p>
-					`;
+          scrollPane.appendChild(createPageHeader({
+            title: "Counters",
+            description: "Page-scoped counters for \\stepcounter, \\setcounter, and \\the<name>."
+          }));
           const list = document.createElement("div");
           list.className = "tui-native-list";
           if (draft.counters.length === 0) {
@@ -7537,8 +7559,8 @@ var plugins = (() => {
       window.addEventListener("mouseup", this.onMouseup, true);
       window.addEventListener("click", this.onClick, true);
       window.addEventListener("selectstart", this.onSelectstart, true);
-      window.addEventListener("mouseover", this.onMouseover, true);
-      window.addEventListener("pointerover", this.onMouseover, true);
+      window.addEventListener("mouseover", this.onMouseover, { capture: true, passive: true });
+      window.addEventListener("pointerover", this.onMouseover, { capture: true, passive: true });
       window.addEventListener("copy", this.onCopyCapture, true);
       window.addEventListener("cut", this.onCopyCapture, true);
       window.addEventListener("copy", this.onCopyBubble, false);

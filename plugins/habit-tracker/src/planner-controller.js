@@ -71,10 +71,12 @@ export function createPlannerController({
 	};
 
 	const flushAll = async () => {
+		const flushes = [];
 		for (const session of sessionsByIso.values()) {
-			await session.flush().catch(() => {});
+			flushes.push(session.flush().catch(() => {}));
 		}
-		await activeSession?.flush?.().catch(() => {});
+		if (activeSession?.flush) flushes.push(activeSession.flush().catch(() => {}));
+		await Promise.all(flushes);
 		workspace.flush?.();
 	};
 
@@ -99,31 +101,38 @@ export function createPlannerController({
 
 		const { startIso, endIso } = getVisibleRange(currentIso, viewMode);
 		const visibleIsos = getVisibleIsoList(currentIso, viewMode);
+		const missingIsos = visibleIsos.filter((dIso) => dIso !== currentIso);
 
-		const [tasks, events, dayRecords] = await Promise.all([
-			plannerRepo ? plannerRepo.getTasksForDay(currentIso, activeRecord) : Promise.resolve([]),
+		const [tasks, events, resolvedMap] = await Promise.all([
+			viewMode === 'day' && plannerRepo
+				? plannerRepo.getTasksForDay(currentIso, activeRecord)
+				: Promise.resolve([]),
 			plannerRepo ? plannerRepo.getEventsForRange(startIso, endIso) : Promise.resolve([]),
-			Promise.all(visibleIsos.map((dIso) => (
-				dIso === currentIso
-					? Promise.resolve(activeRecord)
-					: workspace.getRecordByIso(dIso)
-			)))
+			typeof workspace.getRecordsByIsos === 'function'
+				? workspace.getRecordsByIsos(missingIsos)
+				: Promise.all(missingIsos.map((dIso) => workspace.getRecordByIso(dIso))).then(
+					(recs) => new Map(missingIsos.map((dIso, i) => [dIso, recs[i] || null]))
+				)
 		]);
 		if (seq !== loadSeq) return false;
 
 		dayTaskMetas = tasks || [];
 		daysByIso.clear();
 		const dayRecordsByIso = new Map();
+		const visibleSet = new Set(visibleIsos);
+		for (const isoKey of sessionsByIso.keys()) {
+			if (!visibleSet.has(isoKey)) sessionsByIso.delete(isoKey);
+		}
 
-		visibleIsos.forEach((dIso, idx) => {
-			const dRec = dayRecords[idx] || null;
+		for (const dIso of visibleIsos) {
+			const dRec = dIso === currentIso ? activeRecord : (resolvedMap.get(dIso) || null);
 			if (dRec) dayRecordsByIso.set(dIso, dRec);
 			const session = dRec ? getOrCreateDaySession(dIso, dRec) : null;
 			const entry = session
 				? session.getEntry()
 				: (dRec ? workspace.readEntry(dRec) : { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] });
 			daysByIso.set(dIso, { iso: dIso, rec: dRec, session, entry });
-		});
+		}
 
 		const journalEvents = plannerRepo?.getJournalTimedEvents
 			? await plannerRepo.getJournalTimedEvents(dayRecordsByIso, startIso, endIso)

@@ -182,11 +182,11 @@ export function openGlobalPropertiesModal({
 
 		let savedCount = 0;
 		const failed = [];
-		for (const item of plan) {
+		await Promise.all(plan.map(async (item) => {
 			const snap = colSnapshots.find((c) => c.guid === item.guid);
 			if (!snap?.api?.saveConfiguration) {
 				failed.push(item.name);
-				continue;
+				return;
 			}
 			try {
 				const ok = await snap.api.saveConfiguration(item.nextConfig);
@@ -200,7 +200,7 @@ export function openGlobalPropertiesModal({
 				console.error('[Global Properties] Failed to sync collection:', item.name, err);
 				failed.push(item.name);
 			}
-		}
+		}));
 
 		syncing = false;
 		if (failed.length === 0) {

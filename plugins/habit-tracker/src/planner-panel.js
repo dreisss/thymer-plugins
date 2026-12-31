@@ -66,6 +66,8 @@ export function mountPlannerPanel(panel, ctx) {
 
 	const { workspace, plannerRepo } = ctx;
 	let destroyed = false;
+	const isMobilePlanner = () => typeof window !== 'undefined' && window.innerWidth <= 760;
+	const getMinZoomIndex = () => (isMobilePlanner() ? 2 : 0);
 	const ctrl = createPlannerController({
 		workspace,
 		plannerRepo,
@@ -109,9 +111,6 @@ export function mountPlannerPanel(panel, ctx) {
 		clearTimeout(id);
 		timerIds.delete(id);
 	};
-
-	const isMobilePlanner = () => typeof window !== 'undefined' && window.innerWidth <= 760;
-	const getMinZoomIndex = () => (isMobilePlanner() ? 2 : 0);
 
 	const ZOOM_KEY = 'tht_planner_zoom_index';
 	let zoomIndex = DEFAULT_ZOOM_INDEX;
@@ -1998,154 +1997,172 @@ export function mountPlannerPanel(panel, ctx) {
 		return wrap;
 	};
 
-	const applyCompactPriority = (el, { headEl, titleEl, nameSpan, ctrlEl, isFilled, canWrap = false, isBlock = false }) => {
-		el.classList.remove(
-			'is-tiny-slot',
-			'is-hover-ctrl',
-			'is-no-name',
-			'is-ctrl-only',
-			'is-hover-no-name',
-			'is-hover-ctrl-only',
-			'is-wrapped-habit',
-			'is-icon-only'
-		);
-		const availW = el.clientWidth - (isBlock ? 16 : 14);
-		if (availW <= 0) return;
+	const COMPACT_PRIORITY_CLASSES = [
+		'is-tiny-slot',
+		'is-hover-ctrl',
+		'is-no-time',
+		'is-no-name',
+		'is-ctrl-only',
+		'is-hover-no-name',
+		'is-hover-ctrl-only',
+		'is-wrapped-habit',
+		'is-icon-only'
+	];
 
-		const iconEl = el.querySelector('.tht-habit-icon, .tht-period-icon, .tht-sched-event-title > i, .tht-sched-block-title > i');
-		const iconW = iconEl ? (iconEl.offsetWidth + 6) : 20;
-		const timeEl = el.querySelector('.tht-time-chip');
-		const timeW = timeEl ? (timeEl.offsetWidth + 6) : 0;
+	const computeCompactClasses = (m) => {
+		const out = [];
+		if (m.availW <= 0) return out;
 		const minLegibleNamePx = 40;
+		const { availW, iconW, timeW, ctrlW, headNaturalW, hasTimeEl, hasCtrl, hasNameSpan, isVerticalStackedBody, canWrap, isBlock, clientH, clientW, isFilled } = m;
 
-		if (!ctrlEl) {
-			const availForName = availW - iconW - timeW;
-			if (availForName < minLegibleNamePx) {
-				el.classList.add('is-no-name');
-				if (availW < iconW + 12) el.classList.add('is-icon-only');
+		if (!hasCtrl) {
+			if (availW - iconW - timeW < minLegibleNamePx) {
+				out.push('is-no-name');
+				if (availW < iconW + 12) out.push('is-icon-only');
 			}
-			return;
+			return out;
 		}
 
-		const ctrlW = ctrlEl.offsetWidth;
-		const headNaturalW = headEl ? headEl.scrollWidth : (titleEl ? titleEl.scrollWidth : 0);
-
-		// Tall vertical blocks whose body control sits on line 2 (Activities periods):
-		// line 1 (head) and line 2 (body) do not share horizontal space.
-		const isVerticalStackedBody = isBlock && !el.classList.contains('is-short-period') && el.clientHeight > 46 && !el.querySelector('.tht-sched-habit-card');
 		if (isVerticalStackedBody) {
-			if (headNaturalW <= availW) return;
+			if (headNaturalW <= availW) return out;
 			const availForNameOnly = availW - iconW;
-			if (timeEl && availForNameOnly >= minLegibleNamePx) {
-				el.classList.add('is-no-time');
+			if (hasTimeEl && availForNameOnly >= minLegibleNamePx) {
+				out.push('is-no-time');
 			} else if (availForNameOnly < minLegibleNamePx) {
-				el.classList.add('is-no-name');
-				if (availW < iconW + 12) el.classList.add('is-icon-only');
+				out.push('is-no-name');
+				if (availW < iconW + 12) out.push('is-icon-only');
 			}
-			return;
+			return out;
 		}
 
-		if (canWrap && headNaturalW + ctrlW + 6 > availW && el.clientHeight >= 56 && el.clientWidth >= 140) {
-			el.classList.add('is-wrapped-habit');
-			return;
+		if (canWrap && headNaturalW + ctrlW + 6 > availW && clientH >= 56 && clientW >= 140) {
+			out.push('is-wrapped-habit');
+			return out;
 		}
 
 		const availForNameWithCtrl = availW - iconW - timeW - ctrlW - 6;
-		const fitsFullRow = headNaturalW + ctrlW + 4 <= availW && (!isBlock || el.clientHeight >= 24) && (!nameSpan || availForNameWithCtrl >= minLegibleNamePx);
-		if (fitsFullRow) return;
+		const fitsFullRow = headNaturalW + ctrlW + 4 <= availW && (!isBlock || clientH >= 24) && (!hasNameSpan || availForNameWithCtrl >= minLegibleNamePx);
+		if (fitsFullRow) return out;
 
 		if (isFilled) {
-			// Filled items keep control visible even without hover; drop name first, then icon if needed
 			if (iconW + timeW + ctrlW + 4 <= availW) {
-				el.classList.add('is-no-name');
+				out.push('is-no-name');
 			} else if (iconW + ctrlW + 4 <= availW) {
-				el.classList.add('is-no-name');
-				if (timeEl) el.classList.add('is-no-time');
+				out.push('is-no-name');
+				if (hasTimeEl) out.push('is-no-time');
 			} else {
-				el.classList.add('is-ctrl-only');
+				out.push('is-ctrl-only');
 			}
-			return;
+			return out;
 		}
 
-		// Unfilled items hide control at rest and reveal it on hover/focus (priority: control > icon > name)
-		el.classList.add('is-tiny-slot', 'is-hover-ctrl');
+		out.push('is-tiny-slot', 'is-hover-ctrl');
 		const availForNameAtRest = availW - iconW - timeW;
 		if (availW < 34) {
-			el.classList.add('is-ctrl-only', 'is-hover-ctrl-only');
-		} else if (nameSpan && availForNameAtRest < minLegibleNamePx) {
-			if (timeEl && availW - iconW >= minLegibleNamePx) {
-				el.classList.add('is-no-time');
+			out.push('is-ctrl-only', 'is-hover-ctrl-only');
+		} else if (hasNameSpan && availForNameAtRest < minLegibleNamePx) {
+			if (hasTimeEl && availW - iconW >= minLegibleNamePx) {
+				out.push('is-no-time');
 			} else {
-				el.classList.add('is-no-name');
-				if (timeEl && iconW + timeW > availW) el.classList.add('is-no-time');
+				out.push('is-no-name');
+				if (hasTimeEl && iconW + timeW > availW) out.push('is-no-time');
 			}
-		} else if (timeEl && iconW + timeW > availW) {
-			el.classList.add('is-no-time');
+		} else if (hasTimeEl && iconW + timeW > availW) {
+			out.push('is-no-time');
 		}
 
-		// On hover, ensure the revealed control has enough room by hiding name or icon if needed
-		if (headNaturalW + ctrlW + 4 > availW || (nameSpan && availForNameWithCtrl < minLegibleNamePx)) {
-			if (iconW + ctrlW + 4 <= availW) {
-				el.classList.add('is-hover-no-name');
-			} else {
-				el.classList.add('is-hover-ctrl-only');
-			}
+		if (headNaturalW + ctrlW + 4 > availW || (hasNameSpan && availForNameWithCtrl < minLegibleNamePx)) {
+			out.push(iconW + ctrlW + 4 <= availW ? 'is-hover-no-name' : 'is-hover-ctrl-only');
 		}
+		return out;
 	};
 
 	const syncCrampedPlannerCards = () => {
 		if (destroyed || ctrl.getViewMode() === 'month') return;
 		const mobile = isMobilePlanner();
-		const blocks = container.querySelectorAll('.tht-sched-block');
-		for (const block of blocks) {
-			block.classList.remove('is-mobile-stacked');
-			const headEl = block.querySelector('.tht-sched-block-head');
-			const titleEl = block.querySelector('.tht-habit-pill, .tht-sched-event-title');
-			const ctrlEl = block.querySelector('.tht-sched-habit-ctrl, .tht-sched-act-trigger');
+		const blocks = Array.from(container.querySelectorAll('.tht-sched-block'));
 
-			if (mobile) {
-				block.classList.remove(
-					'is-tiny-slot',
-					'is-hover-ctrl',
-					'is-no-name',
-					'is-ctrl-only',
-					'is-hover-no-name',
-					'is-hover-ctrl-only',
-					'is-wrapped-habit',
-					'is-icon-only',
-					'is-no-time'
-				);
-				const isOverflowing =
-					block.scrollHeight > block.clientHeight + 2 ||
-					block.scrollWidth > block.clientWidth + 1;
-				if (isOverflowing) block.classList.add('is-mobile-stacked');
-				continue;
+		if (mobile) {
+			// Pass 1: reset classes
+			for (const block of blocks) {
+				block.classList.remove('is-mobile-stacked', ...COMPACT_PRIORITY_CLASSES);
 			}
+			// Pass 2: measure
+			const overflowing = blocks.map((block) => (
+				block.scrollHeight > block.clientHeight + 2 || block.scrollWidth > block.clientWidth + 1
+			));
+			// Pass 3: write
+			blocks.forEach((block, idx) => {
+				if (overflowing[idx]) block.classList.add('is-mobile-stacked');
+			});
+			return;
+		}
 
-			applyCompactPriority(block, {
-				headEl,
-				titleEl,
-				nameSpan: block.querySelector('.tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span:not(.tht-period-icon)'),
-				ctrlEl,
-				isFilled: block.dataset.filled === '1' || block.classList.contains('is-complete'),
-				canWrap: Boolean(block.querySelector('.tht-sched-habit-card')),
-				isBlock: true
+		const targets = blocks.map((block) => ({
+			el: block,
+			headEl: block.querySelector('.tht-sched-block-head'),
+			titleEl: block.querySelector('.tht-habit-pill, .tht-sched-event-title'),
+			nameSpan: block.querySelector('.tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span:not(.tht-period-icon)'),
+			ctrlEl: block.querySelector('.tht-sched-habit-ctrl, .tht-sched-act-trigger'),
+			isFilled: block.dataset.filled === '1' || block.classList.contains('is-complete'),
+			canWrap: Boolean(block.querySelector('.tht-sched-habit-card')),
+			isBlock: true
+		}));
+
+		for (const card of container.querySelectorAll('.tht-sched-anytime-list .tht-card')) {
+			targets.push({
+				el: card,
+				headEl: card.querySelector('.tht-card-left'),
+				titleEl: card.querySelector('.tht-habit-pill'),
+				nameSpan: card.querySelector('.tht-habit-name'),
+				ctrlEl: card.querySelector('.tht-card-right'),
+				isFilled: card.dataset.filled === '1' || card.classList.contains('is-complete'),
+				canWrap: false,
+				isBlock: false
 			});
 		}
 
-		if (!mobile) {
-			const anytimeCards = container.querySelectorAll('.tht-sched-anytime-list .tht-card');
-			for (const card of anytimeCards) {
-				applyCompactPriority(card, {
-					headEl: card.querySelector('.tht-card-left'),
-					titleEl: card.querySelector('.tht-habit-pill'),
-					nameSpan: card.querySelector('.tht-habit-name'),
-					ctrlEl: card.querySelector('.tht-card-right'),
-					isFilled: card.dataset.filled === '1' || card.classList.contains('is-complete'),
-					canWrap: false,
-					isBlock: false
-				});
-			}
+		// Pass 1: reset all classes in one batch
+		for (const t of targets) {
+			t.el.classList.remove(...COMPACT_PRIORITY_CLASSES);
+		}
+
+		// Pass 2: measure all layout metrics in one batch (single reflow)
+		const measured = targets.map((t) => {
+			const { el, headEl, titleEl, nameSpan, ctrlEl, isFilled, canWrap, isBlock } = t;
+			const clientW = el.clientWidth;
+			const clientH = el.clientHeight;
+			const availW = clientW - (isBlock ? 16 : 14);
+			const iconEl = el.querySelector('.tht-habit-icon, .tht-period-icon, .tht-sched-event-title > i, .tht-sched-block-title > i');
+			const iconW = iconEl ? (iconEl.offsetWidth + 6) : 20;
+			const timeEl = el.querySelector('.tht-time-chip');
+			const timeW = timeEl ? (timeEl.offsetWidth + 6) : 0;
+			const ctrlW = ctrlEl ? ctrlEl.offsetWidth : 0;
+			const headNaturalW = headEl ? headEl.scrollWidth : (titleEl ? titleEl.scrollWidth : 0);
+			const isVerticalStackedBody = isBlock && !el.classList.contains('is-short-period') && clientH > 46 && !el.querySelector('.tht-sched-habit-card');
+			return {
+				el,
+				availW,
+				iconW,
+				timeW,
+				ctrlW,
+				headNaturalW,
+				hasTimeEl: Boolean(timeEl),
+				hasCtrl: Boolean(ctrlEl),
+				hasNameSpan: Boolean(nameSpan),
+				isVerticalStackedBody,
+				canWrap,
+				isBlock,
+				clientH,
+				clientW,
+				isFilled
+			};
+		});
+
+		// Pass 3: apply resulting classes in one batch
+		for (const m of measured) {
+			const classes = computeCompactClasses(m);
+			if (classes.length > 0) m.el.classList.add(...classes);
 		}
 	};
 
@@ -2187,10 +2204,16 @@ export function mountPlannerPanel(panel, ctx) {
 		}
 	};
 
+	let hasRenderedOnce = false;
 	const refresh = async () => {
-		if (destroyed) return;
+		if (destroyed || (hasRenderedOnce && !container.isConnected)) return;
+		cachedAllEvents = null;
+		cachedAllTasks = null;
 		const ok = await ctrl.load(ctrl.getCurrentIso(), ctrl.getViewMode());
-		if (ok && !destroyed) render();
+		if (ok && !destroyed) {
+			hasRenderedOnce = true;
+			render();
+		}
 	};
 
 	refresh();

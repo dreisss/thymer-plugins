@@ -135,12 +135,12 @@ export function getButtonVariantClass(variant = 'default') {
  * @param {{label: string, icon?: string, variant?: 'default'|'primary'|'ghost'|'danger', onClick?: (ev: MouseEvent) => void, title?: string, disabled?: boolean}} opts
  * @returns {HTMLButtonElement}
  */
-export function createButton({ label, icon = '', variant = 'default', onClick, title, disabled = false }) {
+export function createButton({ label, icon = '', variant = 'default', onClick, title, disabled = false, className = '' }) {
 	const btn = document.createElement('button');
 	btn.type = 'button';
 	const variantCls = getButtonVariantClass(variant);
 	const baseClass = variantCls ? `tui-btn ${variantCls}` : 'tui-btn';
-	btn.className = icon ? `${baseClass} tui-btn-has-icon` : baseClass;
+	btn.className = `${icon ? `${baseClass} tui-btn-has-icon` : baseClass}${className ? ` ${className}` : ''}`;
 	if (icon) {
 		btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
 		btn.setAttribute('aria-label', label);

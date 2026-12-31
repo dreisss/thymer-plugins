@@ -180,7 +180,6 @@ export async function enrichVideoRecord({ data, ui, record, rawUrl, config, upda
 	const parsed = parseVideoUrl(rawUrl);
 	if (!parsed || !record) return { ok: false };
 
-	const statusProp = findProperty(record, config.fields.status);
 	const authorProp = findProperty(record, config.fields.author);
 	const linkProp = findProperty(record, config.fields.link);
 

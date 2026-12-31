@@ -244,6 +244,7 @@ export function closeActivePopover({ restoreFocus = false, all = false } = {}) {
 }
 
 let cachedAvailableIcons = null;
+let hasScannedAvailableIcons = false;
 
 /**
  * Scan loaded same-origin stylesheets once for `.ti-<name>::before` rules so icon pickers
@@ -252,8 +253,9 @@ let cachedAvailableIcons = null;
  * @returns {Set<string>|null}
  */
 export function getAvailableTablerIcons() {
-	if (cachedAvailableIcons !== null) return cachedAvailableIcons;
+	if (hasScannedAvailableIcons) return cachedAvailableIcons;
 	if (typeof document === 'undefined' || !document.styleSheets) return null;
+	hasScannedAvailableIcons = true;
 
 	const found = new Set();
 	const tiRuleRe = /\.ti-([a-z0-9-]+)(?:::?before)/gi;

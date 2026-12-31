@@ -18,16 +18,10 @@ import { setIconContent, escapeHtml } from '../../../shared/thymer-ui/index.js';
  * Create the collapsible Activities DOM section for a Journal day record.
  *
  * @param {{
- *   recordGuid: string,
- *   catalog: any,
- *   activities: Record<string, string[]>,
- *   memory: string,
- *   collapsed: boolean,
- *   onToggleSection: () => void,
- *   onPeriodChange: (periodId: string, tagIds: string[]) => void,
- *   onMemoryChange: (nextMemory: string) => void,
- *   onAddActivityTag: (label: string) => Promise<{id: string, label: string, color: string} | null>,
- *   onOpenManage: () => void
+ *   session: any,
+ *   workspace: any,
+ *   onOpenManage: () => void,
+ *   onOpenReports?: () => void
  * }} opts
  * @returns {HTMLElement}
  */
@@ -133,7 +127,7 @@ export function createActivitiesSection(opts) {
 		body.innerHTML = '';
 		const periods = getVisiblePeriodsForDay(readCatalog(), activitiesMap, dayIso, showAllDays);
 
-		if (periods.length === 0 && !catalog?.activities?.showMemory) {
+		if (periods.length === 0 && readCatalog()?.activities?.showMemory === false) {
 			const empty = document.createElement('div');
 			empty.className = 'tht-empty-hint';
 			empty.textContent = showAllDays ? 'No active periods.' : 'No periods scheduled for this day.';

@@ -161,9 +161,9 @@ function applyScheduleSnapshot(item, nextSchedule, effectiveFrom = null) {
 	}
 }
 
-export function isPeriodScheduledForDate(period, isoDate, catalog = null) {
+function isItemScheduledForDate(item, isoDate, catalog, kind) {
 	if (!isoDate || typeof isoDate !== 'string') return true;
-	const resolved = resolveScheduleForDate(period, isoDate);
+	const resolved = resolveScheduleForDate(item, isoDate);
 	const days = resolved.daysOfWeek;
 	if (Array.isArray(days) && days.length > 0 && days.length < 7) {
 		const [y, m, d] = isoDate.split('-').map(Number);
@@ -172,8 +172,14 @@ export function isPeriodScheduledForDate(period, isoDate, catalog = null) {
 			if (!days.includes(dow)) return false;
 		}
 	}
-	if (isPeriodInOffPeriod(period, isoDate, catalog)) return false;
+	if (kind === 'period' ? isPeriodInOffPeriod(item, isoDate, catalog) : isHabitInOffPeriod(item, isoDate, catalog)) {
+		return false;
+	}
 	return true;
+}
+
+export function isPeriodScheduledForDate(period, isoDate, catalog = null) {
+	return isItemScheduledForDate(period, isoDate, catalog, 'period');
 }
 
 export function isHabitScheduledForDate(habit, isoDate, catalog = null, entry = null) {
@@ -184,17 +190,7 @@ export function isHabitScheduledForDate(habit, isoDate, catalog = null, entry = 
 	if (Array.isArray(entry?.extraHabits) && habit?.id && entry.extraHabits.includes(habit.id)) {
 		return true;
 	}
-	const resolved = resolveScheduleForDate(habit, isoDate);
-	const days = resolved.daysOfWeek;
-	if (Array.isArray(days) && days.length > 0 && days.length < 7) {
-		const [y, m, d] = isoDate.split('-').map(Number);
-		if (y && m && d) {
-			const dow = new Date(y, m - 1, d, 12, 0, 0).getDay();
-			if (!days.includes(dow)) return false;
-		}
-	}
-	if (isHabitInOffPeriod(habit, isoDate, catalog)) return false;
-	return true;
+	return isItemScheduledForDate(habit, isoDate, catalog, 'habit');
 }
 
 /**

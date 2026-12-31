@@ -3,24 +3,10 @@
  * datetime property, and task-query SDK interactions behind a clean seam.
  */
 
-import { parseJournalTimedLine, parseTaskMeta } from './planner-layout.js';
+import { normClockTime, normIsoDate, parseJournalTimedLine, parseTaskMeta } from './planner-layout.js';
+import { getLocalIsoDate } from './schema.js';
 
 const COLOR_PALETTE = ['blue', 'green', 'orange', 'purple', 'pink', 'cyan', 'yellow', 'red'];
-
-function compactToIso(dStr) {
-	const s = String(dStr || '').trim();
-	if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
-	if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
-	return '';
-}
-
-function compactToTime(tObj) {
-	const t = typeof tObj === 'string' ? tObj : (tObj?.t || '');
-	const s = String(t || '').trim();
-	if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
-	if (/^\d{1,2}:\d{2}$/.test(s)) return s.padStart(5, '0');
-	return '';
-}
 
 export function createPlannerRepository(dataApi, getCatalog) {
 	const getCollectionsMeta = async () => {
@@ -70,7 +56,7 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		const events = [];
 		const seenEventKeys = new Set();
 
-		for (const src of sources) {
+		const sourceConfigs = sources.map((src) => {
 			const targetColMeta = (src.collectionGuid && eligible.find((c) => c.guid === src.collectionGuid))
 				|| (!src.collectionGuid && (
 					eligible.find((c) => c.name.toLowerCase() === 'calendar')
@@ -78,102 +64,112 @@ export function createPlannerRepository(dataApi, getCatalog) {
 					|| eligible.find((c) => c.dateFields.length > 0)
 				))
 				|| null;
-			if (!targetColMeta || !targetColMeta._col) continue;
+			if (!targetColMeta || !targetColMeta._col) return null;
 
 			const dateField = (src.dateFieldId && targetColMeta.dateFields.find((f) => f.id === src.dateFieldId))
 				|| targetColMeta.dateFields[0]
 				|| null;
-			if (!dateField) continue;
+			if (!dateField) return null;
 
 			const colorField = (src.colorFieldId && targetColMeta.choiceFields.find((f) => f.id === src.colorFieldId))
 				|| targetColMeta.choiceFields[0]
 				|| null;
 
+			return { src, targetColMeta, dateField, colorField };
+		}).filter(Boolean);
+
+		const recordsBySource = await Promise.all(
+			sourceConfigs.map(async (cfg) => {
+				try {
+					return (await cfg.targetColMeta._col.getAllRecords?.()) || [];
+				} catch (err) {
+					console.error('[Habit Tracker] Failed to load events for Planner:', err);
+					return [];
+				}
+			})
+		);
+
+		sourceConfigs.forEach(({ src, targetColMeta, dateField, colorField }, idx) => {
 			const choiceColorMap = new Map();
 			if (colorField && Array.isArray(colorField.choices)) {
-				colorField.choices.forEach((ch, idx) => {
+				colorField.choices.forEach((ch, chIdx) => {
 					if (!ch?.id) return;
 					const rawC = String(ch.color || '').toLowerCase();
 					const mapped = COLOR_PALETTE.includes(rawC)
 						? rawC
-						: COLOR_PALETTE[(Number.isFinite(Number(ch.color)) ? Math.abs(Number(ch.color)) : idx) % COLOR_PALETTE.length];
+						: COLOR_PALETTE[(Number.isFinite(Number(ch.color)) ? Math.abs(Number(ch.color)) : chIdx) % COLOR_PALETTE.length];
 					choiceColorMap.set(ch.id, mapped);
 				});
 			}
 
-			try {
-				const records = await targetColMeta._col.getAllRecords?.();
-				for (const rec of records || []) {
-					const prop = rec?.prop?.(dateField.id) || rec?.prop?.(dateField.label);
-					if (!prop) continue;
+			for (const rec of recordsBySource[idx]) {
+				const prop = rec?.prop?.(dateField.id) || rec?.prop?.(dateField.label);
+				if (!prop) continue;
 
-					const dtList = [];
-					if (typeof prop.datetimes === 'function') {
-						for (const dt of prop.datetimes() || []) {
-							const v = typeof dt?.value === 'function' ? dt.value() : dt;
-							if (v && typeof v === 'object') dtList.push(v);
-						}
-					}
-					if (dtList.length === 0 && typeof prop.datetime === 'function') {
-						const dt = prop.datetime();
+				const dtList = [];
+				if (typeof prop.datetimes === 'function') {
+					for (const dt of prop.datetimes() || []) {
 						const v = typeof dt?.value === 'function' ? dt.value() : dt;
 						if (v && typeof v === 'object') dtList.push(v);
 					}
-					if (dtList.length === 0 && typeof prop.val === 'function') {
-						const rawVal = prop.val();
-						if (Array.isArray(rawVal)) {
-							for (const item of rawVal) {
-								if (item && typeof item === 'object' && item.d) dtList.push(item);
-							}
-						} else if (rawVal && typeof rawVal === 'object' && rawVal.d) {
-							dtList.push(rawVal);
-						}
-					}
-					if (dtList.length === 0) continue;
-
-					let color = COLOR_PALETTE.includes(src.defaultColor) ? src.defaultColor : 'blue';
-					if (colorField) {
-						const cProp = rec.prop?.(colorField.id) || rec.prop?.(colorField.label);
-						const cid = (typeof cProp?.choice === 'function' ? cProp.choice() : null)
-							|| (typeof cProp?.selectedChoices === 'function' ? cProp.selectedChoices()[0] : null)
-							|| (typeof cProp?.val === 'function' ? (Array.isArray(cProp.val()) ? cProp.val()[0] : cProp.val()) : null);
-						if (cid && choiceColorMap.has(cid)) color = choiceColorMap.get(cid);
-					}
-
-					const title = (typeof rec.getName === 'function' ? rec.getName() : rec.name) || 'Event';
-
-					dtList.forEach((dtObj, dtIdx) => {
-						if (!dtObj || !dtObj.d) return;
-						const evStart = compactToIso(dtObj.d);
-						if (!evStart) return;
-						const evEnd = dtObj.r?.d ? (compactToIso(dtObj.r.d) || evStart) : evStart;
-						if (evEnd < startIso || evStart > endIso) return;
-
-						const dedupKey = `${rec.guid}|${dateField.id}|${dtIdx}`;
-						if (seenEventKeys.has(dedupKey)) return;
-						seenEventKeys.add(dedupKey);
-
-						events.push({
-							guid: rec.guid,
-							title,
-							collectionGuid: targetColMeta.guid,
-							collectionName: targetColMeta.name,
-							dateFieldId: dateField.id,
-							colorFieldId: colorField?.id || '',
-							colorChoices: colorField?.choices || [],
-							startIso: evStart,
-							endIso: evEnd,
-							startTime: compactToTime(dtObj.t),
-							endTime: compactToTime(dtObj.r?.t),
-							color,
-							record: rec
-						});
-					});
 				}
-			} catch (err) {
-				console.error('[Habit Tracker] Failed to load events for Planner:', err);
+				if (dtList.length === 0 && typeof prop.datetime === 'function') {
+					const dt = prop.datetime();
+					const v = typeof dt?.value === 'function' ? dt.value() : dt;
+					if (v && typeof v === 'object') dtList.push(v);
+				}
+				if (dtList.length === 0 && typeof prop.val === 'function') {
+					const rawVal = prop.val();
+					if (Array.isArray(rawVal)) {
+						for (const item of rawVal) {
+							if (item && typeof item === 'object' && item.d) dtList.push(item);
+						}
+					} else if (rawVal && typeof rawVal === 'object' && rawVal.d) {
+						dtList.push(rawVal);
+					}
+				}
+				if (dtList.length === 0) continue;
+
+				let color = COLOR_PALETTE.includes(src.defaultColor) ? src.defaultColor : 'blue';
+				if (colorField) {
+					const cProp = rec.prop?.(colorField.id) || rec.prop?.(colorField.label);
+					const cid = (typeof cProp?.choice === 'function' ? cProp.choice() : null)
+						|| (typeof cProp?.selectedChoices === 'function' ? cProp.selectedChoices()[0] : null)
+						|| (typeof cProp?.val === 'function' ? (Array.isArray(cProp.val()) ? cProp.val()[0] : cProp.val()) : null);
+					if (cid && choiceColorMap.has(cid)) color = choiceColorMap.get(cid);
+				}
+
+				const title = (typeof rec.getName === 'function' ? rec.getName() : rec.name) || 'Event';
+
+				dtList.forEach((dtObj, dtIdx) => {
+					if (!dtObj || !dtObj.d) return;
+					const evStart = normIsoDate(dtObj.d);
+					if (!evStart) return;
+					const evEnd = dtObj.r?.d ? (normIsoDate(dtObj.r.d) || evStart) : evStart;
+					if (evEnd < startIso || evStart > endIso) return;
+
+					const dedupKey = `${rec.guid}|${dateField.id}|${dtIdx}`;
+					if (seenEventKeys.has(dedupKey)) return;
+					seenEventKeys.add(dedupKey);
+
+					events.push({
+						guid: rec.guid,
+						title,
+						collectionGuid: targetColMeta.guid,
+						collectionName: targetColMeta.name,
+						dateFieldId: dateField.id,
+						colorFieldId: colorField?.id || '',
+						colorChoices: colorField?.choices || [],
+						startIso: evStart,
+						endIso: evEnd,
+						startTime: normClockTime(dtObj.t),
+						endTime: normClockTime(dtObj.r?.t),
+						color,
+						record: rec
+					});
+				});
 			}
-		}
+		});
 		return events;
 	};
 
@@ -243,14 +239,15 @@ export function createPlannerRepository(dataApi, getCatalog) {
 	};
 
 	const getTasksForDay = async (iso, dayRecord = null) => {
+		refTitleCache.clear();
 		const seen = new Set();
 		const metas = [];
-		const addTask = (item, sourceKind = 'journal') => {
+		const addTask = (item, sourceKind = 'journal', precomputed = null) => {
 			if (!item || item.type !== 'task') return null;
 			const id = item.guid || `${sourceKind}:${metas.length}`;
 			if (seen.has(id)) return null;
 			seen.add(id);
-			const meta = parseTaskMeta(item, iso, resolveRefTitle);
+			const meta = precomputed || parseTaskMeta(item, iso, resolveRefTitle);
 			metas.push(meta);
 			return meta;
 		};
@@ -270,7 +267,7 @@ export function createPlannerRepository(dataApi, getCatalog) {
 					const meta = parseTaskMeta(item, iso, resolveRefTitle);
 					if (!meta.taskIso) continue;
 					if (meta.taskIso === iso || meta.isOverdue) {
-						addTask(item, 'upcoming');
+						addTask(item, 'upcoming', meta);
 					}
 				}
 			} catch {}
@@ -283,15 +280,12 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		});
 	};
 
-	const toLocalIsoFromDate = (dt) => {
-		if (!(dt instanceof Date) || Number.isNaN(dt.getTime())) return '';
-		const y = dt.getFullYear();
-		const m = String(dt.getMonth() + 1).padStart(2, '0');
-		const d = String(dt.getDate()).padStart(2, '0');
-		return `${y}-${m}-${d}`;
-	};
+	const toLocalIsoFromDate = (dt) => (
+		dt instanceof Date && !Number.isNaN(dt.getTime()) ? getLocalIsoDate(dt) : ''
+	);
 
 	const getTasksForRange = async (startIso = '', endIso = '', todayIso = '', dayRecordsByIso = null) => {
+		refTitleCache.clear();
 		const items = [];
 		const byGuid = new Map();
 		const mentionsByGuid = new Map();
@@ -467,6 +461,7 @@ export function createPlannerRepository(dataApi, getCatalog) {
 	};
 
 	const getJournalTimedEvents = async (dayRecordsByIso, startIso = '', endIso = '') => {
+		refTitleCache.clear();
 		if (!dayRecordsByIso || typeof dayRecordsByIso.entries !== 'function') return [];
 		const events = [];
 		const seen = new Set();

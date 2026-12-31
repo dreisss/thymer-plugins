@@ -574,24 +574,6 @@ export function buildStyles() {
 			color: var(--ed-check-done-fg, var(--button-primary-fg-color, var(--panel-bg-color)));
 		}
 
-		.tht-ring-svg {
-			position: absolute;
-			inset: 0;
-			width: 24px;
-			height: 24px;
-			pointer-events: none;
-		}
-
-		.tht-ring-track {
-			stroke: var(--divider-color, rgba(128, 128, 128, 0.3));
-		}
-
-		.tht-ring-bar {
-			stroke: var(--hab-fg);
-			stroke-linecap: round;
-			transition: stroke-dashoffset 180ms ease;
-		}
-
 		.tht-ring-glyph {
 			position: relative;
 			z-index: 1;
@@ -1252,44 +1234,6 @@ export function buildStyles() {
 		.tht-dropdown-dot-check svg {
 			width: 9px;
 			height: 9px;
-		}
-
-		.tht-dropdown-create {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
-			color: var(--text-default, inherit);
-		}
-
-		.tht-dropdown-create svg {
-			width: 13px;
-			height: 13px;
-			color: var(--text-muted, inherit);
-		}
-
-		.tht-dropdown-add {
-			display: flex;
-			align-items: center;
-			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color, rgba(128, 128, 128, 0.18)));
-		}
-
-		.tht-dropdown-input {
-			flex: 1;
-			width: 100%;
-			min-width: 0;
-			padding: 9px 12px;
-			border: none;
-			border-radius: 0;
-			background: transparent;
-			color: var(--input-fg-color, var(--text-default, inherit));
-			font: inherit;
-			font-size: 13px;
-			outline: none;
-			box-sizing: border-box;
-		}
-
-		.tht-dropdown-input::placeholder {
-			color: var(--text-muted, inherit);
 		}
 
 		.tht-empty-hint {
@@ -2196,10 +2140,6 @@ export function buildStyles() {
 				width: 30px;
 				height: 30px;
 			}
-			.tht-ring-svg {
-				width: 30px;
-				height: 30px;
-			}
 			.tht-row {
 				font-size: 15px;
 				min-height: 38px;
@@ -2214,11 +2154,6 @@ export function buildStyles() {
 			.tht-check svg {
 				width: 12px;
 				height: 12px;
-			}
-			.tht-num-input {
-				width: 64px;
-				height: 30px;
-				font-size: 16px;
 			}
 			.tht-num-step {
 				opacity: 1;
@@ -2280,9 +2215,6 @@ export function buildStyles() {
 				justify-content: flex-end;
 				text-align: right;
 			}
-			.tht-period-row .tht-select-trigger .tht-select-pills {
-				justify-content: flex-end;
-			}
 			.tht-pill-remove {
 				padding: 2px 5px;
 				font-size: 14px;
@@ -2313,16 +2245,6 @@ export function buildStyles() {
 			.tht-dropdown-item {
 				min-height: 42px;
 				padding: 8px 10px;
-			}
-			.tht-dropdown-add {
-				margin-top: 8px;
-				padding-top: 8px;
-				gap: 8px;
-			}
-			.tht-dropdown-input {
-				height: 38px;
-				padding: 0 10px;
-				font-size: 16px;
 			}
 			.tht-header {
 				min-height: 30px;
@@ -2577,7 +2499,6 @@ export function buildStyles() {
 		.tht-day-body .tht-placeholder,
 		.tht-day-body .tht-pill,
 		.tht-day-body .tht-select-trigger,
-		.tht-day-body .tht-num-input,
 		.tht-day-body .tht-text-input,
 		.tht-day-body .tht-memory-textarea,
 		.tht-day-body .tht-memory-input,
@@ -4688,12 +4609,10 @@ export function buildStyles() {
 			.tht-card-reset-btn,
 			.tht-card-action-btn,
 			.tht-card-ring-btn,
-			.tht-ring-bar,
 			.tht-day-pill,
 			.tht-row,
 			.tht-check,
 			.tht-check svg,
-			.tht-num-input,
 			.tht-num-step,
 			.tht-select-trigger,
 			.tht-pill-remove,

@@ -7,7 +7,7 @@
 const PLUGIN_SCOPE_SELECTOR = '.tht-container, .tht-sched, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]';
 const TRUNCATABLE_SELECTOR = '.tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name';
 const GLOBAL_STATE_KEY = '__thymerSharedTooltipV1';
-const TOOLTIP_VERSION = 5;
+const TOOLTIP_VERSION = 6;
 const INITIAL_HOVER_DELAY_MS = 350;
 const WARM_WINDOW_MS = 450;
 
@@ -83,7 +83,7 @@ function getVisibleButtonText(btn) {
 	return text.trim();
 }
 
-function resolveTooltipInfo(startNode) {
+function resolveTooltipCandidate(startNode) {
 	if (typeof Element === 'undefined' || !(startNode instanceof Element)) return null;
 	if (!startNode.closest(PLUGIN_SCOPE_SELECTOR)) return null;
 
@@ -97,30 +97,42 @@ function resolveTooltipInfo(startNode) {
 			}
 		}
 		if (explicit.dataset.tooltip) {
-			const txt = explicit.dataset.tooltip.trim();
-			if (explicit.tagName === 'BUTTON') {
-				const visibleText = getVisibleButtonText(explicit);
-				if (/\p{L}/u.test(visibleText) && explicit.scrollWidth <= explicit.clientWidth) {
-					return null;
+			return {
+				target: explicit,
+				resolve: () => {
+					const txt = explicit.dataset.tooltip?.trim();
+					if (!txt) return null;
+					if (explicit.tagName === 'BUTTON') {
+						const visibleText = getVisibleButtonText(explicit);
+						if (/\p{L}/u.test(visibleText) && explicit.scrollWidth <= explicit.clientWidth) {
+							return null;
+						}
+					}
+					return { target: explicit, text: txt };
 				}
-			}
-			return { target: explicit, text: txt };
+			};
 		}
 	}
 
 	const nameEl = startNode.closest(TRUNCATABLE_SELECTOR)
 		|| startNode.closest('.tht-sched-event, .tht-sched-month-item')?.querySelector('.tht-sched-event-title > span, .tht-sched-month-item-lbl');
 	if (nameEl) {
-		const parentCard = nameEl.closest('.tht-card, .tht-sched-block, .tht-sched-event, .tht-sched-month-item');
-		const titleWrap = nameEl.closest('.tht-sched-event-title');
-		const hiddenByCompact = parentCard && (parentCard.classList.contains('is-no-name') || parentCard.classList.contains('is-ctrl-only'));
-		const isOverflowing = nameEl.scrollWidth > nameEl.clientWidth
-			|| (titleWrap && titleWrap.scrollWidth > titleWrap.clientWidth)
-			|| (parentCard && parentCard.scrollWidth > parentCard.clientWidth);
-		if (hiddenByCompact || isOverflowing) {
-			const txt = nameEl.textContent?.trim();
-			if (txt) return { target: nameEl, text: txt };
-		}
+		return {
+			target: nameEl,
+			resolve: () => {
+				const parentCard = nameEl.closest('.tht-card, .tht-sched-block, .tht-sched-event, .tht-sched-month-item');
+				const titleWrap = nameEl.closest('.tht-sched-event-title');
+				const hiddenByCompact = parentCard && (parentCard.classList.contains('is-no-name') || parentCard.classList.contains('is-ctrl-only'));
+				const isOverflowing = nameEl.scrollWidth > nameEl.clientWidth
+					|| (titleWrap && titleWrap.scrollWidth > titleWrap.clientWidth)
+					|| (parentCard && parentCard.scrollWidth > parentCard.clientWidth);
+				if (hiddenByCompact || isOverflowing) {
+					const txt = nameEl.textContent?.trim();
+					if (txt) return { target: nameEl, text: txt };
+				}
+				return null;
+			}
+		};
 	}
 
 	return null;
@@ -174,33 +186,41 @@ export function ensureThymerTooltip() {
 	state.initialized = true;
 	state.version = TOOLTIP_VERSION;
 
-	const scheduleShow = (info, immediate = false) => {
-		if (!info) {
+	const scheduleShow = (cand, immediate = false) => {
+		if (!cand) {
 			hideThymerTooltip();
 			return;
 		}
-		if (state.target === info.target && state.el?.classList.contains('is-visible')) return;
+		if (state.target === cand.target && state.el?.classList.contains('is-visible')) {
+			const liveInfo = cand.resolve();
+			if (!liveInfo) {
+				hideThymerTooltip();
+			} else if (state.el.textContent !== liveInfo.text) {
+				showTooltipFor(liveInfo);
+			}
+			return;
+		}
 		clearHoverTimer(state);
 		const isWarm = Boolean(state.target) || (Date.now() - (state.lastHiddenAt || 0) < WARM_WINDOW_MS);
 		const delay = immediate ? 0 : (isWarm ? 50 : INITIAL_HOVER_DELAY_MS);
 		if (delay === 0) {
-			showTooltipFor(info);
+			showTooltipFor(cand.resolve());
 			return;
 		}
-		state.pendingTarget = info.target;
+		state.pendingTarget = cand.target;
 		state.hoverTimer = setTimeout(() => {
 			state.hoverTimer = null;
-			if (state.pendingTarget !== info.target || !info.target.isConnected) return;
+			if (state.pendingTarget !== cand.target || !cand.target.isConnected) return;
 			state.pendingTarget = null;
-			showTooltipFor(info);
+			showTooltipFor(cand.resolve());
 		}, delay);
 	};
 
 	const onOver = (ev) => {
-		scheduleShow(resolveTooltipInfo(ev.target), false);
+		scheduleShow(resolveTooltipCandidate(ev.target), false);
 	};
 	const onFocusIn = (ev) => {
-		scheduleShow(resolveTooltipInfo(ev.target), true);
+		scheduleShow(resolveTooltipCandidate(ev.target), true);
 	};
 	const onOut = (ev) => {
 		const rel = ev.relatedTarget;

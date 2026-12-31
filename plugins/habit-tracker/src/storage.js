@@ -351,25 +351,55 @@ export function createHabitWorkspaceStore({
 
 	const getRecordByIso = async (iso) => {
 		if (!iso) return null;
+		const map = await getRecordsByIsos([iso]);
+		return map.get(iso) || null;
+	};
+
+	const getRecordsByIsos = async (isos = []) => {
+		const out = new Map();
+		const uniqueIsos = [...new Set((isos || []).filter(Boolean))];
+		if (uniqueIsos.length === 0) return out;
 		if (!journalCol) await initJournal();
-		if (!journalCol) return null;
+		if (!journalCol) return out;
+
+		const missing = [];
 		try {
 			if (typeof journalCol.getJournalRecord === 'function') {
 				const user = dataApi?.getActiveUsers?.()?.[0];
 				if (user && dateTimeApi && typeof dateTimeApi.parseDateTimeString === 'function') {
-					const dt = dateTimeApi.parseDateTimeString(iso);
-					if (dt) {
-						const rec = await journalCol.getJournalRecord(user, dt);
-						if (rec) return rec;
+					await Promise.all(
+						uniqueIsos.map(async (iso) => {
+							try {
+								const dt = dateTimeApi.parseDateTimeString(iso);
+								const rec = dt ? await journalCol.getJournalRecord(user, dt) : null;
+								if (rec) out.set(iso, rec);
+								else missing.push(iso);
+							} catch {
+								missing.push(iso);
+							}
+						})
+					);
+				} else {
+					missing.push(...uniqueIsos);
+				}
+			} else {
+				missing.push(...uniqueIsos);
+			}
+
+			if (missing.length > 0 && typeof journalCol.getAllRecords === 'function') {
+				const missingSet = new Set(missing);
+				const records = await journalCol.getAllRecords();
+				for (const r of records || []) {
+					const rIso = extractIsoDateFromRecord(r);
+					if (rIso && missingSet.has(rIso) && !out.has(rIso)) {
+						out.set(rIso, r);
 					}
 				}
 			}
-			const records = await journalCol.getAllRecords?.();
-			return (records || []).find((r) => extractIsoDateFromRecord(r) === iso) || null;
 		} catch (err) {
-			console.error('[Habit Tracker] Failed to resolve Journal record for date:', iso, err);
-			return null;
+			console.error('[Habit Tracker] Failed to resolve Journal records:', err);
 		}
+		return out;
 	};
 
 	const addOption = async (habitId, label) => {
@@ -428,6 +458,7 @@ export function createHabitWorkspaceStore({
 		collectJournalHistory,
 		refreshStreaks,
 		getRecordByIso,
+		getRecordsByIsos,
 		readEntry: (rec) => readDayEntry(rec),
 		writeEntry: (rec, entry) => writeDayEntry(rec, entry, journalCol),
 		addOption,

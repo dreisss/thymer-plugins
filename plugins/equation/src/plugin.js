@@ -1266,8 +1266,8 @@ export class Plugin extends AppPlugin {
 		window.addEventListener('mouseup', this.onMouseup, true);
 		window.addEventListener('click', this.onClick, true);
 		window.addEventListener('selectstart', this.onSelectstart, true);
-		window.addEventListener('mouseover', this.onMouseover, true);
-		window.addEventListener('pointerover', this.onMouseover, true);
+		window.addEventListener('mouseover', this.onMouseover, { capture: true, passive: true });
+		window.addEventListener('pointerover', this.onMouseover, { capture: true, passive: true });
 		window.addEventListener('copy', this.onCopyCapture, true);
 		window.addEventListener('cut', this.onCopyCapture, true);
 		window.addEventListener('copy', this.onCopyBubble, false);
