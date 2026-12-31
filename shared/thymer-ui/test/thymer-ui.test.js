@@ -11,6 +11,7 @@ import {
 	isCustomIconToken,
 	renderIconHtml,
 	createIconButton,
+	createButton,
 	createSelect,
 	createColorPicker,
 	createIconPicker,
@@ -575,4 +576,12 @@ test('setTooltip stores data-tooltip and strips native title, and CSS includes .
 	assert.deepEqual(removed, ['title']);
 	setTooltip(el, '');
 	assert.equal(el.dataset.tooltip, undefined);
+});
+
+test('createButton avoids redundant title when label is visible', () => {
+	installMinimalDom();
+	const btnDefault = createButton({ label: 'Done', icon: 'ti-check' });
+	assert.equal(btnDefault.title, undefined);
+	const btnCustom = createButton({ label: 'Done', icon: 'ti-check', title: 'Save and close' });
+	assert.equal(btnCustom.title, 'Save and close');
 });

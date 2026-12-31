@@ -2066,6 +2066,11 @@ export function buildThymerUICSS() {
 			transform: translateX(0);
 			transition: opacity 130ms cubic-bezier(0.22, 1, 0.36, 1), transform 130ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
 		}
+		@media (hover: none) {
+			.tui-tooltip {
+				display: none;
+			}
+		}
 	`;
 }
 
