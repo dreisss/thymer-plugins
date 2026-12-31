@@ -156,8 +156,11 @@ export function createPlannerRepository(dataApi, getCatalog) {
 						events.push({
 							guid: rec.guid,
 							title,
+							collectionGuid: targetColMeta.guid,
 							collectionName: targetColMeta.name,
 							dateFieldId: dateField.id,
+							colorFieldId: colorField?.id || '',
+							colorChoices: colorField?.choices || [],
 							startIso: evStart,
 							endIso: evEnd,
 							startTime: compactToTime(dtObj.t),
@@ -199,6 +202,24 @@ export function createPlannerRepository(dataApi, getCatalog) {
 						if (patch.endTime) nextVal.r.t = { t: toTimeCompact(patch.endTime) };
 					}
 					await prop.set(nextVal);
+				}
+			}
+			if (typeof patch.color === 'string' && patch.color && patch.color !== ev.color) {
+				let fieldId = ev.colorFieldId;
+				let choices = ev.colorChoices || [];
+				if (!fieldId && ev.collectionGuid) {
+					const created = await createColorChoiceField(ev.collectionGuid);
+					if (created) {
+						fieldId = created.id;
+						choices = created.choices || [];
+						ev.colorFieldId = fieldId;
+						ev.colorChoices = choices;
+					}
+				}
+				const cProp = (fieldId ? rec.prop?.(fieldId) : null) || rec.prop?.('Color') || rec.prop?.('color');
+				if (cProp && typeof cProp.set === 'function') {
+					const matched = choices.find((c) => c && (c.color === patch.color || c.id === patch.color || c.label?.toLowerCase() === patch.color));
+					await cProp.set(matched ? matched.id : patch.color);
 				}
 			}
 			return true;

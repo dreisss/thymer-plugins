@@ -232,10 +232,10 @@ var plugins = (() => {
   __name(hideThymerTooltip, "hideThymerTooltip");
   function resolveTooltipInfo(startNode) {
     if (typeof Element === "undefined" || !(startNode instanceof Element)) return null;
+    if (!startNode.closest(PLUGIN_SCOPE_SELECTOR)) return null;
     const explicit = startNode.closest("[data-tooltip], [title]");
-    if (explicit) {
-      const isScopedTitle = explicit.hasAttribute("title") && Boolean(explicit.closest(PLUGIN_SCOPE_SELECTOR));
-      if (isScopedTitle) {
+    if (explicit && explicit.closest(PLUGIN_SCOPE_SELECTOR)) {
+      if (explicit.hasAttribute("title")) {
         const nat = explicit.getAttribute("title");
         if (nat) {
           explicit.dataset.tooltip = nat;

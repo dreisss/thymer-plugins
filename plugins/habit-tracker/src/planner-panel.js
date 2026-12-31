@@ -42,6 +42,7 @@ import {
 	createInlineCalendar,
 	createTimeRangeInput,
 	createButton,
+	createColorPicker,
 	createEmptyHint,
 	mountPopover,
 	renderIconHtml,
@@ -399,6 +400,7 @@ export function mountPlannerPanel(panel, ctx) {
 		let draftEndIso = ev.endIso || ev.startIso;
 		let draftStartTime = ev.startTime || '';
 		let draftEndTime = ev.endTime || '';
+		let draftColor = ev.color || 'blue';
 
 		const startVal = ev.startTime ? `${ev.startIso}T${ev.startTime}:00` : ev.startIso;
 		const endVal = ev.endIso && (ev.endIso !== ev.startIso || ev.endTime)
@@ -435,6 +437,19 @@ export function mountPlannerPanel(panel, ctx) {
 			}
 		});
 
+		const colorRow = document.createElement('div');
+		colorRow.className = 'tui-row';
+		colorRow.style.justifyContent = 'space-between';
+		const colorLbl = document.createElement('span');
+		colorLbl.className = 'tht-setting-row-label';
+		colorLbl.textContent = 'Color';
+		const colorPicker = createColorPicker({
+			value: draftColor,
+			title: 'Event color',
+			onChange: (nextColor) => { draftColor = nextColor; }
+		});
+		colorRow.append(colorLbl, colorPicker.el);
+
 		const actions = document.createElement('div');
 		actions.className = 'tui-row';
 		actions.style.justifyContent = 'flex-end';
@@ -452,7 +467,8 @@ export function mountPlannerPanel(panel, ctx) {
 							startIso: draftStartIso,
 							endIso: draftEndIso,
 							startTime: draftStartTime,
-							endTime: draftEndTime
+							endTime: draftEndTime,
+							color: draftColor
 						});
 						await switchDate(ctrl.getCurrentIso());
 					}
@@ -460,7 +476,7 @@ export function mountPlannerPanel(panel, ctx) {
 			})
 		);
 
-		pop.append(titleIn, dtPicker.el, actions);
+		pop.append(titleIn, dtPicker.el, colorRow, actions);
 		mountPopover(pop, anchorEl, { minWidth: 280 });
 		trackRaf(() => { if (!destroyed) titleIn.focus(); });
 	};

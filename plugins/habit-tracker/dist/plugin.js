@@ -1258,10 +1258,10 @@ var plugins = (() => {
   __name(hideThymerTooltip, "hideThymerTooltip");
   function resolveTooltipInfo(startNode) {
     if (typeof Element === "undefined" || !(startNode instanceof Element)) return null;
+    if (!startNode.closest(PLUGIN_SCOPE_SELECTOR)) return null;
     const explicit = startNode.closest("[data-tooltip], [title]");
-    if (explicit) {
-      const isScopedTitle = explicit.hasAttribute("title") && Boolean(explicit.closest(PLUGIN_SCOPE_SELECTOR));
-      if (isScopedTitle) {
+    if (explicit && explicit.closest(PLUGIN_SCOPE_SELECTOR)) {
+      if (explicit.hasAttribute("title")) {
         const nat = explicit.getAttribute("title");
         if (nat) {
           explicit.dataset.tooltip = nat;
@@ -10640,8 +10640,8 @@ var plugins = (() => {
 		.tht-sched-event-title {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
-			font-weight: 600;
+			gap: 6px;
+			font-weight: 400;
 			min-width: 0;
 			max-width: 100%;
 		}
@@ -10668,9 +10668,11 @@ var plugins = (() => {
 			display: inline-flex;
 			align-items: center;
 			gap: 4px;
-			padding: 2px 7px;
-			border-radius: 4px;
-			font-size: 11px;
+			min-height: 28px;
+			padding: 3px 8px;
+			box-sizing: border-box;
+			border-radius: var(--radius-normal, 6px);
+			font-size: 12.5px;
 			font-weight: 500;
 			background: var(--enum-yellow-bg, color-mix(in srgb, var(--enum-yellow-fg, #facc15) 16%, transparent));
 			color: var(--enum-yellow-fg, #facc15);
@@ -11055,7 +11057,7 @@ var plugins = (() => {
 			align-items: center;
 			gap: 6px;
 			font-size: 13px;
-			font-weight: 600;
+			font-weight: 500;
 			color: var(--text-default);
 			min-width: 0;
 			max-width: 100%;
@@ -12225,8 +12227,11 @@ var plugins = (() => {
               events.push({
                 guid: rec.guid,
                 title,
+                collectionGuid: targetColMeta.guid,
                 collectionName: targetColMeta.name,
                 dateFieldId: dateField.id,
+                colorFieldId: colorField?.id || "",
+                colorChoices: colorField?.choices || [],
                 startIso: evStart,
                 endIso: evEnd,
                 startTime: compactToTime(dtObj.t),
@@ -12267,6 +12272,24 @@ var plugins = (() => {
               if (patch.endTime) nextVal.r.t = { t: toTimeCompact(patch.endTime) };
             }
             await prop.set(nextVal);
+          }
+        }
+        if (typeof patch.color === "string" && patch.color && patch.color !== ev.color) {
+          let fieldId = ev.colorFieldId;
+          let choices = ev.colorChoices || [];
+          if (!fieldId && ev.collectionGuid) {
+            const created = await createColorChoiceField(ev.collectionGuid);
+            if (created) {
+              fieldId = created.id;
+              choices = created.choices || [];
+              ev.colorFieldId = fieldId;
+              ev.colorChoices = choices;
+            }
+          }
+          const cProp = (fieldId ? rec.prop?.(fieldId) : null) || rec.prop?.("Color") || rec.prop?.("color");
+          if (cProp && typeof cProp.set === "function") {
+            const matched = choices.find((c) => c && (c.color === patch.color || c.id === patch.color || c.label?.toLowerCase() === patch.color));
+            await cProp.set(matched ? matched.id : patch.color);
           }
         }
         return true;
@@ -17252,6 +17275,7 @@ var plugins = (() => {
       let draftEndIso = ev.endIso || ev.startIso;
       let draftStartTime = ev.startTime || "";
       let draftEndTime = ev.endTime || "";
+      let draftColor = ev.color || "blue";
       const startVal = ev.startTime ? `${ev.startIso}T${ev.startTime}:00` : ev.startIso;
       const endVal = ev.endIso && (ev.endIso !== ev.startIso || ev.endTime) ? ev.endTime ? `${ev.endIso}T${ev.endTime}:00` : ev.endIso : null;
       const dtPicker = createDateTimePicker({
@@ -17279,6 +17303,20 @@ var plugins = (() => {
           }
         }, "onChange")
       });
+      const colorRow = document.createElement("div");
+      colorRow.className = "tui-row";
+      colorRow.style.justifyContent = "space-between";
+      const colorLbl = document.createElement("span");
+      colorLbl.className = "tht-setting-row-label";
+      colorLbl.textContent = "Color";
+      const colorPicker = createColorPicker({
+        value: draftColor,
+        title: "Event color",
+        onChange: /* @__PURE__ */ __name((nextColor) => {
+          draftColor = nextColor;
+        }, "onChange")
+      });
+      colorRow.append(colorLbl, colorPicker.el);
       const actions = document.createElement("div");
       actions.className = "tui-row";
       actions.style.justifyContent = "flex-end";
@@ -17296,14 +17334,15 @@ var plugins = (() => {
                 startIso: draftStartIso,
                 endIso: draftEndIso,
                 startTime: draftStartTime,
-                endTime: draftEndTime
+                endTime: draftEndTime,
+                color: draftColor
               });
               await switchDate(ctrl.getCurrentIso());
             }
           }, "onClick")
         })
       );
-      pop.append(titleIn, dtPicker.el, actions);
+      pop.append(titleIn, dtPicker.el, colorRow, actions);
       mountPopover(pop, anchorEl, { minWidth: 280 });
       trackRaf(() => {
         if (!destroyed) titleIn.focus();

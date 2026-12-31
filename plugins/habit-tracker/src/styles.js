@@ -3605,8 +3605,8 @@ export function buildStyles() {
 		.tht-sched-event-title {
 			display: inline-flex;
 			align-items: center;
-			gap: 4px;
-			font-weight: 600;
+			gap: 6px;
+			font-weight: 400;
 			min-width: 0;
 			max-width: 100%;
 		}
@@ -3633,9 +3633,11 @@ export function buildStyles() {
 			display: inline-flex;
 			align-items: center;
 			gap: 4px;
-			padding: 2px 7px;
-			border-radius: 4px;
-			font-size: 11px;
+			min-height: 28px;
+			padding: 3px 8px;
+			box-sizing: border-box;
+			border-radius: var(--radius-normal, 6px);
+			font-size: 12.5px;
 			font-weight: 500;
 			background: var(--enum-yellow-bg, color-mix(in srgb, var(--enum-yellow-fg, #facc15) 16%, transparent));
 			color: var(--enum-yellow-fg, #facc15);
@@ -4020,7 +4022,7 @@ export function buildStyles() {
 			align-items: center;
 			gap: 6px;
 			font-size: 13px;
-			font-weight: 600;
+			font-weight: 500;
 			color: var(--text-default);
 			min-width: 0;
 			max-width: 100%;
