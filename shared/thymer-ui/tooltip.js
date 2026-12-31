@@ -7,7 +7,7 @@
 const PLUGIN_SCOPE_SELECTOR = '.tht-container, .tht-sched, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]';
 const TRUNCATABLE_SELECTOR = '.tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name';
 const GLOBAL_STATE_KEY = '__thymerSharedTooltipV1';
-const TOOLTIP_VERSION = 4;
+const TOOLTIP_VERSION = 5;
 const INITIAL_HOVER_DELAY_MS = 350;
 const WARM_WINDOW_MS = 450;
 
@@ -59,6 +59,30 @@ export function setTooltip(el, text) {
 	if (el.hasAttribute?.('title')) el.removeAttribute('title');
 }
 
+function getVisibleButtonText(btn) {
+	if (!btn || btn.tagName !== 'BUTTON') return '';
+	const lblEl = btn.querySelector?.('.tui-btn-lbl');
+	if (lblEl) {
+		if (typeof getComputedStyle === 'function' && getComputedStyle(lblEl).display === 'none') return '';
+		return lblEl.textContent?.trim() || '';
+	}
+	let text = '';
+	const walk = (node) => {
+		for (const child of node.childNodes || []) {
+			if (child.nodeType === 3) {
+				text += child.nodeValue || '';
+			} else if (child.nodeType === 1) {
+				const tag = child.tagName;
+				if (tag === 'I' || tag === 'SVG' || child.getAttribute?.('aria-hidden') === 'true') continue;
+				if (typeof getComputedStyle === 'function' && getComputedStyle(child).display === 'none') continue;
+				walk(child);
+			}
+		}
+	};
+	walk(btn);
+	return text.trim();
+}
+
 function resolveTooltipInfo(startNode) {
 	if (typeof Element === 'undefined' || !(startNode instanceof Element)) return null;
 	if (!startNode.closest(PLUGIN_SCOPE_SELECTOR)) return null;
@@ -74,12 +98,11 @@ function resolveTooltipInfo(startNode) {
 		}
 		if (explicit.dataset.tooltip) {
 			const txt = explicit.dataset.tooltip.trim();
-			const lblEl = explicit.querySelector?.('.tui-btn-lbl');
-			const visibleLbl = lblEl && typeof getComputedStyle === 'function' && getComputedStyle(lblEl).display !== 'none'
-				? lblEl.textContent?.trim()
-				: (!lblEl && explicit.matches('button, a') ? explicit.textContent?.trim() : '');
-			if (visibleLbl && visibleLbl.toLowerCase() === txt.toLowerCase() && explicit.scrollWidth <= explicit.clientWidth) {
-				return null;
+			if (explicit.tagName === 'BUTTON') {
+				const visibleText = getVisibleButtonText(explicit);
+				if (/\p{L}/u.test(visibleText) && explicit.scrollWidth <= explicit.clientWidth) {
+					return null;
+				}
 			}
 			return { target: explicit, text: txt };
 		}
