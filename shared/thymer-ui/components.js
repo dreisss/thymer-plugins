@@ -144,7 +144,7 @@ export function createButton({ label, icon = '', variant = 'default', onClick, t
 	if (icon) {
 		btn.innerHTML = `<i class="ti ${escapeHtml(icon)}" aria-hidden="true"></i><span class="tui-btn-lbl">${escapeHtml(label)}</span>`;
 		btn.setAttribute('aria-label', label);
-		btn.title = title || label;
+		if (title && title !== label) btn.title = title;
 	} else {
 		btn.textContent = label;
 		if (title) btn.title = title;

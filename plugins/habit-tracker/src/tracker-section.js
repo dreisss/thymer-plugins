@@ -340,7 +340,6 @@ export function buildHabitRow({
 	const name = document.createElement('span');
 	name.className = 'tht-habit-name';
 	name.textContent = habit.name;
-	name.title = habit.name;
 
 	pill.append(icon, name);
 	left.appendChild(pill);

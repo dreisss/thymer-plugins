@@ -162,7 +162,6 @@ export function createActivitiesSection(opts) {
 			const name = document.createElement('span');
 			name.className = 'tht-habit-name';
 			name.textContent = period.name;
-			name.title = period.name;
 
 			label.append(icon, name);
 			if (period.time) {

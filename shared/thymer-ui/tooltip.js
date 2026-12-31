@@ -7,27 +7,43 @@
 const PLUGIN_SCOPE_SELECTOR = '.tht-container, .tht-sched, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]';
 const TRUNCATABLE_SELECTOR = '.tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name';
 const GLOBAL_STATE_KEY = '__thymerSharedTooltipV1';
-const TOOLTIP_VERSION = 2;
+const TOOLTIP_VERSION = 3;
+const INITIAL_HOVER_DELAY_MS = 350;
+const WARM_WINDOW_MS = 450;
 
 function getGlobalState() {
 	if (typeof window === 'undefined') return null;
 	if (!window[GLOBAL_STATE_KEY]) {
 		window[GLOBAL_STATE_KEY] = {
 			initialized: false,
+			version: 0,
 			el: null,
-			target: null
+			target: null,
+			hoverTimer: null,
+			pendingTarget: null,
+			lastShownAt: 0,
+			lastHiddenAt: 0
 		};
 	}
 	return window[GLOBAL_STATE_KEY];
 }
 
+function clearHoverTimer(state) {
+	if (state?.hoverTimer) {
+		clearTimeout(state.hoverTimer);
+		state.hoverTimer = null;
+	}
+	if (state) state.pendingTarget = null;
+}
+
 export function hideThymerTooltip() {
 	const state = getGlobalState();
 	if (!state) return;
+	clearHoverTimer(state);
+	if (state.target) state.lastHiddenAt = Date.now();
 	state.target = null;
 	if (state.el) {
-		state.el.style.opacity = '0';
-		state.el.style.visibility = 'hidden';
+		state.el.classList.remove('is-visible');
 	}
 }
 
@@ -55,7 +71,15 @@ function resolveTooltipInfo(startNode) {
 			}
 		}
 		if (explicit.dataset.tooltip) {
-			return { target: explicit, text: explicit.dataset.tooltip };
+			const txt = explicit.dataset.tooltip.trim();
+			const lblEl = explicit.querySelector?.('.tui-btn-lbl');
+			const visibleLbl = lblEl && typeof getComputedStyle === 'function' && getComputedStyle(lblEl).display !== 'none'
+				? lblEl.textContent?.trim()
+				: (!lblEl && explicit.matches('button, a') ? explicit.textContent?.trim() : '');
+			if (visibleLbl && visibleLbl.toLowerCase() === txt.toLowerCase() && explicit.scrollWidth <= explicit.clientWidth) {
+				return null;
+			}
+			return { target: explicit, text: txt };
 		}
 	}
 
@@ -91,10 +115,10 @@ function showTooltipFor(info) {
 		state.el = tip;
 	}
 	const tip = state.el;
+	const wasVisible = tip.classList.contains('is-visible');
 	state.target = info.target;
+	state.lastShownAt = Date.now();
 	tip.textContent = info.text;
-	tip.style.visibility = 'visible';
-	tip.style.opacity = '1';
 
 	const rect = info.target.getBoundingClientRect();
 	const tipRect = tip.getBoundingClientRect();
@@ -106,6 +130,12 @@ function showTooltipFor(info) {
 	if (top < 8) top = Math.min(vh - tipRect.height - 8, rect.bottom + 6);
 	tip.style.left = `${Math.round(left)}px`;
 	tip.style.top = `${Math.round(top)}px`;
+
+	if (!wasVisible) {
+		// Force reflow so the right-to-left slide + fade transition always plays from its initial offset.
+		void tip.offsetWidth;
+		tip.classList.add('is-visible');
+	}
 }
 
 export function ensureThymerTooltip() {
@@ -117,14 +147,41 @@ export function ensureThymerTooltip() {
 	state.initialized = true;
 	state.version = TOOLTIP_VERSION;
 
+	const scheduleShow = (info, immediate = false) => {
+		if (!info) {
+			hideThymerTooltip();
+			return;
+		}
+		if (state.target === info.target && state.el?.classList.contains('is-visible')) return;
+		clearHoverTimer(state);
+		const isWarm = Boolean(state.target) || (Date.now() - (state.lastHiddenAt || 0) < WARM_WINDOW_MS);
+		const delay = immediate ? 0 : (isWarm ? 50 : INITIAL_HOVER_DELAY_MS);
+		if (delay === 0) {
+			showTooltipFor(info);
+			return;
+		}
+		state.pendingTarget = info.target;
+		state.hoverTimer = setTimeout(() => {
+			state.hoverTimer = null;
+			if (state.pendingTarget !== info.target || !info.target.isConnected) return;
+			state.pendingTarget = null;
+			showTooltipFor(info);
+		}, delay);
+	};
+
 	const onOver = (ev) => {
-		const info = resolveTooltipInfo(ev.target);
-		if (info) showTooltipFor(info);
-		else hideThymerTooltip();
+		scheduleShow(resolveTooltipInfo(ev.target), false);
+	};
+	const onFocusIn = (ev) => {
+		scheduleShow(resolveTooltipInfo(ev.target), true);
 	};
 	const onOut = (ev) => {
-		if (!state.target) return;
 		const rel = ev.relatedTarget;
+		if (state.pendingTarget && typeof Node !== 'undefined' && rel instanceof Node && state.pendingTarget.contains(rel)) {
+			return;
+		}
+		clearHoverTimer(state);
+		if (!state.target) return;
 		if (typeof Node !== 'undefined' && rel instanceof Node && state.target.contains(rel)) return;
 		hideThymerTooltip();
 	};
@@ -134,15 +191,16 @@ export function ensureThymerTooltip() {
 
 	document.addEventListener('mouseover', onOver, { passive: true });
 	document.addEventListener('mouseout', onOut, { passive: true });
-	document.addEventListener('focusin', onOver, { passive: true });
+	document.addEventListener('focusin', onFocusIn, { passive: true });
 	document.addEventListener('focusout', hideThymerTooltip, { passive: true });
 	document.addEventListener('pointerdown', hideThymerTooltip, { passive: true, capture: true });
 	document.addEventListener('scroll', hideThymerTooltip, { passive: true, capture: true });
 	document.addEventListener('keydown', onKeyDown, { passive: true });
 	state.cleanup = () => {
+		clearHoverTimer(state);
 		document.removeEventListener('mouseover', onOver, { passive: true });
 		document.removeEventListener('mouseout', onOut, { passive: true });
-		document.removeEventListener('focusin', onOver, { passive: true });
+		document.removeEventListener('focusin', onFocusIn, { passive: true });
 		document.removeEventListener('focusout', hideThymerTooltip, { passive: true });
 		document.removeEventListener('pointerdown', hideThymerTooltip, { passive: true, capture: true });
 		document.removeEventListener('scroll', hideThymerTooltip, { passive: true, capture: true });

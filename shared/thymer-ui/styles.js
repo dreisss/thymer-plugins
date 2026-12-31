@@ -2057,7 +2057,14 @@ export function buildThymerUICSS() {
 			pointer-events: none;
 			opacity: 0;
 			visibility: hidden;
-			transition: opacity 80ms ease;
+			transform: translateX(6px);
+			transition: opacity 130ms cubic-bezier(0.22, 1, 0.36, 1), transform 130ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 130ms;
+		}
+		.tui-tooltip.is-visible {
+			opacity: 1;
+			visibility: visible;
+			transform: translateX(0);
+			transition: opacity 130ms cubic-bezier(0.22, 1, 0.36, 1), transform 130ms cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0s;
 		}
 	`;
 }
