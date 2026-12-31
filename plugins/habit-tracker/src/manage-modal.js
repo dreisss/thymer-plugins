@@ -34,7 +34,9 @@ import {
 	addOffPeriod,
 	updateOffPeriod,
 	deleteOffPeriod,
-	updateCalendarIntegration
+	updateCalendarIntegration,
+	SIDEBAR_SHORTCUTS,
+	setSidebarShortcutEnabled
 } from './schema.js';
 import {
 	buildPeriodDates,
@@ -616,6 +618,17 @@ export function openManageHabitsModal({
 			icon: 'ti-calendar-event',
 			keywords: 'planner calendar events integration collection date',
 			badge: () => (catalog.calendarIntegration?.enabled !== false ? 'On' : 'Off')
+		},
+		{
+			id: 'sidebar',
+			group: 'Organization',
+			label: 'Sidebar',
+			icon: 'ti-select',
+			keywords: 'sidebar shortcuts buttons navigation tracker planner calendar tasks reports',
+			badge: () => {
+				const prefs = catalog.sidebarShortcuts || {};
+				return SIDEBAR_SHORTCUTS.filter((s) => prefs[s.id] !== false).length;
+			}
 		},
 		{
 			id: 'export',
@@ -2081,6 +2094,32 @@ export function openManageHabitsModal({
 		}
 	};
 
+	const renderSidebarTab = (pane) => {
+		pane.appendChild(createPageHeader(
+			'Sidebar',
+			'Choose which Habit Tracker shortcuts appear in the Thymer sidebar.'
+		));
+
+		const prefs = catalog.sidebarShortcuts || {};
+		const list = document.createElement('div');
+		list.className = 'tui-list';
+
+		for (const item of SIDEBAR_SHORTCUTS) {
+			list.appendChild(
+				createToggleRow({
+					title: item.label,
+					description: item.description,
+					checked: prefs[item.id] !== false,
+					onChange: (checked) => {
+						commitCatalog(setSidebarShortcutEnabled(catalog, item.id, checked), false);
+						handle?.rerender();
+					}
+				})
+			);
+		}
+		pane.appendChild(list);
+	};
+
 	const renderExportTab = (pane) => {
 		pane.appendChild(
 			createPageHeader(
@@ -2373,6 +2412,7 @@ export function openManageHabitsModal({
 			else if (tabId === 'timeoff') renderTimeOffTab(pane);
 			else if (tabId === 'groups') renderGroupsTab(pane);
 			else if (tabId === 'planner') renderPlannerTab(pane);
+			else if (tabId === 'sidebar') renderSidebarTab(pane);
 			else if (tabId === 'export') renderExportTab(pane);
 			else renderArchivedTab(pane);
 		}

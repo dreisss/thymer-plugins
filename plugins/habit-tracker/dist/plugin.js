@@ -440,6 +440,59 @@ var plugins = (() => {
     };
   }
   __name(normalizeActivitiesConfig, "normalizeActivitiesConfig");
+  var SIDEBAR_SHORTCUTS = [
+    {
+      id: "tracker",
+      label: "Tracker",
+      icon: "ti-checkbox",
+      tooltip: "Open Habit Tracker",
+      description: "Open today\u2019s habits, activities, and memory popup."
+    },
+    {
+      id: "planner",
+      label: "Planner",
+      icon: "ti-calendar-event",
+      tooltip: "Open Planner",
+      description: "Open the Daily / 3-Day / Week / Month planner."
+    },
+    {
+      id: "calendar",
+      label: "Calendar",
+      icon: "ti-calendar-event",
+      tooltip: "Open Events Calendar",
+      description: "Jump directly to Planner: Month \u2192 Events."
+    },
+    {
+      id: "tasks",
+      label: "Tasks Calendar",
+      icon: "ti-checkbox",
+      tooltip: "Open Tasks Calendar",
+      description: "Jump directly to Planner: Month \u2192 Tasks."
+    },
+    {
+      id: "reports",
+      label: "Reports",
+      icon: "ti-chart-bar",
+      tooltip: "Open Habit Reports",
+      description: "View streaks, heatmaps, charts, and archived history."
+    }
+  ];
+  function normalizeSidebarShortcuts(raw) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    const out = {};
+    for (const item of SIDEBAR_SHORTCUTS) {
+      out[item.id] = src[item.id] !== false;
+    }
+    return out;
+  }
+  __name(normalizeSidebarShortcuts, "normalizeSidebarShortcuts");
+  function setSidebarShortcutEnabled(catalog2, shortcutId, enabled) {
+    const next = normalizeCatalog(catalog2);
+    if (!SIDEBAR_SHORTCUTS.some((item) => item.id === shortcutId)) return next;
+    next.sidebarShortcuts[shortcutId] = Boolean(enabled);
+    return next;
+  }
+  __name(setSidebarShortcutEnabled, "setSidebarShortcutEnabled");
   function normalizeCatalog(raw) {
     const src = raw && typeof raw === "object" && Array.isArray(raw.groups) && Array.isArray(raw.habits) ? raw : DEFAULT_CATALOG;
     const groupIds = /* @__PURE__ */ new Set();
@@ -589,7 +642,8 @@ var plugins = (() => {
       habits,
       activities: normalizeActivitiesConfig(src.activities),
       offPeriods: normalizeOffPeriods(src.offPeriods),
-      calendarIntegration: normalizeCalendarIntegration(src.calendarIntegration)
+      calendarIntegration: normalizeCalendarIntegration(src.calendarIntegration),
+      sidebarShortcuts: normalizeSidebarShortcuts(src.sidebarShortcuts)
     };
   }
   __name(normalizeCatalog, "normalizeCatalog");
@@ -13993,6 +14047,17 @@ var plugins = (() => {
         badge: /* @__PURE__ */ __name(() => catalog2.calendarIntegration?.enabled !== false ? "On" : "Off", "badge")
       },
       {
+        id: "sidebar",
+        group: "Organization",
+        label: "Sidebar",
+        icon: "ti-select",
+        keywords: "sidebar shortcuts buttons navigation tracker planner calendar tasks reports",
+        badge: /* @__PURE__ */ __name(() => {
+          const prefs = catalog2.sidebarShortcuts || {};
+          return SIDEBAR_SHORTCUTS.filter((s) => prefs[s.id] !== false).length;
+        }, "badge")
+      },
+      {
         id: "export",
         group: "Organization",
         label: "Export Data",
@@ -15287,6 +15352,29 @@ var plugins = (() => {
         console.error("[Habit Tracker] Failed to export data:", err);
       }
     }, "downloadTextFile");
+    const renderSidebarTab = /* @__PURE__ */ __name((pane) => {
+      pane.appendChild(createPageHeader(
+        "Sidebar",
+        "Choose which Habit Tracker shortcuts appear in the Thymer sidebar."
+      ));
+      const prefs = catalog2.sidebarShortcuts || {};
+      const list = document.createElement("div");
+      list.className = "tui-list";
+      for (const item of SIDEBAR_SHORTCUTS) {
+        list.appendChild(
+          createToggleRow({
+            title: item.label,
+            description: item.description,
+            checked: prefs[item.id] !== false,
+            onChange: /* @__PURE__ */ __name((checked) => {
+              commitCatalog(setSidebarShortcutEnabled(catalog2, item.id, checked), false);
+              handle?.rerender();
+            }, "onChange")
+          })
+        );
+      }
+      pane.appendChild(list);
+    }, "renderSidebarTab");
     const renderExportTab = /* @__PURE__ */ __name((pane) => {
       pane.appendChild(
         createPageHeader(
@@ -15566,6 +15654,7 @@ var plugins = (() => {
         else if (tabId === "timeoff") renderTimeOffTab(pane);
         else if (tabId === "groups") renderGroupsTab(pane);
         else if (tabId === "planner") renderPlannerTab(pane);
+        else if (tabId === "sidebar") renderSidebarTab(pane);
         else if (tabId === "export") renderExportTab(pane);
         else renderArchivedTab(pane);
       }, "renderPage")
@@ -18608,6 +18697,7 @@ var plugins = (() => {
       this._unloaded = false;
       this._eventIds = [];
       this._uiHandles = [];
+      this._sidebarHandles = [];
       this._workspace = createHabitWorkspaceStore({
         plugin: this,
         dataApi: this.data,
@@ -18645,6 +18735,7 @@ var plugins = (() => {
       this.ui.injectCSS(buildStyles());
       this._registerPlannerPanel();
       this._registerCommands();
+      this._syncSidebarItems();
       this._registerEvents();
       this._triggerCtrl.startObserver();
       this._workspace.initJournal().then(() => {
@@ -18680,6 +18771,46 @@ var plugins = (() => {
         }
       }
       this._uiHandles = [];
+      for (const handle of this._sidebarHandles || []) {
+        try {
+          handle?.remove?.();
+        } catch {
+        }
+      }
+      this._sidebarHandles = [];
+    }
+    _syncSidebarItems() {
+      if (this._unloaded || typeof this.ui?.addSidebarItem !== "function") return;
+      for (const handle of this._sidebarHandles || []) {
+        try {
+          handle?.remove?.();
+        } catch {
+        }
+      }
+      this._sidebarHandles = [];
+      const prefs = this._workspace?.getCatalog?.()?.sidebarShortcuts || {};
+      const handlers = {
+        tracker: /* @__PURE__ */ __name(() => this._openTrackerForIso(), "tracker"),
+        planner: /* @__PURE__ */ __name(() => this._openPlannerPanel(), "planner"),
+        calendar: /* @__PURE__ */ __name(() => this._openPlannerPanel(null, { viewMode: "month", monthTab: "events" }), "calendar"),
+        tasks: /* @__PURE__ */ __name(() => this._openPlannerPanel(null, { viewMode: "month", monthTab: "tasks" }), "tasks"),
+        reports: /* @__PURE__ */ __name(() => this._openReportsModal("overview"), "reports")
+      };
+      for (const item of SIDEBAR_SHORTCUTS) {
+        if (prefs[item.id] === false) continue;
+        const onClick = handlers[item.id];
+        if (!onClick) continue;
+        try {
+          const handle = this.ui.addSidebarItem({
+            label: item.label,
+            icon: item.icon,
+            tooltip: item.tooltip,
+            onClick
+          });
+          if (handle) this._sidebarHandles.push(handle);
+        } catch {
+        }
+      }
     }
     _registerPlannerPanel() {
       if (typeof this.ui?.registerCustomPanelType !== "function") return;
@@ -18890,6 +19021,7 @@ var plugins = (() => {
         onChangeCatalog: /* @__PURE__ */ __name((nextCatalog) => {
           this._workspace.stage(nextCatalog);
           this._triggerCtrl.syncAllPanels(true);
+          this._syncSidebarItems();
         }, "onChangeCatalog"),
         onOpenTracker: /* @__PURE__ */ __name(async () => {
           await this._workspace.flush();

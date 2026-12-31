@@ -509,6 +509,60 @@ export function normalizeActivitiesConfig(raw) {
  * @param {any} raw
  * @returns {{version: number, groups: Array<any>, habits: Array<any>, activities: {periods: Array<any>, tags: Array<any>, showMemory: boolean}}}
  */
+export const SIDEBAR_SHORTCUTS = [
+	{
+		id: 'tracker',
+		label: 'Tracker',
+		icon: 'ti-checkbox',
+		tooltip: 'Open Habit Tracker',
+		description: 'Open today’s habits, activities, and memory popup.'
+	},
+	{
+		id: 'planner',
+		label: 'Planner',
+		icon: 'ti-calendar-event',
+		tooltip: 'Open Planner',
+		description: 'Open the Daily / 3-Day / Week / Month planner.'
+	},
+	{
+		id: 'calendar',
+		label: 'Calendar',
+		icon: 'ti-calendar-event',
+		tooltip: 'Open Events Calendar',
+		description: 'Jump directly to Planner: Month → Events.'
+	},
+	{
+		id: 'tasks',
+		label: 'Tasks Calendar',
+		icon: 'ti-checkbox',
+		tooltip: 'Open Tasks Calendar',
+		description: 'Jump directly to Planner: Month → Tasks.'
+	},
+	{
+		id: 'reports',
+		label: 'Reports',
+		icon: 'ti-chart-bar',
+		tooltip: 'Open Habit Reports',
+		description: 'View streaks, heatmaps, charts, and archived history.'
+	}
+];
+
+export function normalizeSidebarShortcuts(raw) {
+	const src = raw && typeof raw === 'object' ? raw : {};
+	const out = {};
+	for (const item of SIDEBAR_SHORTCUTS) {
+		out[item.id] = src[item.id] !== false;
+	}
+	return out;
+}
+
+export function setSidebarShortcutEnabled(catalog, shortcutId, enabled) {
+	const next = normalizeCatalog(catalog);
+	if (!SIDEBAR_SHORTCUTS.some((item) => item.id === shortcutId)) return next;
+	next.sidebarShortcuts[shortcutId] = Boolean(enabled);
+	return next;
+}
+
 export function normalizeCatalog(raw) {
 	const src = (raw && typeof raw === 'object' && Array.isArray(raw.groups) && Array.isArray(raw.habits))
 		? raw
@@ -673,7 +727,8 @@ function normalizeCalendarIntegration(raw) {
 		habits,
 		activities: normalizeActivitiesConfig(src.activities),
 		offPeriods: normalizeOffPeriods(src.offPeriods),
-		calendarIntegration: normalizeCalendarIntegration(src.calendarIntegration)
+		calendarIntegration: normalizeCalendarIntegration(src.calendarIntegration),
+		sidebarShortcuts: normalizeSidebarShortcuts(src.sidebarShortcuts)
 	};
 }
 

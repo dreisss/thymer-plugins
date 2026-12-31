@@ -40,7 +40,9 @@ import {
 	addActivityTag,
 	updateActivityTag,
 	deleteActivityTag,
-	setActivitiesShowMemory
+	setActivitiesShowMemory,
+	SIDEBAR_SHORTCUTS,
+	setSidebarShortcutEnabled
 } from '../src/schema.js';
 import {
 	extractIsoDateFromRecord,
@@ -706,4 +708,16 @@ test('weeklyTarget formats schedule label, tracks weekly progress, and preserves
 	// Past week with only 2 completions (< 3) breaks the streak
 	delete entries['2026-12-18'];
 	assert.equal(computeHabitStreak(gym, entries, '2026-12-22', catalog).current, 1);
+});
+
+test('sidebarShortcuts defaults all shortcuts on and toggles individual buttons cleanly', () => {
+	let catalog = normalizeCatalog(null);
+	for (const item of SIDEBAR_SHORTCUTS) {
+		assert.equal(catalog.sidebarShortcuts[item.id], true);
+	}
+	catalog = setSidebarShortcutEnabled(catalog, 'calendar', false);
+	assert.equal(catalog.sidebarShortcuts.calendar, false);
+	assert.equal(catalog.sidebarShortcuts.tasks, true);
+	const reloaded = normalizeCatalog(catalog);
+	assert.equal(reloaded.sidebarShortcuts.calendar, false);
 });

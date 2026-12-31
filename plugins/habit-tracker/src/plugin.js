@@ -1,4 +1,4 @@
-import { getLocalIsoDate } from './schema.js';
+import { getLocalIsoDate, SIDEBAR_SHORTCUTS } from './schema.js';
 import {
 	createHabitWorkspaceStore,
 	loadCollapsedGroups,
@@ -22,6 +22,7 @@ export class Plugin extends AppPlugin {
 		this._unloaded = false;
 		this._eventIds = [];
 		this._uiHandles = [];
+		this._sidebarHandles = [];
 
 		this._workspace = createHabitWorkspaceStore({
 			plugin: this,
@@ -62,6 +63,7 @@ export class Plugin extends AppPlugin {
 		this.ui.injectCSS(buildStyles());
 		this._registerPlannerPanel();
 		this._registerCommands();
+		this._syncSidebarItems();
 		this._registerEvents();
 		this._triggerCtrl.startObserver();
 
@@ -95,6 +97,43 @@ export class Plugin extends AppPlugin {
 			try { handle?.remove?.(); } catch {}
 		}
 		this._uiHandles = [];
+
+		for (const handle of this._sidebarHandles || []) {
+			try { handle?.remove?.(); } catch {}
+		}
+		this._sidebarHandles = [];
+	}
+
+	_syncSidebarItems() {
+		if (this._unloaded || typeof this.ui?.addSidebarItem !== 'function') return;
+		for (const handle of this._sidebarHandles || []) {
+			try { handle?.remove?.(); } catch {}
+		}
+		this._sidebarHandles = [];
+
+		const prefs = this._workspace?.getCatalog?.()?.sidebarShortcuts || {};
+		const handlers = {
+			tracker: () => this._openTrackerForIso(),
+			planner: () => this._openPlannerPanel(),
+			calendar: () => this._openPlannerPanel(null, { viewMode: 'month', monthTab: 'events' }),
+			tasks: () => this._openPlannerPanel(null, { viewMode: 'month', monthTab: 'tasks' }),
+			reports: () => this._openReportsModal('overview')
+		};
+
+		for (const item of SIDEBAR_SHORTCUTS) {
+			if (prefs[item.id] === false) continue;
+			const onClick = handlers[item.id];
+			if (!onClick) continue;
+			try {
+				const handle = this.ui.addSidebarItem({
+					label: item.label,
+					icon: item.icon,
+					tooltip: item.tooltip,
+					onClick
+				});
+				if (handle) this._sidebarHandles.push(handle);
+			} catch {}
+		}
 	}
 
 	_registerPlannerPanel() {
@@ -319,6 +358,7 @@ export class Plugin extends AppPlugin {
 			onChangeCatalog: (nextCatalog) => {
 				this._workspace.stage(nextCatalog);
 				this._triggerCtrl.syncAllPanels(true);
+				this._syncSidebarItems();
 			},
 			onOpenTracker: async () => {
 				await this._workspace.flush();
