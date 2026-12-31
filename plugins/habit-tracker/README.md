@@ -8,19 +8,14 @@ Adds a compact **Tracker** button to the Journal properties bar (right-aligned) 
 
 ## Features
 
-- **Habit Tracker (`Tracker`):** Organize habits into collapsible groups (such as `goals` and `tasks`) with progress cards, group completion rings, streak badges, status filters (`All`, `Pending`, `Done`), and a daily counter (`done/total`).
-  - Supports **Checkbox**, **Number** (with optional daily goal, unit, and progress ring), **Select** & **Multi-select** (with optional preferred choices that count toward daily completion and streaks), **Text**, and **Quit / Limit** (live elapsed abstinence timer with optional day goal and confirmable reset).
-  - **Weekday scheduling, periods & Time Off:** Choose active days and optional time-of-day periods/hours for both **Habits** and **Activity Periods**, and define **Time Off** date ranges (vacations or holidays for all items or selected habits/periods) so unscheduled/paused items stay hidden and never break your streak.
-  - **Extra / unscheduled habits:** Use **+ Add extra** inside the Tracker popup to temporarily enable any unscheduled or paused habit for a specific day.
-  - **Searchable choice dropdowns:** Type to filter options in any Select/Multi-select dropdown and create missing options on the fly.
-  - **Guaranteed save:** Pending text and numeric edits are flushed automatically when clicking **Done**, switching days, or closing the modal.
-- **Daily Activities (`Activities`):** Log what you did across customizable, color-coded periods of the day (e.g. morning, after lunch, before night, night) with day-of-week filtering (`Scheduled` / `All days`), shared activity tags, and an optional auto-growing `Memory` note.
-- **Daily, 3-Day, Weekly & Monthly Planner (`Habit Tracker: Planner`):** Open a dedicated Thymer custom panel with **Day** view (inline calendar, `00:00–24:00` hourly `Schedule` & `Activities` lanes with `2h–15m` zoom, `Anytime Habits` with discreet `+ Extra`, **Memory**, and connected collection **Events** configured in **Settings → Planner & Events**), **3 Days** view, **Week** view, and **Month** view.
-- **Overview Reports (`Habit Tracker: Reports`):** View weekly, monthly, and yearly reports with streaks, completion heatmaps, line charts for numeric habits, per-option breakdowns for select/multi-select habits, **Activities**, **Memories**, and **Archived & Changes**.
-- **History-safe editing & archiving:**
-  - Habits, options, periods, and tags use stable IDs, so renaming or reordering via drag-and-drop always preserves historical data.
-  - Deactivating a habit or period hides it from future days while keeping past days with recorded data visible (marked as `archived`), with permanent delete available for archived items.
-- **Synced storage:** Daily data is saved in a single hidden `tracker_data` property on each Journal day record so it syncs across devices without cluttering your Journal properties bar.
+- **Habit Tracker (`Tracker`):** Collapsible habit groups with completion rings, streak badges, status filters (`All`, `Pending`, `Done`), and a daily counter (`done/total`).
+  - Supports **Checkbox**, **Number** (optional daily goal, unit, and progress ring), **Select** & **Multi-select** (optional preferred options for completion/streaks), **Text**, and **Quit / Limit** (live elapsed timer with optional day goal and confirmable reset).
+  - **Schedules & Time Off:** Set active weekdays and optional time ranges on habits and activity periods, plus **Time Off** date ranges so paused/unscheduled items stay hidden without breaking streaks.
+  - **Extra habits & quick edits:** Enable unscheduled habits for a single day via **+ Extra**, filter dropdown options by typing (and add missing options inline), and save pending edits automatically on **Done**, day switch, or close.
+- **Daily Activities (`Activities`):** Log activities across color-coded time periods with day-of-week filtering (`Scheduled` / `All days`), shared tags, and an auto-growing **Memory** note.
+- **Planner (`Habit Tracker: Planner`):** Dedicated custom panel with **Day** (inline calendar, `00:00–24:00` `Schedule` & `Activities` lanes with `2h–15m` zoom, `Anytime Habits`, **Memory**, and connected collection **Events**), **3 Days**, **Week**, and **Month** (multi-day event spans, event search, and click-a-day to open its Tracker). On mobile, Planner focuses on the single-day view with tabbed `Schedule` / `Activities` lanes.
+- **Reports (`Habit Tracker: Reports`):** Weekly, monthly, and yearly overview with streaks, heatmaps, numeric line charts, per-option breakdowns, **Activities**, **Memories**, and **Archived & Changes**.
+- **History-safe & synced:** Stable slug IDs preserve history across renames and drag-and-drop reordering; archiving hides items from future days while keeping past records intact (`archived`). Daily entries live in a hidden `tracker_data` Journal property so data syncs across devices.
 
 ## Install
 
@@ -48,9 +43,9 @@ To update later, use **Plugins → Check for updates** and review the release be
 | --- | --- |
 | ![Habit Planner view](planner.png) | ![Habit Reports view](reports.png) |
 
-| Settings (`Habits` / `Activities` / `Time Off` / `Planner & Events`) |
-| --- |
-| ![Habit Tracker Settings view](settings.png) |
+| Settings (`Habits` / `Activities` / `Time Off` / `Export Data`) | Mobile (`Tracker`) |
+| --- | --- |
+| ![Habit Tracker Settings view](settings.png) | ![Habit Tracker mobile view](mobile-tracker.png) |
 
 ## Data and privacy
 
