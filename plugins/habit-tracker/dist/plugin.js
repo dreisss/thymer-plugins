@@ -10989,14 +10989,15 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: flex-start;
 			width: 100%;
-			height: 22px;
-			padding: 0 7px;
+			min-height: 28px;
+			padding: 3px 8px;
+			box-sizing: border-box;
 			border: 1px dashed var(--thin-divider-color, var(--divider-color));
-			border-radius: var(--radius-normal, 5px);
+			border-radius: var(--radius-normal, 6px);
 			background: transparent;
 			color: var(--text-muted);
 			font-family: inherit;
-			font-size: 11.5px;
+			font-size: 12.5px;
 			font-weight: 500;
 			cursor: pointer;
 			transition: color 80ms ease, background-color 80ms ease, border-color 80ms ease;
@@ -18425,7 +18426,7 @@ var plugins = (() => {
               events.filter((ev) => !spannedEvents.has(ev)).map((ev) => ({ ev, sortTime: ev.startTime || "" }))
             ).map((x) => x.ev);
             if (monthTab === "tasks") {
-              const maxSingleSlots = Math.max(1, 4 - laneCount);
+              const maxSingleSlots = Math.max(1, 5 - laneCount);
               if (singleDayItems.length > maxSingleSlots) {
                 const visibleCount = Math.max(0, maxSingleSlots - 1);
                 for (const ev of singleDayItems.slice(0, visibleCount)) {

@@ -1711,7 +1711,7 @@ export function mountPlannerPanel(panel, ctx) {
 							.map((ev) => ({ ev, sortTime: ev.startTime || '' }))
 					).map((x) => x.ev);
 					if (monthTab === 'tasks') {
-						const maxSingleSlots = Math.max(1, 4 - laneCount);
+						const maxSingleSlots = Math.max(1, 5 - laneCount);
 						if (singleDayItems.length > maxSingleSlots) {
 							const visibleCount = Math.max(0, maxSingleSlots - 1);
 							for (const ev of singleDayItems.slice(0, visibleCount)) {
