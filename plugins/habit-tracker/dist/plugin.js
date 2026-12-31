@@ -457,7 +457,7 @@ var plugins = (() => {
     },
     {
       id: "calendar",
-      label: "Calendar",
+      label: "Events Calendar",
       icon: "ti-calendar-event",
       tooltip: "Open Events Calendar",
       description: "Jump directly to Planner: Month \u2192 Events."
