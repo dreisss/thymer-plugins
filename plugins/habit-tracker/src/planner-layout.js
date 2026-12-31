@@ -176,7 +176,7 @@ export function parseTaskMeta(task, currentIso) {
 	const rangeEndIso = normIso(dtSeg?.text?.r?.d);
 	let completedIso = '';
 	if (isDone) {
-		const rawComp = task?.props?.completed_at || task?.getUpdatedAt?.();
+		const rawComp = task?.props?.completed_at;
 		if (rawComp instanceof Date && !Number.isNaN(rawComp.getTime())) {
 			const y = rawComp.getFullYear();
 			const m = String(rawComp.getMonth() + 1).padStart(2, '0');

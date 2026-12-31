@@ -90,7 +90,7 @@ test('parseTaskMeta extracts label, link tags, overdue state, and times', () => 
 	assert.equal(meta.startTime, '14:30');
 
 	const completedMeta = parseTaskMeta({
-		props: { done: 'done' },
+		props: { done: 'done', completed_at: '2026-12-28' },
 		getUpdatedAt: () => new Date(2026, 11, 30, 10, 0, 0),
 		segments: [
 			{ type: 'text', text: 'Finish report' },
@@ -99,7 +99,19 @@ test('parseTaskMeta extracts label, link tags, overdue state, and times', () => 
 	}, '2026-12-30');
 	assert.equal(completedMeta.isDone, true);
 	assert.equal(completedMeta.startIso, '2026-12-26');
-	assert.equal(completedMeta.endIso, '2026-12-30');
+	assert.equal(completedMeta.endIso, '2026-12-28');
+
+	// getUpdatedAt alone must not stretch a completed task to today
+	const touchedLaterMeta = parseTaskMeta({
+		props: { done: 'done' },
+		getUpdatedAt: () => new Date(2026, 11, 30, 10, 0, 0),
+		segments: [
+			{ type: 'text', text: 'Old task' },
+			{ type: 'datetime', text: { d: '20261210' } }
+		]
+	}, '2026-12-30');
+	assert.equal(touchedLaterMeta.startIso, '2026-12-10');
+	assert.equal(touchedLaterMeta.endIso, '2026-12-10');
 });
 
 test('createPlannerController preloads multi-day range and routes all day edits through session', async () => {

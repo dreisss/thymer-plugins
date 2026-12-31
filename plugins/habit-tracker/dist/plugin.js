@@ -11808,7 +11808,7 @@ var plugins = (() => {
     const rangeEndIso = normIso(dtSeg?.text?.r?.d);
     let completedIso = "";
     if (isDone) {
-      const rawComp = task?.props?.completed_at || task?.getUpdatedAt?.();
+      const rawComp = task?.props?.completed_at;
       if (rawComp instanceof Date && !Number.isNaN(rawComp.getTime())) {
         const y = rawComp.getFullYear();
         const m = String(rawComp.getMonth() + 1).padStart(2, "0");
@@ -12106,15 +12106,22 @@ var plugins = (() => {
             if (seen.has(id)) continue;
             seen.add(id);
             const meta = parseTaskMeta(item, todayIso || endIso || startIso);
-            if (!meta.startIso) continue;
-            const tStart = meta.startIso;
-            const tEnd = meta.endIso || tStart;
-            if (startIso && endIso && (tEnd < startIso || tStart > endIso)) continue;
             let record = null;
             try {
               record = item.getRecord?.() || null;
             } catch {
             }
+            let journalIso = "";
+            if (!meta.startIso && record && typeof record.getJournalDetails === "function") {
+              const jd = record.getJournalDetails();
+              const rawJd = String(jd?.date || "").trim();
+              if (/^\d{8}$/.test(rawJd)) journalIso = `${rawJd.slice(0, 4)}-${rawJd.slice(4, 6)}-${rawJd.slice(6, 8)}`;
+              else if (/^\d{4}-\d{2}-\d{2}$/.test(rawJd)) journalIso = rawJd;
+            }
+            const tStart = meta.startIso || journalIso;
+            if (!tStart) continue;
+            const tEnd = meta.endIso || tStart;
+            if (startIso && endIso && (tEnd < startIso || tStart > endIso)) continue;
             items.push({
               guid: id,
               title: meta.label,
