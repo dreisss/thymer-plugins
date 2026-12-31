@@ -10507,6 +10507,7 @@ var plugins = (() => {
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			cursor: pointer;
 			box-sizing: border-box;
 			transition: background-color 90ms ease;
 		}
@@ -16490,7 +16491,6 @@ var plugins = (() => {
       block.dataset.color = color;
       block.style.top = `${topPx}px`;
       block.style.height = `${heightPx}px`;
-      if (timeLabel) block.dataset.tooltip = timeLabel;
       const bHead = document.createElement("div");
       bHead.className = "tht-sched-block-head";
       bHead.innerHTML = `<span class="tht-sched-block-title">${titleHtml}</span>`;
@@ -17095,15 +17095,11 @@ var plugins = (() => {
           const prog = computeDayProgress(catalog2, entry.values, iso, entry.extraHabits);
           const offs = ctrl.getOffPeriodsForDay(iso);
           const cell = document.createElement("div");
-          const isTrackerLink = monthTab !== "events";
-          cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? " is-out" : ""}${iso === todayIso ? " is-today" : ""}${isTrackerLink ? " is-tracker-link" : ""}`;
-          if (isTrackerLink) {
-            cell.dataset.tooltip = `Open ${iso} in Tracker`;
-            cell.addEventListener("click", (ev) => {
-              if (ev.target.closest(".tht-open-note-btn")) return;
-              ctx.onNavigate?.("tracker", iso);
-            });
-          }
+          cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? " is-out" : ""}${iso === todayIso ? " is-today" : ""}`;
+          cell.addEventListener("click", (ev) => {
+            if (ev.target.closest('.tht-open-note-btn, .tht-sched-event, [role="button"]')) return;
+            ctx.onNavigate?.("tracker", iso);
+          });
           const top = document.createElement("div");
           top.className = "tht-sched-month-cell-top";
           const topLeft = document.createElement("div");
@@ -17114,8 +17110,12 @@ var plugins = (() => {
           topLeft.append(
             numSpan,
             createOpenNoteButton({
-              title: `Open ${iso} in Day view`,
-              onOpen: /* @__PURE__ */ __name(() => switchDate(iso, "day"), "onOpen")
+              title: `Open ${iso} in Journal`,
+              onOpen: /* @__PURE__ */ __name(() => {
+                const rec = ctrl.getDayData(iso)?.rec;
+                if (rec) ctx.onOpenRecord?.(rec);
+                else ctx.onNavigate?.("journal", iso);
+              }, "onOpen")
             })
           );
           top.appendChild(topLeft);
@@ -17697,6 +17697,7 @@ var plugins = (() => {
           }, "onOpenRecord"),
           onNavigate: /* @__PURE__ */ __name((target, iso) => {
             if (target === "tracker") this._openTrackerForIso(iso || null);
+            else if (target === "journal") this._openJournalForIso(iso || null);
             else if (target === "settings") this._openManageModal("active");
             else if (target === "reports") this._openReportsModal("overview");
           }, "onNavigate"),
@@ -17786,6 +17787,20 @@ var plugins = (() => {
       }
       if (rec && !this._unloaded) {
         this._openDayModal(rec);
+      }
+    }
+    async _openJournalForIso(targetIso = null) {
+      const iso = targetIso || getLocalIsoDate();
+      const rec = await this._workspace.getRecordByIso(iso);
+      if (!rec || this._unloaded) return;
+      const panel = this.ui?.getActivePanel?.();
+      if (panel && typeof panel.navigateTo === "function") {
+        await panel.navigateTo({
+          type: "edit_panel",
+          rootId: rec.guid,
+          subId: null,
+          workspaceGuid: null
+        });
       }
     }
     _closeAllModals() {

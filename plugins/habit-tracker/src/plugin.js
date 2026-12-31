@@ -122,6 +122,7 @@ export class Plugin extends AppPlugin {
 				},
 				onNavigate: (target, iso) => {
 					if (target === 'tracker') this._openTrackerForIso(iso || null);
+					else if (target === 'journal') this._openJournalForIso(iso || null);
 					else if (target === 'settings') this._openManageModal('active');
 					else if (target === 'reports') this._openReportsModal('overview');
 				},
@@ -217,6 +218,21 @@ export class Plugin extends AppPlugin {
 		}
 		if (rec && !this._unloaded) {
 			this._openDayModal(rec);
+		}
+	}
+
+	async _openJournalForIso(targetIso = null) {
+		const iso = targetIso || getLocalIsoDate();
+		const rec = await this._workspace.getRecordByIso(iso);
+		if (!rec || this._unloaded) return;
+		const panel = this.ui?.getActivePanel?.();
+		if (panel && typeof panel.navigateTo === 'function') {
+			await panel.navigateTo({
+				type: 'edit_panel',
+				rootId: rec.guid,
+				subId: null,
+				workspaceGuid: null
+			});
 		}
 	}
 

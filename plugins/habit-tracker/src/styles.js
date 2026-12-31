@@ -3768,6 +3768,7 @@ export function buildStyles() {
 			display: flex;
 			flex-direction: column;
 			gap: 6px;
+			cursor: pointer;
 			box-sizing: border-box;
 			transition: background-color 90ms ease;
 		}

@@ -767,7 +767,6 @@ export function mountPlannerPanel(panel, ctx) {
 		block.dataset.color = color;
 		block.style.top = `${topPx}px`;
 		block.style.height = `${heightPx}px`;
-		if (timeLabel) block.dataset.tooltip = timeLabel;
 
 		const bHead = document.createElement('div');
 		bHead.className = 'tht-sched-block-head';
@@ -1440,15 +1439,11 @@ export function mountPlannerPanel(panel, ctx) {
 				const offs = ctrl.getOffPeriodsForDay(iso);
 
 				const cell = document.createElement('div');
-				const isTrackerLink = monthTab !== 'events';
-				cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? ' is-out' : ''}${iso === todayIso ? ' is-today' : ''}${isTrackerLink ? ' is-tracker-link' : ''}`;
-				if (isTrackerLink) {
-					cell.dataset.tooltip = `Open ${iso} in Tracker`;
-					cell.addEventListener('click', (ev) => {
-						if (ev.target.closest('.tht-open-note-btn')) return;
-						ctx.onNavigate?.('tracker', iso);
-					});
-				}
+				cell.className = `tht-sched-month-cell${cellDate.getMonth() !== viewMonth ? ' is-out' : ''}${iso === todayIso ? ' is-today' : ''}`;
+				cell.addEventListener('click', (ev) => {
+					if (ev.target.closest('.tht-open-note-btn, .tht-sched-event, [role="button"]')) return;
+					ctx.onNavigate?.('tracker', iso);
+				});
 
 				const top = document.createElement('div');
 				top.className = 'tht-sched-month-cell-top';
@@ -1460,8 +1455,12 @@ export function mountPlannerPanel(panel, ctx) {
 				topLeft.append(
 					numSpan,
 					createOpenNoteButton({
-						title: `Open ${iso} in Day view`,
-						onOpen: () => switchDate(iso, 'day')
+						title: `Open ${iso} in Journal`,
+						onOpen: () => {
+							const rec = ctrl.getDayData(iso)?.rec;
+							if (rec) ctx.onOpenRecord?.(rec);
+							else ctx.onNavigate?.('journal', iso);
+						}
 					})
 				);
 				top.appendChild(topLeft);
