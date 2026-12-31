@@ -7,6 +7,7 @@
  */
 
 const STYLE_ELEMENT_ID = 'thymer-shared-ui-styles-v1';
+import { ensureThymerTooltip } from './tooltip.js';
 
 export function buildThymerUICSS() {
 	return /* css */ `
@@ -2014,9 +2015,32 @@ export function buildThymerUICSS() {
 			.tui-native-row-actions,
 			.tui-drag-handle,
 			.tui-color-dot,
-			.tui-dt-day {
+			.tui-dt-day,
+			.tui-tooltip {
 				transition: none !important;
 			}
+		}
+
+		.tui-tooltip {
+			position: fixed;
+			z-index: 2147483645;
+			max-width: 300px;
+			padding: 4px 8px;
+			border-radius: 6px;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, #1e1e1e));
+			color: var(--text-default, #f3f3f3);
+			border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.25));
+			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+			font-family: var(--font-sans, inherit);
+			font-size: 12px;
+			font-weight: 500;
+			line-height: 1.35;
+			white-space: normal;
+			word-break: break-word;
+			pointer-events: none;
+			opacity: 0;
+			visibility: hidden;
+			transition: opacity 80ms ease;
 		}
 	`;
 }
@@ -2037,6 +2061,7 @@ export function ensureThymerUIStyles(ui = null) {
 		if (style.textContent !== css) {
 			style.textContent = css;
 		}
+		ensureThymerTooltip();
 		return;
 	}
 	if (ui && typeof ui.injectCSS === 'function') {

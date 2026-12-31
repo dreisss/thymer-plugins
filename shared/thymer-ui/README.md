@@ -10,7 +10,8 @@ Shared UI helpers used across plugins in this repository so settings screens and
 - `attachScrollLock(backdropEl)` — locks background workspace scrolling while custom modals/popups are open.
 - `openDialog(opts)` — compact modal dialog for prompts and confirmations (built on `createModalShell`).
 - `createSyncedConfigStore(opts)` / `createThymerCustomConfigStore(opts)` — reload-safe Global Plugin configuration store with workspace-scoped `localStorage` timestamp guard, editing-session deferred flush, `reload` race protection, and optional migration from legacy local mirrors.
-- `ensureThymerUIStyles(ui)` — injects and updates the shared stylesheet once per document (including the `.tui-scroll` ASCII shade scrollbar, `:focus-visible` rings, and `prefers-reduced-motion` rules).
+- `ensureThymerUIStyles(ui)` — injects and updates the shared stylesheet once per document (including the `.tui-scroll` ASCII shade scrollbar, `:focus-visible` rings, `prefers-reduced-motion` rules, and the shared Thymer-native `.tui-tooltip` controller).
+- `ensureThymerTooltip()` / `hideThymerTooltip()` / `setTooltip(el, text)` — shared Thymer-native floating tooltip that replaces browser `title` tooltips inside plugin UIs and reveals truncated labels without overflow clipping.
 - `buildThymerUICSS()` — returns the shared CSS string.
 
 ### Components

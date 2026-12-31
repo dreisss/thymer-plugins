@@ -1,4 +1,5 @@
 export { buildThymerUICSS, ensureThymerUIStyles } from './styles.js';
+export { ensureThymerTooltip, hideThymerTooltip, setTooltip } from './tooltip.js';
 export { openSettingsModal } from './settings-shell.js';
 export { attachScrollLock } from './scroll-lock.js';
 export { createModalShell, closeModalGroup } from './modal-shell.js';

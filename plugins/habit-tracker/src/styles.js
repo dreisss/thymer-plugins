@@ -3334,16 +3334,28 @@ export function buildStyles() {
 			overflow: hidden;
 		}
 		.tht-sched-habit-card .tht-sched-block-head {
-			flex: 0 1 auto;
+			flex: 1 1 auto;
 			min-width: 0;
 			overflow: hidden;
 			gap: 6px;
 		}
 		.tht-sched-habit-card .tht-sched-habit-ctrl {
-			flex: 0 0 auto;
+			flex: 0 1 auto;
 			margin-left: auto;
+			min-width: 0;
 			max-width: 100%;
 			overflow: hidden;
+		}
+		.tht-sched-habit-card .tht-sched-habit-ctrl .tht-select-trigger,
+		.tht-sched-habit-card .tht-sched-habit-ctrl .tht-pill {
+			max-width: 100%;
+			min-width: 0;
+			overflow: hidden;
+		}
+		.tht-sched-habit-card .tht-sched-habit-ctrl .tht-pill-label {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 		.tht-sched-block.is-wrapped-habit .tht-sched-habit-card {
 			flex-direction: column;
@@ -3466,27 +3478,7 @@ export function buildStyles() {
 				pointer-events: auto;
 			}
 		}
-		.tht-tooltip {
-			position: fixed;
-			z-index: 100001;
-			max-width: 300px;
-			padding: 4px 8px;
-			border-radius: 6px;
-			background: var(--cmdpal-bg-color, var(--panel-bg-color, #1e1e1e));
-			color: var(--text-default, #f3f3f3);
-			border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.25));
-			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
-			font-family: var(--font-sans, inherit);
-			font-size: 12px;
-			font-weight: 500;
-			line-height: 1.35;
-			white-space: normal;
-			word-break: break-word;
-			pointer-events: none;
-			opacity: 0;
-			visibility: hidden;
-			transition: opacity 80ms ease;
-		}
+		/* Tooltip styles now live in shared/thymer-ui (.tui-tooltip) */
 		.tht-sched-time-edit {
 			border: none;
 			cursor: pointer;
@@ -3923,13 +3915,20 @@ export function buildStyles() {
 		.tht-sched-month-val {
 			display: inline-flex;
 			align-items: center;
+			justify-content: flex-end;
 			gap: 3px;
 			flex-wrap: wrap;
 			min-width: 0;
 			margin-left: auto;
 		}
-		.tht-sched-month-item.has-value .tht-sched-month-item-lbl:empty + .tht-sched-month-val {
+		.tht-sched-month-item-ic + .tht-sched-month-val {
+			flex: 1 1 auto;
+			justify-content: flex-start;
 			margin-left: 0;
+		}
+		.tht-sched-month-item-ic + .tht-sched-month-val + .tht-sched-month-time,
+		.tht-sched-month-item-ic + .tht-sched-month-val + .tht-sched-month-done-badge + .tht-sched-month-time {
+			margin-left: auto;
 		}
 		.tht-sched-month-pill {
 			font-size: 11px;

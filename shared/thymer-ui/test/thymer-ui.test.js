@@ -19,7 +19,8 @@ import {
 	createDateNavigator,
 	hasActivePopover,
 	createSyncedConfigStore,
-	createThymerCustomConfigStore
+	createThymerCustomConfigStore,
+	setTooltip
 } from '../index.js';
 
 function installMinimalDom() {
@@ -559,4 +560,19 @@ test('createThymerCustomConfigStore migrates legacy config and preserves unrelat
 	assert.deepEqual(cfg.custom.anotherPlugin, { keep: true });
 	assert.equal(cfg.custom.macros.old, '\\updated');
 	assert.equal(cfg.custom.customValue, 'kept');
+});
+
+test('setTooltip stores data-tooltip and strips native title, and CSS includes .tui-tooltip', () => {
+	assert.match(buildThymerUICSS(), /\.tui-tooltip\s*\{/);
+	const removed = [];
+	const el = {
+		dataset: {},
+		hasAttribute: (k) => k === 'title',
+		removeAttribute: (k) => removed.push(k)
+	};
+	setTooltip(el, '  Jump to Today  ');
+	assert.equal(el.dataset.tooltip, 'Jump to Today');
+	assert.deepEqual(removed, ['title']);
+	setTooltip(el, '');
+	assert.equal(el.dataset.tooltip, undefined);
 });

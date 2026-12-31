@@ -1190,6 +1190,118 @@ var plugins = (() => {
   }
   __name(updateCalendarIntegration, "updateCalendarIntegration");
 
+  // shared/thymer-ui/tooltip.js
+  var PLUGIN_SCOPE_SELECTOR = ".tht-container, .tht-sched-shell, .tui-backdrop, .tui-popover, [data-tui-root]";
+  var TRUNCATABLE_SELECTOR = ".tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name";
+  var GLOBAL_STATE_KEY = "__thymerSharedTooltipV1";
+  function getGlobalState() {
+    if (typeof window === "undefined") return null;
+    if (!window[GLOBAL_STATE_KEY]) {
+      window[GLOBAL_STATE_KEY] = {
+        initialized: false,
+        el: null,
+        target: null
+      };
+    }
+    return window[GLOBAL_STATE_KEY];
+  }
+  __name(getGlobalState, "getGlobalState");
+  function hideThymerTooltip() {
+    const state = getGlobalState();
+    if (!state) return;
+    state.target = null;
+    if (state.el) {
+      state.el.style.opacity = "0";
+      state.el.style.visibility = "hidden";
+    }
+  }
+  __name(hideThymerTooltip, "hideThymerTooltip");
+  function resolveTooltipInfo(startNode) {
+    if (typeof Element === "undefined" || !(startNode instanceof Element)) return null;
+    const explicit = startNode.closest("[data-tooltip], [title]");
+    if (explicit) {
+      const isScopedTitle = explicit.hasAttribute("title") && Boolean(explicit.closest(PLUGIN_SCOPE_SELECTOR));
+      if (isScopedTitle) {
+        const nat = explicit.getAttribute("title");
+        if (nat) {
+          explicit.dataset.tooltip = nat;
+          explicit.removeAttribute("title");
+        }
+      }
+      if (explicit.dataset.tooltip) {
+        return { target: explicit, text: explicit.dataset.tooltip };
+      }
+    }
+    const nameEl = startNode.closest(TRUNCATABLE_SELECTOR);
+    if (nameEl) {
+      const parentCard = nameEl.closest(".tht-card, .tht-sched-block");
+      const hiddenByCompact = parentCard && (parentCard.classList.contains("is-no-name") || parentCard.classList.contains("is-ctrl-only"));
+      if (hiddenByCompact || nameEl.scrollWidth > nameEl.clientWidth + 1) {
+        const txt = nameEl.textContent?.trim();
+        if (txt) return { target: nameEl, text: txt };
+      }
+    }
+    return null;
+  }
+  __name(resolveTooltipInfo, "resolveTooltipInfo");
+  function showTooltipFor(info) {
+    const state = getGlobalState();
+    if (!state || !info || !info.text || typeof document === "undefined" || !document.body) {
+      hideThymerTooltip();
+      return;
+    }
+    if (!state.el || !state.el.isConnected) {
+      const tip2 = document.createElement("div");
+      tip2.className = "tui-tooltip";
+      tip2.setAttribute("role", "tooltip");
+      document.body.appendChild(tip2);
+      state.el = tip2;
+    }
+    const tip = state.el;
+    state.target = info.target;
+    tip.textContent = info.text;
+    tip.style.visibility = "visible";
+    tip.style.opacity = "1";
+    const rect = info.target.getBoundingClientRect();
+    const tipRect = tip.getBoundingClientRect();
+    const vw = window.innerWidth || 1024;
+    const vh = window.innerHeight || 768;
+    let left = rect.left + rect.width / 2 - tipRect.width / 2;
+    left = Math.max(8, Math.min(vw - tipRect.width - 8, left));
+    let top = rect.top - tipRect.height - 6;
+    if (top < 8) top = Math.min(vh - tipRect.height - 8, rect.bottom + 6);
+    tip.style.left = `${Math.round(left)}px`;
+    tip.style.top = `${Math.round(top)}px`;
+  }
+  __name(showTooltipFor, "showTooltipFor");
+  function ensureThymerTooltip() {
+    if (typeof document === "undefined") return;
+    const state = getGlobalState();
+    if (!state || state.initialized) return;
+    state.initialized = true;
+    const onOver = /* @__PURE__ */ __name((ev) => {
+      const info = resolveTooltipInfo(ev.target);
+      if (info) showTooltipFor(info);
+      else hideThymerTooltip();
+    }, "onOver");
+    const onOut = /* @__PURE__ */ __name((ev) => {
+      if (!state.target) return;
+      const rel = ev.relatedTarget;
+      if (typeof Node !== "undefined" && rel instanceof Node && state.target.contains(rel)) return;
+      hideThymerTooltip();
+    }, "onOut");
+    document.addEventListener("mouseover", onOver, { passive: true });
+    document.addEventListener("mouseout", onOut, { passive: true });
+    document.addEventListener("focusin", onOver, { passive: true });
+    document.addEventListener("focusout", hideThymerTooltip, { passive: true });
+    document.addEventListener("pointerdown", hideThymerTooltip, { passive: true, capture: true });
+    document.addEventListener("scroll", hideThymerTooltip, { passive: true, capture: true });
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") hideThymerTooltip();
+    }, { passive: true });
+  }
+  __name(ensureThymerTooltip, "ensureThymerTooltip");
+
   // shared/thymer-ui/styles.js
   var STYLE_ELEMENT_ID = "thymer-shared-ui-styles-v1";
   function buildThymerUICSS() {
@@ -3200,9 +3312,32 @@ var plugins = (() => {
 			.tui-native-row-actions,
 			.tui-drag-handle,
 			.tui-color-dot,
-			.tui-dt-day {
+			.tui-dt-day,
+			.tui-tooltip {
 				transition: none !important;
 			}
+		}
+
+		.tui-tooltip {
+			position: fixed;
+			z-index: 2147483645;
+			max-width: 300px;
+			padding: 4px 8px;
+			border-radius: 6px;
+			background: var(--cmdpal-bg-color, var(--panel-bg-color, #1e1e1e));
+			color: var(--text-default, #f3f3f3);
+			border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.25));
+			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+			font-family: var(--font-sans, inherit);
+			font-size: 12px;
+			font-weight: 500;
+			line-height: 1.35;
+			white-space: normal;
+			word-break: break-word;
+			pointer-events: none;
+			opacity: 0;
+			visibility: hidden;
+			transition: opacity 80ms ease;
 		}
 	`
     );
@@ -3220,6 +3355,7 @@ var plugins = (() => {
       if (style.textContent !== css) {
         style.textContent = css;
       }
+      ensureThymerTooltip();
       return;
     }
     if (ui && typeof ui.injectCSS === "function") {
@@ -10176,16 +10312,28 @@ var plugins = (() => {
 			overflow: hidden;
 		}
 		.tht-sched-habit-card .tht-sched-block-head {
-			flex: 0 1 auto;
+			flex: 1 1 auto;
 			min-width: 0;
 			overflow: hidden;
 			gap: 6px;
 		}
 		.tht-sched-habit-card .tht-sched-habit-ctrl {
-			flex: 0 0 auto;
+			flex: 0 1 auto;
 			margin-left: auto;
+			min-width: 0;
 			max-width: 100%;
 			overflow: hidden;
+		}
+		.tht-sched-habit-card .tht-sched-habit-ctrl .tht-select-trigger,
+		.tht-sched-habit-card .tht-sched-habit-ctrl .tht-pill {
+			max-width: 100%;
+			min-width: 0;
+			overflow: hidden;
+		}
+		.tht-sched-habit-card .tht-sched-habit-ctrl .tht-pill-label {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
 		}
 		.tht-sched-block.is-wrapped-habit .tht-sched-habit-card {
 			flex-direction: column;
@@ -10308,27 +10456,7 @@ var plugins = (() => {
 				pointer-events: auto;
 			}
 		}
-		.tht-tooltip {
-			position: fixed;
-			z-index: 100001;
-			max-width: 300px;
-			padding: 4px 8px;
-			border-radius: 6px;
-			background: var(--cmdpal-bg-color, var(--panel-bg-color, #1e1e1e));
-			color: var(--text-default, #f3f3f3);
-			border: 1px solid var(--divider-color, rgba(128, 128, 128, 0.25));
-			box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
-			font-family: var(--font-sans, inherit);
-			font-size: 12px;
-			font-weight: 500;
-			line-height: 1.35;
-			white-space: normal;
-			word-break: break-word;
-			pointer-events: none;
-			opacity: 0;
-			visibility: hidden;
-			transition: opacity 80ms ease;
-		}
+		/* Tooltip styles now live in shared/thymer-ui (.tui-tooltip) */
 		.tht-sched-time-edit {
 			border: none;
 			cursor: pointer;
@@ -10765,13 +10893,20 @@ var plugins = (() => {
 		.tht-sched-month-val {
 			display: inline-flex;
 			align-items: center;
+			justify-content: flex-end;
 			gap: 3px;
 			flex-wrap: wrap;
 			min-width: 0;
 			margin-left: auto;
 		}
-		.tht-sched-month-item.has-value .tht-sched-month-item-lbl:empty + .tht-sched-month-val {
+		.tht-sched-month-item-ic + .tht-sched-month-val {
+			flex: 1 1 auto;
+			justify-content: flex-start;
 			margin-left: 0;
+		}
+		.tht-sched-month-item-ic + .tht-sched-month-val + .tht-sched-month-time,
+		.tht-sched-month-item-ic + .tht-sched-month-val + .tht-sched-month-done-badge + .tht-sched-month-time {
+			margin-left: auto;
 		}
 		.tht-sched-month-pill {
 			font-size: 11px;
@@ -17652,9 +17787,10 @@ var plugins = (() => {
           el.tabIndex = 0;
         }
         el.dataset.color = color;
-        el.dataset.tooltip = timeStr ? `${timeStr} \xB7 ${label}` : label;
         const checkBadge = checked ? '<span class="tht-sched-month-done-badge" aria-hidden="true"><i class="ti ti-check"></i></span>' : "";
-        el.innerHTML = `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}${label ? `<span class="tht-sched-month-item-lbl">${escapeHtml(label)}</span>` : ""}${valueHtml ? `<span class="tht-sched-month-val">${valueHtml}</span>` : ""}${checkBadge}${timeStr ? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeStr)}</span></span>` : ""}`;
+        const timeChip = timeStr ? `<span class="tht-time-chip tht-sched-month-time"><i class="ti ti-clock" aria-hidden="true"></i><span>${escapeHtml(timeStr)}</span></span>` : "";
+        const valSpan = valueHtml ? `<span class="tht-sched-month-val">${valueHtml}</span>` : "";
+        el.innerHTML = label ? `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}<span class="tht-sched-month-item-lbl">${escapeHtml(label)}</span>${timeChip}${valSpan}${checkBadge}` : `${iconHtml ? `<span class="tht-sched-month-item-ic">${iconHtml}</span>` : ""}${valSpan}${checkBadge}${timeChip}`;
         if (typeof onOpenNote === "function") {
           el.appendChild(createOpenNoteButton({ title: openNoteTitle, onOpen: onOpenNote }));
         }
@@ -18095,98 +18231,11 @@ var plugins = (() => {
       const ok = await ctrl.load(ctrl.getCurrentIso(), ctrl.getViewMode());
       if (ok && !destroyed) render();
     }, "refresh");
-    let tooltipEl = null;
-    let tooltipTarget = null;
-    const hideTooltip = /* @__PURE__ */ __name(() => {
-      tooltipTarget = null;
-      if (tooltipEl) {
-        tooltipEl.style.opacity = "0";
-        tooltipEl.style.visibility = "hidden";
-      }
-    }, "hideTooltip");
-    const resolveTooltipInfo = /* @__PURE__ */ __name((startNode) => {
-      if (!(startNode instanceof Element)) return null;
-      const explicit = startNode.closest("[data-tooltip], [title]");
-      if (explicit) {
-        const nat = explicit.getAttribute("title");
-        if (nat) {
-          explicit.dataset.tooltip = nat;
-          explicit.removeAttribute("title");
-        }
-        if (explicit.dataset.tooltip) {
-          return { target: explicit, text: explicit.dataset.tooltip };
-        }
-      }
-      const nameEl = startNode.closest(".tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl");
-      if (nameEl) {
-        const parentCard = nameEl.closest(".tht-card, .tht-sched-block");
-        const hiddenByCompact = parentCard && (parentCard.classList.contains("is-no-name") || parentCard.classList.contains("is-ctrl-only"));
-        if (hiddenByCompact || nameEl.scrollWidth > nameEl.clientWidth + 1) {
-          const txt = nameEl.textContent?.trim();
-          if (txt) return { target: nameEl, text: txt };
-        }
-      }
-      return null;
-    }, "resolveTooltipInfo");
-    const showTooltipFor = /* @__PURE__ */ __name((info) => {
-      if (!info || !info.text || destroyed) {
-        hideTooltip();
-        return;
-      }
-      if (!tooltipEl) {
-        tooltipEl = document.createElement("div");
-        tooltipEl.className = "tht-tooltip";
-        tooltipEl.setAttribute("role", "tooltip");
-        document.body.appendChild(tooltipEl);
-      }
-      tooltipTarget = info.target;
-      tooltipEl.textContent = info.text;
-      tooltipEl.style.visibility = "visible";
-      tooltipEl.style.opacity = "1";
-      const rect = info.target.getBoundingClientRect();
-      const tipRect = tooltipEl.getBoundingClientRect();
-      const vw = window.innerWidth || 1024;
-      const vh = window.innerHeight || 768;
-      let left = rect.left + rect.width / 2 - tipRect.width / 2;
-      left = Math.max(8, Math.min(vw - tipRect.width - 8, left));
-      let top = rect.top - tipRect.height - 6;
-      if (top < 8) top = Math.min(vh - tipRect.height - 8, rect.bottom + 6);
-      tooltipEl.style.left = `${Math.round(left)}px`;
-      tooltipEl.style.top = `${Math.round(top)}px`;
-    }, "showTooltipFor");
-    const onTipOver = /* @__PURE__ */ __name((ev) => {
-      const info = resolveTooltipInfo(ev.target);
-      if (info) showTooltipFor(info);
-      else hideTooltip();
-    }, "onTipOver");
-    const onTipOut = /* @__PURE__ */ __name((ev) => {
-      if (!tooltipTarget) return;
-      const rel = ev.relatedTarget;
-      if (rel instanceof Node && tooltipTarget.contains(rel)) return;
-      hideTooltip();
-    }, "onTipOut");
-    container.addEventListener("mouseover", onTipOver, { passive: true });
-    container.addEventListener("mouseout", onTipOut, { passive: true });
-    container.addEventListener("focusin", onTipOver, { passive: true });
-    container.addEventListener("focusout", hideTooltip, { passive: true });
-    container.addEventListener("pointerdown", hideTooltip, { passive: true });
-    container.addEventListener("scroll", hideTooltip, { passive: true });
     refresh();
     return {
       refresh,
       destroy: /* @__PURE__ */ __name(() => {
         destroyed = true;
-        hideTooltip();
-        if (tooltipEl) {
-          tooltipEl.remove();
-          tooltipEl = null;
-        }
-        container.removeEventListener("mouseover", onTipOver);
-        container.removeEventListener("mouseout", onTipOut);
-        container.removeEventListener("focusin", onTipOver);
-        container.removeEventListener("focusout", hideTooltip);
-        container.removeEventListener("pointerdown", hideTooltip);
-        container.removeEventListener("scroll", hideTooltip);
         for (const id of rafIds) cancelAnimationFrame(id);
         rafIds.clear();
         for (const id of timerIds) clearTimeout(id);
