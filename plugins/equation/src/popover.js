@@ -500,7 +500,10 @@ const popoverImpl = {
 			}, 32);
 		};
 
-		textarea.addEventListener('input', () => { syncPreview(false); updateAC(); syncCaret(true); });
+		let userInteracted = false;
+		const markInteracted = () => { userInteracted = true; };
+		textarea.addEventListener('pointerdown', markInteracted, { passive: true });
+		textarea.addEventListener('input', () => { userInteracted = true; syncPreview(false); updateAC(); syncCaret(true); });
 		textarea.addEventListener('scroll', () => {
 			backdrop.scrollTop = textarea.scrollTop;
 			backdrop.scrollLeft = textarea.scrollLeft;
@@ -576,12 +579,14 @@ const popoverImpl = {
 			}
 
 			if (e.key === 'Backspace' && textarea.value.length === 0) {
+				userInteracted = true;
 				e.preventDefault();
 				cancelPreview();
 				this.closePopover(true, 'before');
 				return;
 			}
 
+			userInteracted = true;
 			requestAnimationFrame(() => syncCaret(true));
 		});
 
@@ -624,7 +629,7 @@ const popoverImpl = {
 		applyInitialSelection();
 		requestAnimationFrame(() => {
 			if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
-			if (document.activeElement !== textarea) {
+			if (!userInteracted && (document.activeElement !== textarea || (!isNew && textarea.value.length > 0 && (textarea.selectionStart !== 0 || textarea.selectionEnd !== textarea.value.length)))) {
 				applyInitialSelection();
 			} else {
 				syncCaret(false);
@@ -906,9 +911,11 @@ const popoverImpl = {
 
 			// Saída à direita:
 			// 1º: se há caractere de texto imediatamente após o bloco (sem outro bloco no meio), posiciona nele
+			// (usando margem >= 2px após `nextRect.left` para não cair na área de `caret-input-ref` do bloco <a>)
 			const nextRect = this.getNextSiblingStartRect(el);
 			if (nextRect && nextRect.height > 0) {
-				return { x: Math.max(2, nextRect.left + 0.5), y: nextRect.top + nextRect.height / 2, useFallback: false };
+				const inset = Math.max(2, Math.min(4, nextRect.width * 0.5));
+				return { x: Math.max(2, nextRect.left + inset), y: nextRect.top + nextRect.height / 2, useFallback: false };
 			}
 			// 2º: se há outro bloco vizinho [eq1][eq2] colado à direita, posiciona exatamente na divisória entre os dois
 			const neighborAfter = this.findNeighborEquation(el, 'after');
@@ -984,7 +991,13 @@ const popoverImpl = {
 			}
 		});
 		this.setTrackedTimeout(() => {
-			if (!this.unloaded && !this.activeSession && widgetEl.isConnected) this.syncCaretScale();
+			if (!this.unloaded && !this.activeSession && widgetEl.isConnected) {
+				const panelEl = this.ui.getActivePanel()?.getElement() || null;
+				if (document.activeElement?.id !== 'virtualinput-wrapper') {
+					this.restoreThymerEditorFocus(panelEl, savedFocusEl);
+				}
+				this.syncCaretScale();
+			}
 		}, 60);
 
 		// Recuperação de último recurso apenas APÓS a janela de double-click (> 360ms) se o caret não existir

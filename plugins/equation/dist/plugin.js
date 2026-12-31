@@ -5245,7 +5245,13 @@ var plugins = (() => {
           renderPreviewVisual();
         }, 32);
       }, "syncPreview");
+      let userInteracted = false;
+      const markInteracted = /* @__PURE__ */ __name(() => {
+        userInteracted = true;
+      }, "markInteracted");
+      textarea.addEventListener("pointerdown", markInteracted, { passive: true });
       textarea.addEventListener("input", () => {
+        userInteracted = true;
         syncPreview(false);
         updateAC();
         syncCaret(true);
@@ -5317,11 +5323,13 @@ var plugins = (() => {
           return;
         }
         if (e.key === "Backspace" && textarea.value.length === 0) {
+          userInteracted = true;
           e.preventDefault();
           cancelPreview();
           this.closePopover(true, "before");
           return;
         }
+        userInteracted = true;
         requestAnimationFrame(() => syncCaret(true));
       });
       doneBtn.addEventListener("click", (e) => {
@@ -5361,7 +5369,7 @@ var plugins = (() => {
       applyInitialSelection();
       requestAnimationFrame(() => {
         if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
-        if (document.activeElement !== textarea) {
+        if (!userInteracted && (document.activeElement !== textarea || !isNew && textarea.value.length > 0 && (textarea.selectionStart !== 0 || textarea.selectionEnd !== textarea.value.length))) {
           applyInitialSelection();
         } else {
           syncCaret(false);
@@ -5604,7 +5612,8 @@ var plugins = (() => {
         }
         const nextRect = this.getNextSiblingStartRect(el);
         if (nextRect && nextRect.height > 0) {
-          return { x: Math.max(2, nextRect.left + 0.5), y: nextRect.top + nextRect.height / 2, useFallback: false };
+          const inset = Math.max(2, Math.min(4, nextRect.width * 0.5));
+          return { x: Math.max(2, nextRect.left + inset), y: nextRect.top + nextRect.height / 2, useFallback: false };
         }
         const neighborAfter = this.findNeighborEquation(el, "after");
         if (neighborAfter) {
@@ -5668,7 +5677,13 @@ var plugins = (() => {
         }
       });
       this.setTrackedTimeout(() => {
-        if (!this.unloaded && !this.activeSession && widgetEl.isConnected) this.syncCaretScale();
+        if (!this.unloaded && !this.activeSession && widgetEl.isConnected) {
+          const panelEl = this.ui.getActivePanel()?.getElement() || null;
+          if (document.activeElement?.id !== "virtualinput-wrapper") {
+            this.restoreThymerEditorFocus(panelEl, savedFocusEl);
+          }
+          this.syncCaretScale();
+        }
       }, 60);
       this.setTrackedTimeout(() => {
         if (this.unloaded || this.activeSession || !widgetEl.isConnected) return;
