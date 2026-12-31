@@ -11517,10 +11517,17 @@ var plugins = (() => {
 			padding: 0 9px !important;
 			font-size: 12px !important;
 		}
-		.tht-month-search-clear {
+		.tht-month-search-box {
 			position: relative;
-			margin-left: -26px;
-			margin-right: 4px;
+			display: inline-flex;
+			align-items: center;
+		}
+		.tht-month-search-box .tht-sched-month-search-in {
+			padding-right: 26px;
+		}
+		.tht-month-search-clear {
+			position: absolute;
+			right: 5px;
 			width: 20px;
 			height: 20px;
 			border: none;
@@ -11537,6 +11544,74 @@ var plugins = (() => {
 		.tht-month-search-clear:hover {
 			color: var(--text-default);
 			background: color-mix(in srgb, var(--text-default) 10%, transparent);
+		}
+		.tht-month-search-pin {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			border-radius: var(--radius-normal, 5px);
+			background: var(--cards-bg, transparent);
+			color: var(--text-muted);
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: color 80ms ease, background-color 80ms ease, border-color 80ms ease;
+		}
+		.tht-month-search-pin svg {
+			width: 14px;
+			height: 14px;
+		}
+		.tht-month-search-pin:hover {
+			color: var(--text-default);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+		}
+		.tht-month-pinned-list {
+			display: inline-flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 5px;
+		}
+		.tht-month-filter-chip {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			height: 26px;
+			padding: 0 6px 0 8px;
+			border-radius: 999px;
+			border: 1px solid color-mix(in srgb, var(--color-primary-500, #3b82f6) 40%, transparent);
+			background: color-mix(in srgb, var(--color-primary-500, #3b82f6) 14%, transparent);
+			color: var(--text-default);
+			font-size: 12px;
+			font-weight: 500;
+			white-space: nowrap;
+		}
+		.tht-month-filter-chip svg {
+			width: 12px;
+			height: 12px;
+			color: var(--color-primary-500, #3b82f6);
+			flex-shrink: 0;
+		}
+		.tht-month-filter-chip-rm {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			padding: 0;
+			border: none;
+			border-radius: 999px;
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 13px;
+			line-height: 1;
+			cursor: pointer;
+		}
+		.tht-month-filter-chip-rm:hover {
+			color: var(--text-default);
+			background: color-mix(in srgb, var(--text-default) 12%, transparent);
 		}
 		.tht-toast {
 			position: fixed;
@@ -16823,6 +16898,7 @@ var plugins = (() => {
 
   // plugins/habit-tracker/src/planner-panel.js
   var MINUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+  var PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/></svg>';
   function mountPlannerPanel(panel, ctx) {
     const root = panel?.getElement?.();
     if (!root) return () => {
@@ -16842,6 +16918,7 @@ var plugins = (() => {
     let mobileLane = "schedule";
     let monthTab = ctx.initialMonthTab || "events";
     let monthEventQuery = "";
+    let monthPinnedFilters = [];
     let cachedAllEvents = null;
     let loadingAllEvents = false;
     let cachedAllTasks = null;
@@ -18023,18 +18100,39 @@ var plugins = (() => {
         render();
       }));
       const isSpanTab = monthTab === "events" || monthTab === "tasks";
+      const pinnedLowers = monthPinnedFilters.map((f) => f.trim().toLowerCase()).filter(Boolean);
       const queryTrim = monthEventQuery.trim().toLowerCase();
-      const matchesQuery = /* @__PURE__ */ __name((ev) => !queryTrim || String(ev.title || "").toLowerCase().includes(queryTrim), "matchesQuery");
+      const hasActiveFilter = pinnedLowers.length > 0 || Boolean(queryTrim);
+      const matchesQuery = /* @__PURE__ */ __name((ev) => {
+        if (!hasActiveFilter) return true;
+        const title = String(ev.title || "").toLowerCase();
+        if (pinnedLowers.some((q) => title.includes(q))) return true;
+        if (queryTrim && title.includes(queryTrim)) return true;
+        return false;
+      }, "matchesQuery");
       let goToSlot = null;
       if (isSpanTab) {
         const searchWrap = document.createElement("div");
         searchWrap.className = "tht-sched-month-search";
+        const pinCurrentQuery = /* @__PURE__ */ __name(() => {
+          const raw = monthEventQuery.trim();
+          if (!raw) return;
+          const lower = raw.toLowerCase();
+          if (!monthPinnedFilters.some((f) => f.toLowerCase() === lower)) {
+            monthPinnedFilters = [...monthPinnedFilters, raw];
+          }
+          monthEventQuery = "";
+          render();
+          container.querySelector(".tht-sched-month-search-in")?.focus();
+        }, "pinCurrentQuery");
+        const inputBox = document.createElement("div");
+        inputBox.className = "tht-month-search-box";
         const searchIn = document.createElement("input");
-        searchIn.type = "search";
+        searchIn.type = "text";
         searchIn.className = "tui-input tht-sched-month-search-in";
-        searchIn.placeholder = monthTab === "tasks" ? "Search tasks\u2026" : "Search events\u2026";
+        searchIn.placeholder = monthTab === "tasks" ? "Filter tasks\u2026" : "Filter events\u2026";
         searchIn.value = monthEventQuery;
-        searchIn.setAttribute("aria-label", monthTab === "tasks" ? "Search tasks" : "Search events");
+        searchIn.setAttribute("aria-label", monthTab === "tasks" ? "Filter tasks" : "Filter events");
         searchIn.addEventListener("input", () => {
           const caret = searchIn.selectionStart;
           monthEventQuery = searchIn.value;
@@ -18050,7 +18148,13 @@ var plugins = (() => {
             }
           }
         });
-        searchWrap.appendChild(searchIn);
+        searchIn.addEventListener("keydown", (ev) => {
+          if (ev.key === "Enter" && monthEventQuery.trim()) {
+            ev.preventDefault();
+            pinCurrentQuery();
+          }
+        });
+        inputBox.appendChild(searchIn);
         if (monthEventQuery.trim()) {
           const clearBtn = document.createElement("button");
           clearBtn.type = "button";
@@ -18063,7 +18167,40 @@ var plugins = (() => {
             render();
             container.querySelector(".tht-sched-month-search-in")?.focus();
           });
-          searchWrap.appendChild(clearBtn);
+          inputBox.appendChild(clearBtn);
+        }
+        searchWrap.appendChild(inputBox);
+        if (monthEventQuery.trim()) {
+          const pinBtn = document.createElement("button");
+          pinBtn.type = "button";
+          pinBtn.className = "tht-month-search-pin";
+          pinBtn.innerHTML = PIN_SVG;
+          pinBtn.title = "Pin filter";
+          pinBtn.setAttribute("aria-label", "Pin filter");
+          pinBtn.addEventListener("click", pinCurrentQuery);
+          searchWrap.appendChild(pinBtn);
+        }
+        if (monthPinnedFilters.length > 0) {
+          const chipsWrap = document.createElement("div");
+          chipsWrap.className = "tht-month-pinned-list";
+          for (const filterText of monthPinnedFilters) {
+            const chip = document.createElement("span");
+            chip.className = "tht-month-filter-chip";
+            chip.innerHTML = `${PIN_SVG}<span>${escapeHtml(filterText)}</span>`;
+            const rm = document.createElement("button");
+            rm.type = "button";
+            rm.className = "tht-month-filter-chip-rm";
+            rm.textContent = "\xD7";
+            rm.title = `Remove filter "${filterText}"`;
+            rm.setAttribute("aria-label", `Remove filter ${filterText}`);
+            rm.addEventListener("click", () => {
+              monthPinnedFilters = monthPinnedFilters.filter((f) => f !== filterText);
+              render();
+            });
+            chip.appendChild(rm);
+            chipsWrap.appendChild(chip);
+          }
+          searchWrap.appendChild(chipsWrap);
         }
         goToSlot = document.createElement("span");
         goToSlot.className = "tht-sched-month-goto-slot";
@@ -18216,7 +18353,7 @@ var plugins = (() => {
           const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + w * 7 + d, 12, 0, 0);
           const iso = getLocalIsoDate(cellDate);
           const rawEvs = monthTab === "tasks" ? (cachedAllTasks || []).filter((t) => t.startIso <= iso && (t.endIso || t.startIso) >= iso) : ctrl.getEventsForDay(iso);
-          const items = isSpanTab && queryTrim ? rawEvs.filter(matchesQuery) : rawEvs;
+          const items = isSpanTab && hasActiveFilter ? rawEvs.filter(matchesQuery) : rawEvs;
           if (isSpanTab) monthMatchedSpanCount += items.length;
           weekDays.push({ cellDate, iso, events: items });
           if (isSpanTab) weekItems.push(...items);
@@ -18451,7 +18588,7 @@ var plugins = (() => {
       }
       grid.appendChild(cellsGrid);
       wrap.appendChild(grid);
-      if (isSpanTab && queryTrim && monthMatchedSpanCount === 0 && goToSlot && plannerRepo) {
+      if (isSpanTab && hasActiveFilter && monthMatchedSpanCount === 0 && goToSlot && plannerRepo) {
         const renderGoToBestMatch = /* @__PURE__ */ __name((allItems) => {
           if (destroyed || !goToSlot.isConnected) return;
           goToSlot.innerHTML = "";

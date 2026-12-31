@@ -53,6 +53,7 @@ import {
 } from '../../../shared/thymer-ui/index.js';
 
 const MINUS_SVG = '<svg viewBox="0 0 12 12" fill="none" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const PIN_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5 -1.5l1.5 -4l4 -4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/></svg>';
 import { renderSelectTriggerContent, openSelectDropdown } from './pill-select.js';
 import { buildHabitRow } from './tracker-section.js';
 import { createPlannerController } from './planner-controller.js';
@@ -76,6 +77,7 @@ export function mountPlannerPanel(panel, ctx) {
 	let mobileLane = 'schedule'; // 'schedule' | 'activities'
 	let monthTab = ctx.initialMonthTab || 'events'; // 'events' | 'tasks' | 'schedule' | 'activities'
 	let monthEventQuery = '';
+	let monthPinnedFilters = [];
 	let cachedAllEvents = null;
 	let loadingAllEvents = false;
 	let cachedAllTasks = null;
@@ -1348,20 +1350,43 @@ export function mountPlannerPanel(panel, ctx) {
 		}));
 
 		const isSpanTab = monthTab === 'events' || monthTab === 'tasks';
+		const pinnedLowers = monthPinnedFilters.map((f) => f.trim().toLowerCase()).filter(Boolean);
 		const queryTrim = monthEventQuery.trim().toLowerCase();
-		const matchesQuery = (ev) => !queryTrim || String(ev.title || '').toLowerCase().includes(queryTrim);
+		const hasActiveFilter = pinnedLowers.length > 0 || Boolean(queryTrim);
+		const matchesQuery = (ev) => {
+			if (!hasActiveFilter) return true;
+			const title = String(ev.title || '').toLowerCase();
+			if (pinnedLowers.some((q) => title.includes(q))) return true;
+			if (queryTrim && title.includes(queryTrim)) return true;
+			return false;
+		};
 		let goToSlot = null;
 
 		if (isSpanTab) {
 			const searchWrap = document.createElement('div');
 			searchWrap.className = 'tht-sched-month-search';
 
+			const pinCurrentQuery = () => {
+				const raw = monthEventQuery.trim();
+				if (!raw) return;
+				const lower = raw.toLowerCase();
+				if (!monthPinnedFilters.some((f) => f.toLowerCase() === lower)) {
+					monthPinnedFilters = [...monthPinnedFilters, raw];
+				}
+				monthEventQuery = '';
+				render();
+				container.querySelector('.tht-sched-month-search-in')?.focus();
+			};
+
+			const inputBox = document.createElement('div');
+			inputBox.className = 'tht-month-search-box';
+
 			const searchIn = document.createElement('input');
-			searchIn.type = 'search';
+			searchIn.type = 'text';
 			searchIn.className = 'tui-input tht-sched-month-search-in';
-			searchIn.placeholder = monthTab === 'tasks' ? 'Search tasks…' : 'Search events…';
+			searchIn.placeholder = monthTab === 'tasks' ? 'Filter tasks…' : 'Filter events…';
 			searchIn.value = monthEventQuery;
-			searchIn.setAttribute('aria-label', monthTab === 'tasks' ? 'Search tasks' : 'Search events');
+			searchIn.setAttribute('aria-label', monthTab === 'tasks' ? 'Filter tasks' : 'Filter events');
 			searchIn.addEventListener('input', () => {
 				const caret = searchIn.selectionStart;
 				monthEventQuery = searchIn.value;
@@ -1374,7 +1399,13 @@ export function mountPlannerPanel(panel, ctx) {
 					}
 				}
 			});
-			searchWrap.appendChild(searchIn);
+			searchIn.addEventListener('keydown', (ev) => {
+				if (ev.key === 'Enter' && monthEventQuery.trim()) {
+					ev.preventDefault();
+					pinCurrentQuery();
+				}
+			});
+			inputBox.appendChild(searchIn);
 
 			if (monthEventQuery.trim()) {
 				const clearBtn = document.createElement('button');
@@ -1388,7 +1419,42 @@ export function mountPlannerPanel(panel, ctx) {
 					render();
 					container.querySelector('.tht-sched-month-search-in')?.focus();
 				});
-				searchWrap.appendChild(clearBtn);
+				inputBox.appendChild(clearBtn);
+			}
+			searchWrap.appendChild(inputBox);
+
+			if (monthEventQuery.trim()) {
+				const pinBtn = document.createElement('button');
+				pinBtn.type = 'button';
+				pinBtn.className = 'tht-month-search-pin';
+				pinBtn.innerHTML = PIN_SVG;
+				pinBtn.title = 'Pin filter';
+				pinBtn.setAttribute('aria-label', 'Pin filter');
+				pinBtn.addEventListener('click', pinCurrentQuery);
+				searchWrap.appendChild(pinBtn);
+			}
+
+			if (monthPinnedFilters.length > 0) {
+				const chipsWrap = document.createElement('div');
+				chipsWrap.className = 'tht-month-pinned-list';
+				for (const filterText of monthPinnedFilters) {
+					const chip = document.createElement('span');
+					chip.className = 'tht-month-filter-chip';
+					chip.innerHTML = `${PIN_SVG}<span>${escapeHtml(filterText)}</span>`;
+					const rm = document.createElement('button');
+					rm.type = 'button';
+					rm.className = 'tht-month-filter-chip-rm';
+					rm.textContent = '×';
+					rm.title = `Remove filter "${filterText}"`;
+					rm.setAttribute('aria-label', `Remove filter ${filterText}`);
+					rm.addEventListener('click', () => {
+						monthPinnedFilters = monthPinnedFilters.filter((f) => f !== filterText);
+						render();
+					});
+					chip.appendChild(rm);
+					chipsWrap.appendChild(chip);
+				}
+				searchWrap.appendChild(chipsWrap);
 			}
 
 			goToSlot = document.createElement('span');
@@ -1558,7 +1624,7 @@ export function mountPlannerPanel(panel, ctx) {
 				const rawEvs = monthTab === 'tasks'
 					? (cachedAllTasks || []).filter((t) => t.startIso <= iso && (t.endIso || t.startIso) >= iso)
 					: ctrl.getEventsForDay(iso);
-				const items = isSpanTab && queryTrim ? rawEvs.filter(matchesQuery) : rawEvs;
+				const items = isSpanTab && hasActiveFilter ? rawEvs.filter(matchesQuery) : rawEvs;
 				if (isSpanTab) monthMatchedSpanCount += items.length;
 				weekDays.push({ cellDate, iso, events: items });
 				if (isSpanTab) weekItems.push(...items);
@@ -1821,7 +1887,7 @@ export function mountPlannerPanel(panel, ctx) {
 		grid.appendChild(cellsGrid);
 		wrap.appendChild(grid);
 
-		if (isSpanTab && queryTrim && monthMatchedSpanCount === 0 && goToSlot && plannerRepo) {
+		if (isSpanTab && hasActiveFilter && monthMatchedSpanCount === 0 && goToSlot && plannerRepo) {
 			const renderGoToBestMatch = (allItems) => {
 				if (destroyed || !goToSlot.isConnected) return;
 				goToSlot.innerHTML = '';

@@ -4485,10 +4485,17 @@ export function buildStyles() {
 			padding: 0 9px !important;
 			font-size: 12px !important;
 		}
-		.tht-month-search-clear {
+		.tht-month-search-box {
 			position: relative;
-			margin-left: -26px;
-			margin-right: 4px;
+			display: inline-flex;
+			align-items: center;
+		}
+		.tht-month-search-box .tht-sched-month-search-in {
+			padding-right: 26px;
+		}
+		.tht-month-search-clear {
+			position: absolute;
+			right: 5px;
 			width: 20px;
 			height: 20px;
 			border: none;
@@ -4505,6 +4512,74 @@ export function buildStyles() {
 		.tht-month-search-clear:hover {
 			color: var(--text-default);
 			background: color-mix(in srgb, var(--text-default) 10%, transparent);
+		}
+		.tht-month-search-pin {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 28px;
+			height: 28px;
+			padding: 0;
+			border: 1px solid var(--divider-color, var(--cards-border-color));
+			border-radius: var(--radius-normal, 5px);
+			background: var(--cards-bg, transparent);
+			color: var(--text-muted);
+			cursor: pointer;
+			flex-shrink: 0;
+			transition: color 80ms ease, background-color 80ms ease, border-color 80ms ease;
+		}
+		.tht-month-search-pin svg {
+			width: 14px;
+			height: 14px;
+		}
+		.tht-month-search-pin:hover {
+			color: var(--text-default);
+			background: var(--cards-hover-bg, color-mix(in srgb, var(--text-default) 8%, transparent));
+		}
+		.tht-month-pinned-list {
+			display: inline-flex;
+			align-items: center;
+			flex-wrap: wrap;
+			gap: 5px;
+		}
+		.tht-month-filter-chip {
+			display: inline-flex;
+			align-items: center;
+			gap: 5px;
+			height: 26px;
+			padding: 0 6px 0 8px;
+			border-radius: 999px;
+			border: 1px solid color-mix(in srgb, var(--color-primary-500, #3b82f6) 40%, transparent);
+			background: color-mix(in srgb, var(--color-primary-500, #3b82f6) 14%, transparent);
+			color: var(--text-default);
+			font-size: 12px;
+			font-weight: 500;
+			white-space: nowrap;
+		}
+		.tht-month-filter-chip svg {
+			width: 12px;
+			height: 12px;
+			color: var(--color-primary-500, #3b82f6);
+			flex-shrink: 0;
+		}
+		.tht-month-filter-chip-rm {
+			display: inline-flex;
+			align-items: center;
+			justify-content: center;
+			width: 16px;
+			height: 16px;
+			padding: 0;
+			border: none;
+			border-radius: 999px;
+			background: transparent;
+			color: var(--text-muted);
+			font-size: 13px;
+			line-height: 1;
+			cursor: pointer;
+		}
+		.tht-month-filter-chip-rm:hover {
+			color: var(--text-default);
+			background: color-mix(in srgb, var(--text-default) 12%, transparent);
 		}
 		.tht-toast {
 			position: fixed;
