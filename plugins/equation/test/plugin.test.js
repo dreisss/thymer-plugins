@@ -805,8 +805,15 @@ describe('Plugin performance & behavior regression tests', () => {
 		env.body.appendChild(lineEl);
 
 		const virtualInput = createMockElement('div', { attrs: { id: 'virtualinput-wrapper' } });
+		virtualInput.id = 'virtualinput-wrapper';
+		const shadowTextarea = createMockElement('textarea', { attrs: { id: 'virtualinput' } });
+		shadowTextarea.id = 'virtualinput';
 		let viFocused = 0;
-		virtualInput.focus = () => { viFocused++; };
+		shadowTextarea.focus = () => { viFocused++; };
+		virtualInput.shadowRoot = {
+			activeElement: null,
+			querySelector: (sel) => (sel.includes('virtualinput') ? shadowTextarea : null)
+		};
 		env.body.appendChild(virtualInput);
 
 		// Verify getElementById finds #virtualinput-wrapper in mock document
@@ -853,8 +860,8 @@ describe('Plugin performance & behavior regression tests', () => {
 			});
 			assert.equal(plugin.activeSession, null);
 			const restored = plugin.popoverController.restoreThymerEditorFocus(null, null);
-			assert.equal(restored, virtualInput);
-			assert.ok(viFocused > 0, '#virtualinput-wrapper should receive focus');
+			assert.equal(restored, shadowTextarea);
+			assert.ok(viFocused > 0, 'shadowRoot textarea#virtualinput should receive focus');
 		} finally {
 			globalThis.document.getElementById = origGetById;
 			globalThis.PointerEvent = origPointerEvent;

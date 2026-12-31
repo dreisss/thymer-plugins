@@ -842,6 +842,17 @@ const popoverImpl = {
 	 * funcione imediatamente após fechar o popover (sem travar até apertar setas).
 	 */
 	restoreThymerEditorFocus(panelEl = null, savedFocusEl = null) {
+		// No Thymer, o input real de texto é `<textarea id="virtualinput">` dentro do shadowRoot
+		// de `#virtualinput-wrapper`. Focar apenas o host `<div>` deixa o `<textarea>` sem foco
+		// (setas funcionam via document keydown, mas digitar letras fica bloqueado).
+		const resolveVirtualInput = (el) => {
+			if (!el) return null;
+			if (el.id === 'virtualinput-wrapper' && el.shadowRoot) {
+				return el.shadowRoot.querySelector('textarea#virtualinput, textarea, input, [contenteditable="true"]') || el;
+			}
+			return el;
+		};
+
 		const isEditableHost = (el) =>
 			el &&
 			el.isConnected &&
@@ -850,17 +861,23 @@ const popoverImpl = {
 			!el.closest?.('.teq-popover, .teq-modal-backdrop') &&
 			(
 				el.id === 'virtualinput-wrapper' ||
+				el.id === 'virtualinput' ||
 				el.tagName === 'LISTVIEW-EDITOR' ||
 				el.isContentEditable ||
 				(el.tagName === 'TEXTAREA' && !el.classList?.contains('teq-textarea'))
 			);
 
-		let target = isEditableHost(savedFocusEl)
-			? savedFocusEl
-			: (isEditableHost(this.lastThymerFocusEl) ? this.lastThymerFocusEl : null);
-
-		if (!target && typeof document !== 'undefined') {
-			target = document.getElementById('virtualinput-wrapper');
+		let target = null;
+		if (typeof document !== 'undefined') {
+			const wrapper = document.getElementById('virtualinput-wrapper');
+			if (wrapper?.isConnected) {
+				target = resolveVirtualInput(wrapper);
+			}
+		}
+		if (!target) {
+			target = isEditableHost(savedFocusEl)
+				? resolveVirtualInput(savedFocusEl)
+				: (isEditableHost(this.lastThymerFocusEl) ? resolveVirtualInput(this.lastThymerFocusEl) : null);
 		}
 		if (!target && panelEl) {
 			target = /** @type {HTMLElement|null} */ (
@@ -955,7 +972,9 @@ const popoverImpl = {
 		this.setTrackedTimeout(() => {
 			if (!this.unloaded && !this.activeSession && widgetEl.isConnected) {
 				const panelEl = this.ui.getActivePanel()?.getElement() || null;
-				if (document.activeElement?.id !== 'virtualinput-wrapper') {
+				const wrapper = typeof document !== 'undefined' ? document.getElementById('virtualinput-wrapper') : null;
+				const shadowActive = wrapper?.shadowRoot?.activeElement || null;
+				if (document.activeElement?.id !== 'virtualinput-wrapper' || (wrapper?.shadowRoot && !shadowActive)) {
 					this.restoreThymerEditorFocus(panelEl, savedFocusEl);
 				}
 				this.syncCaretScale();

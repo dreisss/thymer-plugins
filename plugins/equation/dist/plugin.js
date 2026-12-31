@@ -5566,10 +5566,23 @@ var plugins = (() => {
      * funcione imediatamente após fechar o popover (sem travar até apertar setas).
      */
     restoreThymerEditorFocus(panelEl = null, savedFocusEl = null) {
-      const isEditableHost = /* @__PURE__ */ __name((el) => el && el.isConnected && el !== document.body && el !== document.documentElement && !el.closest?.(".teq-popover, .teq-modal-backdrop") && (el.id === "virtualinput-wrapper" || el.tagName === "LISTVIEW-EDITOR" || el.isContentEditable || el.tagName === "TEXTAREA" && !el.classList?.contains("teq-textarea")), "isEditableHost");
-      let target = isEditableHost(savedFocusEl) ? savedFocusEl : isEditableHost(this.lastThymerFocusEl) ? this.lastThymerFocusEl : null;
-      if (!target && typeof document !== "undefined") {
-        target = document.getElementById("virtualinput-wrapper");
+      const resolveVirtualInput = /* @__PURE__ */ __name((el) => {
+        if (!el) return null;
+        if (el.id === "virtualinput-wrapper" && el.shadowRoot) {
+          return el.shadowRoot.querySelector('textarea#virtualinput, textarea, input, [contenteditable="true"]') || el;
+        }
+        return el;
+      }, "resolveVirtualInput");
+      const isEditableHost = /* @__PURE__ */ __name((el) => el && el.isConnected && el !== document.body && el !== document.documentElement && !el.closest?.(".teq-popover, .teq-modal-backdrop") && (el.id === "virtualinput-wrapper" || el.id === "virtualinput" || el.tagName === "LISTVIEW-EDITOR" || el.isContentEditable || el.tagName === "TEXTAREA" && !el.classList?.contains("teq-textarea")), "isEditableHost");
+      let target = null;
+      if (typeof document !== "undefined") {
+        const wrapper = document.getElementById("virtualinput-wrapper");
+        if (wrapper?.isConnected) {
+          target = resolveVirtualInput(wrapper);
+        }
+      }
+      if (!target) {
+        target = isEditableHost(savedFocusEl) ? resolveVirtualInput(savedFocusEl) : isEditableHost(this.lastThymerFocusEl) ? resolveVirtualInput(this.lastThymerFocusEl) : null;
       }
       if (!target && panelEl) {
         target = /** @type {HTMLElement|null} */
@@ -5645,7 +5658,9 @@ var plugins = (() => {
       this.setTrackedTimeout(() => {
         if (!this.unloaded && !this.activeSession && widgetEl.isConnected) {
           const panelEl = this.ui.getActivePanel()?.getElement() || null;
-          if (document.activeElement?.id !== "virtualinput-wrapper") {
+          const wrapper = typeof document !== "undefined" ? document.getElementById("virtualinput-wrapper") : null;
+          const shadowActive = wrapper?.shadowRoot?.activeElement || null;
+          if (document.activeElement?.id !== "virtualinput-wrapper" || wrapper?.shadowRoot && !shadowActive) {
             this.restoreThymerEditorFocus(panelEl, savedFocusEl);
           }
           this.syncCaretScale();
