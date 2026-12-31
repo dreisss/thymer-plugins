@@ -19,8 +19,6 @@ import {
 	computeHabitStats,
 	computeNumericLineChartData,
 	computeActivitiesBreakdown,
-	exportReportAsCsv,
-	exportReportAsJson,
 	addDaysIso,
 	fromIsoDate
 } from './analytics.js';
@@ -917,22 +915,6 @@ export function openReportsModal({
 		pane.appendChild(mList);
 	};
 
-	const downloadTextFile = (filename, content, mimeType) => {
-		try {
-			const blob = new Blob([content], { type: mimeType });
-			const url = URL.createObjectURL(blob);
-			const a = document.createElement('a');
-			a.href = url;
-			a.download = filename;
-			document.body.appendChild(a);
-			a.click();
-			a.remove();
-			setTimeout(() => URL.revokeObjectURL(url), 1000);
-		} catch (err) {
-			console.error('[Habit Tracker] Failed to export report:', err);
-		}
-	};
-
 	const renderArchivedTab = (pane) => {
 		pane.appendChild(
 			createPageHeader(
@@ -1134,26 +1116,7 @@ export function openReportsModal({
 		}
 	};
 
-	const footerActions = [
-		{
-			label: 'Export CSV',
-			variant: 'ghost',
-			onClick: () => {
-				const p = getPeriod();
-				const slug = `${mode}-${p.dates[0] || todayIso}`;
-				downloadTextFile(`habit-tracker-${slug}.csv`, exportReportAsCsv(catalog, entriesByDate, p.dates), 'text/csv;charset=utf-8');
-			}
-		},
-		{
-			label: 'Export JSON',
-			variant: 'ghost',
-			onClick: () => {
-				const p = getPeriod();
-				const slug = `${mode}-${p.dates[0] || todayIso}`;
-				downloadTextFile(`habit-tracker-${slug}.json`, exportReportAsJson(catalog, entriesByDate, p.dates, p.label), 'application/json;charset=utf-8');
-			}
-		}
-	];
+	const footerActions = [];
 	if (typeof onOpenTracker === 'function') {
 		footerActions.push({
 			label: 'Tracker',

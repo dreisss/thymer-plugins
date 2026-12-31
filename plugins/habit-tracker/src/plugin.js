@@ -294,6 +294,7 @@ export class Plugin extends AppPlugin {
 			catalog: this._workspace.getCatalog(),
 			collections,
 			onCreateColorField: (colGuid) => this._plannerRepo.createColorChoiceField(colGuid),
+			collectJournalHistory: () => this._workspace.collectJournalHistory(),
 			initialTab,
 			ui: this.ui,
 			onChangeCatalog: (nextCatalog) => {

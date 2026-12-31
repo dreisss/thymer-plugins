@@ -37,6 +37,14 @@ import {
 	updateCalendarIntegration
 } from './schema.js';
 import {
+	buildPeriodDates,
+	shiftPeriodAnchor,
+	exportReportAsCsv,
+	exportReportAsJson,
+	fromIsoDate,
+	addDaysIso
+} from './analytics.js';
+import {
 	openSettingsModal,
 	createPageHeader,
 	createToggleRow,
@@ -47,6 +55,7 @@ import {
 	createColorPicker,
 	createColorIconPicker,
 	createDateTimePicker,
+	createDateNavigator,
 	createTimeRangeInput,
 	createDragHandle,
 	makeSortableList,
@@ -472,6 +481,7 @@ export function openManageHabitsModal({
 	initialTab = 'active',
 	ui = null,
 	onCreateColorField = null,
+	collectJournalHistory = null,
 	onChangeCatalog,
 	onOpenTracker,
 	onOpenPlanner,
@@ -560,6 +570,13 @@ export function openManageHabitsModal({
 			icon: 'ti-calendar-event',
 			keywords: 'planner calendar events integration collection date',
 			badge: () => (catalog.calendarIntegration?.enabled !== false ? 'On' : 'Off')
+		},
+		{
+			id: 'export',
+			group: 'Organization',
+			label: 'Export Data',
+			icon: 'ti-download',
+			keywords: 'export csv json backup download data period month range'
 		}
 	];
 
@@ -1983,6 +2000,250 @@ export function openManageHabitsModal({
 		}
 	};
 
+	const todayIso = getLocalIsoDate();
+	let exportScope = 'month'; // 'all' | 'month' | 'range'
+	let exportMonthAnchor = todayIso;
+	let exportStartIso = addDaysIso(todayIso, -29);
+	let exportEndIso = todayIso;
+	let exportEntriesCache = null;
+	let exportLoading = false;
+
+	const downloadTextFile = (filename, content, mimeType) => {
+		try {
+			const blob = new Blob([content], { type: mimeType });
+			const url = URL.createObjectURL(blob);
+			const a = document.createElement('a');
+			a.href = url;
+			a.download = filename;
+			document.body.appendChild(a);
+			a.click();
+			a.remove();
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
+		} catch (err) {
+			console.error('[Habit Tracker] Failed to export data:', err);
+		}
+	};
+
+	const renderExportTab = (pane) => {
+		pane.appendChild(
+			createPageHeader(
+				'Export Data',
+				'Download your habits, activities, and daily memories as CSV or JSON.'
+			)
+		);
+
+		if (!exportEntriesCache && typeof collectJournalHistory === 'function') {
+			if (!exportLoading) {
+				exportLoading = true;
+				collectJournalHistory()
+					.then((res) => {
+						exportLoading = false;
+						exportEntriesCache = res?.entriesByDate || {};
+						handle?.rerender();
+					})
+					.catch(() => {
+						exportLoading = false;
+						exportEntriesCache = {};
+						handle?.rerender();
+					});
+			}
+			pane.appendChild(createEmptyHint('Loading Journal history…'));
+			return;
+		}
+
+		const entriesByDate = exportEntriesCache || {};
+		const allRecordedDates = Object.keys(entriesByDate)
+			.filter((iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso))
+			.sort();
+
+		const card = document.createElement('div');
+		card.className = 'tui-settings-card';
+		card.style.display = 'flex';
+		card.style.flexDirection = 'column';
+		card.style.gap = '12px';
+
+		const scopeRow = document.createElement('div');
+		scopeRow.className = 'tui-row';
+		scopeRow.style.justifyContent = 'space-between';
+		scopeRow.style.flexWrap = 'wrap';
+		scopeRow.style.gap = '10px';
+
+		const scopeLbl = document.createElement('span');
+		scopeLbl.className = 'tui-field-label';
+		scopeLbl.textContent = 'Export range';
+
+		const scopeSelect = createSelect({
+			value: exportScope,
+			options: [
+				{ value: 'month', label: 'By month', icon: 'ti-calendar-event' },
+				{ value: 'range', label: 'Custom date range', icon: 'ti-calendar-event' },
+				{ value: 'all', label: 'All records', icon: 'ti-folder' }
+			],
+			onChange: (val) => {
+				exportScope = val;
+				handle?.rerender();
+			}
+		});
+		scopeRow.append(scopeLbl, scopeSelect.el);
+		card.appendChild(scopeRow);
+
+		let targetDates = [];
+		let periodLabel = '';
+		let slug = 'all';
+
+		if (exportScope === 'month') {
+			const monthPeriod = buildPeriodDates('month', exportMonthAnchor);
+			targetDates = monthPeriod.dates;
+			periodLabel = monthPeriod.label;
+			slug = `month-${exportMonthAnchor.slice(0, 7)}`;
+
+			const navRow = document.createElement('div');
+			navRow.className = 'tui-row';
+			navRow.style.justifyContent = 'space-between';
+			navRow.style.flexWrap = 'wrap';
+			navRow.style.gap = '10px';
+			const mLbl = document.createElement('span');
+			mLbl.className = 'tui-field-label';
+			mLbl.textContent = 'Month';
+			const nav = createDateNavigator({
+				value: exportMonthAnchor,
+				label: periodLabel,
+				title: 'Jump to current month',
+				isCurrent: exportMonthAnchor.slice(0, 7) === todayIso.slice(0, 7),
+				onPrev: () => { exportMonthAnchor = shiftPeriodAnchor('month', exportMonthAnchor, -1); handle?.rerender(); },
+				onToday: () => { exportMonthAnchor = todayIso; handle?.rerender(); },
+				onNext: () => { exportMonthAnchor = shiftPeriodAnchor('month', exportMonthAnchor, 1); handle?.rerender(); },
+				onSelectDate: (iso) => { exportMonthAnchor = iso; handle?.rerender(); }
+			});
+			navRow.append(mLbl, nav.el);
+			card.appendChild(navRow);
+		} else if (exportScope === 'range') {
+			const sIso = exportStartIso <= exportEndIso ? exportStartIso : exportEndIso;
+			const eIso = exportStartIso <= exportEndIso ? exportEndIso : exportStartIso;
+			const rangeDates = [];
+			let cur = fromIsoDate(sIso);
+			const end = fromIsoDate(eIso);
+			let guard = 0;
+			while (cur <= end && guard < 3660) {
+				rangeDates.push(getLocalIsoDate(cur));
+				cur.setDate(cur.getDate() + 1);
+				guard++;
+			}
+			targetDates = rangeDates;
+			periodLabel = `${sIso} to ${eIso}`;
+			slug = `${sIso}_to_${eIso}`;
+
+			const rangeRow = document.createElement('div');
+			rangeRow.className = 'tui-row-wrap';
+			rangeRow.style.gap = '10px';
+			rangeRow.style.alignItems = 'center';
+
+			const fromLbl = document.createElement('span');
+			fromLbl.className = 'tui-field-label';
+			fromLbl.textContent = 'From';
+			const fromPicker = createDateTimePicker({
+				value: exportStartIso,
+				includeTime: false,
+				allowTimeToggle: false,
+				title: 'Start date',
+				onChange: (iso) => {
+					const d = new Date(iso);
+					if (!Number.isNaN(d.getTime())) {
+						exportStartIso = getLocalIsoDate(d);
+						handle?.rerender();
+					}
+				}
+			});
+
+			const toLbl = document.createElement('span');
+			toLbl.className = 'tui-field-label';
+			toLbl.textContent = 'To';
+			const toPicker = createDateTimePicker({
+				value: exportEndIso,
+				includeTime: false,
+				allowTimeToggle: false,
+				title: 'End date',
+				onChange: (iso) => {
+					const d = new Date(iso);
+					if (!Number.isNaN(d.getTime())) {
+						exportEndIso = getLocalIsoDate(d);
+						handle?.rerender();
+					}
+				}
+			});
+
+			rangeRow.append(fromLbl, fromPicker.el, toLbl, toPicker.el);
+			card.appendChild(rangeRow);
+		} else {
+			if (allRecordedDates.length > 0) {
+				const first = allRecordedDates[0];
+				const last = allRecordedDates[allRecordedDates.length - 1];
+				targetDates = allRecordedDates;
+				periodLabel = `All records (${first} to ${last})`;
+				slug = `all-${first}_to_${last}`;
+			} else {
+				targetDates = [];
+				periodLabel = 'All records';
+				slug = 'all';
+			}
+		}
+
+		const loggedCount = targetDates.filter((iso) => {
+			const e = entriesByDate[iso];
+			return e && (
+				Object.keys(e.values || {}).length > 0 ||
+				Object.keys(e.activities || {}).length > 0 ||
+				Boolean(String(e.memory || '').trim())
+			);
+		}).length;
+
+		const summary = document.createElement('div');
+		summary.className = 'tui-field-desc';
+		summary.textContent = targetDates.length > 0
+			? `${loggedCount} logged day${loggedCount === 1 ? '' : 's'} across ${targetDates.length} day${targetDates.length === 1 ? '' : 's'} (${periodLabel}).`
+			: 'No recorded Journal entries found for this selection.';
+		card.appendChild(summary);
+
+		const btnRow = document.createElement('div');
+		btnRow.className = 'tui-row-wrap';
+		btnRow.style.gap = '8px';
+
+		const csvBtn = createIconButton({
+			icon: 'ti-download',
+			label: 'Export CSV',
+			variant: 'default',
+			title: 'Download CSV spreadsheet',
+			onClick: () => {
+				downloadTextFile(
+					`habit-tracker-${slug}.csv`,
+					exportReportAsCsv(catalog, entriesByDate, targetDates),
+					'text/csv;charset=utf-8'
+				);
+			}
+		});
+		const jsonBtn = createIconButton({
+			icon: 'ti-download',
+			label: 'Export JSON',
+			variant: 'primary',
+			title: 'Download JSON backup',
+			onClick: () => {
+				downloadTextFile(
+					`habit-tracker-${slug}.json`,
+					exportReportAsJson(catalog, entriesByDate, targetDates, periodLabel),
+					'application/json;charset=utf-8'
+				);
+			}
+		});
+		if (targetDates.length === 0) {
+			csvBtn.disabled = true;
+			jsonBtn.disabled = true;
+		}
+		btnRow.append(csvBtn, jsonBtn);
+		card.appendChild(btnRow);
+
+		pane.appendChild(card);
+	};
+
 	const flushFocusedInput = () => {
 		const active = typeof document !== 'undefined' ? document.activeElement : null;
 		if (active && typeof active.blur === 'function' && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA')) {
@@ -2062,6 +2323,7 @@ export function openManageHabitsModal({
 			else if (tabId === 'timeoff') renderTimeOffTab(pane);
 			else if (tabId === 'groups') renderGroupsTab(pane);
 			else if (tabId === 'planner') renderPlannerTab(pane);
+			else if (tabId === 'export') renderExportTab(pane);
 			else renderArchivedTab(pane);
 		}
 	});

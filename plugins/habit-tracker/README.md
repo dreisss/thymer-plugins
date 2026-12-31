@@ -39,8 +39,8 @@ To update later, use **Plugins → Check for updates** and review the release be
 
 - Open any daily Journal page and click **Planner** or **Tracker** in the properties bar to plan your day or log habits, activities, and daily memories. The buttons are restored if Thymer rebuilds the properties bar after a mobile edit.
 - Inside the popup, click **Planner** (or run **Command Palette → `Habit Tracker: Planner`**) to open the full-width Day / 3 Days / Week / Month planner panel.
-- Inside the popup, click **Settings** (or run **Command Palette → `Habit Tracker: Settings`**) to manage habits, activities, periods, groups, **Planner & Events**, and archived items.
-- Inside the popup, click **Reports** (or run **Command Palette → `Habit Tracker: Reports`**) to view weekly, monthly, and yearly reports or export CSV/JSON.
+- Inside the popup, click **Settings** (or run **Command Palette → `Habit Tracker: Settings`**) to manage habits, activities, periods, groups, **Planner & Events**, archived items, and **Export Data** (CSV/JSON by month, custom range, or all records).
+- Inside the popup, click **Reports** (or run **Command Palette → `Habit Tracker: Reports`**) to view weekly, monthly, and yearly reports.
 
 ## Screenshots
 
