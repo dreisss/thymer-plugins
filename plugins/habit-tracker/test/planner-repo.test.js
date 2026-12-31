@@ -118,3 +118,83 @@ test('getJournalTimedEvents extracts timed journal lines across visible day reco
 	assert.equal(events[0].endTime, '11:00');
 	assert.equal(events[0].record, dayRec);
 });
+
+test('getJournalTimedEvents extracts #log/#logs and custom tagged journal lines without duplicating timed entries', async () => {
+	const dayRec = {
+		guid: 'day-20261231',
+		getLineItems: async () => [
+			{
+				guid: 'j-log-1',
+				type: 'text',
+				segments: [
+					{ type: 'hashtag', text: '#log' },
+					{ type: 'text', text: ' Met with advisor' }
+				]
+			},
+			{
+				guid: 'j-log-timed',
+				type: 'text',
+				segments: [
+					{ type: 'hashtag', text: '#logs' },
+					{ type: 'text', text: ' Afternoon review ' },
+					{ type: 'datetime', text: { d: '20261231', t: { t: '1500' } } }
+				]
+			},
+			{
+				guid: 'j-custom-tag',
+				type: 'text',
+				segments: [
+					{ type: 'hashtag', text: '#idea' },
+					{ type: 'text', text: ' New planner view' }
+				]
+			}
+		]
+	};
+
+	// Default config matches #log and #logs (all-day and timed, no duplication)
+	const defaultRepo = createPlannerRepository({ getAllCollections: async () => [] }, () => ({}));
+	const defaultEvents = await defaultRepo.getJournalTimedEvents(
+		new Map([['2026-12-31', dayRec]]),
+		'2026-12-01',
+		'2026-12-31'
+	);
+	assert.equal(defaultEvents.length, 2);
+	assert.equal(defaultEvents[0].title, 'Met with advisor');
+	assert.equal(defaultEvents[0].isJournalLog, true);
+	assert.equal(defaultEvents[0].icon, 'ti-notebook');
+	assert.equal(defaultEvents[0].color, 'purple');
+	assert.equal(defaultEvents[0].startTime, '');
+	assert.equal(defaultEvents[1].title, 'Afternoon review');
+	assert.equal(defaultEvents[1].isJournalLog, true);
+	assert.equal(defaultEvents[1].startTime, '15:00');
+
+	// Custom configured tag works and journalTagsEnabled=false hides all-day tag cards
+	const customRepo = createPlannerRepository({ getAllCollections: async () => [] }, () => ({
+		calendarIntegration: {
+			journalTagsEnabled: true,
+			journalTags: [{ id: 'idea', tag: '#idea', icon: 'ti-flag', color: 'orange', enabled: true }]
+		}
+	}));
+	const customEvents = await customRepo.getJournalTimedEvents(
+		new Map([['2026-12-31', dayRec]]),
+		'2026-12-01',
+		'2026-12-31'
+	);
+	assert.equal(customEvents.length, 2); // #idea + timed #logs falling back to timed journal note
+	assert.equal(customEvents[0].title, '#logs Afternoon review');
+	assert.equal(customEvents[0].isJournalLog, undefined);
+	assert.equal(customEvents[1].title, 'New planner view');
+	assert.equal(customEvents[1].icon, 'ti-flag');
+	assert.equal(customEvents[1].color, 'orange');
+
+	const disabledRepo = createPlannerRepository({ getAllCollections: async () => [] }, () => ({
+		calendarIntegration: { journalTagsEnabled: false }
+	}));
+	const disabledEvents = await disabledRepo.getJournalTimedEvents(
+		new Map([['2026-12-31', dayRec]]),
+		'2026-12-01',
+		'2026-12-31'
+	);
+	assert.equal(disabledEvents.length, 1); // Only the timed line remains as regular journal note
+	assert.equal(disabledEvents[0].isJournalLog, undefined);
+});

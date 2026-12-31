@@ -459,6 +459,44 @@ var plugins = (() => {
       description: "View streaks, heatmaps, charts, and archived history."
     }
   ];
+  var DEFAULT_PLANNER_JOURNAL_TAGS = [
+    { id: "log", tag: "#log", icon: "ti-notebook", color: "purple", enabled: true },
+    { id: "logs", tag: "#logs", icon: "ti-notebook", color: "purple", enabled: true }
+  ];
+  function normalizeJournalTagValue(raw) {
+    if (typeof raw !== "string") return "";
+    const cleaned = raw.trim().replace(/^#+/, "").split(/[\s,;#]+/)[0] || "";
+    return cleaned ? `#${cleaned}` : "";
+  }
+  __name(normalizeJournalTagValue, "normalizeJournalTagValue");
+  function normalizePlannerJournalTags(raw) {
+    if (raw === void 0) {
+      return DEFAULT_PLANNER_JOURNAL_TAGS.map((t) => ({ ...t }));
+    }
+    if (!Array.isArray(raw)) return [];
+    const seenIds = /* @__PURE__ */ new Set();
+    const seenTags = /* @__PURE__ */ new Set();
+    const out = [];
+    for (const item of raw) {
+      if (!item || typeof item !== "object") continue;
+      const tag = normalizeJournalTagValue(item.tag);
+      if (!tag) continue;
+      const key = tag.toLowerCase();
+      if (seenTags.has(key)) continue;
+      seenTags.add(key);
+      const id = generateUniqueId(item.id || tag.slice(1), seenIds, "jtag");
+      seenIds.add(id);
+      out.push({
+        id,
+        tag,
+        icon: typeof item.icon === "string" && item.icon.trim() ? item.icon.trim() : "ti-notebook",
+        color: OPTION_COLORS.includes(item.color) ? item.color : "purple",
+        enabled: item.enabled !== false
+      });
+    }
+    return out;
+  }
+  __name(normalizePlannerJournalTags, "normalizePlannerJournalTags");
   function normalizeSidebarShortcuts(raw) {
     const src = raw && typeof raw === "object" ? raw : {};
     const out = {};
@@ -614,7 +652,9 @@ var plugins = (() => {
         collectionGuid: sources[0]?.collectionGuid || "",
         dateFieldId: sources[0]?.dateFieldId || "",
         colorFieldId: sources[0]?.colorFieldId || "",
-        sources
+        sources,
+        journalTagsEnabled: src2.journalTagsEnabled !== false,
+        journalTags: normalizePlannerJournalTags(src2.journalTags)
       };
     }
     __name(normalizeCalendarIntegration, "normalizeCalendarIntegration");
@@ -10732,6 +10772,23 @@ var plugins = (() => {
 			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 52%, var(--divider-color));
 			box-shadow: none;
 		}
+		.tht-sched-event.is-journal-log,
+		.tht-sched-block.is-journal-log {
+			border-style: dashed;
+			border-color: color-mix(in srgb, var(--hab-fg, var(--enum-purple-fg, var(--divider-color))) 38%, var(--thin-divider-color, var(--divider-color)));
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 22%, var(--cards-bg, var(--panel-bg-color, transparent)));
+			box-shadow: inset 2.5px 0 0 var(--hab-fg, var(--enum-purple-fg, var(--color-primary-500)));
+		}
+		.tht-sched-event.is-journal-log:hover,
+		.tht-sched-block.is-journal-log:hover {
+			border-color: color-mix(in srgb, var(--hab-fg, var(--enum-purple-fg, var(--divider-color))) 62%, var(--divider-color));
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 30%, var(--cards-bg, var(--panel-bg-color, transparent)));
+			box-shadow: inset 2.5px 0 0 var(--hab-fg, var(--enum-purple-fg, var(--color-primary-500)));
+		}
+		.tht-sched-month-span.is-journal-log.is-cont-left,
+		.tht-sched-month-span.is-journal-log.is-cont-left:hover {
+			box-shadow: none;
+		}
 		.tht-sched-event-title {
 			display: inline-flex;
 			align-items: center;
@@ -12150,13 +12207,21 @@ var plugins = (() => {
     return { startTime, endTime };
   }
   __name(parseDtTimeRange, "parseDtTimeRange");
-  function extractLineLabelAndLinks(segments = [], resolveRefTitle = null) {
+  function extractLineLabelAndLinks(segments = [], resolveRefTitle = null, { stripTags = null } = {}) {
     const textParts = [];
     const linkTags = [];
     for (const s of segments || []) {
       if (!s || s.type === "datetime") continue;
-      if (typeof s.text === "string") {
+      if (s.type === "hashtag" && typeof s.text === "string") {
+        const normTag = s.text.trim().replace(/^#+/, "").toLowerCase();
+        if (stripTags && normTag && stripTags.has(normTag)) continue;
         textParts.push(s.text);
+      } else if (typeof s.text === "string") {
+        let txt = s.text;
+        if (stripTags && stripTags.size > 0 && txt.includes("#")) {
+          txt = txt.replace(/(^|\s)#([^\s#.,;:!?()[\]{}]+)/g, (full, pre, tok) => stripTags.has(tok.toLowerCase()) ? pre : full);
+        }
+        textParts.push(txt);
       } else if (s.text && typeof s.text === "object") {
         const resolved = s.text.title || s.text.name || s.text.label || (s.text.guid && typeof resolveRefTitle === "function" ? resolveRefTitle(s.text.guid) : "") || s.text.url || "";
         if (resolved) {
@@ -12234,6 +12299,65 @@ var plugins = (() => {
     };
   }
   __name(parseJournalTimedLine, "parseJournalTimedLine");
+  function parseJournalTagLine(lineItem, dayIso, tagRules = [], resolveRefTitle = null) {
+    if (!lineItem || lineItem.type === "task") return null;
+    if (!Array.isArray(tagRules) || tagRules.length === 0) return null;
+    const rulesByKey = /* @__PURE__ */ new Map();
+    for (const rule of tagRules) {
+      if (!rule || rule.enabled === false || typeof rule.tag !== "string") continue;
+      const key = rule.tag.trim().replace(/^#+/, "").toLowerCase();
+      if (key && !rulesByKey.has(key)) rulesByKey.set(key, rule);
+    }
+    if (rulesByKey.size === 0) return null;
+    let matchedRule = null;
+    const matchedKeys = /* @__PURE__ */ new Set();
+    for (const s of lineItem.segments || []) {
+      if (!s) continue;
+      if (s.type === "hashtag" && typeof s.text === "string") {
+        const key = s.text.trim().replace(/^#+/, "").toLowerCase();
+        const rule = rulesByKey.get(key);
+        if (rule) {
+          if (!matchedRule) matchedRule = rule;
+          matchedKeys.add(key);
+        }
+      } else if (s.type === "text" && typeof s.text === "string" && s.text.includes("#")) {
+        const re = /(^|\s)#([^\s#.,;:!?()[\]{}]+)/g;
+        let m;
+        while (m = re.exec(s.text)) {
+          const key = m[2].toLowerCase();
+          const rule = rulesByKey.get(key);
+          if (rule) {
+            if (!matchedRule) matchedRule = rule;
+            matchedKeys.add(key);
+          }
+        }
+      }
+    }
+    if (!matchedRule) return null;
+    const dtSeg = (lineItem.segments || []).find((s) => s?.type === "datetime");
+    const startIso = normIsoDate(dtSeg?.text?.d) || normIsoDate(dayIso);
+    if (!startIso) return null;
+    const rangeEndIso = normIsoDate(dtSeg?.text?.r?.d);
+    const endIso = rangeEndIso && rangeEndIso > startIso ? rangeEndIso : startIso;
+    const { startTime, endTime } = dtSeg ? parseDtTimeRange(dtSeg) : { startTime: "", endTime: "" };
+    const { label: cleanLabel } = extractLineLabelAndLinks(lineItem.segments, resolveRefTitle, { stripTags: matchedKeys });
+    const title = cleanLabel || matchedRule.tag;
+    const journalTag = matchedRule.tag.startsWith("#") ? matchedRule.tag : `#${matchedRule.tag}`;
+    return {
+      guid: lineItem.guid || `journal-tag:${journalTag.toLowerCase()}:${startIso}:${startTime}:${title}`,
+      title,
+      icon: matchedRule.icon || "ti-notebook",
+      color: matchedRule.color || "purple",
+      isJournalLine: true,
+      isJournalLog: true,
+      journalTag,
+      startIso,
+      endIso,
+      startTime,
+      endTime
+    };
+  }
+  __name(parseJournalTagLine, "parseJournalTagLine");
   function packMonthWeekSpans(weekIsos, events = []) {
     if (!Array.isArray(weekIsos) || weekIsos.length !== 7) {
       return { spans: [], laneCount: 0, spannedEvents: /* @__PURE__ */ new Set() };
@@ -12684,6 +12808,9 @@ var plugins = (() => {
     const getJournalTimedEvents = /* @__PURE__ */ __name(async (dayRecordsByIso, startIso = "", endIso = "") => {
       refTitleCache.clear();
       if (!dayRecordsByIso || typeof dayRecordsByIso.entries !== "function") return [];
+      const integ = getCatalog?.()?.calendarIntegration;
+      const rawTagRules = integ?.journalTags === void 0 ? DEFAULT_PLANNER_JOURNAL_TAGS : integ.journalTags;
+      const tagRules = integ?.journalTagsEnabled === false ? [] : Array.isArray(rawTagRules) ? rawTagRules.filter((t) => t && t.enabled !== false && t.tag) : [];
       const events = [];
       const seen = /* @__PURE__ */ new Set();
       await Promise.all(
@@ -12692,7 +12819,7 @@ var plugins = (() => {
           try {
             const items = await rec.getLineItems(false);
             for (const li of items || []) {
-              const ev = parseJournalTimedLine(li, dayIso, resolveRefTitle);
+              const ev = (tagRules.length > 0 ? parseJournalTagLine(li, dayIso, tagRules, resolveRefTitle) : null) || parseJournalTimedLine(li, dayIso, resolveRefTitle);
               if (!ev) continue;
               if (startIso && ev.endIso < startIso) continue;
               if (endIso && ev.startIso > endIso) continue;
@@ -14348,7 +14475,7 @@ var plugins = (() => {
         group: "Organization",
         label: "Planner & Events",
         icon: "ti-calendar-event",
-        keywords: "planner calendar events integration collection date",
+        keywords: "planner calendar events integration collection date journal tags log logs",
         badge: /* @__PURE__ */ __name(() => catalog.calendarIntegration?.enabled !== false ? "On" : "Off", "badge")
       },
       {
@@ -15633,6 +15760,123 @@ var plugins = (() => {
         pane.appendChild(addWrap);
       } else {
         pane.appendChild(createEmptyHint("No collections with date properties were found in this workspace."));
+      }
+      const jtHeading = document.createElement("div");
+      jtHeading.className = "tui-field-label";
+      jtHeading.style.marginTop = "18px";
+      jtHeading.textContent = "Journal Tags";
+      pane.appendChild(jtHeading);
+      pane.appendChild(
+        createToggleRow({
+          title: "Show tagged Journal notes in Planner",
+          description: "Display Journal lines with configured hashtags (such as #log or #logs) as dedicated cards across all Planner views.",
+          checked: cfg.journalTagsEnabled !== false,
+          onChange: /* @__PURE__ */ __name((val) => commitCatalog(updateCalendarIntegration(catalog, { journalTagsEnabled: val })), "onChange")
+        })
+      );
+      const journalTags = Array.isArray(cfg.journalTags) ? cfg.journalTags.map((t) => ({ ...t })) : DEFAULT_PLANNER_JOURNAL_TAGS.map((t) => ({ ...t }));
+      const saveJournalTags = /* @__PURE__ */ __name((nextTags, rerender = true) => {
+        commitCatalog(updateCalendarIntegration(catalog, { journalTags: nextTags }), rerender);
+      }, "saveJournalTags");
+      const jtForm = document.createElement("div");
+      jtForm.className = "tui-section-card";
+      const jtRow = document.createElement("div");
+      jtRow.className = "tui-row";
+      const jtPicker = createColorIconPicker({
+        color: "purple",
+        icon: "ti-notebook",
+        colors: OPTION_COLORS,
+        fallbackIcon: "ti-notebook",
+        title: "Tag card color & icon"
+      });
+      const jtInput = document.createElement("input");
+      jtInput.type = "text";
+      jtInput.className = "tui-input";
+      jtInput.placeholder = "#log, #milestone\u2026";
+      jtInput.setAttribute("aria-label", "New journal tag");
+      const submitJournalTag = /* @__PURE__ */ __name(() => {
+        const normTag = normalizeJournalTagValue(jtInput.value);
+        if (!normTag) {
+          jtInput.focus();
+          return;
+        }
+        const exists = journalTags.some((t) => t.tag.toLowerCase() === normTag.toLowerCase());
+        if (exists) {
+          jtInput.value = "";
+          jtInput.focus();
+          return;
+        }
+        const next = [
+          ...journalTags,
+          {
+            id: generateUniqueId(normTag.slice(1), journalTags.map((t) => t.id), "jtag"),
+            tag: normTag,
+            icon: jtPicker.getIcon() || "ti-notebook",
+            color: jtPicker.getColor() || "purple",
+            enabled: true
+          }
+        ];
+        saveJournalTags(next, true);
+      }, "submitJournalTag");
+      jtInput.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter") {
+          ev.preventDefault();
+          submitJournalTag();
+        }
+      });
+      jtRow.append(
+        jtPicker.el,
+        jtInput,
+        createIconButton({ icon: "ti-plus", label: "Add Tag", variant: "primary", onClick: submitJournalTag })
+      );
+      jtForm.appendChild(jtRow);
+      pane.appendChild(jtForm);
+      if (journalTags.length > 0) {
+        const jtList = document.createElement("div");
+        jtList.className = "tui-native-list";
+        journalTags.forEach((tagItem, idx) => {
+          const row = document.createElement("div");
+          row.className = "tui-native-row";
+          const picker = createColorIconPicker({
+            color: tagItem.color || "purple",
+            icon: tagItem.icon || "ti-notebook",
+            colors: OPTION_COLORS,
+            fallbackIcon: "ti-notebook",
+            title: "Change tag card color & icon",
+            onChange: /* @__PURE__ */ __name(({ color: nextColor, icon: nextIcon }) => {
+              journalTags[idx] = { ...tagItem, color: nextColor, icon: nextIcon };
+              saveJournalTags(journalTags, false);
+            }, "onChange")
+          });
+          const nameIn = createInlineRenameInput({
+            getValue: /* @__PURE__ */ __name(() => tagItem.tag, "getValue"),
+            onCommit: /* @__PURE__ */ __name((trimmed) => {
+              const normTag = normalizeJournalTagValue(trimmed);
+              if (!normTag) return;
+              const dup = journalTags.some((other, oi) => oi !== idx && other.tag.toLowerCase() === normTag.toLowerCase());
+              if (dup) return;
+              journalTags[idx] = { ...tagItem, tag: normTag };
+              saveJournalTags(journalTags, true);
+            }, "onCommit")
+          });
+          const acts = document.createElement("div");
+          acts.className = "tui-native-row-actions";
+          acts.appendChild(
+            createIconButton({
+              icon: "ti-trash",
+              variant: "ghost",
+              title: "Remove tag",
+              onClick: /* @__PURE__ */ __name(() => {
+                saveJournalTags(journalTags.filter((_, oi) => oi !== idx), true);
+              }, "onClick")
+            })
+          );
+          row.append(picker.el, nameIn, acts);
+          jtList.appendChild(row);
+        });
+        pane.appendChild(jtList);
+      } else {
+        pane.appendChild(createEmptyHint("No journal tags configured. Add a hashtag like #log to show matching Journal notes in the Planner."));
       }
     }, "renderPlannerTab");
     const todayIso = getLocalIsoDate();
@@ -17572,11 +17816,12 @@ var plugins = (() => {
       const card = document.createElement("div");
       card.setAttribute("role", "button");
       card.tabIndex = 0;
-      card.className = `tht-sched-event${compact ? " is-compact" : ""}${timed ? " is-timed" : ""}${monthCompact ? " is-month-compact" : ""}`;
-      card.dataset.color = ev.color || "blue";
+      card.className = `tht-sched-event${compact ? " is-compact" : ""}${timed ? " is-timed" : ""}${monthCompact ? " is-month-compact" : ""}${ev.isJournalLog ? " is-journal-log" : ""}`;
+      card.dataset.color = ev.color || (ev.isJournalLog ? "purple" : "blue");
       const timeLabel = ev.startTime ? ev.endTime ? `${ev.startTime} \u2013 ${ev.endTime}` : ev.startTime : "All day";
-      card.dataset.tooltip = ev.isJournalLine ? `${ev.title} (${timeLabel})` : `${ev.title} (${timeLabel}) \u2014 Click to edit`;
-      const iconCls = escapeHtml(ev.icon || "ti-calendar-event");
+      const tagPrefix = ev.isJournalLog && ev.journalTag ? `${ev.journalTag} \xB7 ` : "";
+      card.dataset.tooltip = ev.isJournalLine ? `${tagPrefix}${ev.title} (${timeLabel})` : `${ev.title} (${timeLabel}) \u2014 Click to edit`;
+      const iconCls = escapeHtml(ev.icon || (ev.isJournalLog ? "ti-notebook" : "ti-calendar-event"));
       const openLabel = ev.isJournalLine ? "Open journal page" : "Open event page";
       if (timed) {
         card.innerHTML = `
@@ -17925,18 +18170,23 @@ var plugins = (() => {
       const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
       const { topPx, heightPx } = computeBlockRect(slot, hh, 30);
       const timeLabel = ev.endTime ? `${ev.startTime}\u2013${ev.endTime}` : ev.startTime;
-      const iconCls = escapeHtml(ev.icon || "ti-calendar-event");
+      const iconCls = escapeHtml(ev.icon || (ev.isJournalLog ? "ti-notebook" : "ti-calendar-event"));
+      const cls = [compact ? "is-compact" : "", ev.isJournalLog ? "is-journal-log" : ""].filter(Boolean).join(" ");
       const evCard = createPlannerBlockCard({
-        color: ev.color || "blue",
+        color: ev.color || (ev.isJournalLog ? "purple" : "blue"),
         topPx,
         heightPx,
-        className: compact ? "is-compact" : "",
+        className: cls,
         titleHtml: `<i class="ti ${iconCls}" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`,
         timeLabel,
         onOpenNote: ev.record ? () => ctx.onOpenRecord?.(ev.record) : null,
         openNoteTitle: ev.isJournalLine ? "Open journal page" : "Open event page",
         onClick: /* @__PURE__ */ __name((anchor) => openEventOrRecord(ev, anchor), "onClick")
       });
+      if (ev.isJournalLog) {
+        const tagPrefix = ev.journalTag ? `${ev.journalTag} \xB7 ` : "";
+        evCard.dataset.tooltip = `${tagPrefix}${ev.title} (${timeLabel})`;
+      }
       return { startMin: slot.startMin, endMin: slot.endMin, el: evCard };
     }, "createTimedEventBlock");
     const createTimedHabitBlock = /* @__PURE__ */ __name((habit, idx, dayCtx, hh, { compact = false } = {}) => {
@@ -18357,9 +18607,9 @@ var plugins = (() => {
         const hasActiveFilter = pinnedLowers.length > 0 || Boolean(queryTrim);
         const matchesQuery = /* @__PURE__ */ __name((ev) => {
           if (!hasActiveFilter) return true;
-          const title = String(ev.title || "").toLowerCase();
-          if (pinnedLowers.some((q) => title.includes(q))) return true;
-          if (queryTrim && title.includes(queryTrim)) return true;
+          const haystack = `${String(ev.title || "")} ${String(ev.journalTag || "")}`.toLowerCase();
+          if (pinnedLowers.some((q) => haystack.includes(q))) return true;
+          if (queryTrim && haystack.includes(queryTrim)) return true;
           return false;
         }, "matchesQuery");
         return { queryTrim, hasActiveFilter, matchesQuery };
@@ -18550,8 +18800,13 @@ var plugins = (() => {
           const bar = document.createElement("div");
           bar.setAttribute("role", "button");
           bar.tabIndex = 0;
-          bar.className = `tht-sched-event is-compact is-month-compact${item.isDone ? " is-done" : ""}${isSpan ? ` tht-sched-month-span${contLeft ? " is-cont-left" : ""}${contRight ? " is-cont-right" : ""}` : ""}`;
-          bar.dataset.color = item.color || "blue";
+          bar.className = `tht-sched-event is-compact is-month-compact${item.isDone ? " is-done" : ""}${item.isJournalLog ? " is-journal-log" : ""}${isSpan ? ` tht-sched-month-span${contLeft ? " is-cont-left" : ""}${contRight ? " is-cont-right" : ""}` : ""}`;
+          bar.dataset.color = item.color || (item.isJournalLog ? "purple" : "blue");
+          if (item.isJournalLog) {
+            const timeLabel = item.startTime ? item.endTime ? `${item.startTime} \u2013 ${item.endTime}` : item.startTime : "All day";
+            const tagPrefix = item.journalTag ? `${item.journalTag} \xB7 ` : "";
+            bar.dataset.tooltip = `${tagPrefix}${item.title} (${timeLabel})`;
+          }
           if (colSpan) bar.style.gridColumn = colSpan;
           if (lane !== null) bar.style.gridRow = String(lane);
           const titleWrap = document.createElement("span");

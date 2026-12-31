@@ -3,8 +3,8 @@
  * datetime property, and task-query SDK interactions behind a clean seam.
  */
 
-import { normClockTime, normIsoDate, parseJournalTimedLine, parseTaskMeta } from './planner-layout.js';
-import { getLocalIsoDate } from './schema.js';
+import { normClockTime, normIsoDate, parseJournalTagLine, parseJournalTimedLine, parseTaskMeta } from './planner-layout.js';
+import { DEFAULT_PLANNER_JOURNAL_TAGS, getLocalIsoDate } from './schema.js';
 
 const COLOR_PALETTE = ['blue', 'green', 'orange', 'purple', 'pink', 'cyan', 'yellow', 'red'];
 
@@ -463,6 +463,11 @@ export function createPlannerRepository(dataApi, getCatalog) {
 	const getJournalTimedEvents = async (dayRecordsByIso, startIso = '', endIso = '') => {
 		refTitleCache.clear();
 		if (!dayRecordsByIso || typeof dayRecordsByIso.entries !== 'function') return [];
+		const integ = getCatalog?.()?.calendarIntegration;
+		const rawTagRules = integ?.journalTags === undefined ? DEFAULT_PLANNER_JOURNAL_TAGS : integ.journalTags;
+		const tagRules = integ?.journalTagsEnabled === false
+			? []
+			: (Array.isArray(rawTagRules) ? rawTagRules.filter((t) => t && t.enabled !== false && t.tag) : []);
 		const events = [];
 		const seen = new Set();
 		await Promise.all(
@@ -471,7 +476,8 @@ export function createPlannerRepository(dataApi, getCatalog) {
 				try {
 					const items = await rec.getLineItems(false);
 					for (const li of items || []) {
-						const ev = parseJournalTimedLine(li, dayIso, resolveRefTitle);
+						const ev = (tagRules.length > 0 ? parseJournalTagLine(li, dayIso, tagRules, resolveRefTitle) : null)
+							|| parseJournalTimedLine(li, dayIso, resolveRefTitle);
 						if (!ev) continue;
 						if (startIso && ev.endIso < startIso) continue;
 						if (endIso && ev.startIso > endIso) continue;

@@ -529,6 +529,45 @@ export const SIDEBAR_SHORTCUTS = [
 	}
 ];
 
+export const DEFAULT_PLANNER_JOURNAL_TAGS = [
+	{ id: 'log', tag: '#log', icon: 'ti-notebook', color: 'purple', enabled: true },
+	{ id: 'logs', tag: '#logs', icon: 'ti-notebook', color: 'purple', enabled: true }
+];
+
+export function normalizeJournalTagValue(raw) {
+	if (typeof raw !== 'string') return '';
+	const cleaned = raw.trim().replace(/^#+/, '').split(/[\s,;#]+/)[0] || '';
+	return cleaned ? `#${cleaned}` : '';
+}
+
+export function normalizePlannerJournalTags(raw) {
+	if (raw === undefined) {
+		return DEFAULT_PLANNER_JOURNAL_TAGS.map((t) => ({ ...t }));
+	}
+	if (!Array.isArray(raw)) return [];
+	const seenIds = new Set();
+	const seenTags = new Set();
+	const out = [];
+	for (const item of raw) {
+		if (!item || typeof item !== 'object') continue;
+		const tag = normalizeJournalTagValue(item.tag);
+		if (!tag) continue;
+		const key = tag.toLowerCase();
+		if (seenTags.has(key)) continue;
+		seenTags.add(key);
+		const id = generateUniqueId(item.id || tag.slice(1), seenIds, 'jtag');
+		seenIds.add(id);
+		out.push({
+			id,
+			tag,
+			icon: typeof item.icon === 'string' && item.icon.trim() ? item.icon.trim() : 'ti-notebook',
+			color: OPTION_COLORS.includes(item.color) ? item.color : 'purple',
+			enabled: item.enabled !== false
+		});
+	}
+	return out;
+}
+
 export function normalizeSidebarShortcuts(raw) {
 	const src = raw && typeof raw === 'object' ? raw : {};
 	const out = {};
@@ -699,7 +738,9 @@ function normalizeCalendarIntegration(raw) {
 		collectionGuid: sources[0]?.collectionGuid || '',
 		dateFieldId: sources[0]?.dateFieldId || '',
 		colorFieldId: sources[0]?.colorFieldId || '',
-		sources
+		sources,
+		journalTagsEnabled: src.journalTagsEnabled !== false,
+		journalTags: normalizePlannerJournalTags(src.journalTags)
 	};
 }
 

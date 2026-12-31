@@ -3539,6 +3539,23 @@ export function buildStyles() {
 			border-color: color-mix(in srgb, var(--hab-fg, var(--divider-color)) 52%, var(--divider-color));
 			box-shadow: none;
 		}
+		.tht-sched-event.is-journal-log,
+		.tht-sched-block.is-journal-log {
+			border-style: dashed;
+			border-color: color-mix(in srgb, var(--hab-fg, var(--enum-purple-fg, var(--divider-color))) 38%, var(--thin-divider-color, var(--divider-color)));
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 22%, var(--cards-bg, var(--panel-bg-color, transparent)));
+			box-shadow: inset 2.5px 0 0 var(--hab-fg, var(--enum-purple-fg, var(--color-primary-500)));
+		}
+		.tht-sched-event.is-journal-log:hover,
+		.tht-sched-block.is-journal-log:hover {
+			border-color: color-mix(in srgb, var(--hab-fg, var(--enum-purple-fg, var(--divider-color))) 62%, var(--divider-color));
+			background: color-mix(in srgb, var(--hab-bg, var(--cards-bg)) 30%, var(--cards-bg, var(--panel-bg-color, transparent)));
+			box-shadow: inset 2.5px 0 0 var(--hab-fg, var(--enum-purple-fg, var(--color-primary-500)));
+		}
+		.tht-sched-month-span.is-journal-log.is-cont-left,
+		.tht-sched-month-span.is-journal-log.is-cont-left:hover {
+			box-shadow: none;
+		}
 		.tht-sched-event-title {
 			display: inline-flex;
 			align-items: center;

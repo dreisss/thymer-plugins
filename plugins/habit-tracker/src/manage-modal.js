@@ -35,6 +35,8 @@ import {
 	updateOffPeriod,
 	deleteOffPeriod,
 	updateCalendarIntegration,
+	DEFAULT_PLANNER_JOURNAL_TAGS,
+	normalizeJournalTagValue,
 	SIDEBAR_SHORTCUTS,
 	setSidebarShortcutEnabled
 } from './schema.js';
@@ -616,7 +618,7 @@ export function openManageHabitsModal({
 			group: 'Organization',
 			label: 'Planner & Events',
 			icon: 'ti-calendar-event',
-			keywords: 'planner calendar events integration collection date',
+			keywords: 'planner calendar events integration collection date journal tags log logs',
 			badge: () => (catalog.calendarIntegration?.enabled !== false ? 'On' : 'Off')
 		},
 		{
@@ -2067,6 +2069,130 @@ export function openManageHabitsModal({
 			pane.appendChild(addWrap);
 		} else {
 			pane.appendChild(createEmptyHint('No collections with date properties were found in this workspace.'));
+		}
+
+		// --- Journal Tag Cards (#log, #logs, or user-configured tags) ---
+		const jtHeading = document.createElement('div');
+		jtHeading.className = 'tui-field-label';
+		jtHeading.style.marginTop = '18px';
+		jtHeading.textContent = 'Journal Tags';
+		pane.appendChild(jtHeading);
+
+		pane.appendChild(
+			createToggleRow({
+				title: 'Show tagged Journal notes in Planner',
+				description: 'Display Journal lines with configured hashtags (such as #log or #logs) as dedicated cards across all Planner views.',
+				checked: cfg.journalTagsEnabled !== false,
+				onChange: (val) => commitCatalog(updateCalendarIntegration(catalog, { journalTagsEnabled: val }))
+			})
+		);
+
+		const journalTags = Array.isArray(cfg.journalTags)
+			? cfg.journalTags.map((t) => ({ ...t }))
+			: DEFAULT_PLANNER_JOURNAL_TAGS.map((t) => ({ ...t }));
+
+		const saveJournalTags = (nextTags, rerender = true) => {
+			commitCatalog(updateCalendarIntegration(catalog, { journalTags: nextTags }), rerender);
+		};
+
+		const jtForm = document.createElement('div');
+		jtForm.className = 'tui-section-card';
+		const jtRow = document.createElement('div');
+		jtRow.className = 'tui-row';
+
+		const jtPicker = createColorIconPicker({
+			color: 'purple',
+			icon: 'ti-notebook',
+			colors: OPTION_COLORS,
+			fallbackIcon: 'ti-notebook',
+			title: 'Tag card color & icon'
+		});
+
+		const jtInput = document.createElement('input');
+		jtInput.type = 'text';
+		jtInput.className = 'tui-input';
+		jtInput.placeholder = '#log, #milestone…';
+		jtInput.setAttribute('aria-label', 'New journal tag');
+
+		const submitJournalTag = () => {
+			const normTag = normalizeJournalTagValue(jtInput.value);
+			if (!normTag) { jtInput.focus(); return; }
+			const exists = journalTags.some((t) => t.tag.toLowerCase() === normTag.toLowerCase());
+			if (exists) { jtInput.value = ''; jtInput.focus(); return; }
+			const next = [
+				...journalTags,
+				{
+					id: generateUniqueId(normTag.slice(1), journalTags.map((t) => t.id), 'jtag'),
+					tag: normTag,
+					icon: jtPicker.getIcon() || 'ti-notebook',
+					color: jtPicker.getColor() || 'purple',
+					enabled: true
+				}
+			];
+			saveJournalTags(next, true);
+		};
+		jtInput.addEventListener('keydown', (ev) => {
+			if (ev.key === 'Enter') { ev.preventDefault(); submitJournalTag(); }
+		});
+
+		jtRow.append(
+			jtPicker.el,
+			jtInput,
+			createIconButton({ icon: 'ti-plus', label: 'Add Tag', variant: 'primary', onClick: submitJournalTag })
+		);
+		jtForm.appendChild(jtRow);
+		pane.appendChild(jtForm);
+
+		if (journalTags.length > 0) {
+			const jtList = document.createElement('div');
+			jtList.className = 'tui-native-list';
+			journalTags.forEach((tagItem, idx) => {
+				const row = document.createElement('div');
+				row.className = 'tui-native-row';
+
+				const picker = createColorIconPicker({
+					color: tagItem.color || 'purple',
+					icon: tagItem.icon || 'ti-notebook',
+					colors: OPTION_COLORS,
+					fallbackIcon: 'ti-notebook',
+					title: 'Change tag card color & icon',
+					onChange: ({ color: nextColor, icon: nextIcon }) => {
+						journalTags[idx] = { ...tagItem, color: nextColor, icon: nextIcon };
+						saveJournalTags(journalTags, false);
+					}
+				});
+
+				const nameIn = createInlineRenameInput({
+					getValue: () => tagItem.tag,
+					onCommit: (trimmed) => {
+						const normTag = normalizeJournalTagValue(trimmed);
+						if (!normTag) return;
+						const dup = journalTags.some((other, oi) => oi !== idx && other.tag.toLowerCase() === normTag.toLowerCase());
+						if (dup) return;
+						journalTags[idx] = { ...tagItem, tag: normTag };
+						saveJournalTags(journalTags, true);
+					}
+				});
+
+				const acts = document.createElement('div');
+				acts.className = 'tui-native-row-actions';
+				acts.appendChild(
+					createIconButton({
+						icon: 'ti-trash',
+						variant: 'ghost',
+						title: 'Remove tag',
+						onClick: () => {
+							saveJournalTags(journalTags.filter((_, oi) => oi !== idx), true);
+						}
+					})
+				);
+
+				row.append(picker.el, nameIn, acts);
+				jtList.appendChild(row);
+			});
+			pane.appendChild(jtList);
+		} else {
+			pane.appendChild(createEmptyHint('No journal tags configured. Add a hashtag like #log to show matching Journal notes in the Planner.'));
 		}
 	};
 

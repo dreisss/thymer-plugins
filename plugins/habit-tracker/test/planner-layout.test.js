@@ -9,6 +9,7 @@ import {
 	parsePeriodSlot,
 	computeOverlapColumns,
 	parseTaskMeta,
+	parseJournalTagLine,
 	parseJournalTimedLine,
 	packMonthWeekSpans
 } from '../src/planner-layout.js';
@@ -230,4 +231,67 @@ test('parseJournalTimedLine converts timed non-task journal lines into event-sha
 		type: 'text',
 		segments: [{ type: 'text', text: 'Note' }, { type: 'datetime', text: { d: '20261231' } }]
 	}, '2026-12-31'), null);
+});
+
+test('parseJournalTagLine converts tagged non-task journal lines into dedicated log cards', () => {
+	const rules = [
+		{ id: 'log', tag: '#log', icon: 'ti-notebook', color: 'purple', enabled: true },
+		{ id: 'milestone', tag: '#milestone', icon: 'ti-flag', color: 'orange', enabled: true }
+	];
+
+	const allDayLog = parseJournalTagLine({
+		guid: 'log-1',
+		type: 'text',
+		segments: [
+			{ type: 'hashtag', text: '#log' },
+			{ type: 'text', text: ' ' },
+			{ type: 'ref', text: { guid: 'proj-1' } },
+			{ type: 'text', text: ' Shipped v2 release ' },
+			{ type: 'datetime', text: { d: '20261231' } }
+		]
+	}, '2026-12-31', rules, (guid) => (guid === 'proj-1' ? 'Alpha' : ''));
+
+	assert.deepEqual(allDayLog, {
+		guid: 'log-1',
+		title: 'Alpha Shipped v2 release',
+		icon: 'ti-notebook',
+		color: 'purple',
+		isJournalLine: true,
+		isJournalLog: true,
+		journalTag: '#log',
+		startIso: '2026-12-31',
+		endIso: '2026-12-31',
+		startTime: '',
+		endTime: ''
+	});
+
+	// Timed custom tag line uses tag icon/color and keeps start/end time
+	const timedMilestone = parseJournalTagLine({
+		guid: 'ms-1',
+		type: 'ulist',
+		segments: [
+			{ type: 'text', text: '#Milestone Demo presentation' },
+			{ type: 'datetime', text: { t: { t: '1600' }, r: { t: { t: '1700' } } } }
+		]
+	}, '2026-12-31', rules);
+
+	assert.equal(timedMilestone.title, 'Demo presentation');
+	assert.equal(timedMilestone.icon, 'ti-flag');
+	assert.equal(timedMilestone.color, 'orange');
+	assert.equal(timedMilestone.isJournalLog, true);
+	assert.equal(timedMilestone.journalTag, '#milestone');
+	assert.equal(timedMilestone.startTime, '16:00');
+	assert.equal(timedMilestone.endTime, '17:00');
+
+	// Tasks and non-matching hashtags are ignored
+	assert.equal(parseJournalTagLine({
+		guid: 'log-task',
+		type: 'task',
+		segments: [{ type: 'hashtag', text: '#log' }, { type: 'text', text: ' Do something' }]
+	}, '2026-12-31', rules), null);
+	assert.equal(parseJournalTagLine({
+		guid: 'other-tag',
+		type: 'text',
+		segments: [{ type: 'hashtag', text: '#random' }, { type: 'text', text: ' Note' }]
+	}, '2026-12-31', rules), null);
 });

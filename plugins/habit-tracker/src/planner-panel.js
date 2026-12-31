@@ -515,15 +515,16 @@ export function mountPlannerPanel(panel, ctx) {
 		const card = document.createElement('div');
 		card.setAttribute('role', 'button');
 		card.tabIndex = 0;
-		card.className = `tht-sched-event${compact ? ' is-compact' : ''}${timed ? ' is-timed' : ''}${monthCompact ? ' is-month-compact' : ''}`;
-		card.dataset.color = ev.color || 'blue';
+		card.className = `tht-sched-event${compact ? ' is-compact' : ''}${timed ? ' is-timed' : ''}${monthCompact ? ' is-month-compact' : ''}${ev.isJournalLog ? ' is-journal-log' : ''}`;
+		card.dataset.color = ev.color || (ev.isJournalLog ? 'purple' : 'blue');
 		const timeLabel = ev.startTime
 			? (ev.endTime ? `${ev.startTime} – ${ev.endTime}` : ev.startTime)
 			: 'All day';
+		const tagPrefix = ev.isJournalLog && ev.journalTag ? `${ev.journalTag} · ` : '';
 		card.dataset.tooltip = ev.isJournalLine
-			? `${ev.title} (${timeLabel})`
+			? `${tagPrefix}${ev.title} (${timeLabel})`
 			: `${ev.title} (${timeLabel}) — Click to edit`;
-		const iconCls = escapeHtml(ev.icon || 'ti-calendar-event');
+		const iconCls = escapeHtml(ev.icon || (ev.isJournalLog ? 'ti-notebook' : 'ti-calendar-event'));
 		const openLabel = ev.isJournalLine ? 'Open journal page' : 'Open event page';
 		if (timed) {
 			card.innerHTML = `
@@ -886,18 +887,23 @@ export function mountPlannerPanel(panel, ctx) {
 		const slot = parsePeriodSlot({ startTime: ev.startTime, endTime: ev.endTime }, 0);
 		const { topPx, heightPx } = computeBlockRect(slot, hh, 30);
 		const timeLabel = ev.endTime ? `${ev.startTime}–${ev.endTime}` : ev.startTime;
-		const iconCls = escapeHtml(ev.icon || 'ti-calendar-event');
+		const iconCls = escapeHtml(ev.icon || (ev.isJournalLog ? 'ti-notebook' : 'ti-calendar-event'));
+		const cls = [compact ? 'is-compact' : '', ev.isJournalLog ? 'is-journal-log' : ''].filter(Boolean).join(' ');
 		const evCard = createPlannerBlockCard({
-			color: ev.color || 'blue',
+			color: ev.color || (ev.isJournalLog ? 'purple' : 'blue'),
 			topPx,
 			heightPx,
-			className: compact ? 'is-compact' : '',
+			className: cls,
 			titleHtml: `<i class="ti ${iconCls}" aria-hidden="true"></i><span>${escapeHtml(ev.title)}</span>`,
 			timeLabel,
 			onOpenNote: ev.record ? () => ctx.onOpenRecord?.(ev.record) : null,
 			openNoteTitle: ev.isJournalLine ? 'Open journal page' : 'Open event page',
 			onClick: (anchor) => openEventOrRecord(ev, anchor)
 		});
+		if (ev.isJournalLog) {
+			const tagPrefix = ev.journalTag ? `${ev.journalTag} · ` : '';
+			evCard.dataset.tooltip = `${tagPrefix}${ev.title} (${timeLabel})`;
+		}
 		return { startMin: slot.startMin, endMin: slot.endMin, el: evCard };
 	};
 
@@ -1368,9 +1374,9 @@ export function mountPlannerPanel(panel, ctx) {
 			const hasActiveFilter = pinnedLowers.length > 0 || Boolean(queryTrim);
 			const matchesQuery = (ev) => {
 				if (!hasActiveFilter) return true;
-				const title = String(ev.title || '').toLowerCase();
-				if (pinnedLowers.some((q) => title.includes(q))) return true;
-				if (queryTrim && title.includes(queryTrim)) return true;
+				const haystack = `${String(ev.title || '')} ${String(ev.journalTag || '')}`.toLowerCase();
+				if (pinnedLowers.some((q) => haystack.includes(q))) return true;
+				if (queryTrim && haystack.includes(queryTrim)) return true;
 				return false;
 			};
 			return { queryTrim, hasActiveFilter, matchesQuery };
@@ -1583,8 +1589,15 @@ export function mountPlannerPanel(panel, ctx) {
 			const bar = document.createElement('div');
 			bar.setAttribute('role', 'button');
 			bar.tabIndex = 0;
-			bar.className = `tht-sched-event is-compact is-month-compact${item.isDone ? ' is-done' : ''}${isSpan ? ` tht-sched-month-span${contLeft ? ' is-cont-left' : ''}${contRight ? ' is-cont-right' : ''}` : ''}`;
-			bar.dataset.color = item.color || 'blue';
+			bar.className = `tht-sched-event is-compact is-month-compact${item.isDone ? ' is-done' : ''}${item.isJournalLog ? ' is-journal-log' : ''}${isSpan ? ` tht-sched-month-span${contLeft ? ' is-cont-left' : ''}${contRight ? ' is-cont-right' : ''}` : ''}`;
+			bar.dataset.color = item.color || (item.isJournalLog ? 'purple' : 'blue');
+			if (item.isJournalLog) {
+				const timeLabel = item.startTime
+					? (item.endTime ? `${item.startTime} – ${item.endTime}` : item.startTime)
+					: 'All day';
+				const tagPrefix = item.journalTag ? `${item.journalTag} · ` : '';
+				bar.dataset.tooltip = `${tagPrefix}${item.title} (${timeLabel})`;
+			}
 			if (colSpan) bar.style.gridColumn = colSpan;
 			if (lane !== null) bar.style.gridRow = String(lane);
 

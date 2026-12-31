@@ -178,13 +178,23 @@ function parseDtTimeRange(dtSeg, fallbackTime = '') {
 	return { startTime, endTime };
 }
 
-function extractLineLabelAndLinks(segments = [], resolveRefTitle = null) {
+function extractLineLabelAndLinks(segments = [], resolveRefTitle = null, { stripTags = null } = {}) {
 	const textParts = [];
 	const linkTags = [];
 	for (const s of segments || []) {
 		if (!s || s.type === 'datetime') continue;
-		if (typeof s.text === 'string') {
+		if (s.type === 'hashtag' && typeof s.text === 'string') {
+			const normTag = s.text.trim().replace(/^#+/, '').toLowerCase();
+			if (stripTags && normTag && stripTags.has(normTag)) continue;
 			textParts.push(s.text);
+		} else if (typeof s.text === 'string') {
+			let txt = s.text;
+			if (stripTags && stripTags.size > 0 && txt.includes('#')) {
+				txt = txt.replace(/(^|\s)#([^\s#.,;:!?()[\]{}]+)/g, (full, pre, tok) => (
+					stripTags.has(tok.toLowerCase()) ? pre : full
+				));
+			}
+			textParts.push(txt);
 		} else if (s.text && typeof s.text === 'object') {
 			const resolved = s.text.title
 				|| s.text.name
@@ -272,6 +282,75 @@ export function parseJournalTimedLine(lineItem, dayIso, resolveRefTitle = null) 
 		startTime,
 		endTime,
 		color: 'blue'
+	};
+}
+
+/**
+ * Parse a non-task Journal line item that contains one of the user's configured hashtags
+ * (e.g. `#log`, `#logs`) into a planner event-compatible log card descriptor.
+ * Uses inline `datetime` date/time when present, or falls back to `dayIso` as all-day.
+ */
+export function parseJournalTagLine(lineItem, dayIso, tagRules = [], resolveRefTitle = null) {
+	if (!lineItem || lineItem.type === 'task') return null;
+	if (!Array.isArray(tagRules) || tagRules.length === 0) return null;
+
+	const rulesByKey = new Map();
+	for (const rule of tagRules) {
+		if (!rule || rule.enabled === false || typeof rule.tag !== 'string') continue;
+		const key = rule.tag.trim().replace(/^#+/, '').toLowerCase();
+		if (key && !rulesByKey.has(key)) rulesByKey.set(key, rule);
+	}
+	if (rulesByKey.size === 0) return null;
+
+	let matchedRule = null;
+	const matchedKeys = new Set();
+	for (const s of lineItem.segments || []) {
+		if (!s) continue;
+		if (s.type === 'hashtag' && typeof s.text === 'string') {
+			const key = s.text.trim().replace(/^#+/, '').toLowerCase();
+			const rule = rulesByKey.get(key);
+			if (rule) {
+				if (!matchedRule) matchedRule = rule;
+				matchedKeys.add(key);
+			}
+		} else if (s.type === 'text' && typeof s.text === 'string' && s.text.includes('#')) {
+			const re = /(^|\s)#([^\s#.,;:!?()[\]{}]+)/g;
+			let m;
+			while ((m = re.exec(s.text))) {
+				const key = m[2].toLowerCase();
+				const rule = rulesByKey.get(key);
+				if (rule) {
+					if (!matchedRule) matchedRule = rule;
+					matchedKeys.add(key);
+				}
+			}
+		}
+	}
+	if (!matchedRule) return null;
+
+	const dtSeg = (lineItem.segments || []).find((s) => s?.type === 'datetime');
+	const startIso = normIsoDate(dtSeg?.text?.d) || normIsoDate(dayIso);
+	if (!startIso) return null;
+	const rangeEndIso = normIsoDate(dtSeg?.text?.r?.d);
+	const endIso = rangeEndIso && rangeEndIso > startIso ? rangeEndIso : startIso;
+	const { startTime, endTime } = dtSeg ? parseDtTimeRange(dtSeg) : { startTime: '', endTime: '' };
+
+	const { label: cleanLabel } = extractLineLabelAndLinks(lineItem.segments, resolveRefTitle, { stripTags: matchedKeys });
+	const title = cleanLabel || matchedRule.tag;
+	const journalTag = matchedRule.tag.startsWith('#') ? matchedRule.tag : `#${matchedRule.tag}`;
+
+	return {
+		guid: lineItem.guid || `journal-tag:${journalTag.toLowerCase()}:${startIso}:${startTime}:${title}`,
+		title,
+		icon: matchedRule.icon || 'ti-notebook',
+		color: matchedRule.color || 'purple',
+		isJournalLine: true,
+		isJournalLog: true,
+		journalTag,
+		startIso,
+		endIso,
+		startTime,
+		endTime
 	};
 }
 
