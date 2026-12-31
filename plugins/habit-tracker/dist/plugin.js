@@ -12153,11 +12153,38 @@ var plugins = (() => {
     return out;
   }
   __name(computeOverlapColumns, "computeOverlapColumns");
-  function parseTaskMeta(task, currentIso, resolveRefTitle = null) {
-    const isDone = task?.isTaskCompleted?.() === true || task?.props?.done === "done" || task?.status === "done";
+  function normIsoDate(raw) {
+    const s = String(raw || "").trim();
+    if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+    return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
+  }
+  __name(normIsoDate, "normIsoDate");
+  function normClockTime(raw) {
+    const s = String(raw || "").trim();
+    if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
+    const m = s.match(/^(\d{1,2}):(\d{2})$/);
+    return m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
+  }
+  __name(normClockTime, "normClockTime");
+  function parseDtTimeRange(dtSeg, fallbackTime = "") {
+    const rawStart = dtSeg?.text?.t?.t || fallbackTime || "";
+    const rawEnd = dtSeg?.text?.r?.t?.t || "";
+    let startTime = "";
+    let endTime = normClockTime(rawEnd);
+    const mRange = String(rawStart || "").match(/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/);
+    if (mRange) {
+      startTime = mRange[1].padStart(5, "0");
+      endTime = mRange[2].padStart(5, "0");
+    } else {
+      startTime = normClockTime(rawStart);
+    }
+    return { startTime, endTime };
+  }
+  __name(parseDtTimeRange, "parseDtTimeRange");
+  function extractLineLabelAndLinks(segments = [], resolveRefTitle = null) {
     const textParts = [];
     const linkTags = [];
-    for (const s of task?.segments || []) {
+    for (const s of segments || []) {
       if (!s || s.type === "datetime") continue;
       if (typeof s.text === "string") {
         textParts.push(s.text);
@@ -12176,15 +12203,19 @@ var plugins = (() => {
         linkTags.push(clean);
       }
     }
-    const label = textParts.join(" ").replace(/\s+/g, " ").trim() || "Untitled task";
-    const normIso = /* @__PURE__ */ __name((raw) => {
-      const s = String(raw || "").trim();
-      if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
-      return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : "";
-    }, "normIso");
+    return {
+      label: textParts.join(" ").replace(/\s+/g, " ").trim(),
+      linkTags
+    };
+  }
+  __name(extractLineLabelAndLinks, "extractLineLabelAndLinks");
+  function parseTaskMeta(task, currentIso, resolveRefTitle = null) {
+    const isDone = task?.isTaskCompleted?.() === true || task?.props?.done === "done" || task?.status === "done";
+    const { label: rawLabel, linkTags } = extractLineLabelAndLinks(task?.segments, resolveRefTitle);
+    const label = rawLabel || "Untitled task";
     const dtSeg = (task?.segments || []).find((s) => s.type === "datetime");
-    const taskIso = normIso(dtSeg?.text?.d);
-    const rangeEndIso = normIso(dtSeg?.text?.r?.d);
+    const taskIso = normIsoDate(dtSeg?.text?.d);
+    const rangeEndIso = normIsoDate(dtSeg?.text?.r?.d);
     let completedIso = "";
     if (isDone) {
       const rawComp = task?.props?.completed_at;
@@ -12194,7 +12225,7 @@ var plugins = (() => {
         const d = String(rawComp.getDate()).padStart(2, "0");
         completedIso = `${y}-${m}-${d}`;
       } else if (typeof rawComp === "string") {
-        completedIso = normIso(rawComp.slice(0, 10));
+        completedIso = normIsoDate(rawComp.slice(0, 10));
       }
     }
     let startIso = taskIso || completedIso || "";
@@ -12205,26 +12236,35 @@ var plugins = (() => {
       if (completedIso > endIso) endIso = completedIso;
     }
     const isOverdue = Boolean(taskIso && currentIso && taskIso < currentIso && !isDone);
-    const rawStart = dtSeg?.text?.t?.t || (typeof task?.props?.time === "string" ? task.props.time : "");
-    const rawEnd = dtSeg?.text?.r?.t?.t || "";
-    const normTime = /* @__PURE__ */ __name((raw) => {
-      const s = String(raw || "").trim();
-      if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
-      const m = s.match(/^(\d{1,2}):(\d{2})$/);
-      return m ? `${m[1].padStart(2, "0")}:${m[2]}` : "";
-    }, "normTime");
-    let startTime = "";
-    let endTime = normTime(rawEnd);
-    const mRange = String(rawStart || "").match(/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/);
-    if (mRange) {
-      startTime = mRange[1].padStart(5, "0");
-      endTime = mRange[2].padStart(5, "0");
-    } else {
-      startTime = normTime(rawStart);
-    }
+    const { startTime, endTime } = parseDtTimeRange(dtSeg, typeof task?.props?.time === "string" ? task.props.time : "");
     return { task, isDone, isOverdue, taskIso, startIso, endIso, completedIso, label, linkTags, startTime, endTime };
   }
   __name(parseTaskMeta, "parseTaskMeta");
+  function parseJournalTimedLine(lineItem, dayIso, resolveRefTitle = null) {
+    if (!lineItem || lineItem.type === "task") return null;
+    const dtSeg = (lineItem.segments || []).find((s) => s?.type === "datetime");
+    if (!dtSeg) return null;
+    const { startTime, endTime } = parseDtTimeRange(dtSeg);
+    if (!startTime) return null;
+    const startIso = normIsoDate(dtSeg?.text?.d) || normIsoDate(dayIso);
+    if (!startIso) return null;
+    const rangeEndIso = normIsoDate(dtSeg?.text?.r?.d);
+    const endIso = rangeEndIso && rangeEndIso > startIso ? rangeEndIso : startIso;
+    const { label } = extractLineLabelAndLinks(lineItem.segments, resolveRefTitle);
+    if (!label) return null;
+    return {
+      guid: lineItem.guid || `journal:${startIso}:${startTime}:${label}`,
+      title: label,
+      icon: "ti-notes",
+      isJournalLine: true,
+      startIso,
+      endIso,
+      startTime,
+      endTime,
+      color: "blue"
+    };
+  }
+  __name(parseJournalTimedLine, "parseJournalTimedLine");
   function packMonthWeekSpans(weekIsos, events = []) {
     if (!Array.isArray(weekIsos) || weekIsos.length !== 7) {
       return { spans: [], laneCount: 0, spannedEvents: /* @__PURE__ */ new Set() };
@@ -12683,9 +12723,34 @@ var plugins = (() => {
         return null;
       }
     }, "createColorChoiceField");
+    const getJournalTimedEvents = /* @__PURE__ */ __name(async (dayRecordsByIso, startIso = "", endIso = "") => {
+      if (!dayRecordsByIso || typeof dayRecordsByIso.entries !== "function") return [];
+      const events = [];
+      const seen = /* @__PURE__ */ new Set();
+      await Promise.all(
+        Array.from(dayRecordsByIso.entries()).map(async ([dayIso, rec]) => {
+          if (!rec || typeof rec.getLineItems !== "function") return;
+          try {
+            const items = await rec.getLineItems(false);
+            for (const li of items || []) {
+              const ev = parseJournalTimedLine(li, dayIso, resolveRefTitle);
+              if (!ev) continue;
+              if (startIso && ev.endIso < startIso) continue;
+              if (endIso && ev.startIso > endIso) continue;
+              if (seen.has(ev.guid)) continue;
+              seen.add(ev.guid);
+              events.push({ ...ev, record: rec });
+            }
+          } catch {
+          }
+        })
+      );
+      return events;
+    }, "getJournalTimedEvents");
     return {
       getCollectionsMeta,
       getEventsForRange,
+      getJournalTimedEvents,
       updateEvent,
       getTasksForDay,
       getTasksForRange,
@@ -17037,14 +17102,18 @@ var plugins = (() => {
       ]);
       if (seq !== loadSeq) return false;
       dayTaskMetas = tasks || [];
-      cachedEvents = events || [];
       daysByIso.clear();
+      const dayRecordsByIso = /* @__PURE__ */ new Map();
       visibleIsos.forEach((dIso, idx) => {
         const dRec = dayRecords[idx] || null;
+        if (dRec) dayRecordsByIso.set(dIso, dRec);
         const session = dRec ? getOrCreateDaySession(dIso, dRec) : null;
         const entry = session ? session.getEntry() : dRec ? workspace.readEntry(dRec) : { v: 1, values: {}, activities: {}, memory: "", extraHabits: [] };
         daysByIso.set(dIso, { iso: dIso, rec: dRec, session, entry });
       });
+      const journalEvents = plannerRepo?.getJournalTimedEvents ? await plannerRepo.getJournalTimedEvents(dayRecordsByIso, startIso, endIso) : [];
+      if (seq !== loadSeq) return false;
+      cachedEvents = [...events || [], ...journalEvents || []];
       return true;
     }, "load");
     const getDayData = /* @__PURE__ */ __name((iso) => daysByIso.get(iso) || {
@@ -17524,6 +17593,10 @@ var plugins = (() => {
       return pill;
     }, "createOffPill");
     const openEventOrRecord = /* @__PURE__ */ __name((ev, anchorEl) => {
+      if (ev?.isJournalLine) {
+        if (ev.record) ctx.onOpenRecord?.(ev.record);
+        return;
+      }
       if (plannerRepo) openEventEditPopover(ev, anchorEl);
       else ctx.onOpenRecord?.(ev.record);
     }, "openEventOrRecord");
@@ -17534,12 +17607,14 @@ var plugins = (() => {
       card.className = `tht-sched-event${compact ? " is-compact" : ""}${timed ? " is-timed" : ""}${monthCompact ? " is-month-compact" : ""}`;
       card.dataset.color = ev.color || "blue";
       const timeLabel = ev.startTime ? ev.endTime ? `${ev.startTime} \u2013 ${ev.endTime}` : ev.startTime : "All day";
-      card.dataset.tooltip = `${ev.title} (${timeLabel}) \u2014 Click to edit`;
+      card.dataset.tooltip = ev.isJournalLine ? `${ev.title} (${timeLabel})` : `${ev.title} (${timeLabel}) \u2014 Click to edit`;
+      const iconCls = escapeHtml(ev.icon || "ti-calendar-event");
+      const openLabel = ev.isJournalLine ? "Open journal page" : "Open event page";
       if (timed) {
         card.innerHTML = `
 				<div class="tht-sched-block-head">
 					<span class="tht-sched-event-title">
-						<i class="ti ti-calendar-event" aria-hidden="true"></i>
+						<i class="ti ${iconCls}" aria-hidden="true"></i>
 						<span>${escapeHtml(ev.title)}</span>
 					</span>
 					<span class="tht-sched-block-time">${escapeHtml(timeLabel)}</span>
@@ -17547,19 +17622,19 @@ var plugins = (() => {
 			`;
         if (ev.record) {
           card.querySelector(".tht-sched-block-head")?.appendChild(
-            createOpenNoteButton({ title: "Open event page", onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(ev.record), "onOpen") })
+            createOpenNoteButton({ title: openLabel, onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(ev.record), "onOpen") })
           );
         }
       } else {
         card.innerHTML = `
 				<span class="tht-sched-event-title">
-					<i class="ti ti-calendar-event" aria-hidden="true"></i>
+					<i class="ti ${iconCls}" aria-hidden="true"></i>
 					<span>${escapeHtml(ev.title)}</span>
 				</span>
 			`;
         if (ev.record) {
           card.appendChild(
-            createOpenNoteButton({ title: "Open event page", onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(ev.record), "onOpen") })
+            createOpenNoteButton({ title: openLabel, onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(ev.record), "onOpen") })
           );
         }
       }
@@ -18548,7 +18623,7 @@ var plugins = (() => {
             titleWrap.appendChild(cb);
           } else {
             const ic = document.createElement("i");
-            ic.className = "ti ti-calendar-event";
+            ic.className = `ti ${item.icon || "ti-calendar-event"}`;
             ic.setAttribute("aria-hidden", "true");
             titleWrap.appendChild(ic);
           }
@@ -18564,7 +18639,7 @@ var plugins = (() => {
           }
           if (item.record) {
             bar.appendChild(createOpenNoteButton({
-              title: isTask ? "Open task page" : "Open event page",
+              title: isTask ? "Open task page" : item.isJournalLine ? "Open journal page" : "Open event page",
               onOpen: /* @__PURE__ */ __name(() => ctx.onOpenRecord?.(item.record), "onOpen")
             }));
           }

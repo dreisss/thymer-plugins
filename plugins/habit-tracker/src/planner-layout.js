@@ -149,15 +149,38 @@ export function computeOverlapColumns(items, minDurationMin = 30) {
 	return out;
 }
 
-/**
- * Extract display label, linked project/page tags, due date, overdue state,
- * and scheduled time range from a Thymer task line item.
- */
-export function parseTaskMeta(task, currentIso, resolveRefTitle = null) {
-	const isDone = task?.isTaskCompleted?.() === true || task?.props?.done === 'done' || task?.status === 'done';
+function normIsoDate(raw) {
+	const s = String(raw || '').trim();
+	if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+	return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+
+function normClockTime(raw) {
+	const s = String(raw || '').trim();
+	if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
+	const m = s.match(/^(\d{1,2}):(\d{2})$/);
+	return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
+}
+
+function parseDtTimeRange(dtSeg, fallbackTime = '') {
+	const rawStart = dtSeg?.text?.t?.t || fallbackTime || '';
+	const rawEnd = dtSeg?.text?.r?.t?.t || '';
+	let startTime = '';
+	let endTime = normClockTime(rawEnd);
+	const mRange = String(rawStart || '').match(/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/);
+	if (mRange) {
+		startTime = mRange[1].padStart(5, '0');
+		endTime = mRange[2].padStart(5, '0');
+	} else {
+		startTime = normClockTime(rawStart);
+	}
+	return { startTime, endTime };
+}
+
+function extractLineLabelAndLinks(segments = [], resolveRefTitle = null) {
 	const textParts = [];
 	const linkTags = [];
-	for (const s of task?.segments || []) {
+	for (const s of segments || []) {
 		if (!s || s.type === 'datetime') continue;
 		if (typeof s.text === 'string') {
 			textParts.push(s.text);
@@ -181,15 +204,23 @@ export function parseTaskMeta(task, currentIso, resolveRefTitle = null) {
 			linkTags.push(clean);
 		}
 	}
-	const label = textParts.join(' ').replace(/\s+/g, ' ').trim() || 'Untitled task';
-	const normIso = (raw) => {
-		const s = String(raw || '').trim();
-		if (/^\d{8}$/.test(s)) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
-		return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+	return {
+		label: textParts.join(' ').replace(/\s+/g, ' ').trim(),
+		linkTags
 	};
+}
+
+/**
+ * Extract display label, linked project/page tags, due date, overdue state,
+ * and scheduled time range from a Thymer task line item.
+ */
+export function parseTaskMeta(task, currentIso, resolveRefTitle = null) {
+	const isDone = task?.isTaskCompleted?.() === true || task?.props?.done === 'done' || task?.status === 'done';
+	const { label: rawLabel, linkTags } = extractLineLabelAndLinks(task?.segments, resolveRefTitle);
+	const label = rawLabel || 'Untitled task';
 	const dtSeg = (task?.segments || []).find((s) => s.type === 'datetime');
-	const taskIso = normIso(dtSeg?.text?.d);
-	const rangeEndIso = normIso(dtSeg?.text?.r?.d);
+	const taskIso = normIsoDate(dtSeg?.text?.d);
+	const rangeEndIso = normIsoDate(dtSeg?.text?.r?.d);
 	let completedIso = '';
 	if (isDone) {
 		const rawComp = task?.props?.completed_at;
@@ -199,7 +230,7 @@ export function parseTaskMeta(task, currentIso, resolveRefTitle = null) {
 			const d = String(rawComp.getDate()).padStart(2, '0');
 			completedIso = `${y}-${m}-${d}`;
 		} else if (typeof rawComp === 'string') {
-			completedIso = normIso(rawComp.slice(0, 10));
+			completedIso = normIsoDate(rawComp.slice(0, 10));
 		}
 	}
 	let startIso = taskIso || completedIso || '';
@@ -210,25 +241,37 @@ export function parseTaskMeta(task, currentIso, resolveRefTitle = null) {
 		if (completedIso > endIso) endIso = completedIso;
 	}
 	const isOverdue = Boolean(taskIso && currentIso && taskIso < currentIso && !isDone);
-
-	const rawStart = dtSeg?.text?.t?.t || (typeof task?.props?.time === 'string' ? task.props.time : '');
-	const rawEnd = dtSeg?.text?.r?.t?.t || '';
-	const normTime = (raw) => {
-		const s = String(raw || '').trim();
-		if (/^\d{4,6}$/.test(s)) return `${s.slice(0, 2)}:${s.slice(2, 4)}`;
-		const m = s.match(/^(\d{1,2}):(\d{2})$/);
-		return m ? `${m[1].padStart(2, '0')}:${m[2]}` : '';
-	};
-	let startTime = '';
-	let endTime = normTime(rawEnd);
-	const mRange = String(rawStart || '').match(/^(\d{1,2}:\d{2})\s*[-–—]\s*(\d{1,2}:\d{2})$/);
-	if (mRange) {
-		startTime = mRange[1].padStart(5, '0');
-		endTime = mRange[2].padStart(5, '0');
-	} else {
-		startTime = normTime(rawStart);
-	}
+	const { startTime, endTime } = parseDtTimeRange(dtSeg, typeof task?.props?.time === 'string' ? task.props.time : '');
 	return { task, isDone, isOverdue, taskIso, startIso, endIso, completedIso, label, linkTags, startTime, endTime };
+}
+
+/**
+ * Parse a non-task Journal line item that contains an inline `datetime` tag with a time marker
+ * into a planner event-compatible descriptor.
+ */
+export function parseJournalTimedLine(lineItem, dayIso, resolveRefTitle = null) {
+	if (!lineItem || lineItem.type === 'task') return null;
+	const dtSeg = (lineItem.segments || []).find((s) => s?.type === 'datetime');
+	if (!dtSeg) return null;
+	const { startTime, endTime } = parseDtTimeRange(dtSeg);
+	if (!startTime) return null;
+	const startIso = normIsoDate(dtSeg?.text?.d) || normIsoDate(dayIso);
+	if (!startIso) return null;
+	const rangeEndIso = normIsoDate(dtSeg?.text?.r?.d);
+	const endIso = rangeEndIso && rangeEndIso > startIso ? rangeEndIso : startIso;
+	const { label } = extractLineLabelAndLinks(lineItem.segments, resolveRefTitle);
+	if (!label) return null;
+	return {
+		guid: lineItem.guid || `journal:${startIso}:${startTime}:${label}`,
+		title: label,
+		icon: 'ti-notes',
+		isJournalLine: true,
+		startIso,
+		endIso,
+		startTime,
+		endTime,
+		color: 'blue'
+	};
 }
 
 /**

@@ -3,7 +3,7 @@
  * datetime property, and task-query SDK interactions behind a clean seam.
  */
 
-import { parseTaskMeta } from './planner-layout.js';
+import { parseJournalTimedLine, parseTaskMeta } from './planner-layout.js';
 
 const COLOR_PALETTE = ['blue', 'green', 'orange', 'purple', 'pink', 'cyan', 'yellow', 'red'];
 
@@ -466,9 +466,34 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		}
 	};
 
+	const getJournalTimedEvents = async (dayRecordsByIso, startIso = '', endIso = '') => {
+		if (!dayRecordsByIso || typeof dayRecordsByIso.entries !== 'function') return [];
+		const events = [];
+		const seen = new Set();
+		await Promise.all(
+			Array.from(dayRecordsByIso.entries()).map(async ([dayIso, rec]) => {
+				if (!rec || typeof rec.getLineItems !== 'function') return;
+				try {
+					const items = await rec.getLineItems(false);
+					for (const li of items || []) {
+						const ev = parseJournalTimedLine(li, dayIso, resolveRefTitle);
+						if (!ev) continue;
+						if (startIso && ev.endIso < startIso) continue;
+						if (endIso && ev.startIso > endIso) continue;
+						if (seen.has(ev.guid)) continue;
+						seen.add(ev.guid);
+						events.push({ ...ev, record: rec });
+					}
+				} catch {}
+			})
+		);
+		return events;
+	};
+
 	return {
 		getCollectionsMeta,
 		getEventsForRange,
+		getJournalTimedEvents,
 		updateEvent,
 		getTasksForDay,
 		getTasksForRange,

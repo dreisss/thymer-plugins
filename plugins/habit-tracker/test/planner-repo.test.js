@@ -81,3 +81,40 @@ test('createPlannerRepository merges due and overdue tasks and updates datetime 
 	assert.equal(savedSegments[1].text.t.t, '150000');
 	assert.equal(savedSegments[1].text.r.t.t, '153000');
 });
+
+test('getJournalTimedEvents extracts timed journal lines across visible day records', async () => {
+	const repo = createPlannerRepository({ getAllCollections: async () => [] }, () => ({}));
+	const dayRec = {
+		guid: 'day-20261231',
+		getLineItems: async () => [
+			{
+				guid: 'j-line-1',
+				type: 'ulist',
+				segments: [
+					{ type: 'text', text: 'Deep work block' },
+					{ type: 'datetime', text: { t: { t: '0900' }, r: { t: { t: '1100' } } } }
+				]
+			},
+			{
+				guid: 'j-task-1',
+				type: 'task',
+				segments: [
+					{ type: 'text', text: 'Buy milk' },
+					{ type: 'datetime', text: { d: '20261231', t: { t: '1200' } } }
+				]
+			}
+		]
+	};
+	const events = await repo.getJournalTimedEvents(
+		new Map([['2026-12-31', dayRec]]),
+		'2026-12-01',
+		'2026-12-31'
+	);
+	assert.equal(events.length, 1);
+	assert.equal(events[0].title, 'Deep work block');
+	assert.equal(events[0].icon, 'ti-notes');
+	assert.equal(events[0].isJournalLine, true);
+	assert.equal(events[0].startTime, '09:00');
+	assert.equal(events[0].endTime, '11:00');
+	assert.equal(events[0].record, dayRec);
+});

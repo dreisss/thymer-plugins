@@ -112,17 +112,24 @@ export function createPlannerController({
 		if (seq !== loadSeq) return false;
 
 		dayTaskMetas = tasks || [];
-		cachedEvents = events || [];
 		daysByIso.clear();
+		const dayRecordsByIso = new Map();
 
 		visibleIsos.forEach((dIso, idx) => {
 			const dRec = dayRecords[idx] || null;
+			if (dRec) dayRecordsByIso.set(dIso, dRec);
 			const session = dRec ? getOrCreateDaySession(dIso, dRec) : null;
 			const entry = session
 				? session.getEntry()
 				: (dRec ? workspace.readEntry(dRec) : { v: 1, values: {}, activities: {}, memory: '', extraHabits: [] });
 			daysByIso.set(dIso, { iso: dIso, rec: dRec, session, entry });
 		});
+
+		const journalEvents = plannerRepo?.getJournalTimedEvents
+			? await plannerRepo.getJournalTimedEvents(dayRecordsByIso, startIso, endIso)
+			: [];
+		if (seq !== loadSeq) return false;
+		cachedEvents = [...(events || []), ...(journalEvents || [])];
 
 		return true;
 	};

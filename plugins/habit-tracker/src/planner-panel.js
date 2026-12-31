@@ -504,6 +504,10 @@ export function mountPlannerPanel(panel, ctx) {
 	};
 
 	const openEventOrRecord = (ev, anchorEl) => {
+		if (ev?.isJournalLine) {
+			if (ev.record) ctx.onOpenRecord?.(ev.record);
+			return;
+		}
 		if (plannerRepo) openEventEditPopover(ev, anchorEl);
 		else ctx.onOpenRecord?.(ev.record);
 	};
@@ -517,12 +521,16 @@ export function mountPlannerPanel(panel, ctx) {
 		const timeLabel = ev.startTime
 			? (ev.endTime ? `${ev.startTime} – ${ev.endTime}` : ev.startTime)
 			: 'All day';
-		card.dataset.tooltip = `${ev.title} (${timeLabel}) — Click to edit`;
+		card.dataset.tooltip = ev.isJournalLine
+			? `${ev.title} (${timeLabel})`
+			: `${ev.title} (${timeLabel}) — Click to edit`;
+		const iconCls = escapeHtml(ev.icon || 'ti-calendar-event');
+		const openLabel = ev.isJournalLine ? 'Open journal page' : 'Open event page';
 		if (timed) {
 			card.innerHTML = `
 				<div class="tht-sched-block-head">
 					<span class="tht-sched-event-title">
-						<i class="ti ti-calendar-event" aria-hidden="true"></i>
+						<i class="ti ${iconCls}" aria-hidden="true"></i>
 						<span>${escapeHtml(ev.title)}</span>
 					</span>
 					<span class="tht-sched-block-time">${escapeHtml(timeLabel)}</span>
@@ -530,19 +538,19 @@ export function mountPlannerPanel(panel, ctx) {
 			`;
 			if (ev.record) {
 				card.querySelector('.tht-sched-block-head')?.appendChild(
-					createOpenNoteButton({ title: 'Open event page', onOpen: () => ctx.onOpenRecord?.(ev.record) })
+					createOpenNoteButton({ title: openLabel, onOpen: () => ctx.onOpenRecord?.(ev.record) })
 				);
 			}
 		} else {
 			card.innerHTML = `
 				<span class="tht-sched-event-title">
-					<i class="ti ti-calendar-event" aria-hidden="true"></i>
+					<i class="ti ${iconCls}" aria-hidden="true"></i>
 					<span>${escapeHtml(ev.title)}</span>
 				</span>
 			`;
 			if (ev.record) {
 				card.appendChild(
-					createOpenNoteButton({ title: 'Open event page', onOpen: () => ctx.onOpenRecord?.(ev.record) })
+					createOpenNoteButton({ title: openLabel, onOpen: () => ctx.onOpenRecord?.(ev.record) })
 				);
 			}
 		}
@@ -1615,7 +1623,7 @@ export function mountPlannerPanel(panel, ctx) {
 				titleWrap.appendChild(cb);
 			} else {
 				const ic = document.createElement('i');
-				ic.className = 'ti ti-calendar-event';
+				ic.className = `ti ${item.icon || 'ti-calendar-event'}`;
 				ic.setAttribute('aria-hidden', 'true');
 				titleWrap.appendChild(ic);
 			}
@@ -1632,7 +1640,7 @@ export function mountPlannerPanel(panel, ctx) {
 			}
 			if (item.record) {
 				bar.appendChild(createOpenNoteButton({
-					title: isTask ? 'Open task page' : 'Open event page',
+					title: isTask ? 'Open task page' : (item.isJournalLine ? 'Open journal page' : 'Open event page'),
 					onOpen: () => ctx.onOpenRecord?.(item.record)
 				}));
 			}

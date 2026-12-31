@@ -9,6 +9,7 @@ import {
 	parsePeriodSlot,
 	computeOverlapColumns,
 	parseTaskMeta,
+	parseJournalTimedLine,
 	packMonthWeekSpans
 } from '../src/planner-layout.js';
 import { createPlannerController } from '../src/planner-controller.js';
@@ -195,4 +196,38 @@ test('packMonthWeekSpans packs multi-day events into non-overlapping week lanes 
 		{ title: 'Conf', startCol: 1, endCol: 6, lane: 1, contLeft: false, contRight: true },
 		{ title: 'Sprint', startCol: 3, endCol: 5, lane: 0, contLeft: false, contRight: false }
 	]);
+});
+
+test('parseJournalTimedLine converts timed non-task journal lines into event-shaped entries', () => {
+	const timeOnly = parseJournalTimedLine({
+		guid: 'ln-1',
+		type: 'text',
+		segments: [
+			{ type: 'text', text: 'Dentist appointment' },
+			{ type: 'datetime', text: { t: { t: '1430' }, r: { t: { t: '1530' } } } }
+		]
+	}, '2026-12-31');
+	assert.deepEqual(timeOnly, {
+		guid: 'ln-1',
+		title: 'Dentist appointment',
+		icon: 'ti-notes',
+		isJournalLine: true,
+		startIso: '2026-12-31',
+		endIso: '2026-12-31',
+		startTime: '14:30',
+		endTime: '15:30',
+		color: 'blue'
+	});
+
+	// Tasks and lines without a time marker are ignored
+	assert.equal(parseJournalTimedLine({
+		guid: 'ln-task',
+		type: 'task',
+		segments: [{ type: 'text', text: 'Task' }, { type: 'datetime', text: { d: '20261231', t: { t: '0900' } } }]
+	}, '2026-12-31'), null);
+	assert.equal(parseJournalTimedLine({
+		guid: 'ln-notime',
+		type: 'text',
+		segments: [{ type: 'text', text: 'Note' }, { type: 'datetime', text: { d: '20261231' } }]
+	}, '2026-12-31'), null);
 });
