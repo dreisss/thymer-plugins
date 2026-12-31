@@ -1274,9 +1274,11 @@ var plugins = (() => {
     }
     const nameEl = startNode.closest(TRUNCATABLE_SELECTOR) || startNode.closest(".tht-sched-event, .tht-sched-month-item")?.querySelector(".tht-sched-event-title > span, .tht-sched-month-item-lbl");
     if (nameEl) {
-      const parentCard = nameEl.closest(".tht-card, .tht-sched-block");
+      const parentCard = nameEl.closest(".tht-card, .tht-sched-block, .tht-sched-event, .tht-sched-month-item");
+      const titleWrap = nameEl.closest(".tht-sched-event-title");
       const hiddenByCompact = parentCard && (parentCard.classList.contains("is-no-name") || parentCard.classList.contains("is-ctrl-only"));
-      if (hiddenByCompact || nameEl.scrollWidth > nameEl.clientWidth + 1) {
+      const isOverflowing = nameEl.scrollWidth > nameEl.clientWidth || titleWrap && titleWrap.scrollWidth > titleWrap.clientWidth || parentCard && parentCard.scrollWidth > parentCard.clientWidth;
+      if (hiddenByCompact || isOverflowing) {
         const txt = nameEl.textContent?.trim();
         if (txt) return { target: nameEl, text: txt };
       }
@@ -10710,6 +10712,7 @@ var plugins = (() => {
 			overflow: hidden;
 		}
 		.tht-sched-month-cell-body .tht-sched-off-pill {
+			height: 28px;
 			min-height: 28px;
 			padding: 3px 8px;
 			font-size: 12.5px;
@@ -10778,21 +10781,22 @@ var plugins = (() => {
 		}
 		.tht-sched-month-spans {
 			position: absolute;
-			top: 32px;
+			top: 36px;
 			left: 0;
 			right: 0;
 			display: grid;
 			grid-template-columns: repeat(7, minmax(0, 1fr));
-			grid-auto-rows: 26px;
-			gap: 3px 0;
+			grid-auto-rows: 28px;
+			gap: 5px 0;
 			pointer-events: none;
 			z-index: 2;
 		}
 		.tht-sched-month-span {
 			pointer-events: auto;
 			width: auto;
-			height: 26px;
-			margin: 0 6px;
+			height: 28px;
+			min-height: 28px;
+			margin: 0 8px;
 			flex-direction: row;
 			align-items: center;
 			justify-content: flex-start;
@@ -10802,6 +10806,7 @@ var plugins = (() => {
 		.tht-sched-month-span.is-cont-left {
 			margin-left: 0;
 			border-left: none;
+			padding-left: 17px;
 			border-top-left-radius: 0;
 			border-bottom-left-radius: 0;
 		}
@@ -10828,6 +10833,7 @@ var plugins = (() => {
 			border-left: none;
 		}
 		.tht-sched-month-cell {
+			min-width: 0;
 			min-height: 136px;
 			padding: 8px;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
@@ -10838,6 +10844,7 @@ var plugins = (() => {
 			gap: 6px;
 			cursor: pointer;
 			box-sizing: border-box;
+			overflow: hidden;
 			transition: background-color 90ms ease;
 		}
 		.tht-sched-month-top-right {
@@ -10846,10 +10853,23 @@ var plugins = (() => {
 			gap: 4px;
 		}
 		.tht-sched-event.is-month-compact {
+			height: 28px;
 			min-height: 28px;
-			height: auto;
 			padding: 3px 8px;
 			font-size: 12.5px;
+			align-items: center;
+			min-width: 0;
+			overflow: hidden;
+		}
+		.tht-sched-event.is-month-compact .tht-sched-event-title {
+			align-items: center;
+		}
+		.tht-sched-event.is-month-compact .tht-sched-event-title > span {
+			line-height: 1.25;
+		}
+		.tht-sched-event.is-month-compact .tht-sched-event-title i,
+		.tht-sched-event.is-month-compact .tht-month-task-check.tui-check {
+			margin-top: 0;
 		}
 		.tht-sched-month-item .tht-card-action-btn {
 			width: 15px;
@@ -11014,6 +11034,7 @@ var plugins = (() => {
 			align-items: center;
 			justify-content: flex-start;
 			width: 100%;
+			height: 28px;
 			min-height: 28px;
 			padding: 3px 8px;
 			box-sizing: border-box;
@@ -18512,7 +18533,7 @@ var plugins = (() => {
               if (laneCount > 0) {
                 const spacer = document.createElement("div");
                 spacer.className = "tht-sched-month-span-spacer";
-                spacer.style.height = `${laneCount * 30}px`;
+                spacer.style.height = `${laneCount * 33 - 5}px`;
                 body.appendChild(spacer);
               }
               if (monthTab === "events") {

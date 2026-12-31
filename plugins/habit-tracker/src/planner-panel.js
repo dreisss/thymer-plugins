@@ -1744,7 +1744,7 @@ export function mountPlannerPanel(panel, ctx) {
 					if (laneCount > 0) {
 						const spacer = document.createElement('div');
 						spacer.className = 'tht-sched-month-span-spacer';
-						spacer.style.height = `${laneCount * 30}px`;
+						spacer.style.height = `${laneCount * 33 - 5}px`;
 						body.appendChild(spacer);
 					}
 					if (monthTab === 'events') {

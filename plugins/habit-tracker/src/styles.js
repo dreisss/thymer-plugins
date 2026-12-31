@@ -3675,6 +3675,7 @@ export function buildStyles() {
 			overflow: hidden;
 		}
 		.tht-sched-month-cell-body .tht-sched-off-pill {
+			height: 28px;
 			min-height: 28px;
 			padding: 3px 8px;
 			font-size: 12.5px;
@@ -3743,21 +3744,22 @@ export function buildStyles() {
 		}
 		.tht-sched-month-spans {
 			position: absolute;
-			top: 32px;
+			top: 36px;
 			left: 0;
 			right: 0;
 			display: grid;
 			grid-template-columns: repeat(7, minmax(0, 1fr));
-			grid-auto-rows: 26px;
-			gap: 3px 0;
+			grid-auto-rows: 28px;
+			gap: 5px 0;
 			pointer-events: none;
 			z-index: 2;
 		}
 		.tht-sched-month-span {
 			pointer-events: auto;
 			width: auto;
-			height: 26px;
-			margin: 0 6px;
+			height: 28px;
+			min-height: 28px;
+			margin: 0 8px;
 			flex-direction: row;
 			align-items: center;
 			justify-content: flex-start;
@@ -3767,6 +3769,7 @@ export function buildStyles() {
 		.tht-sched-month-span.is-cont-left {
 			margin-left: 0;
 			border-left: none;
+			padding-left: 17px;
 			border-top-left-radius: 0;
 			border-bottom-left-radius: 0;
 		}
@@ -3793,6 +3796,7 @@ export function buildStyles() {
 			border-left: none;
 		}
 		.tht-sched-month-cell {
+			min-width: 0;
 			min-height: 136px;
 			padding: 8px;
 			border-bottom: 1px solid var(--thin-divider-color, var(--divider-color));
@@ -3803,6 +3807,7 @@ export function buildStyles() {
 			gap: 6px;
 			cursor: pointer;
 			box-sizing: border-box;
+			overflow: hidden;
 			transition: background-color 90ms ease;
 		}
 		.tht-sched-month-top-right {
@@ -3811,10 +3816,23 @@ export function buildStyles() {
 			gap: 4px;
 		}
 		.tht-sched-event.is-month-compact {
+			height: 28px;
 			min-height: 28px;
-			height: auto;
 			padding: 3px 8px;
 			font-size: 12.5px;
+			align-items: center;
+			min-width: 0;
+			overflow: hidden;
+		}
+		.tht-sched-event.is-month-compact .tht-sched-event-title {
+			align-items: center;
+		}
+		.tht-sched-event.is-month-compact .tht-sched-event-title > span {
+			line-height: 1.25;
+		}
+		.tht-sched-event.is-month-compact .tht-sched-event-title i,
+		.tht-sched-event.is-month-compact .tht-month-task-check.tui-check {
+			margin-top: 0;
 		}
 		.tht-sched-month-item .tht-card-action-btn {
 			width: 15px;
@@ -3979,6 +3997,7 @@ export function buildStyles() {
 			align-items: center;
 			justify-content: flex-start;
 			width: 100%;
+			height: 28px;
 			min-height: 28px;
 			padding: 3px 8px;
 			box-sizing: border-box;

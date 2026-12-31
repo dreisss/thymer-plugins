@@ -465,9 +465,11 @@ var plugins = (() => {
     }
     const nameEl = startNode.closest(TRUNCATABLE_SELECTOR) || startNode.closest(".tht-sched-event, .tht-sched-month-item")?.querySelector(".tht-sched-event-title > span, .tht-sched-month-item-lbl");
     if (nameEl) {
-      const parentCard = nameEl.closest(".tht-card, .tht-sched-block");
+      const parentCard = nameEl.closest(".tht-card, .tht-sched-block, .tht-sched-event, .tht-sched-month-item");
+      const titleWrap = nameEl.closest(".tht-sched-event-title");
       const hiddenByCompact = parentCard && (parentCard.classList.contains("is-no-name") || parentCard.classList.contains("is-ctrl-only"));
-      if (hiddenByCompact || nameEl.scrollWidth > nameEl.clientWidth + 1) {
+      const isOverflowing = nameEl.scrollWidth > nameEl.clientWidth || titleWrap && titleWrap.scrollWidth > titleWrap.clientWidth || parentCard && parentCard.scrollWidth > parentCard.clientWidth;
+      if (hiddenByCompact || isOverflowing) {
         const txt = nameEl.textContent?.trim();
         if (txt) return { target: nameEl, text: txt };
       }
