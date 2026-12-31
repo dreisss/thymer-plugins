@@ -76,6 +76,7 @@ export function mountPlannerPanel(panel, ctx) {
 	let cachedAllEvents = null;
 	let loadingAllEvents = false;
 	let cachedAllTasks = null;
+	let cachedTasksMonthKey = '';
 	let loadingAllTasks = false;
 	const rafIds = new Set();
 	const timerIds = new Set();
@@ -1315,12 +1316,21 @@ export function mountPlannerPanel(panel, ctx) {
 		];
 		if (!monthTabsList.some((t) => t.id === monthTab)) monthTab = 'events';
 
-		if (monthTab === 'tasks' && !cachedAllTasks && !loadingAllTasks && plannerRepo?.getTasksForRange) {
+		const monthKey = `${viewYear}-${String(viewMonth + 1).padStart(2, '0')}`;
+		if (monthTab === 'tasks' && (!cachedAllTasks || cachedTasksMonthKey !== monthKey) && !loadingAllTasks && plannerRepo?.getTasksForRange) {
 			loadingAllTasks = true;
-			plannerRepo.getTasksForRange('', '', todayIso)
+			const monthRecordsMap = new Map();
+			for (let i = 0; i < 42; i++) {
+				const cellDate = new Date(startCell.getFullYear(), startCell.getMonth(), startCell.getDate() + i, 12, 0, 0);
+				const cellIso = getLocalIsoDate(cellDate);
+				const rec = ctrl.getDayData(cellIso)?.rec;
+				if (rec) monthRecordsMap.set(cellIso, rec);
+			}
+			plannerRepo.getTasksForRange('', '', todayIso, monthRecordsMap)
 				.then((all) => {
 					loadingAllTasks = false;
 					cachedAllTasks = all || [];
+					cachedTasksMonthKey = monthKey;
 					if (!destroyed) render();
 				})
 				.catch(() => { loadingAllTasks = false; });

@@ -249,47 +249,108 @@ export function createPlannerRepository(dataApi, getCatalog) {
 		});
 	};
 
-	const getTasksForRange = async (startIso = '', endIso = '', todayIso = '') => {
+	const toLocalIsoFromDate = (dt) => {
+		if (!(dt instanceof Date) || Number.isNaN(dt.getTime())) return '';
+		const y = dt.getFullYear();
+		const m = String(dt.getMonth() + 1).padStart(2, '0');
+		const d = String(dt.getDate()).padStart(2, '0');
+		return `${y}-${m}-${d}`;
+	};
+
+	const getTasksForRange = async (startIso = '', endIso = '', todayIso = '', dayRecordsByIso = null) => {
 		const items = [];
-		const seen = new Set();
+		const byGuid = new Map();
+		const mentionsByGuid = new Map();
+		const recordMention = (guid, iso) => {
+			if (!guid || !iso) return;
+			const cur = mentionsByGuid.get(guid);
+			if (!cur) {
+				mentionsByGuid.set(guid, { first: iso, last: iso });
+			} else {
+				if (iso < cur.first) cur.first = iso;
+				if (iso > cur.last) cur.last = iso;
+			}
+		};
+
+		if (dayRecordsByIso && typeof dayRecordsByIso.entries === 'function') {
+			await Promise.all(
+				[...dayRecordsByIso.entries()].map(async ([iso, rec]) => {
+					if (!rec || typeof rec.getLineItems !== 'function') return;
+					try {
+						const lineItems = await rec.getLineItems(false);
+						for (const li of lineItems || []) {
+							if (!li) continue;
+							if (li.type === 'task' && li.guid) {
+								if (!byGuid.has(li.guid)) byGuid.set(li.guid, li);
+								recordMention(li.guid, iso);
+							}
+							for (const seg of li.segments || []) {
+								if (seg?.type === 'ref' && seg.text?.guid) {
+									recordMention(seg.text.guid, iso);
+								}
+							}
+						}
+					} catch {}
+				})
+			);
+		}
+
 		if (dataApi && typeof dataApi.searchByQuery === 'function') {
 			try {
-				const res = await dataApi.searchByQuery('@task', 500);
+				const res = await dataApi.searchByQuery('@task', 1000);
 				for (const item of res?.lines || []) {
 					if (!item || item.type !== 'task') continue;
-					const id = item.guid || `task:${items.length}`;
-					if (seen.has(id)) continue;
-					seen.add(id);
-					const meta = parseTaskMeta(item, todayIso || endIso || startIso);
-					let record = null;
-					try { record = item.getRecord?.() || null; } catch {}
-					let journalIso = '';
-					if (!meta.startIso && record && typeof record.getJournalDetails === 'function') {
-						const jd = record.getJournalDetails();
-						const rawJd = String(jd?.date || '').trim();
-						if (/^\d{8}$/.test(rawJd)) journalIso = `${rawJd.slice(0, 4)}-${rawJd.slice(4, 6)}-${rawJd.slice(6, 8)}`;
-						else if (/^\d{4}-\d{2}-\d{2}$/.test(rawJd)) journalIso = rawJd;
-					}
-					const tStart = meta.startIso || journalIso;
-					if (!tStart) continue;
-					const tEnd = meta.endIso || tStart;
-					if (startIso && endIso && (tEnd < startIso || tStart > endIso)) continue;
-					items.push({
-						guid: id,
-						title: meta.label,
-						startIso: tStart,
-						endIso: tEnd,
-						startTime: meta.startTime || '',
-						endTime: meta.endTime || '',
-						isDone: meta.isDone,
-						isOverdue: meta.isOverdue,
-						color: meta.isDone ? 'green' : (meta.isOverdue ? 'red' : 'blue'),
-						task: item,
-						record
-					});
+					const id = item.guid || `task:${byGuid.size}`;
+					if (!byGuid.has(id)) byGuid.set(id, item);
 				}
 			} catch {}
 		}
+
+		for (const [id, item] of byGuid.entries()) {
+			const meta = parseTaskMeta(item, todayIso || endIso || startIso);
+			let record = null;
+			try { record = item.getRecord?.() || null; } catch {}
+			let journalIso = '';
+			if (record && typeof record.getJournalDetails === 'function') {
+				const jd = record.getJournalDetails();
+				const rawJd = String(jd?.date || '').trim();
+				if (/^\d{8}$/.test(rawJd)) journalIso = `${rawJd.slice(0, 4)}-${rawJd.slice(4, 6)}-${rawJd.slice(6, 8)}`;
+				else if (/^\d{4}-\d{2}-\d{2}$/.test(rawJd)) journalIso = rawJd;
+			}
+			const mention = mentionsByGuid.get(id) || (record?.guid ? mentionsByGuid.get(record.guid) : null);
+			const dates = [];
+			if (meta.startIso) dates.push(meta.startIso);
+			if (meta.endIso) dates.push(meta.endIso);
+			if (journalIso) dates.push(journalIso);
+			if (mention) {
+				dates.push(mention.first, mention.last);
+			}
+			if (dates.length === 0) {
+				const singleDay = meta.isDone
+					? toLocalIsoFromDate(item.getUpdatedAt?.())
+					: (toLocalIsoFromDate(item.getCreatedAt?.()) || toLocalIsoFromDate(item.getUpdatedAt?.()));
+				if (singleDay) dates.push(singleDay);
+			}
+			if (dates.length === 0) continue;
+			dates.sort();
+			const tStart = dates[0];
+			const tEnd = dates[dates.length - 1];
+			if (startIso && endIso && (tEnd < startIso || tStart > endIso)) continue;
+			items.push({
+				guid: id,
+				title: meta.label,
+				startIso: tStart,
+				endIso: tEnd,
+				startTime: meta.startTime || '',
+				endTime: meta.endTime || '',
+				isDone: meta.isDone,
+				isOverdue: meta.isOverdue,
+				color: meta.isDone ? 'green' : (meta.isOverdue ? 'red' : 'blue'),
+				task: item,
+				record
+			});
+		}
+
 		return items.sort((a, b) => {
 			if (a.startIso !== b.startIso) return a.startIso.localeCompare(b.startIso);
 			return String(a.startTime || '').localeCompare(String(b.startTime || ''));
