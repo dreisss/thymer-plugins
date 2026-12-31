@@ -4,7 +4,7 @@
  * ellipsized labels without being clipped by overflow containers.
  */
 
-const PLUGIN_SCOPE_SELECTOR = '.tht-container, .tht-sched-shell, .tui-backdrop, .tui-popover, [data-tui-root]';
+const PLUGIN_SCOPE_SELECTOR = '.tht-container, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]';
 const TRUNCATABLE_SELECTOR = '.tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name';
 const GLOBAL_STATE_KEY = '__thymerSharedTooltipV1';
 

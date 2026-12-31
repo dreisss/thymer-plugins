@@ -25,7 +25,7 @@ var plugins = (() => {
   });
 
   // shared/thymer-ui/tooltip.js
-  var PLUGIN_SCOPE_SELECTOR = ".tht-container, .tht-sched-shell, .tui-backdrop, .tui-popover, [data-tui-root]";
+  var PLUGIN_SCOPE_SELECTOR = ".tht-container, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]";
   var TRUNCATABLE_SELECTOR = ".tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name";
   var GLOBAL_STATE_KEY = "__thymerSharedTooltipV1";
   function getGlobalState() {
