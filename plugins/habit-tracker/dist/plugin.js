@@ -19003,11 +19003,6 @@ var plugins = (() => {
           onSelected: /* @__PURE__ */ __name(() => this._openPlannerPanel(), "onSelected")
         }),
         this.ui.addCommandPaletteCommand({
-          label: "Habit Tracker: Tasks Calendar",
-          icon: "checkbox",
-          onSelected: /* @__PURE__ */ __name(() => this._openPlannerPanel(null, { viewMode: "month", monthTab: "tasks" }), "onSelected")
-        }),
-        this.ui.addCommandPaletteCommand({
           label: "Habit Tracker: Settings",
           icon: "settings",
           onSelected: /* @__PURE__ */ __name(() => this._openManageModal("active"), "onSelected")

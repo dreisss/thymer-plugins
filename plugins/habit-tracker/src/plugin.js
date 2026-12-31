@@ -205,11 +205,6 @@ export class Plugin extends AppPlugin {
 				onSelected: () => this._openPlannerPanel()
 			}),
 			this.ui.addCommandPaletteCommand({
-				label: 'Habit Tracker: Tasks Calendar',
-				icon: 'checkbox',
-				onSelected: () => this._openPlannerPanel(null, { viewMode: 'month', monthTab: 'tasks' })
-			}),
-			this.ui.addCommandPaletteCommand({
 				label: 'Habit Tracker: Settings',
 				icon: 'settings',
 				onSelected: () => this._openManageModal('active')
