@@ -15,8 +15,8 @@ export function buildCSS() {
 			pointer-events: none !important;
 		}
 
-		/* Transição sincronizada de altura e deslocamento vertical do cursor ao entrar/sair de blocos maiores */
-		div.listview-caret-self {
+		/* Transição sincronizada de altura e deslocamento vertical do cursor nativo ao entrar/sair de blocos maiores */
+		div.listview-caret-self:not(.teq-caret) {
 			transition: rotate 0.1s ease-in-out, height 90ms cubic-bezier(0.2, 0.9, 0.3, 1), margin-top 90ms cubic-bezier(0.2, 0.9, 0.3, 1) !important;
 		}
 
@@ -63,18 +63,14 @@ export function buildCSS() {
 
 		.teq-inline:hover {
 			background-color: var(--cards-hover-bg, color-mix(in srgb, var(--text-default, currentColor) 8%, transparent)) !important;
+			box-shadow: 0 0 0 2px var(--cards-hover-bg, color-mix(in srgb, var(--text-default, currentColor) 8%, transparent)) !important;
 			text-decoration: none !important;
 		}
 
-		.teq-inline:not(.teq-empty):not(.teq-invalid):not(.teq-scroll):hover,
-		.teq-inline.teq-editing:not(.teq-empty):not(.teq-invalid):not(.teq-scroll) {
-			padding-right: 0.25em !important;
-			margin-right: -0.25em !important;
-		}
-
-		/* Chip de edição estritamente limitado ao conteúdo (como @ e /) */
+		/* Chip de edição estritamente limitado ao conteúdo (zero shift horizontal no hover/edição) */
 		.teq-inline.teq-editing {
 			background-color: var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default, currentColor) 12%, transparent)) !important;
+			box-shadow: 0 0 0 2px var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default, currentColor) 12%, transparent)) !important;
 			color: var(--text-default, inherit) !important;
 		}
 
@@ -295,6 +291,14 @@ export function buildCSS() {
 		.teq-caret-anchor {
 			display: inline-block;
 			width: 0;
+		}
+
+		.teq-caret-layer {
+			position: absolute;
+			inset: 0;
+			pointer-events: none;
+			z-index: 3;
+			overflow: hidden;
 		}
 
 		.teq-caret {

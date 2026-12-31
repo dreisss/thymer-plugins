@@ -45,6 +45,7 @@ import {
 } from './segments.js';
 import { buildCSS } from './styles.js';
 import { createEquationPopoverController } from './popover.js';
+import { resolveDirectionalEntry } from './cursor-core.js';
 import { createKaTeXRenderer } from './katex-renderer.js';
 import { openEquationSettingsModal } from './settings-modal.js';
 
@@ -227,7 +228,7 @@ export class Plugin extends AppPlugin {
 		if (typeof window !== 'undefined' && window.__teqActiveInstance === this) {
 			window.__teqActiveInstance = null;
 		}
-		try { this.closePopover(false, 'none'); } catch {}
+		try { this.popoverController?.dispose?.(); } catch {}
 		try { this.closeSettingsModal(); } catch {}
 
 		try {
@@ -929,6 +930,7 @@ export class Plugin extends AppPlugin {
 
 		this.onKeydown = (e) => {
 			if (this.unloaded || this.isSyntheticPlacement) return;
+			this.popoverController?.bridge?.cancelPending?.();
 			const target = /** @type {HTMLElement|null} */ (e.target);
 			if (target?.closest?.('.teq-popover, .teq-modal-backdrop')) return;
 
@@ -976,16 +978,6 @@ export class Plugin extends AppPlugin {
 				this.lastClosedEq = null;
 			}
 
-			// B. Enter sobrepondo equação abre editor em vez de quebrar linha
-			if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !this.activeSession) {
-				const overlap = this.findOverlappingEquation();
-				if (overlap) {
-					swallow(e);
-					this.openEquationByElement(overlap, 'on-start');
-					return;
-				}
-			}
-
 			if (!this.activeSession) {
 				if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
 					this.lastTypingAt = 0;
@@ -1023,20 +1015,18 @@ export class Plugin extends AppPlugin {
 		// impedindo 100% que clicar na equação estenda seleção do cursor anterior até o popover.
 		this.onPointerdown = (e) => {
 			if (this.unloaded || this.isSyntheticPlacement) return;
+			this.popoverController?.bridge?.cancelPending?.();
 			const pe = /** @type {PointerEvent} */ (e);
 			if (pe.button !== 0) return;
 
 			const eq = hitEquation(pe);
 			if (eq) {
 				swallow(pe);
-				// Limpa seleção e desvincula foco do editor ANTES de abrir o popover no pointerup
+				// Limpa seleção sem chamar active.blur() (evita recapture loop do VirtualInput do Thymer)
 				try { window.getSelection()?.removeAllRanges(); } catch {}
 				const active = /** @type {HTMLElement|null} */ (document.activeElement);
-				if (active && active !== this.activeSession?.textareaEl && !active.closest?.('.teq-popover, .teq-modal-backdrop')) {
-					if (active !== document.body && active !== document.documentElement) {
-						this.lastThymerFocusEl = active;
-					}
-					try { active.blur(); } catch {}
+				if (active && active !== document.body && active !== document.documentElement && active !== this.activeSession?.textareaEl && !active.closest?.('.teq-popover, .teq-modal-backdrop')) {
+					this.lastThymerFocusEl = active;
 				}
 				this.setEqClickPending(eq);
 				return;
@@ -2293,6 +2283,9 @@ export class Plugin extends AppPlugin {
 	// =========================================================================
 
 	getVisibleCaret(panelEl = null) {
+		if (this.popoverController?.bridge) {
+			return this.popoverController.bridge.getVisibleCaret(panelEl);
+		}
 		const carets = (panelEl || document).querySelectorAll('.listview-caret-self');
 		for (const c of carets) {
 			const el = /** @type {HTMLElement} */ (c);
@@ -2306,102 +2299,64 @@ export class Plugin extends AppPlugin {
 		return panelEl ? this.getVisibleCaret(null) : null;
 	}
 
-	findOverlappingEquation() {
+	/**
+	 * Entrada estritamente direcional e simétrica nos dois lados do bloco usando
+	 * coordenadas de DESTINO do caret do Thymer (nunca o `getBoundingClientRect()`
+	 * atrasado durante a transição CSS):
+	 * - Seta direita (→): abre apenas quando o cursor está imediatamente na borda esquerda (`eq.left ± 3px`).
+	 * - Seta esquerda (←): abre apenas quando o cursor está imediatamente na borda direita (`eq.right ± 3px`,
+	 *   sem pular espaços, ou na linha visual logo abaixo de um bloco 100% largo).
+	 */
+	findAdjacentEquation(dir) {
 		const panelEl = this.ui.getActivePanel()?.getElement() || null;
-		const caret = this.getVisibleCaret(panelEl);
-		if (!caret) return null;
-		const cr = caret.getBoundingClientRect();
-		const cx = (cr.left + cr.right) / 2;
-		const cy = (cr.top + cr.bottom) / 2;
-		const caretLineEl = this.findLineUnderCaret(panelEl, caret);
+		const bridge = this.popoverController?.bridge;
+		const caretEl = this.getVisibleCaret(panelEl);
+		const caretDest = caretEl ? (bridge?.readCaretDestination?.(caretEl) || (() => {
+			const cr = caretEl.getBoundingClientRect();
+			return { left: cr.left, top: cr.top, height: cr.height || 20 };
+		})()) : null;
+
+		const caretLineEl = caretEl ? this.findLineUnderCaret(panelEl, caretEl) : null;
 		const scope = caretLineEl || panelEl || document;
+		const lineEquations = [];
 		for (const w of scope.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
 			const el = /** @type {HTMLElement} */ (w);
 			const r = el.getBoundingClientRect();
 			if (r.width === 0 && r.height === 0) continue;
-			if (cy >= r.top - 6 && cy <= r.bottom + 6 && cx >= r.left + 1 && cx <= r.right - 1) {
-				return el;
-			}
-		}
-		return null;
-	}
-
-	/**
-	 * Entrada estritamente direcional e simétrica nos dois lados do bloco (usa o bounding box visível,
-	 * essencial inclusive para blocos `.teq-scroll` com overflow horizontal):
-	 * - Seta direita (→): abre quando a borda direita do cursor encosta em `r.left` (antes do 1º caractere)
-	 *   OU quando a borda esquerda está sobre `r.left` (em cima do 1º caractere).
-	 * - Seta esquerda (←): abre quando o cursor está exatamente no 1º caractere seguinte (`nextRect`),
-	 *   OU encostado em `r.right`, OU quebrado para o início da linha visual logo abaixo de um bloco 100%.
-	 */
-	findAdjacentEquation(dir) {
-		const panelEl = this.ui.getActivePanel()?.getElement() || null;
-		const caret = this.getVisibleCaret(panelEl);
-		if (caret) {
-			const cr = caret.getBoundingClientRect();
-			const cy = (cr.top + cr.bottom) / 2;
-
-			const caretLineEl = this.findLineUnderCaret(panelEl, caret);
-			const scope = caretLineEl || panelEl || document;
-			for (const w of scope.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
-				const el = /** @type {HTMLElement} */ (w);
-				const r = el.getBoundingClientRect();
-				if (r.width === 0 && r.height === 0) continue;
-
-				if (dir === 'right') {
-					// Só entra ao apertar → quando a posição real do cursor (cr.left) está
-					// imediatamente na borda esquerda do bloco (nunca 1–2 caracteres antes).
-					if (cy < r.top - 10 || cy > r.bottom + 10) continue;
-					if (Math.abs(cr.left - r.left) <= 3) {
-						return { el, entryMode: 'on-start' };
-					}
-					continue;
-				}
-
-				// dir === 'left': só entra ao apertar ← quando cr.left está imediatamente na borda
-				// direita do bloco (compensando eventual padding-right de hover via nextRect.left).
-				if (cy >= r.top - 10 && cy <= r.bottom + 10) {
-					const nextRect = this.popoverController.getNextSiblingStartRect(el);
-					const rightEdge = (nextRect && nextRect.height > 0 && nextRect.left >= r.left && nextRect.left <= r.right + 4)
-						? Math.min(r.right, nextRect.left)
-						: r.right;
-					if (Math.abs(cr.left - rightEdge) <= 3) {
-						return { el, entryMode: 'after' };
-					}
-				}
-
-				// Fallback para bloco 100% largo cujo cursor à direita quebrou para o início da linha logo abaixo
-				const elLineEl = this.findLineElement(el);
-				if (
-					caretLineEl &&
-					elLineEl === caretLineEl &&
-					cr.top >= r.bottom - 4 &&
-					cr.top <= r.bottom + 26
-				) {
-					const lineLeft = elLineEl.getBoundingClientRect().left;
-					if (cr.left <= Math.max(lineLeft, r.left) + 8) {
-						return { el, entryMode: 'after' };
-					}
-				}
-			}
-			return null;
+			const elLineEl = this.findLineElement(el);
+			const nextChar = this.popoverController?.getNextSiblingStartRect?.(el) || null;
+			lineEquations.push({
+				id: el,
+				left: r.left,
+				right: r.right,
+				top: r.top,
+				bottom: r.bottom,
+				width: r.width,
+				height: r.height,
+				nextChar,
+				lineLeft: elLineEl?.getBoundingClientRect?.()?.left ?? r.left,
+				sameLine: Boolean(caretLineEl && elLineEl === caretLineEl)
+			});
 		}
 
-		// Fallback se o caret ainda não foi pintado imediatamente após fechar (inclui salto entre blocos vizinhos [eq1][eq2])
-		if (this.lastClosedEq?.widgetEl?.isConnected) {
-			if (dir === 'left' && this.lastClosedEq.side === 'after') {
-				return { el: this.lastClosedEq.widgetEl, entryMode: 'after' };
-			}
-			if (dir === 'right' && this.lastClosedEq.side === 'before') {
-				return { el: this.lastClosedEq.widgetEl, entryMode: 'on-start' };
-			}
+		const lastClosed = this.lastClosedEq?.widgetEl?.isConnected
+			? { id: this.lastClosedEq.widgetEl, side: this.lastClosedEq.side }
+			: null;
+
+		const hit = resolveDirectionalEntry(caretDest, lineEquations, dir, lastClosed);
+		if (hit?.id) {
+			return { el: hit.id, entryMode: hit.entryMode };
+		}
+
+		// Adjacent [eq1][eq2] handoff when caret has not painted yet
+		if (!caretDest && this.lastClosedEq?.widgetEl?.isConnected) {
 			if (dir === 'right' && this.lastClosedEq.side === 'after') {
-				const nb = this.popoverController.findNeighborEquation(this.lastClosedEq.widgetEl, 'after');
-				return nb ? { el: nb, entryMode: 'on-start' } : null;
+				const nb = this.popoverController?.findNeighborEquation?.(this.lastClosedEq.widgetEl, 'after');
+				return nb ? { el: nb, entryMode: 'arrow-left-edge' } : null;
 			}
 			if (dir === 'left' && this.lastClosedEq.side === 'before') {
-				const nb = this.popoverController.findNeighborEquation(this.lastClosedEq.widgetEl, 'before');
-				return nb ? { el: nb, entryMode: 'after' } : null;
+				const nb = this.popoverController?.findNeighborEquation?.(this.lastClosedEq.widgetEl, 'before');
+				return nb ? { el: nb, entryMode: 'arrow-right-edge' } : null;
 			}
 		}
 		return null;
