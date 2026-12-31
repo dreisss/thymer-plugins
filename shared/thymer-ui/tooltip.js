@@ -7,7 +7,7 @@
 const PLUGIN_SCOPE_SELECTOR = '.tht-container, .tht-sched, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]';
 const TRUNCATABLE_SELECTOR = '.tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name';
 const GLOBAL_STATE_KEY = '__thymerSharedTooltipV1';
-const TOOLTIP_VERSION = 3;
+const TOOLTIP_VERSION = 4;
 const INITIAL_HOVER_DELAY_MS = 350;
 const WARM_WINDOW_MS = 450;
 
@@ -44,6 +44,8 @@ export function hideThymerTooltip() {
 	state.target = null;
 	if (state.el) {
 		state.el.classList.remove('is-visible');
+		state.el.style.opacity = '';
+		state.el.style.visibility = '';
 	}
 }
 
@@ -115,6 +117,8 @@ function showTooltipFor(info) {
 		state.el = tip;
 	}
 	const tip = state.el;
+	tip.style.opacity = '';
+	tip.style.visibility = '';
 	const wasVisible = tip.classList.contains('is-visible');
 	state.target = info.target;
 	state.lastShownAt = Date.now();
@@ -191,6 +195,7 @@ export function ensureThymerTooltip() {
 
 	document.addEventListener('mouseover', onOver, { passive: true });
 	document.addEventListener('mouseout', onOut, { passive: true });
+	document.addEventListener('mouseleave', hideThymerTooltip, { passive: true });
 	document.addEventListener('focusin', onFocusIn, { passive: true });
 	document.addEventListener('focusout', hideThymerTooltip, { passive: true });
 	document.addEventListener('pointerdown', hideThymerTooltip, { passive: true, capture: true });
@@ -200,6 +205,7 @@ export function ensureThymerTooltip() {
 		clearHoverTimer(state);
 		document.removeEventListener('mouseover', onOver, { passive: true });
 		document.removeEventListener('mouseout', onOut, { passive: true });
+		document.removeEventListener('mouseleave', hideThymerTooltip, { passive: true });
 		document.removeEventListener('focusin', onFocusIn, { passive: true });
 		document.removeEventListener('focusout', hideThymerTooltip, { passive: true });
 		document.removeEventListener('pointerdown', hideThymerTooltip, { passive: true, capture: true });

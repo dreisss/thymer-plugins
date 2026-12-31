@@ -1234,7 +1234,7 @@ var plugins = (() => {
   var PLUGIN_SCOPE_SELECTOR = ".tht-container, .tht-sched, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]";
   var TRUNCATABLE_SELECTOR = ".tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name";
   var GLOBAL_STATE_KEY = "__thymerSharedTooltipV1";
-  var TOOLTIP_VERSION = 3;
+  var TOOLTIP_VERSION = 4;
   var INITIAL_HOVER_DELAY_MS = 350;
   var WARM_WINDOW_MS = 450;
   function getGlobalState() {
@@ -1270,6 +1270,8 @@ var plugins = (() => {
     state.target = null;
     if (state.el) {
       state.el.classList.remove("is-visible");
+      state.el.style.opacity = "";
+      state.el.style.visibility = "";
     }
   }
   __name(hideThymerTooltip, "hideThymerTooltip");
@@ -1323,6 +1325,8 @@ var plugins = (() => {
       state.el = tip2;
     }
     const tip = state.el;
+    tip.style.opacity = "";
+    tip.style.visibility = "";
     const wasVisible = tip.classList.contains("is-visible");
     state.target = info.target;
     state.lastShownAt = Date.now();
@@ -1393,6 +1397,7 @@ var plugins = (() => {
     }, "onKeyDown");
     document.addEventListener("mouseover", onOver, { passive: true });
     document.addEventListener("mouseout", onOut, { passive: true });
+    document.addEventListener("mouseleave", hideThymerTooltip, { passive: true });
     document.addEventListener("focusin", onFocusIn, { passive: true });
     document.addEventListener("focusout", hideThymerTooltip, { passive: true });
     document.addEventListener("pointerdown", hideThymerTooltip, { passive: true, capture: true });
@@ -1402,6 +1407,7 @@ var plugins = (() => {
       clearHoverTimer(state);
       document.removeEventListener("mouseover", onOver, { passive: true });
       document.removeEventListener("mouseout", onOut, { passive: true });
+      document.removeEventListener("mouseleave", hideThymerTooltip, { passive: true });
       document.removeEventListener("focusin", onFocusIn, { passive: true });
       document.removeEventListener("focusout", hideThymerTooltip, { passive: true });
       document.removeEventListener("pointerdown", hideThymerTooltip, { passive: true, capture: true });
