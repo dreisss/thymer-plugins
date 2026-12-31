@@ -2318,7 +2318,8 @@ export function buildStyles() {
 		}
 
 		/* ====== Journal Header Trigger & Clean Day Popup Modal ====== */
-		.tht-journal-trigger {
+		.tht-journal-trigger,
+		.tht-journal-trigger.button-minimal-hover {
 			margin-left: 2px;
 			display: inline-flex;
 			align-items: center;
@@ -2326,7 +2327,7 @@ export function buildStyles() {
 			height: 27px;
 			padding: 0 7px;
 			border: 1px solid transparent;
-			border-radius: 3px;
+			border-radius: var(--radius-normal, 6px);
 			color: var(--text-muted);
 			font-size: 14px;
 			font-weight: 400;
@@ -2338,8 +2339,10 @@ export function buildStyles() {
 			margin-left: auto;
 		}
 
-		.tht-journal-trigger:hover {
+		.tht-journal-trigger:hover,
+		.tht-journal-trigger.button-minimal-hover:hover {
 			color: var(--text-default);
+			border-radius: var(--radius-normal, 6px);
 		}
 
 		.tht-journal-trigger:focus-visible {
