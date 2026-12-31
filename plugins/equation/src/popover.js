@@ -225,6 +225,9 @@ const popoverImpl = {
 				caretEl.style.display = 'none';
 				return;
 			}
+			if (textarea.clientWidth > 0) {
+				caretMirror.style.width = `${textarea.clientWidth}px`;
+			}
 			const val = textarea.value || '';
 			caretMirror.textContent = '';
 			caretMirror.appendChild(document.createTextNode(val.slice(0, start)));
@@ -234,13 +237,20 @@ const popoverImpl = {
 			caretMirror.appendChild(anchor);
 			caretMirror.appendChild(document.createTextNode(val.slice(start)));
 
+			const wasHidden = caretEl.style.display === 'none' || !caretEl.style.display;
 			const left = Math.max(0, (anchor.offsetLeft || 0) - (textarea.scrollLeft || 0));
 			const top = Math.max(0, (anchor.offsetTop || 0) - (textarea.scrollTop || 0));
 			const height = anchor.offsetHeight || 20;
+			if (wasHidden) caretEl.style.transition = 'none';
 			caretEl.style.left = `${left}px`;
 			caretEl.style.top = `${top}px`;
 			caretEl.style.height = `${height}px`;
 			caretEl.style.display = 'block';
+			if (wasHidden) {
+				requestAnimationFrame(() => {
+					if (this.activeSession?.textareaEl === textarea) caretEl.style.transition = '';
+				});
+			}
 			if (restartBlink) {
 				caretEl.classList.remove('caret-blink');
 				requestAnimationFrame(() => {
@@ -601,15 +611,20 @@ const popoverImpl = {
 		this.positionPopover();
 
 		const onViewportChange = () => this.positionPopover();
+		const onDocSelectionChange = () => {
+			if (document.activeElement === textarea) syncCaret(false);
+		};
+		document.addEventListener?.('selectionchange', onDocSelectionChange);
 		if (typeof window !== 'undefined' && window.visualViewport) {
 			window.visualViewport.addEventListener('resize', onViewportChange, { passive: true });
 			window.visualViewport.addEventListener('scroll', onViewportChange, { passive: true });
-			if (this.activeSession) {
-				this.activeSession.cleanupViewport = () => {
-					window.visualViewport?.removeEventListener('resize', onViewportChange);
-					window.visualViewport?.removeEventListener('scroll', onViewportChange);
-				};
-			}
+		}
+		if (this.activeSession) {
+			this.activeSession.cleanupViewport = () => {
+				document.removeEventListener?.('selectionchange', onDocSelectionChange);
+				window.visualViewport?.removeEventListener('resize', onViewportChange);
+				window.visualViewport?.removeEventListener('scroll', onViewportChange);
+			};
 		}
 
 		// 2º move o foco exclusivamente para o textarea e só então seleciona o conteúdo interno
@@ -961,11 +976,32 @@ const popoverImpl = {
 		// Garante foco real de teclado no editor do Thymer logo após posicionar o caret
 		this.restoreThymerEditorFocus(activePanelEl, savedFocusEl);
 
-		// Sincroniza apenas a altura do cursor nos frames imediatos (NUNCA dispara 2º clique em <350ms,
-		// impedindo 100% qualquer double-click que selecione o bloco ou o texto adjacente)
+		// Sincroniza a posição exata na borda direita (se caiu 1 char após espaço/texto, recua 1 passo)
+		// e a altura do cursor nos frames imediatos (NUNCA dispara 2º clique em <350ms).
 		requestAnimationFrame(() => {
 			if (!this.unloaded && !this.activeSession && widgetEl.isConnected) {
-				this.restoreThymerEditorFocus(this.ui.getActivePanel()?.getElement() || null, savedFocusEl);
+				const panelEl = this.ui.getActivePanel()?.getElement() || null;
+				const focusedTarget = this.restoreThymerEditorFocus(panelEl, savedFocusEl);
+				if (side === 'after') {
+					const nextRect = this.getNextSiblingStartRect(widgetEl);
+					const caret = this.getVisibleCaret(panelEl);
+					if (nextRect && caret) {
+						const er = widgetEl.getBoundingClientRect();
+						const cr = caret.getBoundingClientRect();
+						const rightEdge = Math.min(er.right, nextRect.left);
+						if (cr.left > rightEdge + 1.5 && cr.left <= nextRect.right + 4) {
+							this.isSyntheticPlacement = true;
+							try {
+								const keyTarget = focusedTarget || document;
+								const evInit = { key: 'ArrowLeft', code: 'ArrowLeft', keyCode: 37, which: 37, bubbles: true, cancelable: true, composed: true };
+								keyTarget.dispatchEvent(new KeyboardEvent('keydown', evInit));
+								keyTarget.dispatchEvent(new KeyboardEvent('keyup', evInit));
+							} catch {} finally {
+								this.isSyntheticPlacement = false;
+							}
+						}
+					}
+				}
 				this.syncCaretScale();
 			}
 		});

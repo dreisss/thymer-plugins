@@ -2337,44 +2337,28 @@ export class Plugin extends AppPlugin {
 				if (r.width === 0 && r.height === 0) continue;
 
 				if (dir === 'right') {
+					// Só entra ao apertar → quando a posição real do cursor (cr.left) está
+					// imediatamente na borda esquerda do bloco (nunca 1–2 caracteres antes).
 					if (cy < r.top - 10 || cy > r.bottom + 10) continue;
-					const inset = Math.min(8, r.width * 0.45);
-					const onFirstChar = cr.left >= r.left - 8 && cr.left <= r.left + inset;
-					const rightBeforeFirstChar = cr.right >= r.left - 8 && cr.right <= r.left + inset;
-					if (onFirstChar) return { el, entryMode: 'on-start' };
-					if (rightBeforeFirstChar) return { el, entryMode: 'before-gap' };
-					const prevRect = this.popoverController.getPrevSiblingEndRect(el);
-					if (prevRect && prevRect.height > 0) {
-						const pcy = (prevRect.top + prevRect.bottom) / 2;
-						if (Math.abs(cy - pcy) <= 14 && cr.right >= prevRect.right - 2 && cr.left <= r.left + 4) {
-							return { el, entryMode: 'before-gap' };
-						}
+					if (Math.abs(cr.left - r.left) <= 3) {
+						return { el, entryMode: 'on-start' };
 					}
 					continue;
 				}
 
-				// dir === 'left': 1º verifica se o cursor está exatamente sobre o 1º caractere após a equação
-				const nextRect = this.popoverController.getNextSiblingStartRect(el);
-				if (nextRect && nextRect.height > 0) {
-					const ncy = (nextRect.top + nextRect.bottom) / 2;
-					if (Math.abs(cy - ncy) <= 14 && cr.left >= r.right - 8 && cr.left <= nextRect.right + 8) {
-						return { el, entryMode: 'after' };
-					}
-				}
-
-				// 2º verifica encostado à direita da borda visível do bloco (inclui espaço simples após o bloco)
+				// dir === 'left': só entra ao apertar ← quando cr.left está imediatamente na borda
+				// direita do bloco (compensando eventual padding-right de hover via nextRect.left).
 				if (cy >= r.top - 10 && cy <= r.bottom + 10) {
-					const inset = Math.min(8, r.width * 0.45);
-					const rightTol = nextRect ? 10 : 18;
-					if (
-						(cr.left >= r.right - inset && cr.left <= r.right + rightTol) ||
-						(cr.right >= r.right - inset && cr.right <= r.right + rightTol)
-					) {
+					const nextRect = this.popoverController.getNextSiblingStartRect(el);
+					const rightEdge = (nextRect && nextRect.height > 0 && nextRect.left >= r.left && nextRect.left <= r.right + 4)
+						? Math.min(r.right, nextRect.left)
+						: r.right;
+					if (Math.abs(cr.left - rightEdge) <= 3) {
 						return { el, entryMode: 'after' };
 					}
 				}
 
-				// 3º fallback para bloco 100% largo cujo cursor à direita quebrou para o início da linha logo abaixo
+				// Fallback para bloco 100% largo cujo cursor à direita quebrou para o início da linha logo abaixo
 				const elLineEl = this.findLineElement(el);
 				if (
 					caretLineEl &&

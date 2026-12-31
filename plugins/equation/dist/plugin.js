@@ -4991,6 +4991,9 @@ var plugins = (() => {
           caretEl.style.display = "none";
           return;
         }
+        if (textarea.clientWidth > 0) {
+          caretMirror.style.width = `${textarea.clientWidth}px`;
+        }
         const val = textarea.value || "";
         caretMirror.textContent = "";
         caretMirror.appendChild(document.createTextNode(val.slice(0, start)));
@@ -4999,13 +5002,20 @@ var plugins = (() => {
         anchor.textContent = "\u200B";
         caretMirror.appendChild(anchor);
         caretMirror.appendChild(document.createTextNode(val.slice(start)));
+        const wasHidden = caretEl.style.display === "none" || !caretEl.style.display;
         const left = Math.max(0, (anchor.offsetLeft || 0) - (textarea.scrollLeft || 0));
         const top = Math.max(0, (anchor.offsetTop || 0) - (textarea.scrollTop || 0));
         const height = anchor.offsetHeight || 20;
+        if (wasHidden) caretEl.style.transition = "none";
         caretEl.style.left = `${left}px`;
         caretEl.style.top = `${top}px`;
         caretEl.style.height = `${height}px`;
         caretEl.style.display = "block";
+        if (wasHidden) {
+          requestAnimationFrame(() => {
+            if (this.activeSession?.textareaEl === textarea) caretEl.style.transition = "";
+          });
+        }
         if (restartBlink) {
           caretEl.classList.remove("caret-blink");
           requestAnimationFrame(() => {
@@ -5341,15 +5351,20 @@ var plugins = (() => {
       syncPreview();
       this.positionPopover();
       const onViewportChange = /* @__PURE__ */ __name(() => this.positionPopover(), "onViewportChange");
+      const onDocSelectionChange = /* @__PURE__ */ __name(() => {
+        if (document.activeElement === textarea) syncCaret(false);
+      }, "onDocSelectionChange");
+      document.addEventListener?.("selectionchange", onDocSelectionChange);
       if (typeof window !== "undefined" && window.visualViewport) {
         window.visualViewport.addEventListener("resize", onViewportChange, { passive: true });
         window.visualViewport.addEventListener("scroll", onViewportChange, { passive: true });
-        if (this.activeSession) {
-          this.activeSession.cleanupViewport = () => {
-            window.visualViewport?.removeEventListener("resize", onViewportChange);
-            window.visualViewport?.removeEventListener("scroll", onViewportChange);
-          };
-        }
+      }
+      if (this.activeSession) {
+        this.activeSession.cleanupViewport = () => {
+          document.removeEventListener?.("selectionchange", onDocSelectionChange);
+          window.visualViewport?.removeEventListener("resize", onViewportChange);
+          window.visualViewport?.removeEventListener("scroll", onViewportChange);
+        };
       }
       const applyInitialSelection = /* @__PURE__ */ __name(() => {
         if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
@@ -5651,7 +5666,29 @@ var plugins = (() => {
       this.restoreThymerEditorFocus(activePanelEl, savedFocusEl);
       requestAnimationFrame(() => {
         if (!this.unloaded && !this.activeSession && widgetEl.isConnected) {
-          this.restoreThymerEditorFocus(this.ui.getActivePanel()?.getElement() || null, savedFocusEl);
+          const panelEl = this.ui.getActivePanel()?.getElement() || null;
+          const focusedTarget = this.restoreThymerEditorFocus(panelEl, savedFocusEl);
+          if (side === "after") {
+            const nextRect = this.getNextSiblingStartRect(widgetEl);
+            const caret = this.getVisibleCaret(panelEl);
+            if (nextRect && caret) {
+              const er = widgetEl.getBoundingClientRect();
+              const cr = caret.getBoundingClientRect();
+              const rightEdge = Math.min(er.right, nextRect.left);
+              if (cr.left > rightEdge + 1.5 && cr.left <= nextRect.right + 4) {
+                this.isSyntheticPlacement = true;
+                try {
+                  const keyTarget = focusedTarget || document;
+                  const evInit = { key: "ArrowLeft", code: "ArrowLeft", keyCode: 37, which: 37, bubbles: true, cancelable: true, composed: true };
+                  keyTarget.dispatchEvent(new KeyboardEvent("keydown", evInit));
+                  keyTarget.dispatchEvent(new KeyboardEvent("keyup", evInit));
+                } catch {
+                } finally {
+                  this.isSyntheticPlacement = false;
+                }
+              }
+            }
+          }
           this.syncCaretScale();
         }
       });
@@ -8651,31 +8688,15 @@ var plugins = (() => {
           if (r.width === 0 && r.height === 0) continue;
           if (dir === "right") {
             if (cy < r.top - 10 || cy > r.bottom + 10) continue;
-            const inset = Math.min(8, r.width * 0.45);
-            const onFirstChar = cr.left >= r.left - 8 && cr.left <= r.left + inset;
-            const rightBeforeFirstChar = cr.right >= r.left - 8 && cr.right <= r.left + inset;
-            if (onFirstChar) return { el, entryMode: "on-start" };
-            if (rightBeforeFirstChar) return { el, entryMode: "before-gap" };
-            const prevRect = this.popoverController.getPrevSiblingEndRect(el);
-            if (prevRect && prevRect.height > 0) {
-              const pcy = (prevRect.top + prevRect.bottom) / 2;
-              if (Math.abs(cy - pcy) <= 14 && cr.right >= prevRect.right - 2 && cr.left <= r.left + 4) {
-                return { el, entryMode: "before-gap" };
-              }
+            if (Math.abs(cr.left - r.left) <= 3) {
+              return { el, entryMode: "on-start" };
             }
             continue;
           }
-          const nextRect = this.popoverController.getNextSiblingStartRect(el);
-          if (nextRect && nextRect.height > 0) {
-            const ncy = (nextRect.top + nextRect.bottom) / 2;
-            if (Math.abs(cy - ncy) <= 14 && cr.left >= r.right - 8 && cr.left <= nextRect.right + 8) {
-              return { el, entryMode: "after" };
-            }
-          }
           if (cy >= r.top - 10 && cy <= r.bottom + 10) {
-            const inset = Math.min(8, r.width * 0.45);
-            const rightTol = nextRect ? 10 : 18;
-            if (cr.left >= r.right - inset && cr.left <= r.right + rightTol || cr.right >= r.right - inset && cr.right <= r.right + rightTol) {
+            const nextRect = this.popoverController.getNextSiblingStartRect(el);
+            const rightEdge = nextRect && nextRect.height > 0 && nextRect.left >= r.left && nextRect.left <= r.right + 4 ? Math.min(r.right, nextRect.left) : r.right;
+            if (Math.abs(cr.left - rightEdge) <= 3) {
               return { el, entryMode: "after" };
             }
           }

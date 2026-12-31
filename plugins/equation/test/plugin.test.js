@@ -868,4 +868,42 @@ describe('Plugin performance & behavior regression tests', () => {
 			globalThis.MouseEvent = origMouseEvent;
 		}
 	});
+
+	it('findAdjacentEquation only enters when caret is immediately adjacent to block edge (<= 3px)', () => {
+		const lineEl = createMockElement('div', { classes: ['line-div'] });
+		const widgetEl = createMockElement('a', {
+			classes: ['teq-inline'],
+			dataset: { teqLatex: 'E = mc^2' }
+		});
+		widgetEl.getBoundingClientRect = () => ({ left: 640.5, right: 701.3, top: 230, bottom: 250, width: 60.8, height: 20 });
+		lineEl.appendChild(widgetEl);
+		env.body.appendChild(lineEl);
+
+		let mockCaretRect = { left: 626.5, right: 636.4, top: 230, bottom: 250, width: 9.9, height: 20 };
+		const mockCaret = createMockElement('div', { classes: ['listview-caret-self'] });
+		mockCaret.getBoundingClientRect = () => mockCaretRect;
+		plugin.getVisibleCaret = () => mockCaret;
+		plugin.findLineUnderCaret = () => lineEl;
+		plugin.popoverController.getNextSiblingStartRect = () => ({ left: 701.3, right: 705.4, top: 230, bottom: 250, width: 4.1, height: 20 });
+
+		// 2 chars before block ("Hell|o [eq]") — must NOT enter
+		assert.equal(plugin.findAdjacentEquation('right'), null);
+
+		// Before space ("Hello| [eq]") — must NOT skip space
+		mockCaretRect = { left: 636.4, right: 640.5, top: 230, bottom: 250, width: 4.1, height: 20 };
+		assert.equal(plugin.findAdjacentEquation('right'), null);
+
+		// Immediately at left edge ("Hello |[eq]") — MUST enter
+		mockCaretRect = { left: 640.5, right: 649.4, top: 230, bottom: 250, width: 8.9, height: 20 };
+		assert.equal(plugin.findAdjacentEquation('right')?.el, widgetEl);
+
+		// After space on right ("[eq] |world") — must NOT skip space
+		mockCaretRect = { left: 705.4, right: 718.1, top: 230, bottom: 250, width: 12.7, height: 20 };
+		assert.equal(plugin.findAdjacentEquation('left'), null);
+
+		// Immediately at right edge ("[eq]| world"), even when hovered (+4px padding-right) — MUST enter
+		widgetEl.getBoundingClientRect = () => ({ left: 640.5, right: 705.3, top: 230, bottom: 250, width: 64.8, height: 20 });
+		mockCaretRect = { left: 701.3, right: 705.4, top: 230, bottom: 250, width: 4.1, height: 20 };
+		assert.equal(plugin.findAdjacentEquation('left')?.el, widgetEl);
+	});
 });
