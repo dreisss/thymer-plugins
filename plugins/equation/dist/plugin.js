@@ -24,6 +24,121 @@ var plugins = (() => {
     Plugin: () => Plugin
   });
 
+  // plugins/equation/src/caret-position.js
+  var readCaretDestination = /* @__PURE__ */ __name((caretEl) => {
+    if (!caretEl?.isConnected) return null;
+    const cr = caretEl.getBoundingClientRect();
+    if (cr.width === 0 && cr.height === 0) return null;
+    const cs = typeof window !== "undefined" && window.getComputedStyle ? window.getComputedStyle(caretEl) : null;
+    const currentMarginTop = cs ? parseFloat(cs.marginTop) || 0 : 0;
+    let left = cr.left;
+    let top = cr.top - currentMarginTop;
+    const inlineH = parseFloat(caretEl.style?.height);
+    const height = Number.isFinite(inlineH) && inlineH > 0 ? inlineH : cr.height || 20;
+    let destLeft = parseFloat(caretEl.style?.left);
+    let destTop = parseFloat(caretEl.style?.top);
+    if ((Number.isNaN(destLeft) || Number.isNaN(destTop)) && caretEl.style?.transform) {
+      const tm = caretEl.style.transform.match(/translate(?:3d)?\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/);
+      if (tm) {
+        if (Number.isNaN(destLeft)) destLeft = parseFloat(tm[1]);
+        if (Number.isNaN(destTop)) destTop = parseFloat(tm[2]);
+      }
+    }
+    if (caretEl.offsetParent && (!Number.isNaN(destLeft) || !Number.isNaN(destTop))) {
+      const op = (
+        /** @type {HTMLElement} */
+        caretEl.offsetParent
+      );
+      const opRect = op.getBoundingClientRect();
+      const opCs = typeof window !== "undefined" && window.getComputedStyle ? window.getComputedStyle(op) : null;
+      const bl = opCs ? parseFloat(opCs.borderLeftWidth) || 0 : 0;
+      const bt = opCs ? parseFloat(opCs.borderTopWidth) || 0 : 0;
+      if (!Number.isNaN(destLeft)) left = opRect.left + bl - (op.scrollLeft || 0) + destLeft;
+      if (!Number.isNaN(destTop)) top = opRect.top + bt - (op.scrollTop || 0) + destTop;
+    }
+    return { left, top, height };
+  }, "readCaretDestination");
+
+  // plugins/equation/src/cursor-core.js
+  var EDGE_TOLERANCE_PX = 3;
+  var VERTICAL_TOLERANCE_PX = 10;
+  function computeRightExitPoint(eqRect, nextRect, viewportWidth = 1024) {
+    const x = Math.min(viewportWidth - 2, Math.max(2, eqRect.right + 0.25));
+    const y = nextRect?.height > 0 ? nextRect.top + nextRect.height / 2 : (eqRect.top + eqRect.bottom) / 2;
+    return { x, y };
+  }
+  __name(computeRightExitPoint, "computeRightExitPoint");
+  function resolveDirectionalEntry(caretDest, lineEquations, dir, lastClosed = null) {
+    if (dir !== "left" && dir !== "right") return null;
+    if (caretDest) {
+      const cy = caretDest.top + (caretDest.height || 20) / 2;
+      for (const eq of lineEquations || []) {
+        if (!eq || eq.width <= 0 && eq.height <= 0) continue;
+        if (dir === "right") {
+          if (cy < eq.top - VERTICAL_TOLERANCE_PX || cy > eq.bottom + VERTICAL_TOLERANCE_PX) continue;
+          if (Math.abs(caretDest.left - eq.left) <= EDGE_TOLERANCE_PX) {
+            return { id: eq.id, entryMode: "arrow-left-edge" };
+          }
+          continue;
+        }
+        if (cy >= eq.top - VERTICAL_TOLERANCE_PX && cy <= eq.bottom + VERTICAL_TOLERANCE_PX) {
+          const rightEdge = eq.nextChar && eq.nextChar.height > 0 && eq.nextChar.left >= eq.left && eq.nextChar.left <= eq.right + 4 ? Math.min(eq.right, eq.nextChar.left) : eq.right;
+          if (Math.abs(caretDest.left - rightEdge) <= EDGE_TOLERANCE_PX) {
+            return { id: eq.id, entryMode: "arrow-right-edge" };
+          }
+        }
+        if (eq.sameLine && caretDest.top >= eq.bottom - 4 && caretDest.top <= eq.bottom + 26) {
+          const lineLeft = typeof eq.lineLeft === "number" ? eq.lineLeft : eq.left;
+          if (caretDest.left <= Math.max(lineLeft, eq.left) + 8) {
+            return { id: eq.id, entryMode: "arrow-right-edge" };
+          }
+        }
+      }
+      return null;
+    }
+    if (lastClosed && lastClosed.id != null) {
+      if (dir === "left" && lastClosed.side === "after") {
+        return { id: lastClosed.id, entryMode: "arrow-right-edge" };
+      }
+      if (dir === "right" && lastClosed.side === "before") {
+        return { id: lastClosed.id, entryMode: "arrow-left-edge" };
+      }
+    }
+    return null;
+  }
+  __name(resolveDirectionalEntry, "resolveDirectionalEntry");
+  function decidePopoverKey(keyInput, selection, value, acCount = 0, isValid = true) {
+    const key = keyInput?.key || "";
+    const shift = Boolean(keyInput?.shiftKey);
+    const mod = Boolean(keyInput?.ctrlKey || keyInput?.metaKey || keyInput?.altKey);
+    const start = selection?.start ?? 0;
+    const end = selection?.end ?? 0;
+    const len = (value || "").length;
+    if (acCount > 0) {
+      if (key === "ArrowDown") return { kind: "ac-move", delta: 1 };
+      if (key === "ArrowUp") return { kind: "ac-move", delta: -1 };
+      if (key === "Tab" || key === "Enter" && !shift) return { kind: "ac-apply" };
+      if (key === "Escape") return { kind: "ac-close" };
+    }
+    if (key === "Enter" && !shift && !mod) {
+      return isValid ? { kind: "exit", side: "after", commit: true } : { kind: "noop" };
+    }
+    if (key === "Escape") {
+      return { kind: "exit", side: "after", commit: Boolean(isValid && (value || "").trim().length > 0) };
+    }
+    if (key === "ArrowLeft" && !shift && !mod && start === 0 && end === 0) {
+      return { kind: "exit", side: "before", commit: Boolean(isValid) };
+    }
+    if (key === "ArrowRight" && !shift && !mod && start === len && end === len) {
+      return { kind: "exit", side: "after", commit: Boolean(isValid) };
+    }
+    if (key === "Backspace" && !mod && len === 0) {
+      return { kind: "exit", side: "delete", commit: true };
+    }
+    return { kind: "native" };
+  }
+  __name(decidePopoverKey, "decidePopoverKey");
+
   // shared/thymer-ui/tooltip.js
   var PLUGIN_SCOPE_SELECTOR = ".tht-container, .tht-sched, .tht-sched-shell, .tui-backdrop, .tui-popover, .teq-popover, .teq-ac-container, [data-tui-root]";
   var TRUNCATABLE_SELECTOR = ".tht-habit-name, .tht-sched-event-title > span, .tht-sched-block-title > span, .tht-sched-month-item-lbl, .tht-list-item-name";
@@ -4211,7 +4326,7 @@ var plugins = (() => {
 		/* Chip de edi\xE7\xE3o estritamente limitado ao conte\xFAdo (zero shift horizontal no hover/edi\xE7\xE3o) */
 		.teq-inline.teq-editing {
 			background-color: var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default, currentColor) 12%, transparent)) !important;
-			box-shadow: 0 0 0 2px var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default, currentColor) 12%, transparent)) !important;
+			box-shadow: none !important;
 			color: var(--text-default, inherit) !important;
 		}
 
@@ -4805,534 +4920,6 @@ var plugins = (() => {
   }
   __name(buildCSS, "buildCSS");
 
-  // plugins/equation/src/cursor-core.js
-  var EDGE_TOLERANCE_PX = 3;
-  var VERTICAL_TOLERANCE_PX = 10;
-  var NARROW_CHAR_MAX_WIDTH_PX = 7.5;
-  var SYNTHETIC_CLICK_COOLDOWN_MS = 420;
-  function resolveDirectionalEntry(caretDest, lineEquations, dir, lastClosed = null) {
-    if (dir !== "left" && dir !== "right") return null;
-    if (caretDest) {
-      const cy = caretDest.top + (caretDest.height || 20) / 2;
-      for (const eq of lineEquations || []) {
-        if (!eq || eq.width <= 0 && eq.height <= 0) continue;
-        if (dir === "right") {
-          if (cy < eq.top - VERTICAL_TOLERANCE_PX || cy > eq.bottom + VERTICAL_TOLERANCE_PX) continue;
-          if (Math.abs(caretDest.left - eq.left) <= EDGE_TOLERANCE_PX) {
-            return { id: eq.id, entryMode: "arrow-left-edge" };
-          }
-          continue;
-        }
-        if (cy >= eq.top - VERTICAL_TOLERANCE_PX && cy <= eq.bottom + VERTICAL_TOLERANCE_PX) {
-          const rightEdge = eq.nextChar && eq.nextChar.height > 0 && eq.nextChar.left >= eq.left && eq.nextChar.left <= eq.right + 4 ? Math.min(eq.right, eq.nextChar.left) : eq.right;
-          if (Math.abs(caretDest.left - rightEdge) <= EDGE_TOLERANCE_PX) {
-            return { id: eq.id, entryMode: "arrow-right-edge" };
-          }
-        }
-        if (eq.sameLine && caretDest.top >= eq.bottom - 4 && caretDest.top <= eq.bottom + 26) {
-          const lineLeft = typeof eq.lineLeft === "number" ? eq.lineLeft : eq.left;
-          if (caretDest.left <= Math.max(lineLeft, eq.left) + 8) {
-            return { id: eq.id, entryMode: "arrow-right-edge" };
-          }
-        }
-      }
-      return null;
-    }
-    if (lastClosed && lastClosed.id != null) {
-      if (dir === "left" && lastClosed.side === "after") {
-        return { id: lastClosed.id, entryMode: "arrow-right-edge" };
-      }
-      if (dir === "right" && lastClosed.side === "before") {
-        return { id: lastClosed.id, entryMode: "arrow-left-edge" };
-      }
-    }
-    return null;
-  }
-  __name(resolveDirectionalEntry, "resolveDirectionalEntry");
-  function decidePopoverKey(keyInput, selection, value, acCount = 0, isValid = true) {
-    const key = keyInput?.key || "";
-    const shift = Boolean(keyInput?.shiftKey);
-    const mod = Boolean(keyInput?.ctrlKey || keyInput?.metaKey || keyInput?.altKey);
-    const start = selection?.start ?? 0;
-    const end = selection?.end ?? 0;
-    const len = (value || "").length;
-    if (acCount > 0) {
-      if (key === "ArrowDown") return { kind: "ac-move", delta: 1 };
-      if (key === "ArrowUp") return { kind: "ac-move", delta: -1 };
-      if (key === "Tab" || key === "Enter" && !shift) return { kind: "ac-apply" };
-      if (key === "Escape") return { kind: "ac-close" };
-    }
-    if (key === "Enter" && !shift && !mod) {
-      return isValid ? { kind: "exit", side: "after", commit: true } : { kind: "noop" };
-    }
-    if (key === "Escape") {
-      return { kind: "exit", side: "after", commit: Boolean(isValid && (value || "").trim().length > 0) };
-    }
-    if (key === "ArrowLeft" && !shift && !mod && start === 0 && end === 0) {
-      return { kind: "exit", side: "before", commit: Boolean(isValid) };
-    }
-    if (key === "ArrowRight" && !shift && !mod && start === len && end === len) {
-      return { kind: "exit", side: "after", commit: Boolean(isValid) };
-    }
-    if (key === "Backspace" && !mod && len === 0) {
-      return { kind: "exit", side: "delete", commit: true };
-    }
-    return { kind: "native" };
-  }
-  __name(decidePopoverKey, "decidePopoverKey");
-  function computeLandingPoint(eqGeom, lineRect, side, viewportWidth = 1024) {
-    const midY = typeof eqGeom.textMidY === "number" ? eqGeom.textMidY : (eqGeom.top + eqGeom.bottom) / 2;
-    const clampX = /* @__PURE__ */ __name((x) => Math.max(2, Math.min(Math.max(2, viewportWidth - 2), x)), "clampX");
-    if (side === "before") {
-      const inset = Math.min(0.5, Math.max(0.1, (eqGeom.width || 0) * 0.25));
-      return {
-        x: clampX(eqGeom.left + inset),
-        y: midY,
-        expectedEdgeX: eqGeom.left
-      };
-    }
-    return {
-      x: clampX(eqGeom.right + 0.5),
-      y: midY,
-      expectedEdgeX: eqGeom.right
-    };
-  }
-  __name(computeLandingPoint, "computeLandingPoint");
-  function classifyRightClickOvershoot(eqGeom, landingX, fontSizePx = 16) {
-    const nc = eqGeom?.nextChar;
-    if (!nc || !(nc.width > 0)) return "no";
-    const eqMidY = (eqGeom.top + eqGeom.bottom) / 2;
-    if (typeof nc.top === "number" && typeof nc.bottom === "number") {
-      const ncMidY = (nc.top + nc.bottom) / 2;
-      if (Math.abs(ncMidY - eqMidY) > VERTICAL_TOLERANCE_PX + 8) return "no";
-    }
-    const halfCharW = Math.max(2.5, (fontSizePx || 16) * 0.551 / 2);
-    const threshold = landingX + halfCharW;
-    const delta = nc.right - threshold;
-    if (delta < -0.5) return "sure";
-    if (delta <= 1.2) return "maybe";
-    return "no";
-  }
-  __name(classifyRightClickOvershoot, "classifyRightClickOvershoot");
-  function needsNarrowCharStepBack(caretDest, eqGeom, side) {
-    if (side !== "after" || !caretDest || !eqGeom?.nextChar) return false;
-    const nc = eqGeom.nextChar;
-    if (!(nc.width > 0 && nc.width <= NARROW_CHAR_MAX_WIDTH_PX)) return false;
-    const rightEdge = Math.min(eqGeom.right, nc.left);
-    const landedPastRightEdge = caretDest.left > rightEdge + 1.5;
-    const landedAtNextCharEnd = caretDest.left >= nc.right - 1.5 && caretDest.left <= nc.right + 3.5;
-    return landedPastRightEdge && landedAtNextCharEnd;
-  }
-  __name(needsNarrowCharStepBack, "needsNarrowCharStepBack");
-  function canDispatchSyntheticClick(lastClickAt, nowMs, cooldownMs = SYNTHETIC_CLICK_COOLDOWN_MS) {
-    if (!lastClickAt || lastClickAt <= 0) return true;
-    return nowMs - lastClickAt >= cooldownMs;
-  }
-  __name(canDispatchSyntheticClick, "canDispatchSyntheticClick");
-
-  // plugins/equation/src/thymer-editor-bridge.js
-  function createThymerEditorBridge(deps = {}) {
-    const getActivePanelEl = deps.getActivePanelEl || (() => null);
-    const findLineElement = deps.findLineElement || ((el) => el?.closest?.(".line-div, .listitem, .line-item, .ed-line") || el?.parentElement || null);
-    const findLineUnderCaret = deps.findLineUnderCaret || (() => null);
-    const getLineTextMidY = deps.getLineTextMidY || ((el) => {
-      const r = el.getBoundingClientRect();
-      return (r.top + r.bottom) / 2;
-    });
-    const onSyntheticChange = deps.onSyntheticChange || (() => {
-    });
-    const onCaretPlaced = deps.onCaretPlaced || (() => {
-    });
-    const nowMs = deps.clock || (() => typeof performance !== "undefined" ? performance.now() : Date.now());
-    let lastSyntheticClick = { at: 0, x: -9999, y: -9999 };
-    let pendingVerifyRaf = null;
-    const cancelPending = /* @__PURE__ */ __name(() => {
-      if (pendingVerifyRaf !== null && typeof cancelAnimationFrame === "function") {
-        cancelAnimationFrame(pendingVerifyRaf);
-      }
-      pendingVerifyRaf = null;
-    }, "cancelPending");
-    const withSyntheticGuard = /* @__PURE__ */ __name((fn) => {
-      onSyntheticChange(true);
-      try {
-        return fn();
-      } finally {
-        onSyntheticChange(false);
-      }
-    }, "withSyntheticGuard");
-    const getVisibleCaret = /* @__PURE__ */ __name((panelEl = null) => {
-      const root = panelEl || (typeof document !== "undefined" ? document : null);
-      if (!root?.querySelectorAll) return null;
-      const carets = root.querySelectorAll(".listview-caret-self");
-      for (const c of carets) {
-        const el = (
-          /** @type {HTMLElement} */
-          c
-        );
-        if (el.classList?.contains?.("teq-caret")) continue;
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 && r.height === 0) continue;
-        const cs = typeof window !== "undefined" && window.getComputedStyle ? window.getComputedStyle(el) : null;
-        if (cs && (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0")) continue;
-        return el;
-      }
-      return panelEl ? getVisibleCaret(null) : null;
-    }, "getVisibleCaret");
-    const readCaretDestination = /* @__PURE__ */ __name((caretEl) => {
-      if (!caretEl?.isConnected) return null;
-      const cr = caretEl.getBoundingClientRect();
-      if (cr.width === 0 && cr.height === 0) return null;
-      const cs = typeof window !== "undefined" && window.getComputedStyle ? window.getComputedStyle(caretEl) : null;
-      const currentMarginTop = cs ? parseFloat(cs.marginTop) || 0 : 0;
-      let left = cr.left;
-      let top = cr.top - currentMarginTop;
-      const inlineH = parseFloat(caretEl.style?.height);
-      const height = Number.isFinite(inlineH) && inlineH > 0 ? inlineH : cr.height || 20;
-      let destLeft = parseFloat(caretEl.style?.left);
-      let destTop = parseFloat(caretEl.style?.top);
-      if ((Number.isNaN(destLeft) || Number.isNaN(destTop)) && caretEl.style?.transform) {
-        const tm = caretEl.style.transform.match(/translate(?:3d)?\(\s*(-?[\d.]+)px\s*,\s*(-?[\d.]+)px/);
-        if (tm) {
-          if (Number.isNaN(destLeft)) destLeft = parseFloat(tm[1]);
-          if (Number.isNaN(destTop)) destTop = parseFloat(tm[2]);
-        }
-      }
-      if (caretEl.offsetParent && (!Number.isNaN(destLeft) || !Number.isNaN(destTop))) {
-        const op = (
-          /** @type {HTMLElement} */
-          caretEl.offsetParent
-        );
-        const opRect = op.getBoundingClientRect();
-        const opCs = typeof window !== "undefined" && window.getComputedStyle ? window.getComputedStyle(op) : null;
-        const bl = opCs ? parseFloat(opCs.borderLeftWidth) || 0 : 0;
-        const bt = opCs ? parseFloat(opCs.borderTopWidth) || 0 : 0;
-        if (!Number.isNaN(destLeft)) left = opRect.left + bl - (op.scrollLeft || 0) + destLeft;
-        if (!Number.isNaN(destTop)) top = opRect.top + bt - (op.scrollTop || 0) + destTop;
-      }
-      return { left, top, height };
-    }, "readCaretDestination");
-    const readDestinationCaret = /* @__PURE__ */ __name((panelEl = null) => {
-      const caretEl = getVisibleCaret(panelEl ?? getActivePanelEl());
-      return caretEl ? readCaretDestination(caretEl) : null;
-    }, "readDestinationCaret");
-    const getNextSiblingCharRect = /* @__PURE__ */ __name((widgetEl) => {
-      const lineEl = findLineElement(widgetEl);
-      if (!lineEl || !widgetEl?.isConnected || typeof document === "undefined" || !document.createTreeWalker) {
-        return null;
-      }
-      const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-        acceptNode: /* @__PURE__ */ __name((n) => {
-          if (n.nodeType === 1) {
-            const el = (
-              /** @type {HTMLElement} */
-              n
-            );
-            if (el === widgetEl) return NodeFilter.FILTER_SKIP;
-            if (el.classList?.contains("teq-inline")) return NodeFilter.FILTER_ACCEPT;
-            if (el.classList?.contains("listview-caret-self")) return NodeFilter.FILTER_REJECT;
-            return NodeFilter.FILTER_SKIP;
-          }
-          if (!n.nodeValue || n.nodeValue.length === 0) return NodeFilter.FILTER_REJECT;
-          const p = n.parentElement;
-          if (!p || p.closest(".teq-inline, .listview-caret-self")) return NodeFilter.FILTER_REJECT;
-          return NodeFilter.FILTER_ACCEPT;
-        }, "acceptNode")
-      });
-      const range = document.createRange();
-      let node;
-      while (node = walker.nextNode()) {
-        const pos = widgetEl.compareDocumentPosition ? widgetEl.compareDocumentPosition(node) : 0;
-        if (!(pos & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
-        if (node.nodeType === 1) return null;
-        range.setStart(node, 0);
-        range.setEnd(node, 1);
-        const nr = range.getBoundingClientRect();
-        if (nr.height > 0) {
-          return {
-            left: nr.left,
-            right: nr.right,
-            top: nr.top,
-            bottom: nr.bottom,
-            width: nr.width,
-            height: nr.height
-          };
-        }
-      }
-      return null;
-    }, "getNextSiblingCharRect");
-    const readEquationGeometry = /* @__PURE__ */ __name((widgetEl) => {
-      if (!widgetEl?.isConnected) return null;
-      const r = widgetEl.getBoundingClientRect();
-      if (r.width === 0 && r.height === 0) return null;
-      const lineEl = findLineElement(widgetEl);
-      const lineRect = lineEl?.getBoundingClientRect?.() || null;
-      const fontHost = lineEl?.querySelector?.(".lineitem-text") || lineEl || widgetEl;
-      const cs = typeof window !== "undefined" && window.getComputedStyle && fontHost ? window.getComputedStyle(fontHost) : null;
-      const fontSize = cs ? parseFloat(cs.fontSize) || 16 : 16;
-      return {
-        id: widgetEl,
-        el: widgetEl,
-        left: r.left,
-        right: r.right,
-        top: r.top,
-        bottom: r.bottom,
-        width: r.width,
-        height: r.height,
-        textMidY: getLineTextMidY(widgetEl),
-        nextChar: getNextSiblingCharRect(widgetEl),
-        lineEl,
-        lineRect,
-        lineLeft: lineRect ? lineRect.left : r.left,
-        fontSize
-      };
-    }, "readEquationGeometry");
-    const readLineContext = /* @__PURE__ */ __name((panelEl = null) => {
-      const resolvedPanel = panelEl ?? getActivePanelEl();
-      const caretEl = getVisibleCaret(resolvedPanel);
-      const caret = caretEl ? readCaretDestination(caretEl) : null;
-      const caretLineEl = caretEl ? findLineUnderCaret(resolvedPanel, caretEl) : null;
-      const scope = caretLineEl || resolvedPanel || (typeof document !== "undefined" ? document : null);
-      const equations = [];
-      if (scope?.querySelectorAll) {
-        for (const w of scope.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
-          const el = (
-            /** @type {HTMLElement} */
-            w
-          );
-          const geom = readEquationGeometry(el);
-          if (!geom) continue;
-          geom.sameLine = Boolean(caretLineEl && geom.lineEl === caretLineEl);
-          equations.push(geom);
-        }
-      }
-      return { caret, caretEl, lineEl: caretLineEl, equations };
-    }, "readLineContext");
-    const findNeighborEquation = /* @__PURE__ */ __name((widgetEl, side) => {
-      if (!widgetEl?.isConnected) return null;
-      const r = widgetEl.getBoundingClientRect();
-      const cy = (r.top + r.bottom) / 2;
-      const panelEl = getActivePanelEl() || (typeof document !== "undefined" ? document : null);
-      if (!panelEl?.querySelectorAll) return null;
-      let best = null;
-      let bestDist = Infinity;
-      for (const w of panelEl.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
-        const el = (
-          /** @type {HTMLElement} */
-          w
-        );
-        if (el === widgetEl) continue;
-        const nr = el.getBoundingClientRect();
-        if (nr.width === 0 && nr.height === 0) continue;
-        if (cy < nr.top - 8 || cy > nr.bottom + 8) continue;
-        const dist = side === "after" ? nr.left - r.right : r.left - nr.right;
-        if (dist >= -4 && dist <= 6 && dist < bestDist) {
-          bestDist = dist;
-          best = el;
-        }
-      }
-      return best;
-    }, "findNeighborEquation");
-    const resolveVirtualInput = /* @__PURE__ */ __name((panelEl = null) => {
-      if (typeof document !== "undefined") {
-        const wrapper = document.getElementById("virtualinput-wrapper");
-        if (wrapper?.isConnected) {
-          if (wrapper.shadowRoot) {
-            const inner = wrapper.shadowRoot.querySelector('textarea#virtualinput, textarea, input, [contenteditable="true"]');
-            if (inner) return (
-              /** @type {HTMLElement} */
-              inner
-            );
-          }
-          return wrapper;
-        }
-      }
-      const scope = panelEl ?? getActivePanelEl();
-      if (scope?.querySelector) {
-        return (
-          /** @type {HTMLElement|null} */
-          scope.querySelector('listview-editor, [contenteditable="true"], textarea:not(.teq-textarea)')
-        );
-      }
-      return null;
-    }, "resolveVirtualInput");
-    const isVirtualInputFocused = /* @__PURE__ */ __name(() => {
-      if (typeof document === "undefined") return false;
-      const wrapper = document.getElementById("virtualinput-wrapper");
-      if (!wrapper?.isConnected) return false;
-      if (document.activeElement !== wrapper) return false;
-      if (wrapper.shadowRoot) {
-        return Boolean(wrapper.shadowRoot.activeElement);
-      }
-      return true;
-    }, "isVirtualInputFocused");
-    const focusVirtualInput = /* @__PURE__ */ __name((panelEl = null) => {
-      const target = resolveVirtualInput(panelEl);
-      if (target && typeof target.focus === "function") {
-        try {
-          target.focus({ preventScroll: true });
-        } catch {
-        }
-      }
-      return target;
-    }, "focusVirtualInput");
-    const resolveSafeClickTarget = /* @__PURE__ */ __name((lineEl, widgetEl = null) => {
-      const isSafe = /* @__PURE__ */ __name((el) => {
-        if (!el?.isConnected) return false;
-        if (el.tagName === "A" || el.tagName === "LISTVIEW-EDITOR") return false;
-        if (el.classList?.contains?.("teq-inline") || el.classList?.contains?.("clickable")) return false;
-        if (el.closest?.(".teq-inline, a, .item-drag-handle")) return false;
-        return true;
-      }, "isSafe");
-      const directLineDiv = widgetEl?.closest?.(".line-div") || (lineEl?.classList?.contains?.("line-div") ? lineEl : lineEl?.querySelector?.(".line-div"));
-      if (isSafe(directLineDiv)) return directLineDiv;
-      if (isSafe(lineEl)) return lineEl;
-      const parent = widgetEl?.parentElement || null;
-      if (isSafe(parent)) return parent;
-      const listItem = (lineEl || widgetEl)?.closest?.(".listitem, .line-item, .ed-line") || null;
-      if (isSafe(listItem)) return listItem;
-      return null;
-    }, "resolveSafeClickTarget");
-    const dispatchSinglePointerClick = /* @__PURE__ */ __name((target, x, y, opts = {}) => {
-      if (!target?.isConnected || typeof PointerEvent === "undefined") return false;
-      const now = nowMs();
-      const sameSpot = Math.abs(lastSyntheticClick.x - x) <= 8 && Math.abs(lastSyntheticClick.y - y) <= 8;
-      if (!opts.bypassCooldown && sameSpot && !canDispatchSyntheticClick(lastSyntheticClick.at, now)) {
-        return false;
-      }
-      try {
-        window.getSelection?.()?.removeAllRanges?.();
-      } catch {
-      }
-      const ptrInit = {
-        bubbles: true,
-        cancelable: true,
-        clientX: x,
-        clientY: y,
-        button: 0,
-        buttons: 1,
-        detail: 1,
-        pointerId: 1,
-        pointerType: "mouse",
-        isPrimary: true
-      };
-      withSyntheticGuard(() => {
-        try {
-          target.dispatchEvent(new PointerEvent("pointerdown", ptrInit));
-          target.dispatchEvent(new PointerEvent("pointerup", { ...ptrInit, buttons: 0 }));
-        } catch {
-        }
-      });
-      lastSyntheticClick = { at: now, x, y };
-      return true;
-    }, "dispatchSinglePointerClick");
-    const stepCaretLeft = /* @__PURE__ */ __name((panelEl = null) => {
-      const target = focusVirtualInput(panelEl) || (typeof document !== "undefined" ? document : null);
-      if (!target?.dispatchEvent || typeof KeyboardEvent === "undefined") return;
-      const evInit = {
-        key: "ArrowLeft",
-        code: "ArrowLeft",
-        keyCode: 37,
-        which: 37,
-        bubbles: true,
-        cancelable: true,
-        composed: true
-      };
-      withSyntheticGuard(() => {
-        try {
-          target.dispatchEvent(new KeyboardEvent("keydown", evInit));
-          target.dispatchEvent(new KeyboardEvent("keyup", evInit));
-        } catch {
-        }
-      });
-    }, "stepCaretLeft");
-    const placeCaretAround = /* @__PURE__ */ __name((widgetEl, side, opts = {}) => {
-      cancelPending();
-      if (!widgetEl?.isConnected || side !== "before" && side !== "after") {
-        focusVirtualInput(opts.panelEl);
-        return { placed: false, eqGeom: null, landing: null };
-      }
-      const eqGeom = readEquationGeometry(widgetEl);
-      if (!eqGeom) {
-        focusVirtualInput(opts.panelEl);
-        return { placed: false, eqGeom: null, landing: null };
-      }
-      const viewportW = typeof window !== "undefined" ? window.innerWidth || 1024 : 1024;
-      const landing = computeLandingPoint(eqGeom, eqGeom.lineRect, side, viewportW);
-      const safeTarget = resolveSafeClickTarget(eqGeom.lineEl, widgetEl);
-      let placed = false;
-      if (safeTarget) {
-        placed = dispatchSinglePointerClick(safeTarget, landing.x, landing.y, { bypassCooldown: Boolean(opts.bypassCooldown) });
-      }
-      try {
-        window.getSelection?.()?.removeAllRanges?.();
-      } catch {
-      }
-      if (!isVirtualInputFocused()) {
-        focusVirtualInput(opts.panelEl);
-      }
-      if (placed && side === "after") {
-        const overshoot = classifyRightClickOvershoot(eqGeom, landing.x, eqGeom.fontSize);
-        if (overshoot === "sure") {
-          stepCaretLeft(opts.panelEl);
-        } else if (overshoot === "maybe" && typeof requestAnimationFrame === "function") {
-          pendingVerifyRaf = requestAnimationFrame(() => {
-            pendingVerifyRaf = null;
-            if (opts.shouldCancel?.()) return;
-            const caretDest = readDestinationCaret(opts.panelEl);
-            if (needsNarrowCharStepBack(caretDest, eqGeom, "after")) {
-              stepCaretLeft(opts.panelEl);
-            }
-            onCaretPlaced();
-          });
-        }
-      }
-      onCaretPlaced();
-      return { placed, eqGeom, landing };
-    }, "placeCaretAround");
-    const placeCaretAtPoint = /* @__PURE__ */ __name((lineEl, x, y, opts = {}) => {
-      cancelPending();
-      const safeTarget = resolveSafeClickTarget(lineEl, null);
-      let placed = false;
-      if (safeTarget) {
-        placed = dispatchSinglePointerClick(safeTarget, x, y, { bypassCooldown: Boolean(opts.bypassCooldown) });
-      }
-      try {
-        window.getSelection?.()?.removeAllRanges?.();
-      } catch {
-      }
-      if (!isVirtualInputFocused()) {
-        focusVirtualInput(opts.panelEl);
-      }
-      onCaretPlaced();
-      return placed;
-    }, "placeCaretAtPoint");
-    const setEditingChrome = /* @__PURE__ */ __name((active) => {
-      if (typeof document !== "undefined" && document.body?.classList) {
-        document.body.classList.toggle("teq-editing-active", Boolean(active));
-      }
-    }, "setEditingChrome");
-    return {
-      getVisibleCaret,
-      readCaretDestination,
-      readDestinationCaret,
-      getNextSiblingCharRect,
-      readEquationGeometry,
-      readLineContext,
-      findNeighborEquation,
-      resolveVirtualInput,
-      isVirtualInputFocused,
-      focusVirtualInput,
-      resolveSafeClickTarget,
-      dispatchSinglePointerClick,
-      stepCaretLeft,
-      placeCaretAround,
-      placeCaretAtPoint,
-      setEditingChrome,
-      cancelPending
-    };
-  }
-  __name(createThymerEditorBridge, "createThymerEditorBridge");
-
   // plugins/equation/src/popover.js
   var isMobileViewport = /* @__PURE__ */ __name(() => {
     try {
@@ -5341,186 +4928,97 @@ var plugins = (() => {
       return false;
     }
   }, "isMobileViewport");
-  var QUICK_KEYS = [
-    { label: "\\", insert: "\\", cursorOffset: 0 },
-    { label: "{ }", insert: "{}", cursorOffset: -1 },
-    { label: "^", insert: "^{}", cursorOffset: -1 },
-    { label: "_", insert: "_{}", cursorOffset: -1 },
-    { label: "a/b", insert: "\\frac{}{}", cursorOffset: -3 },
-    { label: "\u221A", insert: "\\sqrt{}", cursorOffset: -1 },
-    { label: "\u2211", insert: "\\sum_{}^{}", cursorOffset: -4 },
-    { label: "\u222B", insert: "\\int_{}^{}", cursorOffset: -4 },
-    { label: "\xB7", insert: "\\cdot ", cursorOffset: 0 },
-    { label: "\xB1", insert: "\\pm ", cursorOffset: 0 },
-    { label: "\u03B1", insert: "\\alpha ", cursorOffset: 0 },
-    { label: "\u03C0", insert: "\\pi ", cursorOffset: 0 }
-  ];
-  function createEquationPopoverController(host, injectedBridge = null) {
-    const bridge = injectedBridge || createThymerEditorBridge({
-      getActivePanelEl: /* @__PURE__ */ __name(() => host.ui?.getActivePanel?.()?.getElement?.() || null, "getActivePanelEl"),
-      findLineElement: /* @__PURE__ */ __name((el) => host.findLineElement?.(el) || el?.closest?.(".line-div, .listitem, .line-item, .ed-line") || el?.parentElement || null, "findLineElement"),
-      findLineUnderCaret: /* @__PURE__ */ __name((panelEl, caretEl) => host.findLineUnderCaret?.(panelEl, caretEl) || null, "findLineUnderCaret"),
-      getLineTextMidY: /* @__PURE__ */ __name((el) => host.getLineTextMidY?.(el) ?? (el.getBoundingClientRect().top + el.getBoundingClientRect().bottom) / 2, "getLineTextMidY"),
-      onSyntheticChange: /* @__PURE__ */ __name((active) => {
-        host.isSyntheticPlacement = Boolean(active);
-      }, "onSyntheticChange"),
-      onCaretPlaced: /* @__PURE__ */ __name(() => host.syncCaretScale?.(), "onCaretPlaced")
-    });
-    let phase = "idle";
-    let activeSession = null;
-    let lastClosedEq = null;
-    let lastThymerFocusEl = null;
-    let sessionEpoch = 0;
-    const resolveLiveWidget = /* @__PURE__ */ __name((s, finalLatex, okCommit) => {
-      if (s.widgetEl?.isConnected) return s.widgetEl;
-      const expectedHref = encodeEquationUrl(okCommit ? finalLatex : s.prevValidLatex);
-      const panelEl = (s.panel || host.ui?.getActivePanel?.())?.getElement?.() || document;
-      if (!panelEl?.querySelectorAll) return null;
-      const pickFromList = /* @__PURE__ */ __name((list) => {
-        if (!list.length) return null;
-        const exactIdx = list.filter((el) => (
-          /** @type {HTMLElement} */
-          el.dataset?.teqIndex === String(s.occIndex)
-        ));
-        const pool = exactIdx.length > 0 ? exactIdx : list;
-        if (pool.length === 1 || !s.anchorRect) return (
-          /** @type {HTMLElement} */
-          pool[0]
-        );
-        let best = pool[0];
-        let bestDist = Infinity;
-        for (const el of pool) {
-          const br = el.getBoundingClientRect();
-          const dist = Math.abs(br.top - s.anchorRect.top) * 4 + Math.abs(br.left - s.anchorRect.left);
-          if (dist < bestDist) {
-            bestDist = dist;
-            best = el;
-          }
-        }
-        return (
-          /** @type {HTMLElement} */
-          best
-        );
-      }, "pickFromList");
-      if (s.lineEl?.isConnected && s.lineEl.querySelectorAll) {
-        const inSameLine = Array.from(s.lineEl.querySelectorAll(".teq-inline")).filter(
-          (el) => (
-            /** @type {HTMLElement} */
-            el.dataset?.teqHref === expectedHref
-          )
-        );
-        if (inSameLine.length > 0) return pickFromList(inSameLine);
-      }
-      const allMatches = Array.from(panelEl.querySelectorAll(".teq-inline")).filter(
-        (el) => (
-          /** @type {HTMLElement} */
-          el.dataset?.teqHref === expectedHref
-        )
-      );
-      if (s.lineGuid && host.extractGuid) {
-        const sameGuidMatches = allMatches.filter(
-          (el) => host.extractGuid(host.findLineElement(el)) === s.lineGuid
-        );
-        if (sameGuidMatches.length > 0) return pickFromList(sameGuidMatches);
-      }
-      return pickFromList(allMatches);
-    }, "resolveLiveWidget");
-    const positionPopover = /* @__PURE__ */ __name(() => {
-      const s = activeSession;
-      if (!s) return;
-      const { widgetEl, popoverEl } = s;
-      if (!widgetEl?.isConnected || !popoverEl) return;
-      const rect = widgetEl.getBoundingClientRect();
-      const pop = popoverEl.getBoundingClientRect();
-      const vv = typeof window !== "undefined" ? window.visualViewport : null;
-      const vpTop = vv ? vv.offsetTop : 0;
-      const vpLeft = vv ? vv.offsetLeft : 0;
-      const vpWidth = vv ? vv.width : typeof window !== "undefined" ? window.innerWidth : 1024;
-      const vpHeight = vv ? vv.height : typeof window !== "undefined" ? window.innerHeight : 768;
-      const isMobile = isMobileViewport();
-      let top;
-      if (isMobile) {
-        top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 8);
-        const safeTop = vpTop + 56;
-        const safeBottom = top - 16;
-        if (rect.bottom > safeBottom || rect.top < safeTop) {
-          let scroller = widgetEl.parentElement;
-          while (scroller && scroller !== document.body) {
-            const st = getComputedStyle(scroller);
-            if (/(auto|scroll)/.test(st.overflowY) && scroller.scrollHeight > scroller.clientHeight + 4) break;
-            scroller = scroller.parentElement;
-          }
-          const targetY = safeTop + Math.max(12, Math.min(80, (safeBottom - safeTop - rect.height) * 0.45));
-          const delta = rect.top - targetY;
-          if (Math.abs(delta) > 6) {
-            if (scroller && scroller !== document.body) scroller.scrollTop += delta;
-            else window.scrollBy?.(0, delta);
-          }
-        }
-      } else {
-        top = rect.bottom + 5;
-        if (top + pop.height > vpTop + vpHeight - 10) {
-          if (rect.top - pop.height - 5 >= vpTop + 8) {
-            top = rect.top - pop.height - 5;
-          } else {
-            top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 10);
-          }
-        }
-      }
-      const left = isMobile ? Math.max(vpLeft + 8, Math.round(vpLeft + (vpWidth - pop.width) / 2)) : Math.max(vpLeft + 8, Math.min(vpLeft + vpWidth - pop.width - 8, rect.left));
-      popoverEl.style.top = `${Math.round(top)}px`;
-      popoverEl.style.left = `${Math.round(left)}px`;
-      s.posAC?.();
-    }, "positionPopover");
-    const teardownSessionDom = /* @__PURE__ */ __name((s) => {
-      if (!s) return;
-      s.cleanupViewport?.();
-      s.acContainerEl?.remove?.();
-      s.popoverEl?.remove?.();
-      bridge.setEditingChrome(false);
-    }, "teardownSessionDom");
-    const openEquationByElement = /* @__PURE__ */ __name((widgetEl, entryMode = "click") => {
-      if (phase === "disposed" || host.unloaded || !widgetEl?.isConnected) return;
-      const lineEl = host.findLineElement?.(widgetEl) || null;
+  var EquationEditor = class {
+    static {
+      __name(this, "EquationEditor");
+    }
+    constructor(host) {
+      this.host = host;
+      this.editorFrames = /* @__PURE__ */ new Set();
+      this.placementEpoch = 0;
+      this.pendingPlacement = null;
+      this.activeSession = null;
+      this.lastClosedEq = null;
+      this.lastThymerFocusEl = null;
+      this.isSyntheticPlacement = false;
+    }
+    dispose() {
+      this.cancelPlacement();
+      for (const id of this.editorFrames) cancelAnimationFrame(id);
+      this.editorFrames.clear();
+      this.closePopover(false, "none").catch((err) => console.error("[Equation] Editor cleanup failed:", err));
+      this.lastClosedEq = null;
+      this.lastThymerFocusEl = null;
+    }
+    flushPlacement() {
+      this.pendingPlacement?.();
+      this.cancelPlacement();
+    }
+    editorFrame(fn) {
+      const id = requestAnimationFrame(() => {
+        this.editorFrames.delete(id);
+        if (!this.host.unloaded) fn();
+      });
+      this.editorFrames.add(id);
+    }
+    // Match 5154924: let the popover blur and leave the DOM before hitting
+    // the line. A fast second key can arrive before the next paint.
+    queuePlacement(place) {
+      this.pendingPlacement = place;
+      this.editorFrame(() => {
+        if (this.pendingPlacement !== place) return;
+        this.pendingPlacement = null;
+        place();
+      });
+    }
+    // A new interaction takes precedence over a delayed caret recovery.
+    cancelPlacement() {
+      this.placementEpoch++;
+      this.pendingPlacement = null;
+    }
+    // =========================================================================
+    // 6. POPOVER NATIVO + SYNTAX HIGHLIGHTING + AUTOCOMPLETE COM DOCUMENTAÇÃO
+    // =========================================================================
+    openEquationByElement(widgetEl, entryMode = "click") {
+      const lineEl = this.host.findLineElement(widgetEl);
       const href = getEquationHref(widgetEl);
       const fromHref = decodeEquationUrl(href);
-      const latex = fromHref !== null ? fromHref === EQ_NEW_TOKEN ? "" : fromHref : widgetEl.dataset?.teqLatex || "";
-      return openPopover({
+      const latex = fromHref !== null ? fromHref === EQ_NEW_TOKEN ? "" : fromHref : widgetEl.dataset.teqLatex || "";
+      return this.openPopover({
         widgetEl,
         latex,
         isNew: fromHref === EQ_NEW_TOKEN,
-        occIndex: Number(widgetEl.dataset?.teqIndex) || 0,
+        occIndex: Number(widgetEl.dataset.teqIndex) || 0,
         lineEl,
         entryMode: fromHref === EQ_NEW_TOKEN ? "new" : entryMode
       });
-    }, "openEquationByElement");
-    const openPopover = /* @__PURE__ */ __name(async ({ widgetEl, latex, isNew, occIndex, lineEl, entryMode = "click" }) => {
-      if (phase === "disposed" || host.unloaded) return;
-      const myOpenEpoch = ++sessionEpoch;
-      if (!host.katex && host.ensureKaTeX) {
-        await host.ensureKaTeX();
-        if (phase === "disposed" || host.unloaded || myOpenEpoch !== sessionEpoch) return;
-      }
-      if (activeSession) {
-        await closePopover(true, "none");
-        if (phase === "disposed" || host.unloaded || myOpenEpoch !== sessionEpoch) return;
-      }
-      if (!widgetEl?.isConnected) return;
-      bridge.cancelPending();
+    }
+    async openPopover({ widgetEl, latex, isNew, occIndex, lineEl, entryMode = "click" }) {
+      this.cancelPlacement();
+      if (!this.host.katex) await this.host.ensureKaTeX();
+      if (this.host.unloaded) return;
+      if (this.activeSession) await this.closePopover(true, "none");
+      if (this.host.unloaded || this.activeSession || !widgetEl?.isConnected) return;
       const prevFocus = (
         /** @type {HTMLElement|null} */
-        typeof document !== "undefined" ? document.activeElement : null
+        document.activeElement
       );
-      const savedEditorFocus = prevFocus && prevFocus !== document.body && prevFocus !== document.documentElement && !prevFocus.closest?.(".teq-popover, .teq-modal-backdrop") ? prevFocus : lastThymerFocusEl;
-      if (savedEditorFocus) lastThymerFocusEl = savedEditorFocus;
+      const savedEditorFocus = prevFocus && prevFocus !== document.body && prevFocus !== document.documentElement && !prevFocus.closest?.(".teq-popover, .teq-modal-backdrop") ? prevFocus : this.lastThymerFocusEl;
+      if (savedEditorFocus) this.lastThymerFocusEl = savedEditorFocus;
       if (entryMode === "click") {
         try {
-          window.getSelection?.()?.removeAllRanges?.();
+          window.getSelection()?.removeAllRanges();
         } catch {
         }
       }
-      const panel = host.ui?.getActivePanel?.() || null;
-      const record = panel?.getActiveRecord?.() || null;
+      if (prevFocus && prevFocus !== document.body && prevFocus !== document.documentElement) {
+        try {
+          prevFocus.blur();
+        } catch {
+        }
+      }
+      const panel = this.host.ui.getActivePanel();
+      const record = panel?.getActiveRecord() || null;
       const popover = document.createElement("div");
       popover.className = "teq-popover";
       popover.setAttribute("role", "dialog");
@@ -5535,13 +5033,9 @@ var plugins = (() => {
       const caretMirror = document.createElement("pre");
       caretMirror.className = "teq-hl-backdrop teq-caret-mirror";
       caretMirror.setAttribute("aria-hidden", "true");
-      const caretLayer = document.createElement("div");
-      caretLayer.className = "teq-caret-layer listview-carets";
-      caretLayer.setAttribute("aria-hidden", "true");
       const caretEl = document.createElement("div");
       caretEl.className = "teq-caret listview-caret listview-caret-self caret-blink";
       caretEl.setAttribute("aria-hidden", "true");
-      caretLayer.appendChild(caretEl);
       const textarea = document.createElement("textarea");
       textarea.className = "teq-textarea tui-scroll";
       textarea.rows = 1;
@@ -5555,7 +5049,10 @@ var plugins = (() => {
       wrap.appendChild(backdrop);
       wrap.appendChild(caretMirror);
       wrap.appendChild(textarea);
-      wrap.appendChild(caretLayer);
+      const layer = document.createElement("div");
+      layer.className = "teq-caret-layer";
+      layer.appendChild(caretEl);
+      wrap.appendChild(layer);
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
       doneBtn.className = "teq-done-btn";
@@ -5569,7 +5066,21 @@ var plugins = (() => {
       popover.appendChild(errorBox);
       const mobileBar = document.createElement("div");
       mobileBar.className = "teq-mobile-bar";
-      for (const qk of QUICK_KEYS) {
+      const quickKeys = [
+        { label: "\\", insert: "\\", cursorOffset: 0 },
+        { label: "{ }", insert: "{}", cursorOffset: -1 },
+        { label: "^", insert: "^{}", cursorOffset: -1 },
+        { label: "_", insert: "_{}", cursorOffset: -1 },
+        { label: "a/b", insert: "\\frac{}{}", cursorOffset: -3 },
+        { label: "\u221A", insert: "\\sqrt{}", cursorOffset: -1 },
+        { label: "\u2211", insert: "\\sum_{}^{}", cursorOffset: -4 },
+        { label: "\u222B", insert: "\\int_{}^{}", cursorOffset: -4 },
+        { label: "\xB7", insert: "\\cdot ", cursorOffset: 0 },
+        { label: "\xB1", insert: "\\pm ", cursorOffset: 0 },
+        { label: "\u03B1", insert: "\\alpha ", cursorOffset: 0 },
+        { label: "\u03C0", insert: "\\pi ", cursorOffset: 0 }
+      ];
+      for (const qk of quickKeys) {
         const kb = document.createElement("button");
         kb.type = "button";
         kb.className = "teq-mobile-key";
@@ -5579,7 +5090,11 @@ var plugins = (() => {
           ev.preventDefault();
         });
         kb.addEventListener("pointerdown", (ev) => {
-          tapStart = { x: ev.clientX, y: ev.clientY, scrollLeft: mobileBar.scrollLeft };
+          tapStart = {
+            x: ev.clientX,
+            y: ev.clientY,
+            scrollLeft: mobileBar.scrollLeft
+          };
         }, { passive: true });
         kb.addEventListener("pointercancel", () => {
           tapStart = null;
@@ -5593,11 +5108,11 @@ var plugins = (() => {
           if (dx > 10 || dy > 10 || ds > 6) return;
           ev.preventDefault();
           ev.stopPropagation();
-          const sPos = textarea.selectionStart;
-          const ePos = textarea.selectionEnd;
+          const s = textarea.selectionStart;
+          const e = textarea.selectionEnd;
           const val = textarea.value;
-          textarea.value = val.slice(0, sPos) + qk.insert + val.slice(ePos);
-          const nextPos = sPos + qk.insert.length + (qk.cursorOffset || 0);
+          textarea.value = val.slice(0, s) + qk.insert + val.slice(e);
+          const nextPos = s + qk.insert.length + (qk.cursorOffset || 0);
           textarea.setSelectionRange(nextPos, nextPos);
           textarea.dispatchEvent(new Event("input", { bubbles: true }));
           textarea.focus({ preventScroll: true });
@@ -5607,10 +5122,9 @@ var plugins = (() => {
       popover.appendChild(mobileBar);
       document.body.appendChild(popover);
       const initialRect = widgetEl?.isConnected ? widgetEl.getBoundingClientRect() : null;
-      const resolvedLineEl = lineEl || host.findLineElement?.(widgetEl) || null;
-      const resolvedLineGuid = host.extractGuid?.(resolvedLineEl) || null;
-      const session = {
-        epoch: myOpenEpoch,
+      const resolvedLineEl = lineEl || this.host.findLineElement(widgetEl);
+      const resolvedLineGuid = this.host.extractGuid(resolvedLineEl);
+      this.activeSession = {
         panel,
         record,
         widgetEl,
@@ -5620,13 +5134,11 @@ var plugins = (() => {
         doneBtnEl: doneBtn,
         errorBoxEl: errorBox,
         acContainerEl: null,
-        acDocEl: null,
-        acButtons: [],
         acItems: [],
         acIndex: 0,
         acStart: 0,
-        initialLatex: isNew ? EQ_NEW_TOKEN : latex || "",
-        prevValidLatex: isNew ? "" : latex || "",
+        initialLatex: isNew ? EQ_NEW_TOKEN : latex,
+        prevValidLatex: isNew ? "" : latex,
         isValid: true,
         occIndex,
         lineEl: resolvedLineEl,
@@ -5636,13 +5148,10 @@ var plugins = (() => {
         prevFocus: savedEditorFocus || null,
         closing: false
       };
-      activeSession = session;
-      phase = "editing";
-      bridge.setEditingChrome(true);
-      host.clearTallCaret?.();
-      const isCurrent = /* @__PURE__ */ __name(() => activeSession === session && !session.closing && phase === "editing", "isCurrent");
+      document.body.classList.add("teq-editing-active");
+      this.host.clearTallCaret();
       const syncCaret = /* @__PURE__ */ __name((restartBlink = false) => {
-        if (!isCurrent()) {
+        if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) {
           caretEl.style.display = "none";
           return;
         }
@@ -5674,14 +5183,16 @@ var plugins = (() => {
         caretEl.style.height = `${height}px`;
         caretEl.style.display = "block";
         if (wasHidden) {
-          requestAnimationFrame(() => {
-            if (isCurrent()) caretEl.style.transition = "";
+          this.editorFrame(() => {
+            if (this.activeSession?.textareaEl === textarea) caretEl.style.transition = "";
           });
         }
         if (restartBlink) {
           caretEl.classList.remove("caret-blink");
-          requestAnimationFrame(() => {
-            if (isCurrent()) caretEl.classList.add("caret-blink");
+          this.editorFrame(() => {
+            if (this.activeSession?.textareaEl === textarea && !this.activeSession.closing) {
+              caretEl.classList.add("caret-blink");
+            }
           });
         }
       }, "syncCaret");
@@ -5697,23 +5208,24 @@ var plugins = (() => {
         syncCaret(false);
       }, "resize");
       const closeAC = /* @__PURE__ */ __name(() => {
-        session.acContainerEl?.remove?.();
-        session.acContainerEl = null;
-        session.acDocEl = null;
-        session.acButtons = [];
-        session.acItems = [];
-        session.acIndex = 0;
+        if (!this.activeSession) return;
+        this.activeSession.acContainerEl?.remove();
+        this.activeSession.acContainerEl = null;
+        this.activeSession.acDocEl = null;
+        this.activeSession.acButtons = [];
+        this.activeSession.acItems = [];
+        this.activeSession.acIndex = 0;
       }, "closeAC");
       const posAC = /* @__PURE__ */ __name(() => {
-        const cont = session.acContainerEl;
+        const cont = this.activeSession?.acContainerEl;
         if (!cont || !popover.isConnected) return;
         const pr = popover.getBoundingClientRect();
         const cr = cont.getBoundingClientRect();
         const vv = typeof window !== "undefined" ? window.visualViewport : null;
         const vpTop = vv ? vv.offsetTop : 0;
         const vpLeft = vv ? vv.offsetLeft : 0;
-        const vpWidth = vv ? vv.width : typeof window !== "undefined" ? window.innerWidth : 1024;
-        const vpHeight = vv ? vv.height : typeof window !== "undefined" ? window.innerHeight : 768;
+        const vpWidth = vv ? vv.width : window.innerWidth;
+        const vpHeight = vv ? vv.height : window.innerHeight;
         let top;
         if (isMobileViewport()) {
           const aboveTop = pr.top - cr.height - 6;
@@ -5736,10 +5248,24 @@ var plugins = (() => {
         cont.style.top = `${Math.round(top)}px`;
         cont.style.left = `${Math.round(left)}px`;
       }, "posAC");
-      session.posAC = posAC;
+      if (this.activeSession) {
+        this.activeSession.posAC = posAC;
+      }
+      const applyAC = /* @__PURE__ */ __name((item) => {
+        if (!this.activeSession || !item) return;
+        const s = this.activeSession.acStart;
+        const e = textarea.selectionStart;
+        textarea.value = textarea.value.slice(0, s) + item.insert + textarea.value.slice(e);
+        const pos = s + item.cursor;
+        textarea.setSelectionRange(pos, pos);
+        closeAC();
+        syncPreview();
+        textarea.focus({ preventScroll: true });
+        syncCaret(true);
+      }, "applyAC");
       const renderDocPanel = /* @__PURE__ */ __name((docEl, item) => {
         if (!docEl || !item) return;
-        const previewRes = host.renderKaTeX ? host.renderKaTeX(item.ex || item.cmd) : { ok: false };
+        const previewRes = this.host.renderKaTeX(item.ex || item.cmd);
         const previewHtml = previewRes.ok ? previewRes.html || "" : escapeHtml(item.ex || item.cmd);
         docEl.innerHTML = `
 				<div class="teq-doc-header">
@@ -5751,80 +5277,19 @@ var plugins = (() => {
 				<div class="teq-doc-code">${escapeHtml(item.ex || item.insert)}</div>
 			`;
       }, "renderDocPanel");
-      let previewTimer = null;
-      const renderPreviewVisual = /* @__PURE__ */ __name(() => {
-        if (!isCurrent()) return;
-        const w = session.widgetEl;
-        const isBlock = w?.isConnected ? Boolean(host.isStandaloneEquationOnLine?.(w, session.lineEl)) : false;
-        const res = w?.isConnected && host.updateWidgetVisual ? host.updateWidgetVisual(w, textarea.value, true, null, isBlock) : host.renderKaTeX ? host.renderKaTeX(textarea.value, null, isBlock) : { ok: true };
-        session.isValid = Boolean(res?.ok);
-        if (session.isValid) {
-          errorBox.style.display = "none";
-          errorBox.innerHTML = "";
-          doneBtn.disabled = false;
-        } else {
-          errorBox.style.display = "block";
-          errorBox.innerHTML = `<strong>Invalid equation:</strong> ${escapeHtml(res?.error || "Syntax error")} <a class="teq-error-link" href="https://katex.org/docs/supported.html" target="_blank" rel="noopener noreferrer">Learn more</a>`;
-          doneBtn.disabled = true;
-        }
-        positionPopover();
-        posAC();
-      }, "renderPreviewVisual");
-      const flushPreview = /* @__PURE__ */ __name(() => {
-        if (previewTimer !== null) {
-          clearTimeout(previewTimer);
-          previewTimer = null;
-          renderPreviewVisual();
-        }
-      }, "flushPreview");
-      const cancelPreview = /* @__PURE__ */ __name(() => {
-        if (previewTimer !== null) {
-          clearTimeout(previewTimer);
-          previewTimer = null;
-        }
-      }, "cancelPreview");
-      session.flushPreview = flushPreview;
-      session.cancelPreview = cancelPreview;
-      const syncPreview = /* @__PURE__ */ __name((immediate = true) => {
-        if (!isCurrent()) return;
-        backdrop.innerHTML = highlightLatex(textarea.value);
-        resize();
-        if (immediate || textarea.value.length <= 40) {
-          cancelPreview();
-          renderPreviewVisual();
-          return;
-        }
-        cancelPreview();
-        previewTimer = setTimeout(() => {
-          previewTimer = null;
-          renderPreviewVisual();
-        }, 32);
-      }, "syncPreview");
-      const applyAC = /* @__PURE__ */ __name((item) => {
-        if (!isCurrent() || !item) return;
-        const sPos = session.acStart;
-        const ePos = textarea.selectionStart;
-        textarea.value = textarea.value.slice(0, sPos) + item.insert + textarea.value.slice(ePos);
-        const pos = sPos + item.cursor;
-        textarea.setSelectionRange(pos, pos);
-        closeAC();
-        syncPreview(true);
-        textarea.focus({ preventScroll: true });
-        syncCaret(true);
-      }, "applyAC");
       const renderAC = /* @__PURE__ */ __name(() => {
-        if (!isCurrent()) return;
-        const items = session.acItems;
+        if (!this.activeSession) return;
+        const items = this.activeSession.acItems;
         if (!items.length) {
           closeAC();
           return;
         }
-        let cont = session.acContainerEl;
+        let cont = this.activeSession.acContainerEl;
         if (!cont) {
           cont = document.createElement("div");
           cont.className = "teq-ac-container";
           document.body.appendChild(cont);
-          session.acContainerEl = cont;
+          this.activeSession.acContainerEl = cont;
         }
         cont.innerHTML = "";
         const menu = document.createElement("div");
@@ -5834,17 +5299,17 @@ var plugins = (() => {
         head.innerHTML = "<span>Suggestions</span><span>Tab / \u21B5</span>";
         menu.appendChild(head);
         let docEl = null;
-        if (host.settings?.showAutocompleteDocs !== false) {
+        if (this.host.settings.showAutocompleteDocs !== false) {
           docEl = document.createElement("div");
           docEl.className = "teq-ac-doc tui-scroll";
-          renderDocPanel(docEl, items[session.acIndex] || items[0]);
+          renderDocPanel(docEl, items[this.activeSession.acIndex] || items[0]);
         }
-        const showHints = host.settings?.showInputHints !== false;
+        const showHints = this.host.settings.showInputHints !== false;
         const buttons = [];
         items.forEach((item, i) => {
           const b = document.createElement("button");
           b.type = "button";
-          b.className = `teq-ac-item${i === session.acIndex ? " teq-ac-selected" : ""}`;
+          b.className = `teq-ac-item${i === this.activeSession.acIndex ? " teq-ac-selected" : ""}`;
           const hintHtml = showHints && item.args ? `<span class="teq-ac-args">${escapeHtml(item.args)}</span>` : "";
           b.innerHTML = `<span class="teq-ac-left"><span class="teq-ac-cmd">${escapeHtml(item.cmd)}</span>${hintHtml}</span><span class="teq-ac-cat">${escapeHtml(item.cat)}</span>`;
           b.addEventListener("mouseenter", () => {
@@ -5858,15 +5323,16 @@ var plugins = (() => {
           menu.appendChild(b);
           buttons.push(b);
         });
-        session.acDocEl = docEl;
-        session.acButtons = buttons;
+        this.activeSession.acDocEl = docEl;
+        this.activeSession.acButtons = buttons;
         cont.appendChild(menu);
         if (docEl) cont.appendChild(docEl);
         posAC();
-        buttons[session.acIndex]?.scrollIntoView?.({ block: "nearest" });
+        buttons[this.activeSession.acIndex]?.scrollIntoView?.({ block: "nearest" });
       }, "renderAC");
       const updateACSelection = /* @__PURE__ */ __name((prevIdx, nextIdx) => {
-        const buttons = session.acButtons || [];
+        if (!this.activeSession) return;
+        const buttons = this.activeSession.acButtons || [];
         if (!buttons.length) {
           renderAC();
           return;
@@ -5877,11 +5343,13 @@ var plugins = (() => {
           nextBtn.classList.add("teq-ac-selected");
           nextBtn.scrollIntoView?.({ block: "nearest" });
         }
-        const item = session.acItems[nextIdx];
-        if (session.acDocEl && item) renderDocPanel(session.acDocEl, item);
+        const item = this.activeSession.acItems[nextIdx];
+        if (this.activeSession.acDocEl && item) {
+          renderDocPanel(this.activeSession.acDocEl, item);
+        }
       }, "updateACSelection");
       const updateAC = /* @__PURE__ */ __name(() => {
-        if (!isCurrent() || textarea.selectionStart !== textarea.selectionEnd) {
+        if (!this.activeSession || textarea.selectionStart !== textarea.selectionEnd) {
           closeAC();
           return;
         }
@@ -5891,10 +5359,9 @@ var plugins = (() => {
           return;
         }
         const q = m[1].toLowerCase();
-        const acList = host.autocompleteList || [];
         const matches = [];
-        for (let i = 0; i < acList.length; i++) {
-          const c = acList[i];
+        for (let i = 0; i < this.host.autocompleteList.length; i++) {
+          const c = this.host.autocompleteList[i];
           const lower = c.cmdLower || c.cmd.toLowerCase();
           if (lower.startsWith(q)) {
             matches.push(c);
@@ -5905,11 +5372,62 @@ var plugins = (() => {
           closeAC();
           return;
         }
-        session.acItems = matches;
-        session.acIndex = Math.min(session.acIndex, matches.length - 1);
-        session.acStart = textarea.selectionStart - m[1].length;
+        this.activeSession.acItems = matches;
+        this.activeSession.acIndex = Math.min(this.activeSession.acIndex, matches.length - 1);
+        this.activeSession.acStart = textarea.selectionStart - m[1].length;
         renderAC();
       }, "updateAC");
+      let previewTimer = null;
+      const renderPreviewVisual = /* @__PURE__ */ __name(() => {
+        if (!this.activeSession || this.activeSession.textareaEl !== textarea) return;
+        const w = this.activeSession.widgetEl;
+        const isBlock = w?.isConnected ? this.host.isStandaloneEquationOnLine(w, this.activeSession.lineEl) : false;
+        const res = w?.isConnected ? this.host.updateWidgetVisual(w, textarea.value, true, null, isBlock) : this.host.renderKaTeX(textarea.value, null, isBlock);
+        this.activeSession.isValid = res.ok;
+        if (res.ok) {
+          errorBox.style.display = "none";
+          errorBox.innerHTML = "";
+          doneBtn.disabled = false;
+        } else {
+          errorBox.style.display = "block";
+          errorBox.innerHTML = `<strong>Invalid equation:</strong> ${escapeHtml(res.error || "Syntax error")} <a class="teq-error-link" href="https://katex.org/docs/supported.html" target="_blank" rel="noopener noreferrer">Learn more</a>`;
+          doneBtn.disabled = true;
+        }
+        this.positionPopover();
+        posAC();
+      }, "renderPreviewVisual");
+      const flushPreview = /* @__PURE__ */ __name(() => {
+        if (previewTimer !== null) {
+          clearTimeout(previewTimer);
+          this.host.pendingTimers.delete(previewTimer);
+          previewTimer = null;
+          renderPreviewVisual();
+        }
+      }, "flushPreview");
+      const cancelPreview = /* @__PURE__ */ __name(() => {
+        if (previewTimer !== null) {
+          clearTimeout(previewTimer);
+          this.host.pendingTimers.delete(previewTimer);
+          previewTimer = null;
+        }
+      }, "cancelPreview");
+      this.activeSession.flushPreview = flushPreview;
+      this.activeSession.cancelPreview = cancelPreview;
+      const syncPreview = /* @__PURE__ */ __name((immediate = true) => {
+        if (!this.activeSession || this.activeSession.textareaEl !== textarea) return;
+        backdrop.innerHTML = highlightLatex(textarea.value);
+        resize();
+        if (immediate || textarea.value.length <= 40) {
+          cancelPreview();
+          renderPreviewVisual();
+          return;
+        }
+        cancelPreview();
+        previewTimer = this.host.setTrackedTimeout(() => {
+          previewTimer = null;
+          renderPreviewVisual();
+        }, 32);
+      }, "syncPreview");
       let userInteracted = false;
       const markInteracted = /* @__PURE__ */ __name(() => {
         userInteracted = true;
@@ -5934,65 +5452,43 @@ var plugins = (() => {
       });
       textarea.addEventListener("keydown", (e) => {
         e.stopPropagation();
-        if (e.key === "Enter" || e.key === "Escape" || e.key === "ArrowLeft" || e.key === "ArrowRight") {
-          flushPreview();
-        }
-        const decision = decidePopoverKey(
-          { key: e.key, shiftKey: e.shiftKey, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey },
-          { start: textarea.selectionStart ?? 0, end: textarea.selectionEnd ?? 0 },
-          textarea.value || "",
-          session.acItems?.length || 0,
-          session.isValid
-        );
-        if (decision.kind === "ac-move") {
-          e.preventDefault();
-          const n = session.acItems.length;
-          const prev = session.acIndex;
-          const next = (prev + decision.delta + n) % n;
-          session.acIndex = next;
-          updateACSelection(prev, next);
-          return;
-        }
-        if (decision.kind === "ac-apply") {
-          e.preventDefault();
-          applyAC(session.acItems[session.acIndex]);
-          return;
-        }
-        if (decision.kind === "ac-close") {
-          e.preventDefault();
-          closeAC();
-          return;
-        }
-        if (decision.kind === "noop") {
-          e.preventDefault();
-          return;
-        }
-        if (decision.kind === "exit") {
-          e.preventDefault();
-          userInteracted = true;
-          if (decision.side === "delete") {
-            cancelPreview();
-            closePopover(true, "before");
-          } else {
-            closePopover(decision.commit, decision.side);
-          }
-          return;
-        }
+        if (e.isComposing || e.keyCode === 229) return;
+        const session = this.activeSession;
+        if (session?.textareaEl !== textarea) return;
         userInteracted = true;
-        requestAnimationFrame(() => syncCaret(true));
-      });
-      doneBtn.addEventListener("mousedown", (e) => {
+        if (["Enter", "Escape", "ArrowLeft", "ArrowRight"].includes(e.key)) flushPreview();
+        const action = decidePopoverKey(e, {
+          start: textarea.selectionStart,
+          end: textarea.selectionEnd
+        }, textarea.value, session.acItems?.length, session.isValid);
+        if (action.kind === "native") {
+          this.editorFrame(() => syncCaret(true));
+          return;
+        }
         e.preventDefault();
+        if (action.kind === "ac-move") {
+          const prev = session.acIndex;
+          const n = session.acItems.length;
+          session.acIndex = (prev + action.delta + n) % n;
+          updateACSelection(prev, session.acIndex);
+        } else if (action.kind === "ac-apply") {
+          applyAC(session.acItems[session.acIndex]);
+        } else if (action.kind === "ac-close") {
+          closeAC();
+        } else if (action.kind === "exit") {
+          this.closePopover(action.commit, action.side === "delete" ? "before" : action.side);
+        }
       });
+      doneBtn.addEventListener("mousedown", (e) => e.preventDefault());
       doneBtn.addEventListener("click", (e) => {
         e.preventDefault();
         e.stopPropagation();
         flushPreview();
-        if (session.isValid) closePopover(true, "after");
+        if (this.activeSession?.isValid) this.closePopover(true, "after");
       });
-      syncPreview(true);
-      positionPopover();
-      const onViewportChange = /* @__PURE__ */ __name(() => positionPopover(), "onViewportChange");
+      syncPreview();
+      this.positionPopover();
+      const onViewportChange = /* @__PURE__ */ __name(() => this.positionPopover(), "onViewportChange");
       const onDocSelectionChange = /* @__PURE__ */ __name(() => {
         if (document.activeElement === textarea) syncCaret(false);
       }, "onDocSelectionChange");
@@ -6001,15 +5497,17 @@ var plugins = (() => {
         window.visualViewport.addEventListener("resize", onViewportChange, { passive: true });
         window.visualViewport.addEventListener("scroll", onViewportChange, { passive: true });
       }
-      session.cleanupViewport = () => {
-        document.removeEventListener?.("selectionchange", onDocSelectionChange);
-        window.visualViewport?.removeEventListener("resize", onViewportChange);
-        window.visualViewport?.removeEventListener("scroll", onViewportChange);
-      };
+      if (this.activeSession) {
+        this.activeSession.cleanupViewport = () => {
+          document.removeEventListener?.("selectionchange", onDocSelectionChange);
+          window.visualViewport?.removeEventListener("resize", onViewportChange);
+          window.visualViewport?.removeEventListener("scroll", onViewportChange);
+        };
+      }
       const applyInitialSelection = /* @__PURE__ */ __name(() => {
-        if (!isCurrent()) return;
+        if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) return;
         try {
-          window.getSelection?.()?.removeAllRanges?.();
+          window.getSelection()?.removeAllRanges();
         } catch {
         }
         textarea.focus({ preventScroll: true });
@@ -6019,198 +5517,521 @@ var plugins = (() => {
           textarea.setSelectionRange(textarea.value.length, textarea.value.length);
         }
         syncCaret(true);
-        positionPopover();
+        this.positionPopover();
       }, "applyInitialSelection");
-      applyInitialSelection();
-      requestAnimationFrame(() => {
-        if (!isCurrent()) return;
-        if (!userInteracted && (document.activeElement !== textarea || !isNew && textarea.value.length > 0 && (textarea.selectionStart !== 0 || textarea.selectionEnd !== textarea.value.length))) {
-          applyInitialSelection();
-        } else {
-          syncCaret(false);
-          positionPopover();
-        }
+      this.editorFrame(() => {
+        if (!userInteracted) applyInitialSelection();
       });
       if (isNew) {
-        setTimeout(() => {
-          if (isCurrent() && !userInteracted && document.activeElement !== textarea) {
+        this.host.setTrackedTimeout(() => {
+          if (!userInteracted && this.activeSession?.textareaEl === textarea && !this.activeSession.closing && document.activeElement !== textarea) {
             applyInitialSelection();
           }
         }, 75);
       }
-    }, "openPopover");
-    const closePopover = /* @__PURE__ */ __name(async (commit = true, exitSide = "after", clickPoint = null) => {
-      const s = activeSession;
+    }
+    positionPopover() {
+      if (!this.activeSession) return;
+      const { widgetEl, popoverEl } = this.activeSession;
+      if (!widgetEl?.isConnected || !popoverEl) return;
+      const rect = widgetEl.getBoundingClientRect();
+      const pop = popoverEl.getBoundingClientRect();
+      const vv = typeof window !== "undefined" ? window.visualViewport : null;
+      const vpTop = vv ? vv.offsetTop : 0;
+      const vpLeft = vv ? vv.offsetLeft : 0;
+      const vpWidth = vv ? vv.width : window.innerWidth;
+      const vpHeight = vv ? vv.height : window.innerHeight;
+      const isMobile = isMobileViewport();
+      let top;
+      if (isMobile) {
+        top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 8);
+        const safeTop = vpTop + 56;
+        const safeBottom = top - 16;
+        if (rect.bottom > safeBottom || rect.top < safeTop) {
+          let scroller = widgetEl.parentElement;
+          while (scroller && scroller !== document.body) {
+            const st = getComputedStyle(scroller);
+            if (/(auto|scroll)/.test(st.overflowY) && scroller.scrollHeight > scroller.clientHeight + 4) {
+              break;
+            }
+            scroller = scroller.parentElement;
+          }
+          const targetY = safeTop + Math.max(12, Math.min(80, (safeBottom - safeTop - rect.height) * 0.45));
+          const delta = rect.top - targetY;
+          if (Math.abs(delta) > 6) {
+            if (scroller && scroller !== document.body) {
+              scroller.scrollTop += delta;
+            } else {
+              window.scrollBy(0, delta);
+            }
+          }
+        }
+      } else {
+        top = rect.bottom + 5;
+        if (top + pop.height > vpTop + vpHeight - 10) {
+          if (rect.top - pop.height - 5 >= vpTop + 8) {
+            top = rect.top - pop.height - 5;
+          } else {
+            top = Math.max(vpTop + 8, vpTop + vpHeight - pop.height - 10);
+          }
+        }
+      }
+      const left = isMobile ? Math.max(vpLeft + 8, Math.round(vpLeft + (vpWidth - pop.width) / 2)) : Math.max(vpLeft + 8, Math.min(vpLeft + vpWidth - pop.width - 8, rect.left));
+      popoverEl.style.top = `${Math.round(top)}px`;
+      popoverEl.style.left = `${Math.round(left)}px`;
+      this.activeSession.posAC?.();
+    }
+    /**
+     * Dispara estritamente UM único clique sintético (nunca `pointerdown` + `mousedown` duplicados):
+     * em navegadores reais, se o app chama `preventDefault()` em `pointerdown` (ou já move o caret),
+     * o `mousedown` é suprimido. Disparar ambos incondicionalmente fazia o Thymer receber 2 cliques em 0ms
+     * (double-click), selecionando toda a palavra colada ao bloco!
+     */
+    dispatchSingleSyntheticClick(container, px, py) {
+      if (!container?.isConnected) return;
+      const panelEl = this.host.ui.getActivePanel()?.getElement() || null;
+      const beforeCaret = this.host.getVisibleCaret(panelEl);
+      const beforeRect = beforeCaret ? beforeCaret.getBoundingClientRect() : null;
+      try {
+        window.getSelection()?.removeAllRanges();
+      } catch {
+      }
+      this.isSyntheticPlacement = true;
+      try {
+        const mouseInit = { bubbles: true, cancelable: true, clientX: px, clientY: py, button: 0, buttons: 1, detail: 1 };
+        const ptrInit = { ...mouseInit, pointerId: 1, pointerType: "mouse", isPrimary: true };
+        const pdNotPrevented = container.dispatchEvent(new PointerEvent("pointerdown", ptrInit));
+        container.dispatchEvent(new PointerEvent("pointerup", { ...ptrInit, buttons: 0 }));
+        const afterCaret = this.host.getVisibleCaret(panelEl);
+        const afterRect = afterCaret ? afterCaret.getBoundingClientRect() : null;
+        const caretChanged = Boolean(
+          !beforeRect && afterRect || beforeRect && afterRect && (Math.abs(beforeRect.left - afterRect.left) > 1 || Math.abs(beforeRect.top - afterRect.top) > 1)
+        );
+        const caretAtTarget = Boolean(
+          afterRect && Math.abs(afterRect.left - px) <= 28 && Math.abs(afterRect.top + afterRect.height / 2 - py) <= 28
+        );
+        if (pdNotPrevented && !caretChanged && !caretAtTarget) {
+          container.dispatchEvent(new MouseEvent("mousedown", mouseInit));
+          container.dispatchEvent(new MouseEvent("mouseup", { ...mouseInit, buttons: 0 }));
+        }
+      } catch {
+      } finally {
+        this.isSyntheticPlacement = false;
+      }
+    }
+    placeThymerCaretAtPoint(x, y, fallbackContainer = null) {
+      let target = document.elementFromPoint(x, y);
+      if (target?.closest?.(".teq-popover, .teq-ac-container, button, input, textarea, select")) return;
+      if (!target || target.closest?.(".teq-inline, a")) {
+        if (!fallbackContainer || !fallbackContainer.isConnected) return;
+        target = fallbackContainer;
+      }
+      this.dispatchSingleSyntheticClick(target, x, y);
+    }
+    /**
+     * Mede o retângulo do primeiro caractere imediatamente após `widgetEl` na mesma linha.
+     * Para imediatamente se encontrar outro bloco `.teq-inline` antes de qualquer texto (preservando `[eq1][eq2]`).
+     */
+    getNextSiblingStartRect(widgetEl) {
+      const lineEl = this.host.findLineElement(widgetEl);
+      if (!lineEl || !widgetEl?.isConnected) return null;
+      const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+        acceptNode: /* @__PURE__ */ __name((n) => {
+          if (n.nodeType === 1) {
+            const el = (
+              /** @type {HTMLElement} */
+              n
+            );
+            if (el === widgetEl) return NodeFilter.FILTER_SKIP;
+            if (el.classList?.contains("teq-inline")) return NodeFilter.FILTER_ACCEPT;
+            if (el.classList?.contains("listview-caret-self")) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_SKIP;
+          }
+          if (!n.nodeValue || n.nodeValue.length === 0) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p || p.closest(".teq-inline, .listview-caret-self")) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }, "acceptNode")
+      });
+      const range = document.createRange();
+      let node;
+      while (node = walker.nextNode()) {
+        const pos = widgetEl.compareDocumentPosition(node);
+        if (!(pos & Node.DOCUMENT_POSITION_FOLLOWING)) continue;
+        if (node.nodeType === 1) return null;
+        range.setStart(node, 0);
+        range.setEnd(node, 1);
+        const nr = range.getBoundingClientRect();
+        if (nr.height > 0) return nr;
+      }
+      return null;
+    }
+    /**
+     * Mede o retângulo do último caractere imediatamente ANTES de `widgetEl` na mesma linha.
+     * Reseta se houver outro bloco `.teq-inline` entre o texto e `widgetEl` (preservando `[eq1][eq2]`).
+     */
+    getPrevSiblingEndRect(widgetEl) {
+      const lineEl = this.host.findLineElement(widgetEl);
+      if (!lineEl || !widgetEl?.isConnected) return null;
+      const walker = document.createTreeWalker(lineEl, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+        acceptNode: /* @__PURE__ */ __name((n) => {
+          if (n.nodeType === 1) {
+            const el = (
+              /** @type {HTMLElement} */
+              n
+            );
+            if (el === widgetEl) return NodeFilter.FILTER_SKIP;
+            if (el.classList?.contains("teq-inline")) return NodeFilter.FILTER_ACCEPT;
+            if (el.classList?.contains("listview-caret-self")) return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_SKIP;
+          }
+          if (!n.nodeValue || n.nodeValue.length === 0) return NodeFilter.FILTER_REJECT;
+          const p = n.parentElement;
+          if (!p || p.closest(".teq-inline, .listview-caret-self")) return NodeFilter.FILTER_REJECT;
+          return NodeFilter.FILTER_ACCEPT;
+        }, "acceptNode")
+      });
+      const range = document.createRange();
+      let lastRect = null;
+      let node;
+      while (node = walker.nextNode()) {
+        const pos = widgetEl.compareDocumentPosition(node);
+        if (!(pos & Node.DOCUMENT_POSITION_PRECEDING)) continue;
+        if (node.nodeType === 1) {
+          lastRect = null;
+          continue;
+        }
+        const len = node.nodeValue.length;
+        range.setStart(node, Math.max(0, len - 1));
+        range.setEnd(node, len);
+        const nr = range.getBoundingClientRect();
+        if (nr.height > 0) lastRect = nr;
+      }
+      return lastRect;
+    }
+    /**
+     * Devolve foco de teclado real ao elemento editável do Thymer para que digitar texto
+     * funcione imediatamente após fechar o popover (sem travar até apertar setas).
+     */
+    restoreThymerEditorFocus(panelEl = null, savedFocusEl = null) {
+      const isValidFocusTarget = /* @__PURE__ */ __name((el) => el && el.isConnected && el !== document.body && el !== document.documentElement && !el.closest?.(".teq-popover, .teq-modal-backdrop"), "isValidFocusTarget");
+      let target = isValidFocusTarget(savedFocusEl) ? savedFocusEl : isValidFocusTarget(this.lastThymerFocusEl) ? this.lastThymerFocusEl : null;
+      if (!target && panelEl) {
+        target = /** @type {HTMLElement|null} */
+        panelEl.querySelector('[contenteditable="true"], textarea:not(.teq-textarea)');
+      }
+      const wrapper = document.getElementById("virtualinput-wrapper");
+      if (wrapper && document.activeElement === wrapper && wrapper.shadowRoot?.activeElement) {
+        return wrapper.shadowRoot.activeElement;
+      }
+      if (target) {
+        try {
+          target.focus({ preventScroll: true });
+        } catch {
+        }
+      }
+      if (wrapper && (document.activeElement === document.body || document.activeElement === wrapper) && !wrapper.shadowRoot?.activeElement) {
+        wrapper.shadowRoot?.querySelector("textarea#virtualinput")?.focus({ preventScroll: true });
+      }
+      return target;
+    }
+    placeThymerCaretAround(widgetEl, side, savedFocusEl = null) {
+      if (!widgetEl?.isConnected || side !== "before" && side !== "after") return;
+      const r = widgetEl.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) return;
+      const lineEl = this.host.findLineElement(widgetEl);
+      const epoch = this.placementEpoch;
+      const fallbackContainer = widgetEl.parentElement || lineEl;
+      const nextRect = side === "after" ? this.getNextSiblingStartRect(widgetEl) : null;
+      const computePoint = /* @__PURE__ */ __name((el) => {
+        const er = el.getBoundingClientRect();
+        const midY = this.host.getLineTextMidY(el);
+        if (side === "before") {
+          const prevRect = this.getPrevSiblingEndRect(el);
+          if (prevRect && prevRect.height > 0) {
+            const prevMidY = prevRect.top + prevRect.height / 2;
+            const gap = er.left - prevRect.right;
+            if (Math.abs(prevMidY - midY) <= 14 && gap >= -3 && gap <= 12) {
+              return { x: Math.max(2, prevRect.right - 0.5), y: prevMidY, useFallback: false };
+            }
+          }
+          return { x: Math.max(2, er.left + 0.5), y: midY, useFallback: true };
+        }
+        if (nextRect && nextRect.height > 0) {
+          return { ...computeRightExitPoint(er, nextRect, window.innerWidth), useFallback: true };
+        }
+        const neighborAfter = this.findNeighborEquation(el, "after");
+        if (neighborAfter) {
+          return { x: Math.min(window.innerWidth - 2, er.right + 0.25), y: midY, useFallback: true };
+        }
+        return { x: Math.min(window.innerWidth - 2, er.right + 6), y: midY, useFallback: true };
+      }, "computePoint");
+      const pt0 = computePoint(widgetEl);
+      if (pt0.useFallback) {
+        this.dispatchSingleSyntheticClick(fallbackContainer, pt0.x, pt0.y);
+      } else {
+        const hit = document.elementFromPoint(pt0.x, pt0.y);
+        if (hit && lineEl && lineEl.contains(hit) && !hit.closest?.(".teq-inline, a")) {
+          this.dispatchSingleSyntheticClick(hit, pt0.x, pt0.y);
+        } else {
+          this.dispatchSingleSyntheticClick(fallbackContainer, pt0.x, pt0.y);
+        }
+      }
+      const activePanelEl = this.host.ui.getActivePanel()?.getElement() || null;
+      this.restoreThymerEditorFocus(activePanelEl, savedFocusEl);
+      this.editorFrame(() => {
+        if (epoch === this.placementEpoch && !this.activeSession && widgetEl.isConnected) {
+          this.restoreThymerEditorFocus(this.host.ui.getActivePanel()?.getElement() || null, savedFocusEl);
+          this.host.syncCaretScale();
+        }
+      });
+      this.host.setTrackedTimeout(() => {
+        if (epoch === this.placementEpoch && !this.activeSession && widgetEl.isConnected) this.host.syncCaretScale();
+      }, 60);
+      this.host.setTrackedTimeout(() => {
+        if (epoch !== this.placementEpoch || this.activeSession || !widgetEl.isConnected) return;
+        const panelEl = this.host.ui.getActivePanel()?.getElement() || null;
+        if (this.host.getVisibleCaret(panelEl)) {
+          this.host.syncCaretScale();
+          return;
+        }
+        const curLine = this.host.findLineElement(widgetEl);
+        const curContainer = widgetEl.parentElement || curLine;
+        const pt = computePoint(widgetEl);
+        this.dispatchSingleSyntheticClick(curContainer, pt.x, pt.y);
+        this.restoreThymerEditorFocus(panelEl, savedFocusEl);
+        this.host.syncCaretScale();
+      }, 380);
+    }
+    /** Encontra um bloco LaTeX vizinho imediatamente encostado à esquerda ('before') ou direita ('after') de `widgetEl` */
+    findNeighborEquation(widgetEl, side) {
+      if (!widgetEl?.isConnected) return null;
+      const r = widgetEl.getBoundingClientRect();
+      const cy = (r.top + r.bottom) / 2;
+      const panelEl = this.host.ui.getActivePanel()?.getElement() || document;
+      let best = null;
+      let bestDist = Infinity;
+      for (const w of panelEl.querySelectorAll(`${EQ_SELECTOR}, .teq-inline`)) {
+        const el = (
+          /** @type {HTMLElement} */
+          w
+        );
+        if (el === widgetEl) continue;
+        const nr = el.getBoundingClientRect();
+        if (nr.width === 0 && nr.height === 0) continue;
+        if (cy < nr.top - 8 || cy > nr.bottom + 8) continue;
+        if (side === "after") {
+          const dist = nr.left - r.right;
+          if (dist >= -4 && dist <= 6 && dist < bestDist) {
+            bestDist = dist;
+            best = el;
+          }
+        } else if (side === "before") {
+          const dist = r.left - nr.right;
+          if (dist >= -4 && dist <= 6 && dist < bestDist) {
+            bestDist = dist;
+            best = el;
+          }
+        }
+      }
+      return best;
+    }
+    async closePopover(commit = true, exitSide = "after", clickPoint = null) {
+      const s = this.activeSession;
       if (!s || s.closing) return;
-      const myCloseEpoch = ++sessionEpoch;
+      const epoch = ++this.placementEpoch;
       if (commit) s.flushPreview?.();
       else s.cancelPreview?.();
       s.closing = true;
-      activeSession = null;
-      phase = "exiting";
+      this.activeSession = null;
       const finalLatex = (s.textareaEl?.value || "").trim();
-      const okCommit = Boolean(commit && s.isValid);
+      const okCommit = commit && s.isValid;
       const empty = finalLatex.length === 0;
       const wasNew = s.initialLatex === EQ_NEW_TOKEN;
-      const willDelete = okCommit && empty || !okCommit && wasNew;
-      const dirty = okCommit && !empty && finalLatex !== s.initialLatex;
-      const kept = !willDelete;
-      const panelEl = (s.panel || host.ui?.getActivePanel?.())?.getElement?.() || null;
-      const deleteAnchor = s.widgetEl?.isConnected ? (() => {
-        const r = s.widgetEl.getBoundingClientRect();
-        const lineEl = s.lineEl?.isConnected ? s.lineEl : host.findLineElement?.(s.widgetEl) || null;
-        return {
-          // r.left - 0.5 avoids Thymer's Ac(x) skipping over a narrow space immediately after a deleted equation
-          x: Math.max(2, r.left - 0.5),
-          y: host.getLineTextMidY?.(s.widgetEl) ?? (r.top + r.bottom) / 2,
-          lineEl
-        };
-      })() : null;
-      if (kept && s.widgetEl?.isConnected) {
-        const displayLatex = okCommit ? finalLatex : s.prevValidLatex;
-        const newHref = encodeEquationUrl(displayLatex);
-        const isBlock = Boolean(host.isStandaloneEquationOnLine?.(s.widgetEl, s.lineEl));
-        s.widgetEl.dataset.teqLatex = displayLatex;
-        if (okCommit) s.widgetEl.dataset.teqHref = newHref;
-        s.widgetEl.dataset.teqDisplay = isBlock ? "1" : "0";
-        host.updateWidgetVisual?.(s.widgetEl, displayLatex, false, null, isBlock);
-        if (okCommit) host.recordEquationDimensions?.(s.widgetEl, newHref);
+      const deleteAnchor = s.widgetEl?.isConnected ? {
+        x: Math.max(2, s.widgetEl.getBoundingClientRect().left + 1),
+        y: this.host.getLineTextMidY(s.widgetEl),
+        lineEl: s.lineEl || this.host.findLineElement(s.widgetEl)
+      } : null;
+      document.body.classList.remove("teq-editing-active");
+      this.host.clearTallCaret();
+      try {
+        s.textareaEl?.setSelectionRange?.(0, 0);
+      } catch {
       }
-      let placedSynchronously = false;
-      if (exitSide === "before" || exitSide === "after") {
-        if (kept) {
-          const w = resolveLiveWidget(s, finalLatex, okCommit);
-          if (w?.isConnected) {
-            lastClosedEq = { widgetEl: w, side: exitSide };
-            const res = bridge.placeCaretAround(w, exitSide, {
-              panelEl,
-              shouldCancel: /* @__PURE__ */ __name(() => phase !== "idle" || myCloseEpoch !== sessionEpoch, "shouldCancel")
-            });
-            placedSynchronously = res.placed;
-          } else {
-            lastClosedEq = null;
-            bridge.focusVirtualInput(panelEl);
-          }
-        } else {
-          lastClosedEq = null;
-          bridge.focusVirtualInput(panelEl);
-        }
-      } else if (exitSide === "click") {
-        lastClosedEq = null;
-      } else {
-        lastClosedEq = null;
+      try {
+        s.textareaEl?.blur();
+      } catch {
       }
-      teardownSessionDom(s);
-      if (phase === "exiting") phase = "idle";
-      if (willDelete) {
+      if (s.entryMode === "click") {
         try {
-          await host.persistEquation?.(s, "", true);
-        } catch (err) {
-          console.error("[Equation] Failed to delete equation:", err);
+          window.getSelection()?.removeAllRanges();
+        } catch {
         }
-        if (phase === "disposed" || host.unloaded) return;
-        host.hydrateAll?.();
-        if (myCloseEpoch === sessionEpoch && (exitSide === "before" || exitSide === "after") && deleteAnchor) {
-          const targetLine = deleteAnchor.lineEl?.isConnected ? deleteAnchor.lineEl : panelEl;
-          bridge.placeCaretAtPoint(targetLine, deleteAnchor.x, deleteAnchor.y, {
-            panelEl,
-            bypassCooldown: true
-          });
+      }
+      s.cleanupViewport?.();
+      s.acContainerEl?.remove();
+      s.popoverEl?.remove();
+      if (this.host.unloaded) return;
+      let kept = false;
+      let didPersist = false;
+      if (okCommit) {
+        if (empty) {
+          didPersist = true;
+          await this.host.persistEquation(s, "", true);
+        } else {
+          kept = true;
+          if (s.widgetEl?.isConnected) {
+            const newHref = encodeEquationUrl(finalLatex);
+            const isBlock = this.host.isStandaloneEquationOnLine(s.widgetEl, s.lineEl);
+            s.widgetEl.dataset.teqLatex = finalLatex;
+            s.widgetEl.dataset.teqHref = newHref;
+            s.widgetEl.dataset.teqDisplay = isBlock ? "1" : "0";
+            this.host.updateWidgetVisual(s.widgetEl, finalLatex, false, null, isBlock);
+            this.host.recordEquationDimensions(s.widgetEl, newHref);
+          }
+          if (finalLatex !== s.initialLatex) {
+            didPersist = true;
+            await this.host.persistEquation(s, finalLatex, false);
+          }
+        }
+        this.host.hydrateAll();
+      } else {
+        if (wasNew) {
+          didPersist = true;
+          await this.host.persistEquation(s, "", true);
+        } else if (s.widgetEl?.isConnected) {
+          kept = true;
+          s.widgetEl.dataset.teqLatex = s.prevValidLatex;
+          this.host.updateWidgetVisual(s.widgetEl, s.prevValidLatex, false);
+        }
+      }
+      const resolveLiveWidget = /* @__PURE__ */ __name(() => {
+        if (s.widgetEl?.isConnected) return s.widgetEl;
+        const expectedHref = encodeEquationUrl(okCommit ? finalLatex : s.prevValidLatex);
+        const panelEl = (s.panel || this.host.ui.getActivePanel())?.getElement() || document;
+        const pickFromList = /* @__PURE__ */ __name((list) => {
+          if (!list.length) return null;
+          const exactIdx = list.filter((el) => (
+            /** @type {HTMLElement} */
+            el.dataset?.teqIndex === String(s.occIndex)
+          ));
+          const pool = exactIdx.length > 0 ? exactIdx : list;
+          if (pool.length === 1 || !s.anchorRect) return (
+            /** @type {HTMLElement} */
+            pool[0]
+          );
+          let best = pool[0];
+          let bestDist = Infinity;
+          for (const el of pool) {
+            const br = el.getBoundingClientRect();
+            const dist = Math.abs(br.top - s.anchorRect.top) * 4 + Math.abs(br.left - s.anchorRect.left);
+            if (dist < bestDist) {
+              bestDist = dist;
+              best = el;
+            }
+          }
+          return (
+            /** @type {HTMLElement} */
+            best
+          );
+        }, "pickFromList");
+        if (s.lineEl?.isConnected) {
+          const inSameLine = Array.from(s.lineEl.querySelectorAll(".teq-inline")).filter(
+            (el) => (
+              /** @type {HTMLElement} */
+              el.dataset?.teqHref === expectedHref
+            )
+          );
+          if (inSameLine.length > 0) return pickFromList(inSameLine);
+        }
+        const allMatches = Array.from(panelEl.querySelectorAll(".teq-inline")).filter(
+          (el) => (
+            /** @type {HTMLElement} */
+            el.dataset?.teqHref === expectedHref
+          )
+        );
+        if (s.lineGuid) {
+          const sameGuidMatches = allMatches.filter(
+            (el) => this.host.extractGuid(this.host.findLineElement(el)) === s.lineGuid
+          );
+          if (sameGuidMatches.length > 0) return pickFromList(sameGuidMatches);
+        }
+        return pickFromList(allMatches);
+      }, "resolveLiveWidget");
+      let didSplitLine = false;
+      if (this.host.unloaded) return;
+      if (kept && !empty && didPersist) {
+        const preSplitWidget = resolveLiveWidget();
+        if (preSplitWidget?.isConnected) {
+          const splitRes = await this.host.promoteFullWidthEquationToOwnLine(preSplitWidget, s);
+          if (splitRes?.eqLineGuid) {
+            didSplitLine = true;
+            s.lineGuid = splitRes.eqLineGuid;
+            s.occIndex = 0;
+            s.widgetEl = null;
+            s.lineEl = null;
+          }
+        }
+      }
+      if (this.host.unloaded || epoch !== this.placementEpoch) return;
+      if (exitSide === "click") {
+        this.lastClosedEq = null;
+        if ((didPersist || didSplitLine) && clickPoint && typeof clickPoint.x === "number" && typeof clickPoint.y === "number") {
+          const panelEl = (s.panel || this.host.ui.getActivePanel())?.getElement() || null;
+          const clickedInsideEditor = panelEl && clickPoint.target && panelEl.contains(clickPoint.target) && !clickPoint.target.closest?.('button, a, input, textarea, select, [role="button"]');
+          if (clickedInsideEditor) {
+            const caret = this.host.getVisibleCaret(panelEl);
+            const cr = caret?.getBoundingClientRect();
+            const caretNearClick = cr && Math.abs(cr.left - clickPoint.x) < 40 && Math.abs(cr.top + cr.height / 2 - clickPoint.y) < 28;
+            if (!caretNearClick) {
+              this.placeThymerCaretAtPoint(clickPoint.x, clickPoint.y);
+            }
+          }
         }
         return;
       }
-      if (dirty) {
-        try {
-          await host.persistEquation?.(s, finalLatex, false);
-        } catch (err) {
-          console.error("[Equation] Failed to save equation:", err);
-        }
-        if (phase === "disposed" || host.unloaded) return;
-        host.hydrateAll?.();
-        let didSplitLine = false;
-        if (myCloseEpoch === sessionEpoch) {
-          const preSplitWidget = resolveLiveWidget(s, finalLatex, true);
-          if (preSplitWidget?.isConnected && host.promoteFullWidthEquationToOwnLine) {
-            const splitRes = await host.promoteFullWidthEquationToOwnLine(preSplitWidget, s);
-            if (splitRes?.eqLineGuid) {
-              didSplitLine = true;
-              s.lineGuid = splitRes.eqLineGuid;
-              s.occIndex = 0;
-              s.widgetEl = null;
-              s.lineEl = null;
-            }
-          }
-        }
-        if (phase === "disposed" || host.unloaded || myCloseEpoch !== sessionEpoch) return;
-        if (exitSide === "before" || exitSide === "after") {
-          if (didSplitLine || !placedSynchronously) {
-            const afterWidget = resolveLiveWidget(s, finalLatex, true);
-            if (afterWidget?.isConnected) {
-              lastClosedEq = { widgetEl: afterWidget, side: exitSide };
-              bridge.placeCaretAround(afterWidget, exitSide, {
-                panelEl,
-                bypassCooldown: true,
-                shouldCancel: /* @__PURE__ */ __name(() => phase !== "idle" || myCloseEpoch !== sessionEpoch, "shouldCancel")
-              });
-            } else if (!bridge.isVirtualInputFocused()) {
-              bridge.focusVirtualInput(panelEl);
-            }
+      const liveWidget = kept ? resolveLiveWidget() : null;
+      if (kept && (liveWidget || didSplitLine) && (exitSide === "before" || exitSide === "after")) {
+        if (liveWidget) this.lastClosedEq = { widgetEl: liveWidget, side: exitSide };
+        const placeAfterClose = /* @__PURE__ */ __name((attempt = 0) => {
+          if (this.activeSession || this.host.unloaded || epoch !== this.placementEpoch) return;
+          this.host.hydrateAll();
+          const w = resolveLiveWidget();
+          if (w?.isConnected) {
+            this.lastClosedEq = { widgetEl: w, side: exitSide };
+            this.placeThymerCaretAround(w, exitSide, s.prevFocus);
+          } else if (didSplitLine && attempt < 4) {
+            this.host.setTrackedTimeout(() => placeAfterClose(attempt + 1), 40);
           } else {
-            if (!bridge.isVirtualInputFocused()) {
-              bridge.focusVirtualInput(panelEl);
-            }
-            host.syncCaretScale?.();
+            this.restoreThymerEditorFocus(s.panel?.getElement(), s.prevFocus);
           }
-        } else if (exitSide === "click" && didSplitLine && clickPoint && typeof clickPoint.x === "number" && typeof clickPoint.y === "number") {
-          const clickedInsideEditor = panelEl && clickPoint.target && panelEl.contains(clickPoint.target) && !clickPoint.target.closest?.('button, a, input, textarea, select, [role="button"]');
-          if (clickedInsideEditor) {
-            const targetLine = host.findLineElement?.(clickPoint.target) || clickPoint.target;
-            bridge.placeCaretAtPoint(targetLine, clickPoint.x, clickPoint.y, { panelEl, bypassCooldown: true });
+        }, "placeAfterClose");
+        this.queuePlacement(() => placeAfterClose(0));
+      } else if (exitSide !== "none") {
+        this.lastClosedEq = null;
+        const restoreAfterDelete = /* @__PURE__ */ __name(() => {
+          if (this.activeSession || this.host.unloaded || epoch !== this.placementEpoch) return;
+          const panelEl = (s.panel || this.host.ui.getActivePanel())?.getElement() || null;
+          if (deleteAnchor) {
+            const fallback = deleteAnchor.lineEl?.isConnected ? deleteAnchor.lineEl : panelEl;
+            this.placeThymerCaretAtPoint(deleteAnchor.x, deleteAnchor.y, fallback);
           }
-        }
+          this.restoreThymerEditorFocus(panelEl, s.prevFocus);
+        }, "restoreAfterDelete");
+        this.queuePlacement(restoreAfterDelete);
+        this.host.setTrackedTimeout(() => {
+          if (this.activeSession || this.host.unloaded || epoch !== this.placementEpoch) return;
+          const panelEl = (s.panel || this.host.ui.getActivePanel())?.getElement() || null;
+          if (!this.host.getVisibleCaret(panelEl)) {
+            restoreAfterDelete();
+          }
+        }, 380);
+      } else {
+        this.lastClosedEq = null;
       }
-    }, "closePopover");
-    const dispose = /* @__PURE__ */ __name(() => {
-      phase = "disposed";
-      sessionEpoch++;
-      bridge.cancelPending();
-      const s = activeSession;
-      activeSession = null;
-      lastClosedEq = null;
-      if (s) {
-        s.closing = true;
-        s.cancelPreview?.();
-        teardownSessionDom(s);
-      }
-      bridge.setEditingChrome(false);
-    }, "dispose");
-    return {
-      bridge,
-      openEquationByElement,
-      openPopover,
-      positionPopover,
-      closePopover,
-      dispose,
-      getPhase: /* @__PURE__ */ __name(() => phase, "getPhase"),
-      getActiveSession: /* @__PURE__ */ __name(() => activeSession, "getActiveSession"),
-      getLastClosedEquation: /* @__PURE__ */ __name(() => lastClosedEq, "getLastClosedEquation"),
-      setLastClosedEquation: /* @__PURE__ */ __name((value) => {
-        lastClosedEq = value;
-      }, "setLastClosedEquation"),
-      getLastThymerFocus: /* @__PURE__ */ __name(() => lastThymerFocusEl, "getLastThymerFocus"),
-      setLastThymerFocus: /* @__PURE__ */ __name((value) => {
-        lastThymerFocusEl = value;
-      }, "setLastThymerFocus"),
-      // Clean bridge delegates for non-session callers ($...$ conversion, full-width line split)
-      placeThymerCaretAround: /* @__PURE__ */ __name((widgetEl, side, _savedFocus, opts) => bridge.placeCaretAround(widgetEl, side, opts), "placeThymerCaretAround"),
-      placeThymerCaretAtPoint: /* @__PURE__ */ __name((x, y, fallbackContainer) => bridge.placeCaretAtPoint(fallbackContainer, x, y), "placeThymerCaretAtPoint"),
-      dispatchSingleSyntheticClick: /* @__PURE__ */ __name((container, x, y) => bridge.dispatchSinglePointerClick(container, x, y, { bypassCooldown: true }), "dispatchSingleSyntheticClick"),
-      restoreThymerEditorFocus: /* @__PURE__ */ __name((panelEl) => bridge.focusVirtualInput(panelEl), "restoreThymerEditorFocus"),
-      getNextSiblingStartRect: /* @__PURE__ */ __name((widgetEl) => bridge.getNextSiblingCharRect(widgetEl), "getNextSiblingStartRect"),
-      findNeighborEquation: /* @__PURE__ */ __name((widgetEl, side) => bridge.findNeighborEquation(widgetEl, side), "findNeighborEquation")
-    };
-  }
-  __name(createEquationPopoverController, "createEquationPopoverController");
+    }
+  };
 
   // plugins/equation/src/katex-renderer.js
   function createKaTeXRenderer({
@@ -6704,8 +6525,7 @@ var plugins = (() => {
       this.isInternalResize = false;
       this.unloaded = false;
       this.isHydrating = false;
-      this.isSyntheticPlacement = false;
-      this.popoverController = createEquationPopoverController(this);
+      this.editor = new EquationEditor(this);
       this.configStore = createThymerCustomConfigStore({
         plugin: this,
         customKey: null,
@@ -6822,12 +6642,9 @@ var plugins = (() => {
     }
     onUnload() {
       this.unloaded = true;
+      this.editor?.dispose();
       if (typeof window !== "undefined" && window.__teqActiveInstance === this) {
         window.__teqActiveInstance = null;
-      }
-      try {
-        this.popoverController?.dispose?.();
-      } catch {
       }
       try {
         this.closeSettingsModal();
@@ -7184,7 +7001,7 @@ var plugins = (() => {
      */
     async checkAndConvertDollarTokens(forceLineGuid = null, forceAll = false, placeAfterDir = null) {
       const targetGuid = forceLineGuid || this.dollarEditingLineGuid;
-      if (!targetGuid || this.activeSession || this.isUpgradingDollars) return false;
+      if (!targetGuid || this.editor.activeSession || this.isUpgradingDollars) return false;
       const item = await this.data.getLineItem(targetGuid) || this.lineItemsByGuid.get(targetGuid);
       if (!item || !Array.isArray(item.segments)) {
         if (this.dollarEditingLineGuid === targetGuid) this.dollarEditingLineGuid = null;
@@ -7241,7 +7058,7 @@ var plugins = (() => {
           });
           const newEq = eqs[res.convertedEqIndex];
           if (newEq) {
-            this.popoverController.placeThymerCaretAround(
+            this.editor.placeThymerCaretAround(
               /** @type {HTMLElement} */
               newEq,
               placeAfterDir === "right" ? "after" : "before"
@@ -7405,17 +7222,17 @@ var plugins = (() => {
       return offset;
     }
     scheduleCaretSnapshot(delayMs = 120) {
-      if (this.unloaded || this.activeSession) return;
+      if (this.unloaded || this.editor.activeSession) return;
       if (this.caretSnapshotTimer) clearTimeout(this.caretSnapshotTimer);
       this.caretSnapshotTimer = setTimeout(() => {
         this.caretSnapshotTimer = null;
-        if (!this.unloaded && !this.activeSession) {
+        if (!this.unloaded && !this.editor.activeSession) {
           this.captureCaretSnapshot();
         }
       }, delayMs);
     }
     captureCaretSnapshot() {
-      if (this.activeSession) return;
+      if (this.editor.activeSession) return;
       if (this.caretSnapshotTimer) {
         clearTimeout(this.caretSnapshotTimer);
         this.caretSnapshotTimer = null;
@@ -7543,8 +7360,9 @@ var plugins = (() => {
         e.stopImmediatePropagation();
       }, "swallow");
       this.onKeydown = (e) => {
-        if (this.unloaded || this.isSyntheticPlacement) return;
-        this.popoverController?.bridge?.cancelPending?.();
+        if (this.unloaded || this.editor.isSyntheticPlacement) return;
+        this.editor.flushPlacement();
+        if (e.isComposing || e.keyCode === 229) return;
         const target = (
           /** @type {HTMLElement|null} */
           e.target
@@ -7555,13 +7373,13 @@ var plugins = (() => {
           document.activeElement
         );
         if (curActive && curActive !== document.body && curActive !== document.documentElement && !curActive.closest?.(".teq-popover, .teq-modal-backdrop")) {
-          this.lastThymerFocusEl = curActive;
+          this.editor.lastThymerFocusEl = curActive;
         }
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p" && !this.activeSession) {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "p" && !this.editor.activeSession) {
           this.captureCaretSnapshot();
           return;
         }
-        if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !this.activeSession) {
+        if ((e.key === "ArrowLeft" || e.key === "ArrowRight") && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !this.editor.activeSession) {
           const dir = e.key === "ArrowLeft" ? "left" : "right";
           if (this.dollarEditingLineGuid) {
             const panelEl = this.ui.getActivePanel()?.getElement() || null;
@@ -7582,12 +7400,12 @@ var plugins = (() => {
           const match = this.findAdjacentEquation(dir);
           if (match?.el) {
             swallow(e);
-            this.openEquationByElement(match.el, match.entryMode);
+            this.editor.openEquationByElement(match.el, match.entryMode);
             return;
           }
-          this.lastClosedEq = null;
+          this.editor.lastClosedEq = null;
         }
-        if (!this.activeSession) {
+        if (!this.editor.activeSession) {
           if (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "ArrowUp" || e.key === "ArrowDown") {
             this.lastTypingAt = 0;
           } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey || e.key === "Backspace" || e.key === "Delete") {
@@ -7605,13 +7423,13 @@ var plugins = (() => {
             this.scheduleCaretSnapshot(120);
           }
         }
-        if (this.lastClosedEq && e.key.length === 1) this.lastClosedEq = null;
+        if (this.editor.lastClosedEq && e.key.length === 1) this.editor.lastClosedEq = null;
       };
       const closePopoverOnOutsideEvent = /* @__PURE__ */ __name((ev, target) => {
-        if (!this.activeSession || !target) return false;
-        if (target.closest?.(".teq-popover, .teq-ac-container") || this.activeSession.widgetEl?.contains(target)) return false;
-        this.activeSession.flushPreview?.();
-        this.closePopover(this.activeSession.isValid !== false, "click", {
+        if (!this.editor.activeSession || !target) return false;
+        if (target.closest?.(".teq-popover, .teq-ac-container") || this.editor.activeSession.widgetEl?.contains(target)) return false;
+        this.editor.activeSession.flushPreview?.();
+        this.editor.closePopover(this.editor.activeSession.isValid !== false, "click", {
           x: ev.clientX,
           y: ev.clientY,
           target
@@ -7619,8 +7437,8 @@ var plugins = (() => {
         return true;
       }, "closePopoverOnOutsideEvent");
       this.onPointerdown = (e) => {
-        if (this.unloaded || this.isSyntheticPlacement) return;
-        this.popoverController?.bridge?.cancelPending?.();
+        if (this.unloaded || this.editor.isSyntheticPlacement) return;
+        this.editor.cancelPlacement();
         const pe = (
           /** @type {PointerEvent} */
           e
@@ -7637,8 +7455,14 @@ var plugins = (() => {
             /** @type {HTMLElement|null} */
             document.activeElement
           );
-          if (active && active !== document.body && active !== document.documentElement && active !== this.activeSession?.textareaEl && !active.closest?.(".teq-popover, .teq-modal-backdrop")) {
-            this.lastThymerFocusEl = active;
+          if (active && active !== this.editor.activeSession?.textareaEl && !active.closest?.(".teq-popover, .teq-modal-backdrop")) {
+            if (active !== document.body && active !== document.documentElement) {
+              this.editor.lastThymerFocusEl = active;
+            }
+            try {
+              active.blur();
+            } catch {
+            }
           }
           this.setEqClickPending(eq);
           return;
@@ -7657,7 +7481,7 @@ var plugins = (() => {
         }
       };
       this.onMousedown = (e) => {
-        if (this.unloaded || this.isSyntheticPlacement) return;
+        if (this.unloaded || this.editor.isSyntheticPlacement) return;
         if (this.eqClickPending || e.button === 0 && hitEquation(e)) {
           swallow(e);
           try {
@@ -7670,8 +7494,8 @@ var plugins = (() => {
           /** @type {HTMLElement|null} */
           e.target
         );
-        if (this.lastClosedEq && target && !target.closest?.(".teq-popover, .teq-ac-container")) {
-          this.lastClosedEq = null;
+        if (this.editor.lastClosedEq && target && !target.closest?.(".teq-popover, .teq-ac-container")) {
+          this.editor.lastClosedEq = null;
         }
         closePopoverOnOutsideEvent(e, target);
       };
@@ -7686,7 +7510,7 @@ var plugins = (() => {
       this.onPointermove = swallowMoveIfPending;
       this.onMousemove = swallowMoveIfPending;
       this.onPointerup = (e) => {
-        if (this.unloaded || this.isSyntheticPlacement) return;
+        if (this.unloaded || this.editor.isSyntheticPlacement) return;
         const eq = this.eqClickPending;
         if (!eq) return;
         this.setEqClickPending(null);
@@ -7696,14 +7520,14 @@ var plugins = (() => {
         } catch {
         }
         if (e.type === "pointercancel") return;
-        if (this.activeSession?.widgetEl === eq) {
-          this.activeSession.textareaEl?.focus({ preventScroll: true });
+        if (this.editor.activeSession?.widgetEl === eq) {
+          this.editor.activeSession.textareaEl?.focus({ preventScroll: true });
           return;
         }
-        this.openEquationByElement(eq);
+        this.editor.openEquationByElement(eq);
       };
       this.onMouseup = (e) => {
-        if (this.unloaded || this.isSyntheticPlacement) return;
+        if (this.unloaded || this.editor.isSyntheticPlacement) return;
         if (this.eqClickPending || hitEquation(e)) {
           swallow(e);
           try {
@@ -7713,7 +7537,7 @@ var plugins = (() => {
         }
       };
       this.onClick = (e) => {
-        if (this.unloaded || this.isSyntheticPlacement) return;
+        if (this.unloaded || this.editor.isSyntheticPlacement) return;
         if (hitEquation(e)) {
           swallow(e);
           try {
@@ -7872,11 +7696,11 @@ var plugins = (() => {
             );
             return;
           }
-          if (this.activeSession) this.positionPopover();
+          if (this.editor.activeSession) this.editor.positionPopover();
           return;
         }
         if (e?.type === "resize") {
-          if (this.activeSession) this.positionPopover();
+          if (this.editor.activeSession) this.editor.positionPopover();
           if (!this.hasEquationsInView || this.resizeRafId !== null) return;
           this.resizeRafId = requestAnimationFrame(() => {
             this.resizeRafId = null;
@@ -7890,7 +7714,7 @@ var plugins = (() => {
           });
           return;
         }
-        if (this.activeSession) this.positionPopover();
+        if (this.editor.activeSession) this.editor.positionPopover();
       };
       window.addEventListener("keydown", this.onKeydown, true);
       window.addEventListener("pointerdown", this.onPointerdown, true);
@@ -8062,7 +7886,7 @@ var plugins = (() => {
      */
     syncCaretScale(specificCaret = null) {
       if (this.unloaded || !this.caretStyleEl) return;
-      if (this.activeSession || !this.hasEquationsInView) {
+      if (this.editor.activeSession || !this.hasEquationsInView) {
         this.clearTallCaret();
         if (specificCaret?.classList?.contains("teq-caret-tall")) {
           specificCaret.classList.remove("teq-caret-tall");
@@ -8079,7 +7903,7 @@ var plugins = (() => {
         if (this.caretResyncTimer) clearTimeout(this.caretResyncTimer);
         this.caretResyncTimer = setTimeout(() => {
           this.caretResyncTimer = null;
-          if (!this.unloaded && !this.activeSession && this.hasEquationsInView) this.syncCaretScale();
+          if (!this.unloaded && !this.editor.activeSession && this.hasEquationsInView) this.syncCaretScale();
         }, 190);
       }
       const cs = window.getComputedStyle(caret);
@@ -8333,10 +8157,10 @@ var plugins = (() => {
      * muda de geometria na linha ativa (ex: transição modo bloco \displaystyle ↔ modo inline ao digitar).
      */
     requestThymerCaretRelayout() {
-      if (this.unloaded || this.activeSession || this.relayoutRafId !== null) return;
+      if (this.unloaded || this.editor.activeSession || this.relayoutRafId !== null) return;
       this.relayoutRafId = requestAnimationFrame(() => {
         this.relayoutRafId = null;
-        if (this.unloaded || this.activeSession) return;
+        if (this.unloaded || this.editor.activeSession) return;
         this.isInternalResize = true;
         try {
           window.dispatchEvent(new Event("resize"));
@@ -8505,8 +8329,8 @@ var plugins = (() => {
         if (el.hasAttribute("data-tooltip")) el.removeAttribute("data-tooltip");
         if (!el.classList.contains("teq-inline")) el.classList.add("teq-inline");
         if (el.dataset.teqIndex !== occStr) el.dataset.teqIndex = occStr;
-        if (this.activeSession && !this.activeSession.widgetEl?.isConnected && (isNew && this.activeSession.initialLatex === EQ_NEW_TOKEN || !isNew && this.activeSession.occIndex === occ && this.activeSession.initialLatex === latex)) {
-          const sess = this.activeSession;
+        if (this.editor.activeSession && !this.editor.activeSession.widgetEl?.isConnected && (isNew && this.editor.activeSession.initialLatex === EQ_NEW_TOKEN || !isNew && this.editor.activeSession.occIndex === occ && this.editor.activeSession.initialLatex === latex)) {
+          const sess = this.editor.activeSession;
           const elGuid = this.extractGuid(lineEl);
           const sameLine = sess.lineEl && lineEl === sess.lineEl || sess.lineGuid && elGuid && elGuid === sess.lineGuid || !sess.lineGuid && sess.anchorRect && Math.abs(el.getBoundingClientRect().top - sess.anchorRect.top) <= 24;
           if (sameLine) {
@@ -8520,7 +8344,7 @@ var plugins = (() => {
             continue;
           }
         }
-        if (this.activeSession && this.activeSession.widgetEl === el) continue;
+        if (this.editor.activeSession && this.editor.activeSession.widgetEl === el) continue;
         const precomputedProcessed = hasCounters && !isNew && latex ? this.compiled.preprocess(latex.trim(), counterState) : null;
         if (el.dataset.teqRendered === "1" && el.dataset.teqLatex === latex && el.dataset.teqDisplay === displayFlag && (!hasCounters || el.dataset.teqProcessed === (precomputedProcessed ?? "")) && el.firstElementChild && el.querySelector(".katex, .teq-icon")) {
           continue;
@@ -8563,7 +8387,7 @@ var plugins = (() => {
             beforeH: item.beforeH
           });
         }
-        if (isNew && !this.activeSession) {
+        if (isNew && !this.editor.activeSession) {
           autoOpen = { widgetEl: el, occ, lineEl };
         }
       }
@@ -8600,19 +8424,19 @@ var plugins = (() => {
           this.rebuildDimCacheCSS();
         }
       }
-      if (layoutDeltaDetected && !this.activeSession && !autoOpen) {
+      if (layoutDeltaDetected && !this.editor.activeSession && !autoOpen) {
         this.requestThymerCaretRelayout();
       }
-      if (fullWidthCandidate && !this.activeSession && !autoOpen && !this.isSplittingLine) {
+      if (fullWidthCandidate && !this.editor.activeSession && !autoOpen && !this.isSplittingLine) {
         const cand = fullWidthCandidate;
         this.setTrackedTimeout(() => {
-          if (!this.activeSession && !this.isSplittingLine && !this.unloaded && cand.isConnected) {
+          if (!this.editor.activeSession && !this.isSplittingLine && !this.unloaded && cand.isConnected) {
             this.checkAndPromoteFullWidthOnLine(cand);
           }
         }, 30);
       }
       if (autoOpen) {
-        this.openPopover({
+        this.editor.openPopover({
           widgetEl: autoOpen.widgetEl,
           latex: "",
           isNew: true,
@@ -8684,7 +8508,7 @@ var plugins = (() => {
       }
       const target = lineEl.querySelector(".lineitem-text") || lineEl;
       if (lastRect) {
-        this.popoverController.dispatchSingleSyntheticClick(
+        this.editor.dispatchSingleSyntheticClick(
           /** @type {HTMLElement} */
           target,
           lastRect.right + 1,
@@ -8692,14 +8516,14 @@ var plugins = (() => {
         );
       } else {
         const lr = target.getBoundingClientRect();
-        this.popoverController.dispatchSingleSyntheticClick(
+        this.editor.dispatchSingleSyntheticClick(
           /** @type {HTMLElement} */
           target,
           lr.left + 2,
           lr.top + lr.height / 2
         );
       }
-      this.popoverController.restoreThymerEditorFocus(panelEl, this.lastThymerFocusEl);
+      this.editor.restoreThymerEditorFocus(panelEl, this.editor.lastThymerFocusEl);
       return true;
     }
     /**
@@ -8764,7 +8588,7 @@ var plugins = (() => {
     }
     /** Usado quando o usuário digita/cola conteúdo na mesma linha de um bloco já de largura total */
     async checkAndPromoteFullWidthOnLine(el) {
-      if (this.activeSession || this.isSplittingLine || this.unloaded || !el?.isConnected) return;
+      if (this.editor.activeSession || this.isSplittingLine || this.unloaded || !el?.isConnected) return;
       const panelEl = this.ui.getActivePanel()?.getElement() || null;
       const caret = this.getVisibleCaret(panelEl);
       const cr = caret ? caret.getBoundingClientRect() : null;
@@ -8776,7 +8600,7 @@ var plugins = (() => {
       const targetLineGuid = typingAfter && res.afterLineGuid ? res.afterLineGuid : typingBefore && res.beforeLineGuid ? res.beforeLineGuid : null;
       if (targetLineGuid) {
         const tryPlace = /* @__PURE__ */ __name(() => {
-          if (this.activeSession || this.unloaded) return;
+          if (this.editor.activeSession || this.unloaded) return;
           this.placeCaretAtEndOfLineGuid(targetLineGuid);
         }, "tryPlace");
         requestAnimationFrame(tryPlace);
@@ -8829,9 +8653,6 @@ var plugins = (() => {
     // 8. CURSOR DIRECIONAL, LINHAS E PERSISTÊNCIA ATÔMICA
     // =========================================================================
     getVisibleCaret(panelEl = null) {
-      if (this.popoverController?.bridge) {
-        return this.popoverController.bridge.getVisibleCaret(panelEl);
-      }
       const carets = (panelEl || document).querySelectorAll(".listview-caret-self");
       for (const c of carets) {
         const el = (
@@ -8857,12 +8678,8 @@ var plugins = (() => {
      */
     findAdjacentEquation(dir) {
       const panelEl = this.ui.getActivePanel()?.getElement() || null;
-      const bridge = this.popoverController?.bridge;
       const caretEl = this.getVisibleCaret(panelEl);
-      const caretDest = caretEl ? bridge?.readCaretDestination?.(caretEl) || (() => {
-        const cr = caretEl.getBoundingClientRect();
-        return { left: cr.left, top: cr.top, height: cr.height || 20 };
-      })() : null;
+      const caretDest = caretEl ? readCaretDestination(caretEl) : null;
       const caretLineEl = caretEl ? this.findLineUnderCaret(panelEl, caretEl) : null;
       const scope = caretLineEl || panelEl || document;
       const lineEquations = [];
@@ -8874,7 +8691,7 @@ var plugins = (() => {
         const r = el.getBoundingClientRect();
         if (r.width === 0 && r.height === 0) continue;
         const elLineEl = this.findLineElement(el);
-        const nextChar = this.popoverController?.getNextSiblingStartRect?.(el) || null;
+        const nextChar = this.editor.getNextSiblingStartRect?.(el) || null;
         lineEquations.push({
           id: el,
           left: r.left,
@@ -8888,18 +8705,18 @@ var plugins = (() => {
           sameLine: Boolean(caretLineEl && elLineEl === caretLineEl)
         });
       }
-      const lastClosed = this.lastClosedEq?.widgetEl?.isConnected ? { id: this.lastClosedEq.widgetEl, side: this.lastClosedEq.side } : null;
+      const lastClosed = this.editor.lastClosedEq?.widgetEl?.isConnected ? { id: this.editor.lastClosedEq.widgetEl, side: this.editor.lastClosedEq.side } : null;
       const hit = resolveDirectionalEntry(caretDest, lineEquations, dir, lastClosed);
       if (hit?.id) {
         return { el: hit.id, entryMode: hit.entryMode };
       }
-      if (!caretDest && this.lastClosedEq?.widgetEl?.isConnected) {
-        if (dir === "right" && this.lastClosedEq.side === "after") {
-          const nb = this.popoverController?.findNeighborEquation?.(this.lastClosedEq.widgetEl, "after");
+      if (!caretDest && this.editor.lastClosedEq?.widgetEl?.isConnected) {
+        if (dir === "right" && this.editor.lastClosedEq.side === "after") {
+          const nb = this.editor.findNeighborEquation?.(this.editor.lastClosedEq.widgetEl, "after");
           return nb ? { el: nb, entryMode: "arrow-left-edge" } : null;
         }
-        if (dir === "left" && this.lastClosedEq.side === "before") {
-          const nb = this.popoverController?.findNeighborEquation?.(this.lastClosedEq.widgetEl, "before");
+        if (dir === "left" && this.editor.lastClosedEq.side === "before") {
+          const nb = this.editor.findNeighborEquation?.(this.editor.lastClosedEq.widgetEl, "before");
           return nb ? { el: nb, entryMode: "arrow-right-edge" } : null;
         }
       }
@@ -9018,21 +8835,9 @@ var plugins = (() => {
         console.error("[Equation] Failed to persist equation:", err);
       }
     }
-    openEquationByElement(widgetEl, entryMode = "click") {
-      return this.popoverController?.openEquationByElement(widgetEl, entryMode);
-    }
-    openPopover(opts) {
-      return this.popoverController?.openPopover(opts);
-    }
-    positionPopover() {
-      return this.popoverController?.positionPopover();
-    }
-    closePopover(commit = true, exitSide = "after", clickPoint = null) {
-      return this.popoverController?.closePopover(commit, exitSide, clickPoint);
-    }
     openSettingsModal() {
       this.closeSettingsModal();
-      this.closePopover(true, "none");
+      this.editor.closePopover(true, "none");
       openEquationSettingsModal({
         settings: this.settings,
         ui: this.ui,
@@ -9041,21 +8846,6 @@ var plugins = (() => {
     }
     closeSettingsModal() {
       closeModalGroup("equation-settings");
-    }
-    get activeSession() {
-      return this.popoverController?.getActiveSession() || null;
-    }
-    get lastClosedEq() {
-      return this.popoverController?.getLastClosedEquation() || null;
-    }
-    set lastClosedEq(value) {
-      this.popoverController?.setLastClosedEquation(value);
-    }
-    get lastThymerFocusEl() {
-      return this.popoverController?.getLastThymerFocus() || null;
-    }
-    set lastThymerFocusEl(value) {
-      this.popoverController?.setLastThymerFocus(value);
     }
   };
   return __toCommonJS(plugin_exports);

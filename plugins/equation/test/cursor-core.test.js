@@ -2,13 +2,23 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
+	computeRightExitPoint,
 	resolveDirectionalEntry,
-	decidePopoverKey,
-	computeLandingPoint,
-	classifyRightClickOvershoot,
-	needsNarrowCharStepBack,
-	canDispatchSyntheticClick
+	decidePopoverKey
 } from '../src/cursor-core.js';
+
+describe('cursor-core: computeRightExitPoint', () => {
+	const equation = { left: 100, right: 160, top: 20, bottom: 40 };
+
+	it('keeps the caret at the equation edge before following whitespace', () => {
+		assert.deepEqual(computeRightExitPoint(equation, { left: 160, right: 164, top: 20, bottom: 40, height: 20 }), { x: 160.25, y: 30 });
+	});
+
+	it('keeps the caret at the same edge before an adjacent character', () => {
+		assert.deepEqual(computeRightExitPoint(equation, { left: 160, right: 169, top: 20, bottom: 40, height: 20 }), { x: 160.25, y: 30 });
+	});
+
+});
 
 describe('cursor-core: resolveDirectionalEntry', () => {
 	const eq = {
@@ -130,59 +140,5 @@ describe('cursor-core: decidePopoverKey', () => {
 		assert.deepEqual(decidePopoverKey({ key: 'Tab' }, { start: 2, end: 2 }, '\\f', 5, true), { kind: 'ac-apply' });
 		assert.deepEqual(decidePopoverKey({ key: 'Enter' }, { start: 2, end: 2 }, '\\f', 5, true), { kind: 'ac-apply' });
 		assert.deepEqual(decidePopoverKey({ key: 'Escape' }, { start: 2, end: 2 }, '\\f', 5, true), { kind: 'ac-close' });
-	});
-});
-
-describe('cursor-core: computeLandingPoint & needsNarrowCharStepBack (Thymer Ac(x) contract)', () => {
-	const eq = {
-		left: 646,
-		right: 707,
-		top: 375,
-		bottom: 396,
-		width: 61,
-		height: 21,
-		textMidY: 385,
-		nextChar: { left: 707, right: 711.1, top: 375, bottom: 396, width: 4.1, height: 21 }
-	};
-	const lineRect = { left: 598, right: 1200, top: 375, bottom: 396, width: 602, height: 21 };
-
-	it('places left landing point just inside eq.left (+0.5) so Ac(x) returns (eqSpan, 0, L)', () => {
-		const pt = computeLandingPoint(eq, lineRect, 'before', 1400);
-		assert.equal(pt.x, 646.5);
-		assert.equal(pt.y, 385);
-	});
-
-	it('places right landing point just past eq.right (+0.5) so Ac(x) skips eqSpan', () => {
-		const pt = computeLandingPoint(eq, lineRect, 'after', 1400);
-		assert.equal(pt.x, 707.5);
-		assert.equal(pt.y, 385);
-	});
-
-	it('steps back ONLY when destination caret actually overshot a narrow next char (never when already at eq.right)', () => {
-		// Caret already landed at eq.right (707) -> MUST NOT step back (prevents S2.1 bug!)
-		assert.equal(needsNarrowCharStepBack({ left: 707.0, top: 375, height: 20 }, eq, 'after'), false);
-		// Caret overshot the 4.1px space to 711.1 -> MUST step back 1 char
-		assert.equal(needsNarrowCharStepBack({ left: 711.1, top: 375, height: 20 }, eq, 'after'), true);
-		// Next char is a wide letter ('B', width 10px) -> must NOT step back
-		const wideNextEq = { ...eq, nextChar: { left: 707, right: 717, width: 10, top: 375, bottom: 396, height: 21 } };
-		assert.equal(needsNarrowCharStepBack({ left: 717, top: 375, height: 20 }, wideNextEq, 'after'), false);
-		// Never steps back on 'before' exit
-		assert.equal(needsNarrowCharStepBack({ left: 711.1, top: 375, height: 20 }, eq, 'before'), false);
-	});
-
-	it('classifies right-click overshoot synchronously from Thymer Ac(x) half-charWidth rule', () => {
-		// Space (4.1px at 16px font): 711.1 - (707.5 + 4.41) = -0.81 < -0.5 -> 'sure'
-		assert.equal(classifyRightClickOvershoot(eq, 707.5, 16), 'sure');
-		// Wide letter 'Z' (9.2px): 716.2 - (707.5 + 4.41) = +4.29 > 1.2 -> 'no'
-		const wideEq = { ...eq, nextChar: { left: 707, right: 716.2, width: 9.2, top: 375, bottom: 396, height: 21 } };
-		assert.equal(classifyRightClickOvershoot(wideEq, 707.5, 16), 'no');
-		// End of line / adjacent equation (nextChar === null) -> 'no'
-		assert.equal(classifyRightClickOvershoot({ ...eq, nextChar: null }, 707.5, 16), 'no');
-	});
-
-	it('enforces 420ms cooldown against Thymer double-click word selection', () => {
-		assert.equal(canDispatchSyntheticClick(0, 500), true);
-		assert.equal(canDispatchSyntheticClick(1000, 1100), false);
-		assert.equal(canDispatchSyntheticClick(1000, 1420), true);
 	});
 });

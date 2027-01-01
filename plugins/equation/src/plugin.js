@@ -1,3 +1,5 @@
+import { readCaretDestination } from './caret-position.js';
+import { resolveDirectionalEntry } from './cursor-core.js';
 /**
  * Equation — Native Inline LaTeX Plugin for Thymer
  *
@@ -44,8 +46,7 @@ import {
 	insertEquationAtOffset
 } from './segments.js';
 import { buildCSS } from './styles.js';
-import { createEquationPopoverController } from './popover.js';
-import { resolveDirectionalEntry } from './cursor-core.js';
+import { EquationEditor } from './popover.js';
 import { createKaTeXRenderer } from './katex-renderer.js';
 import { openEquationSettingsModal } from './settings-modal.js';
 
@@ -93,8 +94,7 @@ export class Plugin extends AppPlugin {
 		this.isInternalResize = false;
 		this.unloaded = false;
 		this.isHydrating = false;
-		this.isSyntheticPlacement = false;
-		this.popoverController = createEquationPopoverController(this);
+		this.editor = new EquationEditor(this);
 
 		this.configStore = createThymerCustomConfigStore({
 			plugin: this,
@@ -225,10 +225,10 @@ export class Plugin extends AppPlugin {
 
 	onUnload() {
 		this.unloaded = true;
+		this.editor?.dispose();
 		if (typeof window !== 'undefined' && window.__teqActiveInstance === this) {
 			window.__teqActiveInstance = null;
 		}
-		try { this.popoverController?.dispose?.(); } catch {}
 		try { this.closeSettingsModal(); } catch {}
 
 		try {
@@ -560,7 +560,7 @@ export class Plugin extends AppPlugin {
 	 */
 	async checkAndConvertDollarTokens(forceLineGuid = null, forceAll = false, placeAfterDir = null) {
 		const targetGuid = forceLineGuid || this.dollarEditingLineGuid;
-		if (!targetGuid || this.activeSession || this.isUpgradingDollars) return false;
+		if (!targetGuid || this.editor.activeSession || this.isUpgradingDollars) return false;
 
 		const item = (await this.data.getLineItem(targetGuid)) || this.lineItemsByGuid.get(targetGuid);
 		if (!item || !Array.isArray(item.segments)) {
@@ -623,7 +623,7 @@ export class Plugin extends AppPlugin {
 				});
 				const newEq = eqs[res.convertedEqIndex];
 				if (newEq) {
-					this.popoverController.placeThymerCaretAround(/** @type {HTMLElement} */ (newEq), placeAfterDir === 'right' ? 'after' : 'before');
+					this.editor.placeThymerCaretAround(/** @type {HTMLElement} */ (newEq), placeAfterDir === 'right' ? 'after' : 'before');
 				}
 			}
 		});
@@ -786,18 +786,18 @@ export class Plugin extends AppPlugin {
 	}
 
 	scheduleCaretSnapshot(delayMs = 120) {
-		if (this.unloaded || this.activeSession) return;
+		if (this.unloaded || this.editor.activeSession) return;
 		if (this.caretSnapshotTimer) clearTimeout(this.caretSnapshotTimer);
 		this.caretSnapshotTimer = setTimeout(() => {
 			this.caretSnapshotTimer = null;
-			if (!this.unloaded && !this.activeSession) {
+			if (!this.unloaded && !this.editor.activeSession) {
 				this.captureCaretSnapshot();
 			}
 		}, delayMs);
 	}
 
 	captureCaretSnapshot() {
-		if (this.activeSession) return;
+		if (this.editor.activeSession) return;
 		if (this.caretSnapshotTimer) {
 			clearTimeout(this.caretSnapshotTimer);
 			this.caretSnapshotTimer = null;
@@ -929,25 +929,26 @@ export class Plugin extends AppPlugin {
 		};
 
 		this.onKeydown = (e) => {
-			if (this.unloaded || this.isSyntheticPlacement) return;
-			this.popoverController?.bridge?.cancelPending?.();
+			if (this.unloaded || this.editor.isSyntheticPlacement) return;
+			this.editor.flushPlacement();
+			if (e.isComposing || e.keyCode === 229) return;
 			const target = /** @type {HTMLElement|null} */ (e.target);
 			if (target?.closest?.('.teq-popover, .teq-modal-backdrop')) return;
 
 			// Registra o elemento real que detém o foco de edição no Thymer (contenteditable / textarea oculto)
 			const curActive = /** @type {HTMLElement|null} */ (document.activeElement);
 			if (curActive && curActive !== document.body && curActive !== document.documentElement && !curActive.closest?.('.teq-popover, .teq-modal-backdrop')) {
-				this.lastThymerFocusEl = curActive;
+				this.editor.lastThymerFocusEl = curActive;
 			}
 
 			// Antes da Command Palette (Ctrl/Cmd+P) abrir, registra a posição exata do cursor na linha
-			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p' && !this.activeSession) {
+			if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'p' && !this.editor.activeSession) {
 				this.captureCaretSnapshot();
 				return;
 			}
 
 			// A. Entrada direcional na equação via ← / → + saída de $...$ / $$...$$ nas bordas
-			if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !this.activeSession) {
+			if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !this.editor.activeSession) {
 				const dir = e.key === 'ArrowLeft' ? 'left' : 'right';
 
 				// Se está exatamente na borda externa de um $...$ ou $$...$$ e apertou seta para sair, converte agora
@@ -971,14 +972,14 @@ export class Plugin extends AppPlugin {
 				const match = this.findAdjacentEquation(dir);
 				if (match?.el) {
 					swallow(e);
-					this.openEquationByElement(match.el, match.entryMode);
+					this.editor.openEquationByElement(match.el, match.entryMode);
 					return;
 				}
 				// Se se afastou do último bloco fechado, limpa o estado de saída
-				this.lastClosedEq = null;
+				this.editor.lastClosedEq = null;
 			}
 
-			if (!this.activeSession) {
+			if (!this.editor.activeSession) {
 				if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown') {
 					this.lastTypingAt = 0;
 				} else if ((e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) || e.key === 'Backspace' || e.key === 'Delete') {
@@ -996,14 +997,14 @@ export class Plugin extends AppPlugin {
 					this.scheduleCaretSnapshot(120);
 				}
 			}
-			if (this.lastClosedEq && e.key.length === 1) this.lastClosedEq = null;
+			if (this.editor.lastClosedEq && e.key.length === 1) this.editor.lastClosedEq = null;
 		};
 
 		const closePopoverOnOutsideEvent = (ev, target) => {
-			if (!this.activeSession || !target) return false;
-			if (target.closest?.('.teq-popover, .teq-ac-container') || this.activeSession.widgetEl?.contains(target)) return false;
-			this.activeSession.flushPreview?.();
-			this.closePopover(this.activeSession.isValid !== false, 'click', {
+			if (!this.editor.activeSession || !target) return false;
+			if (target.closest?.('.teq-popover, .teq-ac-container') || this.editor.activeSession.widgetEl?.contains(target)) return false;
+			this.editor.activeSession.flushPreview?.();
+			this.editor.closePopover(this.editor.activeSession.isValid !== false, 'click', {
 				x: ev.clientX,
 				y: ev.clientY,
 				target
@@ -1014,19 +1015,22 @@ export class Plugin extends AppPlugin {
 		// Registrado em `window` (capture): executa ANTES de qualquer listener do Thymer no document,
 		// impedindo 100% que clicar na equação estenda seleção do cursor anterior até o popover.
 		this.onPointerdown = (e) => {
-			if (this.unloaded || this.isSyntheticPlacement) return;
-			this.popoverController?.bridge?.cancelPending?.();
+			if (this.unloaded || this.editor.isSyntheticPlacement) return;
+			this.editor.cancelPlacement();
 			const pe = /** @type {PointerEvent} */ (e);
 			if (pe.button !== 0) return;
 
 			const eq = hitEquation(pe);
 			if (eq) {
 				swallow(pe);
-				// Limpa seleção sem chamar active.blur() (evita recapture loop do VirtualInput do Thymer)
+				// Limpa seleção e desvincula foco do editor ANTES de abrir o popover no pointerup
 				try { window.getSelection()?.removeAllRanges(); } catch {}
 				const active = /** @type {HTMLElement|null} */ (document.activeElement);
-				if (active && active !== document.body && active !== document.documentElement && active !== this.activeSession?.textareaEl && !active.closest?.('.teq-popover, .teq-modal-backdrop')) {
-					this.lastThymerFocusEl = active;
+				if (active && active !== this.editor.activeSession?.textareaEl && !active.closest?.('.teq-popover, .teq-modal-backdrop')) {
+					if (active !== document.body && active !== document.documentElement) {
+						this.editor.lastThymerFocusEl = active;
+					}
+					try { active.blur(); } catch {}
 				}
 				this.setEqClickPending(eq);
 				return;
@@ -1047,15 +1051,15 @@ export class Plugin extends AppPlugin {
 		};
 
 		this.onMousedown = (e) => {
-			if (this.unloaded || this.isSyntheticPlacement) return;
+			if (this.unloaded || this.editor.isSyntheticPlacement) return;
 			if (this.eqClickPending || (e.button === 0 && hitEquation(e))) {
 				swallow(e);
 				try { window.getSelection()?.removeAllRanges(); } catch {}
 				return;
 			}
 			const target = /** @type {HTMLElement|null} */ (e.target);
-			if (this.lastClosedEq && target && !target.closest?.('.teq-popover, .teq-ac-container')) {
-				this.lastClosedEq = null;
+			if (this.editor.lastClosedEq && target && !target.closest?.('.teq-popover, .teq-ac-container')) {
+				this.editor.lastClosedEq = null;
 			}
 			closePopoverOnOutsideEvent(e, target);
 		};
@@ -1070,7 +1074,7 @@ export class Plugin extends AppPlugin {
 
 		// Abre o popover APÓS o botão do mouse ser solto (garantindo zero drag-selection residual!)
 		this.onPointerup = (e) => {
-			if (this.unloaded || this.isSyntheticPlacement) return;
+			if (this.unloaded || this.editor.isSyntheticPlacement) return;
 			const eq = this.eqClickPending;
 			if (!eq) return;
 			this.setEqClickPending(null);
@@ -1078,15 +1082,15 @@ export class Plugin extends AppPlugin {
 			try { window.getSelection()?.removeAllRanges(); } catch {}
 
 			if (e.type === 'pointercancel') return;
-			if (this.activeSession?.widgetEl === eq) {
-				this.activeSession.textareaEl?.focus({ preventScroll: true });
+			if (this.editor.activeSession?.widgetEl === eq) {
+				this.editor.activeSession.textareaEl?.focus({ preventScroll: true });
 				return;
 			}
-			this.openEquationByElement(eq);
+			this.editor.openEquationByElement(eq);
 		};
 
 		this.onMouseup = (e) => {
-			if (this.unloaded || this.isSyntheticPlacement) return;
+			if (this.unloaded || this.editor.isSyntheticPlacement) return;
 			if (this.eqClickPending || hitEquation(e)) {
 				swallow(e);
 				try { window.getSelection()?.removeAllRanges(); } catch {}
@@ -1094,7 +1098,7 @@ export class Plugin extends AppPlugin {
 		};
 
 		this.onClick = (e) => {
-			if (this.unloaded || this.isSyntheticPlacement) return;
+			if (this.unloaded || this.editor.isSyntheticPlacement) return;
 			if (hitEquation(e)) {
 				swallow(e);
 				try { window.getSelection()?.removeAllRanges(); } catch {}
@@ -1241,11 +1245,11 @@ export class Plugin extends AppPlugin {
 					this.updateScrollFade(/** @type {HTMLElement} */ (e.target));
 					return;
 				}
-				if (this.activeSession) this.positionPopover();
+				if (this.editor.activeSession) this.editor.positionPopover();
 				return;
 			}
 			if (e?.type === 'resize') {
-				if (this.activeSession) this.positionPopover();
+				if (this.editor.activeSession) this.editor.positionPopover();
 				if (!this.hasEquationsInView || this.resizeRafId !== null) return;
 				this.resizeRafId = requestAnimationFrame(() => {
 					this.resizeRafId = null;
@@ -1256,7 +1260,7 @@ export class Plugin extends AppPlugin {
 				});
 				return;
 			}
-			if (this.activeSession) this.positionPopover();
+			if (this.editor.activeSession) this.editor.positionPopover();
 		};
 
 		window.addEventListener('keydown', this.onKeydown, true);
@@ -1436,7 +1440,7 @@ export class Plugin extends AppPlugin {
 	syncCaretScale(specificCaret = null) {
 		if (this.unloaded || !this.caretStyleEl) return;
 
-		if (this.activeSession || !this.hasEquationsInView) {
+		if (this.editor.activeSession || !this.hasEquationsInView) {
 			this.clearTallCaret();
 			if (specificCaret?.classList?.contains('teq-caret-tall')) {
 				specificCaret.classList.remove('teq-caret-tall');
@@ -1456,7 +1460,7 @@ export class Plugin extends AppPlugin {
 			if (this.caretResyncTimer) clearTimeout(this.caretResyncTimer);
 			this.caretResyncTimer = setTimeout(() => {
 				this.caretResyncTimer = null;
-				if (!this.unloaded && !this.activeSession && this.hasEquationsInView) this.syncCaretScale();
+				if (!this.unloaded && !this.editor.activeSession && this.hasEquationsInView) this.syncCaretScale();
 			}, 190);
 		}
 
@@ -1722,10 +1726,10 @@ export class Plugin extends AppPlugin {
 	 * muda de geometria na linha ativa (ex: transição modo bloco \displaystyle ↔ modo inline ao digitar).
 	 */
 	requestThymerCaretRelayout() {
-		if (this.unloaded || this.activeSession || this.relayoutRafId !== null) return;
+		if (this.unloaded || this.editor.activeSession || this.relayoutRafId !== null) return;
 		this.relayoutRafId = requestAnimationFrame(() => {
 			this.relayoutRafId = null;
-			if (this.unloaded || this.activeSession) return;
+			if (this.unloaded || this.editor.activeSession) return;
 			this.isInternalResize = true;
 			try {
 				window.dispatchEvent(new Event('resize'));
@@ -1909,12 +1913,12 @@ export class Plugin extends AppPlugin {
 			if (el.dataset.teqIndex !== occStr) el.dataset.teqIndex = occStr;
 
 			if (
-				this.activeSession &&
-				!this.activeSession.widgetEl?.isConnected &&
-				((isNew && this.activeSession.initialLatex === EQ_NEW_TOKEN) ||
-					(!isNew && this.activeSession.occIndex === occ && this.activeSession.initialLatex === latex))
+				this.editor.activeSession &&
+				!this.editor.activeSession.widgetEl?.isConnected &&
+				((isNew && this.editor.activeSession.initialLatex === EQ_NEW_TOKEN) ||
+					(!isNew && this.editor.activeSession.occIndex === occ && this.editor.activeSession.initialLatex === latex))
 			) {
-				const sess = this.activeSession;
+				const sess = this.editor.activeSession;
 				const elGuid = this.extractGuid(lineEl);
 				const sameLine =
 					(sess.lineEl && lineEl === sess.lineEl) ||
@@ -1932,7 +1936,7 @@ export class Plugin extends AppPlugin {
 				}
 			}
 
-			if (this.activeSession && this.activeSession.widgetEl === el) continue;
+			if (this.editor.activeSession && this.editor.activeSession.widgetEl === el) continue;
 
 			// Pré-processa counters uma única vez para permitir cache e early-skip mesmo com counters ativos
 			const precomputedProcessed = hasCounters && !isNew && latex
@@ -1993,7 +1997,7 @@ export class Plugin extends AppPlugin {
 				});
 			}
 
-			if (isNew && !this.activeSession) {
+			if (isNew && !this.editor.activeSession) {
 				autoOpen = { widgetEl: el, occ, lineEl };
 			}
 		}
@@ -2038,21 +2042,21 @@ export class Plugin extends AppPlugin {
 			}
 		}
 
-		if (layoutDeltaDetected && !this.activeSession && !autoOpen) {
+		if (layoutDeltaDetected && !this.editor.activeSession && !autoOpen) {
 			this.requestThymerCaretRelayout();
 		}
 
-		if (fullWidthCandidate && !this.activeSession && !autoOpen && !this.isSplittingLine) {
+		if (fullWidthCandidate && !this.editor.activeSession && !autoOpen && !this.isSplittingLine) {
 			const cand = fullWidthCandidate;
 			this.setTrackedTimeout(() => {
-				if (!this.activeSession && !this.isSplittingLine && !this.unloaded && cand.isConnected) {
+				if (!this.editor.activeSession && !this.isSplittingLine && !this.unloaded && cand.isConnected) {
 					this.checkAndPromoteFullWidthOnLine(cand);
 				}
 			}, 30);
 		}
 
 		if (autoOpen) {
-			this.openPopover({
+			this.editor.openPopover({
 				widgetEl: autoOpen.widgetEl,
 				latex: '',
 				isNew: true,
@@ -2124,12 +2128,12 @@ export class Plugin extends AppPlugin {
 		}
 		const target = lineEl.querySelector('.lineitem-text') || lineEl;
 		if (lastRect) {
-			this.popoverController.dispatchSingleSyntheticClick(/** @type {HTMLElement} */ (target), lastRect.right + 1, lastRect.top + lastRect.height / 2);
+			this.editor.dispatchSingleSyntheticClick(/** @type {HTMLElement} */ (target), lastRect.right + 1, lastRect.top + lastRect.height / 2);
 		} else {
 			const lr = target.getBoundingClientRect();
-			this.popoverController.dispatchSingleSyntheticClick(/** @type {HTMLElement} */ (target), lr.left + 2, lr.top + lr.height / 2);
+			this.editor.dispatchSingleSyntheticClick(/** @type {HTMLElement} */ (target), lr.left + 2, lr.top + lr.height / 2);
 		}
-		this.popoverController.restoreThymerEditorFocus(panelEl, this.lastThymerFocusEl);
+		this.editor.restoreThymerEditorFocus(panelEl, this.editor.lastThymerFocusEl);
 		return true;
 	}
 
@@ -2204,7 +2208,7 @@ export class Plugin extends AppPlugin {
 
 	/** Usado quando o usuário digita/cola conteúdo na mesma linha de um bloco já de largura total */
 	async checkAndPromoteFullWidthOnLine(el) {
-		if (this.activeSession || this.isSplittingLine || this.unloaded || !el?.isConnected) return;
+		if (this.editor.activeSession || this.isSplittingLine || this.unloaded || !el?.isConnected) return;
 		const panelEl = this.ui.getActivePanel()?.getElement() || null;
 		const caret = this.getVisibleCaret(panelEl);
 		const cr = caret ? caret.getBoundingClientRect() : null;
@@ -2220,7 +2224,7 @@ export class Plugin extends AppPlugin {
 			: (typingBefore && res.beforeLineGuid ? res.beforeLineGuid : null);
 		if (targetLineGuid) {
 			const tryPlace = () => {
-				if (this.activeSession || this.unloaded) return;
+				if (this.editor.activeSession || this.unloaded) return;
 				this.placeCaretAtEndOfLineGuid(targetLineGuid);
 			};
 			requestAnimationFrame(tryPlace);
@@ -2283,9 +2287,6 @@ export class Plugin extends AppPlugin {
 	// =========================================================================
 
 	getVisibleCaret(panelEl = null) {
-		if (this.popoverController?.bridge) {
-			return this.popoverController.bridge.getVisibleCaret(panelEl);
-		}
 		const carets = (panelEl || document).querySelectorAll('.listview-caret-self');
 		for (const c of carets) {
 			const el = /** @type {HTMLElement} */ (c);
@@ -2309,12 +2310,8 @@ export class Plugin extends AppPlugin {
 	 */
 	findAdjacentEquation(dir) {
 		const panelEl = this.ui.getActivePanel()?.getElement() || null;
-		const bridge = this.popoverController?.bridge;
 		const caretEl = this.getVisibleCaret(panelEl);
-		const caretDest = caretEl ? (bridge?.readCaretDestination?.(caretEl) || (() => {
-			const cr = caretEl.getBoundingClientRect();
-			return { left: cr.left, top: cr.top, height: cr.height || 20 };
-		})()) : null;
+		const caretDest = caretEl ? readCaretDestination(caretEl) : null;
 
 		const caretLineEl = caretEl ? this.findLineUnderCaret(panelEl, caretEl) : null;
 		const scope = caretLineEl || panelEl || document;
@@ -2324,7 +2321,7 @@ export class Plugin extends AppPlugin {
 			const r = el.getBoundingClientRect();
 			if (r.width === 0 && r.height === 0) continue;
 			const elLineEl = this.findLineElement(el);
-			const nextChar = this.popoverController?.getNextSiblingStartRect?.(el) || null;
+			const nextChar = this.editor.getNextSiblingStartRect?.(el) || null;
 			lineEquations.push({
 				id: el,
 				left: r.left,
@@ -2339,8 +2336,8 @@ export class Plugin extends AppPlugin {
 			});
 		}
 
-		const lastClosed = this.lastClosedEq?.widgetEl?.isConnected
-			? { id: this.lastClosedEq.widgetEl, side: this.lastClosedEq.side }
+		const lastClosed = this.editor.lastClosedEq?.widgetEl?.isConnected
+			? { id: this.editor.lastClosedEq.widgetEl, side: this.editor.lastClosedEq.side }
 			: null;
 
 		const hit = resolveDirectionalEntry(caretDest, lineEquations, dir, lastClosed);
@@ -2349,13 +2346,13 @@ export class Plugin extends AppPlugin {
 		}
 
 		// Adjacent [eq1][eq2] handoff when caret has not painted yet
-		if (!caretDest && this.lastClosedEq?.widgetEl?.isConnected) {
-			if (dir === 'right' && this.lastClosedEq.side === 'after') {
-				const nb = this.popoverController?.findNeighborEquation?.(this.lastClosedEq.widgetEl, 'after');
+		if (!caretDest && this.editor.lastClosedEq?.widgetEl?.isConnected) {
+			if (dir === 'right' && this.editor.lastClosedEq.side === 'after') {
+				const nb = this.editor.findNeighborEquation?.(this.editor.lastClosedEq.widgetEl, 'after');
 				return nb ? { el: nb, entryMode: 'arrow-left-edge' } : null;
 			}
-			if (dir === 'left' && this.lastClosedEq.side === 'before') {
-				const nb = this.popoverController?.findNeighborEquation?.(this.lastClosedEq.widgetEl, 'before');
+			if (dir === 'left' && this.editor.lastClosedEq.side === 'before') {
+				const nb = this.editor.findNeighborEquation?.(this.editor.lastClosedEq.widgetEl, 'before');
 				return nb ? { el: nb, entryMode: 'arrow-right-edge' } : null;
 			}
 		}
@@ -2483,25 +2480,9 @@ export class Plugin extends AppPlugin {
 		}
 	}
 
-	openEquationByElement(widgetEl, entryMode = 'click') {
-		return this.popoverController?.openEquationByElement(widgetEl, entryMode);
-	}
-
-	openPopover(opts) {
-		return this.popoverController?.openPopover(opts);
-	}
-
-	positionPopover() {
-		return this.popoverController?.positionPopover();
-	}
-
-	closePopover(commit = true, exitSide = 'after', clickPoint = null) {
-		return this.popoverController?.closePopover(commit, exitSide, clickPoint);
-	}
-
 	openSettingsModal() {
 		this.closeSettingsModal();
-		this.closePopover(true, 'none');
+		this.editor.closePopover(true, 'none');
 		openEquationSettingsModal({
 			settings: this.settings,
 			ui: this.ui,
@@ -2511,25 +2492,5 @@ export class Plugin extends AppPlugin {
 
 	closeSettingsModal() {
 		closeModalGroup('equation-settings');
-	}
-
-	get activeSession() {
-		return this.popoverController?.getActiveSession() || null;
-	}
-
-	get lastClosedEq() {
-		return this.popoverController?.getLastClosedEquation() || null;
-	}
-
-	set lastClosedEq(value) {
-		this.popoverController?.setLastClosedEquation(value);
-	}
-
-	get lastThymerFocusEl() {
-		return this.popoverController?.getLastThymerFocus() || null;
-	}
-
-	set lastThymerFocusEl(value) {
-		this.popoverController?.setLastThymerFocus(value);
 	}
 }

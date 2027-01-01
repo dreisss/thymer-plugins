@@ -7,7 +7,7 @@ Inline and block LaTeX equations for [Thymer](https://thymer.com), rendered with
 ## Features
 
 - **Inline & block math:** Renders inline using your active Thymer font and theme. Equations placed alone on a line automatically use `\displaystyle`.
-- **Popover editor:** Click any equation or step into it with `←` / `→` to edit with live KaTeX preview, syntax highlighting, and error messages.
+- **Popover editor:** Click any equation or step into it with `←` / `→` to edit with live KaTeX preview, syntax highlighting, and error messages. Exiting with the keyboard returns focus to the Thymer editor so you can continue typing.
 - **Autocomplete:** 200+ LaTeX/KaTeX commands with parameter hints (`{num}{den}`, `_{lower}^{upper}`) and an optional side panel with command docs and rendered previews.
 - **Markdown support:**
   - Typing `$...$` or `$$...$$` and moving the cursor outside converts it to a rendered equation.
@@ -58,6 +58,8 @@ From the repository root:
 bun run dev equation
 bun run build equation
 ```
+
+The plugin entry point handles Thymer lifecycle, storage, and equation rendering. The equation editor module owns the popover session, keyboard interaction, and caret handoff. Run `npm test` from the repository root to check navigation and lifecycle regressions.
 
 > KaTeX (`0.16.11`) is loaded at runtime from jsDelivr, with unpkg as a fallback. Equation needs an internet connection to load the renderer; equation content and settings stay in Thymer.
 

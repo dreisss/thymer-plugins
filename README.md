@@ -6,7 +6,7 @@ Small plugins and collection customizations for [Thymer](https://thymer.com). Th
 
 | Plugin | Version | Category | What it does |
 | --- | --- | --- | --- |
-| [Equation](plugins/equation/) | `1.0.25` | Editor | Write and edit inline or block LaTeX equations, with KaTeX rendering, autocomplete, and custom macros. |
+| [Equation](plugins/equation/) | `1.0.26` | Editor | Write and edit inline or block LaTeX equations, with KaTeX rendering, autocomplete, and custom macros. |
 | [Habit Tracker](plugins/habit-tracker/) | `1.6.1` | Journal · Productivity | Track habits, daily activities, and memories, plan in Day / 3 Days / Week / Month views, and review streaks and reports. |
 | [Property Manager](plugins/property-manager/) | `1.0.13` | Collections · Productivity | Keep collection properties and Choice options consistent, apply templates, reorder fields, and set defaults. |
 

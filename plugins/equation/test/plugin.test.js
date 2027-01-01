@@ -7,25 +7,6 @@ import {
 	buildAutocompleteList,
 	highlightLatex
 } from '../src/latex-catalog.js';
-import { createEquationPopoverController } from '../src/popover.js';
-
-// =============================================================================
-// Lightweight DOM / Browser mock for testing Plugin methods & performance guards
-// =============================================================================
-
-it('EquationPopoverController owns transient editor state independently of its host', () => {
-	const host = { unloaded: false };
-	const controller = createEquationPopoverController(host);
-	const lastClosed = { widgetEl: {}, side: 'after' };
-	const focusTarget = {};
-	controller.setLastClosedEquation(lastClosed);
-	controller.setLastThymerFocus(focusTarget);
-	assert.equal(controller.getLastClosedEquation(), lastClosed);
-	assert.equal(controller.getLastThymerFocus(), focusTarget);
-	assert.equal(Object.hasOwn(host, 'lastClosedEq'), false);
-	assert.equal(Object.hasOwn(host, 'lastThymerFocusEl'), false);
-});
-
 function createMockClassList(initial = []) {
 	const set = new Set(initial);
 	return {
@@ -473,6 +454,19 @@ describe('Plugin performance & behavior regression tests', () => {
 		plugin?.onUnload();
 	});
 
+	it('owns editor state per plugin and cancels pending placement on unload', () => {
+		assert.equal(Object.getPrototypeOf(PluginClass.prototype), AppPlugin.prototype);
+		assert.equal(Object.hasOwn(plugin, 'activeSession'), false);
+		let placed = false;
+		plugin.editor.queuePlacement(() => { placed = true; });
+		plugin.onUnload();
+		env.flushRaf();
+		assert.equal(placed, false);
+		assert.equal(plugin.editor.pendingPlacement, null);
+		assert.equal(plugin.editor.editorFrames.size, 0);
+		assert.equal(plugin.editor.activeSession, null);
+	});
+
 	it('registers passive scroll & resize listeners and defers pointermove/mousemove until eqClickPending', () => {
 		const scrollListener = env.windowListeners.find((l) => l.type === 'scroll');
 		assert.ok(scrollListener);
@@ -762,8 +756,8 @@ describe('Plugin performance & behavior regression tests', () => {
 		lineEl.appendChild(widgetEl);
 		env.body.appendChild(lineEl);
 
-		await plugin.openPopover({ widgetEl, latex: 'x', isNew: false, occIndex: 0, lineEl });
-		const ta = plugin.activeSession.textareaEl;
+		await plugin.editor.openPopover({ widgetEl, latex: 'x', isNew: false, occIndex: 0, lineEl });
+		const ta = plugin.editor.activeSession.textareaEl;
 		globalThis.katex.renderCount = 0;
 
 		// Short equation renders synchronously on input
@@ -795,8 +789,51 @@ describe('Plugin performance & behavior regression tests', () => {
 			stopPropagation() {}
 		});
 		assert.equal(globalThis.katex.renderCount, 2, 'Enter must flush pending preview synchronously');
-		assert.equal(plugin.activeSession, null);
+		assert.equal(plugin.editor.activeSession, null);
 	});
+
+	// v1.0.0 (5154924): exercise the real textarea handler, never call the
+	// focus helper from the test. Simulate a host that cannot itself take focus.
+	for (const key of ['ArrowLeft', 'ArrowRight', 'Escape', 'Enter']) {
+		it(`returns keyboard input to the editor after ${key}`, async () => {
+			const lineEl = createMockElement('div', { classes: ['line-div'] });
+			const widgetEl = createMockElement('a', { classes: ['teq-inline'], dataset: { teqLatex: 'x' } });
+			lineEl.appendChild(widgetEl);
+			env.body.appendChild(lineEl);
+			const wrapper = createMockElement('div', { id: 'virtualinput-wrapper' });
+			const input = createMockElement('textarea', { id: 'virtualinput' });
+			wrapper.shadowRoot = { activeElement: input, querySelector: () => input };
+			document.activeElement = wrapper;
+			wrapper.blur = () => {
+				document.activeElement = env.body;
+				wrapper.shadowRoot.activeElement = null;
+			};
+			input.focus = () => {
+				document.activeElement = wrapper;
+				wrapper.shadowRoot.activeElement = input;
+			};
+			const original = document.getElementById;
+			document.getElementById = id => id === wrapper.id ? wrapper : original?.(id);
+			try {
+				await plugin.editor.openPopover({ widgetEl, latex: 'x', isNew: false, occIndex: 0, lineEl, entryMode: 'arrow-left-edge' });
+				const { textareaEl, popoverEl } = plugin.editor.activeSession;
+				textareaEl.focus = () => { document.activeElement = textareaEl; };
+				textareaEl.blur = () => { document.activeElement = env.body; };
+				env.flushRaf();
+				assert.equal(document.activeElement, textareaEl);
+				const offset = key === 'ArrowLeft' ? 0 : 1;
+				textareaEl.setSelectionRange(offset, offset);
+				textareaEl.dispatchEvent({ type: 'keydown', key, preventDefault() {}, stopPropagation() {} });
+				assert.equal(popoverEl.isConnected, false);
+				env.flushRaf();
+				assert.equal(plugin.editor.lastClosedEq.side, offset ? 'after' : 'before');
+				assert.equal(document.activeElement, wrapper);
+				assert.equal(wrapper.shadowRoot.activeElement, input);
+			} finally {
+				document.getElementById = original;
+			}
+		});
+	}
 
 	it('propagates isSyntheticPlacement to host, selects all on open, and restores #virtualinput-wrapper focus', async () => {
 		const lineEl = createMockElement('div', { classes: ['line-div'] });
@@ -809,7 +846,12 @@ describe('Plugin performance & behavior regression tests', () => {
 		const shadowTextarea = createMockElement('textarea', { attrs: { id: 'virtualinput' } });
 		shadowTextarea.id = 'virtualinput';
 		let viFocused = 0;
-		shadowTextarea.focus = () => { viFocused++; };
+		virtualInput.focus = () => {
+			viFocused++;
+			document.activeElement = virtualInput;
+			virtualInput.shadowRoot.activeElement = shadowTextarea;
+		};
+		document.activeElement = virtualInput;
 		virtualInput.shadowRoot = {
 			activeElement: null,
 			querySelector: (sel) => (sel.includes('virtualinput') ? shadowTextarea : null)
@@ -825,13 +867,14 @@ describe('Plugin performance & behavior regression tests', () => {
 		globalThis.MouseEvent = class MouseEvent { constructor(type, init) { this.type = type; Object.assign(this, init); } };
 
 		try {
-			await plugin.openPopover({ widgetEl, latex: 'E = mc^2', isNew: false, occIndex: 0, lineEl, entryMode: 'after' });
-			const ta = plugin.activeSession.textareaEl;
+			await plugin.editor.openPopover({ widgetEl, latex: 'E = mc^2', isNew: false, occIndex: 0, lineEl, entryMode: 'arrow-right-edge' });
+			env.flushRaf();
+			const ta = plugin.editor.activeSession.textareaEl;
 			assert.equal(ta.selectionStart, 0);
 			assert.equal(ta.selectionEnd, 'E = mc^2'.length);
 
 			// Check Thymer-native caret element & CSS scoping
-			const caretEl = plugin.activeSession.popoverEl.querySelector('.teq-caret');
+			const caretEl = plugin.editor.activeSession.popoverEl.querySelector('.teq-caret');
 			assert.ok(caretEl, 'popover editor must include .teq-caret');
 			assert.ok(caretEl.classList.contains('listview-caret-self'));
 			const css = env.getInjectedCSS();
@@ -840,12 +883,12 @@ describe('Plugin performance & behavior regression tests', () => {
 			// Verify isSyntheticPlacement propagates to plugin during dispatchSingleSyntheticClick
 			let observedHostFlag = false;
 			lineEl.dispatchEvent = () => {
-				if (plugin.isSyntheticPlacement) observedHostFlag = true;
+				if (plugin.editor.isSyntheticPlacement) observedHostFlag = true;
 				return true;
 			};
-			plugin.popoverController.dispatchSingleSyntheticClick(lineEl, 10, 10);
+			plugin.editor.dispatchSingleSyntheticClick(lineEl, 10, 10);
 			assert.equal(observedHostFlag, true, 'isSyntheticPlacement must be visible on plugin during synthetic click');
-			assert.equal(plugin.isSyntheticPlacement, false);
+			assert.equal(plugin.editor.isSyntheticPlacement, false);
 
 			// Verify ArrowLeft at (0, 0) exits to before and restores #virtualinput-wrapper focus
 			ta.setSelectionRange(0, 0);
@@ -858,9 +901,11 @@ describe('Plugin performance & behavior regression tests', () => {
 				preventDefault() {},
 				stopPropagation() {}
 			});
-			assert.equal(plugin.activeSession, null);
-			const restored = plugin.popoverController.restoreThymerEditorFocus(null, null);
-			assert.equal(restored, shadowTextarea);
+			assert.equal(plugin.editor.activeSession, null);
+			assert.equal(viFocused, 0);
+			env.flushRaf();
+			assert.equal(document.activeElement, virtualInput);
+			assert.equal(virtualInput.shadowRoot.activeElement, shadowTextarea);
 			assert.ok(viFocused > 0, 'shadowRoot textarea#virtualinput should receive focus');
 		} finally {
 			globalThis.document.getElementById = origGetById;
@@ -884,7 +929,7 @@ describe('Plugin performance & behavior regression tests', () => {
 		mockCaret.getBoundingClientRect = () => mockCaretRect;
 		plugin.getVisibleCaret = () => mockCaret;
 		plugin.findLineUnderCaret = () => lineEl;
-		plugin.popoverController.getNextSiblingStartRect = () => ({ left: 701.3, right: 705.4, top: 230, bottom: 250, width: 4.1, height: 20 });
+		plugin.editor.getNextSiblingStartRect = () => ({ left: 701.3, right: 705.4, top: 230, bottom: 250, width: 4.1, height: 20 });
 
 		// 2 chars before block ("Hell|o [eq]") — must NOT enter
 		assert.equal(plugin.findAdjacentEquation('right'), null);

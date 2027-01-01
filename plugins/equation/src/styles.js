@@ -70,7 +70,7 @@ export function buildCSS() {
 		/* Chip de edição estritamente limitado ao conteúdo (zero shift horizontal no hover/edição) */
 		.teq-inline.teq-editing {
 			background-color: var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default, currentColor) 12%, transparent)) !important;
-			box-shadow: 0 0 0 2px var(--sidebar-bg-hover, color-mix(in srgb, var(--text-default, currentColor) 12%, transparent)) !important;
+			box-shadow: none !important;
 			color: var(--text-default, inherit) !important;
 		}
 
