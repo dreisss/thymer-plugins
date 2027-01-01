@@ -750,6 +750,36 @@ describe('Plugin performance & behavior regression tests', () => {
 		assert.ok(css.includes('.teq-ac-doc'));
 	});
 
+	it('focuses the mobile textarea during opening and dismisses it on Done without restoring editor focus', async () => {
+		window.matchMedia = () => ({ matches: true });
+		const createElement = document.createElement;
+		document.createElement = tag => {
+			const el = createElement(tag);
+			if (tag === 'textarea') {
+				el.focus = () => { document.activeElement = el; };
+				el.blur = () => { document.activeElement = env.body; };
+			}
+			return el;
+		};
+		const lineEl = createMockElement('div', { classes: ['line-div'] });
+		const widgetEl = createMockElement('a', { classes: ['teq-inline'] });
+		widgetEl.getBoundingClientRect = () => ({ left: 30, right: 80, top: 100, bottom: 120, width: 50, height: 20 });
+		lineEl.appendChild(widgetEl);
+		env.body.appendChild(lineEl);
+		let restored = false;
+		plugin.editor.restoreThymerEditorFocus = () => { restored = true; };
+		const opening = plugin.editor.openPopover({ widgetEl, latex: 'x\ny', isNew: false, occIndex: 0, lineEl });
+		const session = plugin.editor.activeSession;
+		assert.equal(document.activeElement, session.textareaEl, 'focus must occur before the opening call yields');
+		await opening;
+		assert.equal(session.doneBtnEl.getAttribute('aria-label'), 'Done');
+		session.doneBtnEl.dispatchEvent({ type: 'click', preventDefault() {}, stopPropagation() {} });
+		env.flushRaf();
+		assert.equal(plugin.editor.activeSession, null);
+		assert.equal(document.activeElement, env.body);
+		assert.equal(restored, false);
+	});
+
 	it('debounces long KaTeX preview on rapid input and flushes synchronously on Enter', async () => {
 		const lineEl = createMockElement('div', { classes: ['line-div'] });
 		const widgetEl = createMockElement('a', { classes: ['teq-inline'], dataset: { teqLatex: 'x' } });

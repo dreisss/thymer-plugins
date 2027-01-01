@@ -29,8 +29,14 @@ export function decodeEquationUrl(url) {
 export function makeEquationSegment(latex) {
 	return {
 		type: 'linkobj',
-		text: { link: encodeEquationUrl(latex), title: EQ_ANCHOR_CHAR }
+		text: { link: encodeEquationUrl(latex), title: equationLinkTitle(latex) }
 	};
+}
+
+/** Keep the source readable when Equation is disabled. Drafts retain their placeholder. */
+export function equationLinkTitle(latex) {
+	if (!latex || latex === EQ_NEW_TOKEN) return EQ_ANCHOR_CHAR;
+	return latex.includes('\n') ? formatEquationMarkdown(latex) : `$${latex}$`;
 }
 
 export function isEquationSegment(seg) {
@@ -115,8 +121,8 @@ export function replaceEqLinksInPlain(text, fallbackLatexList = null) {
 	if (!text || typeof text !== 'string') return text;
 	let out = text;
 
-	// [∑](https://thymer.eq/#...) ou [qualquer texto](https://thymer.eq/#...)
-	out = out.replace(/\[[^\]]*\]\((https:\/\/thymer\.eq\/#[^)\s]+)\)/g, (_, url) => {
+	// Match generated Markdown links, including LaTeX titles containing brackets.
+	out = out.replace(/\[((?:\\[\s\S]|[^\[\]\\]|\[[^\[\]]*\])*)\]\((https:\/\/thymer\.eq\/#[^)\s]+)\)/g, (_, _title, url) => {
 		const dec = decodeEquationUrl(url);
 		return dec !== null ? formatEquationMarkdown(dec) : _;
 	});

@@ -7,14 +7,15 @@ Inline and block LaTeX equations for [Thymer](https://thymer.com), rendered with
 ## Features
 
 - **Inline & block math:** Renders inline using your active Thymer font and theme. Equations placed alone on a line automatically use `\displaystyle`.
-- **Popover editor:** Click any equation or step into it with `←` / `→` to edit with live KaTeX preview, syntax highlighting, and error messages. Exiting with the keyboard returns focus to the Thymer editor so you can continue typing.
+- **Readable source:** New and edited equations store their LaTeX as the link title, such as `$x^2$`, so the source remains readable when Equation is disabled. Older equations retain their original titles until edited and saved.
+- **Popover editor:** Click any equation or step into it with `←` / `→` to edit with live KaTeX preview and error messages. Desktop editing includes syntax highlighting. Mobile editing uses native text, selection, and caret positioning for consistent multiline wrapping. Exiting with the keyboard returns focus to the Thymer editor so you can continue typing.
 - **Autocomplete:** 200+ LaTeX/KaTeX commands with parameter hints (`{num}{den}`, `_{lower}^{upper}`) and an optional side panel with command docs and rendered previews.
 - **Markdown support:**
   - Typing `$...$` or `$$...$$` and moving the cursor outside converts it to a rendered equation.
   - Pasting Markdown with `$...$`, `$$...$$`, or multiline `$$` blocks converts automatically.
   - Copying or cutting lines with equations exports `$$<latex>$$` to the clipboard.
 - **Long equations:** Equations wider than the page stay on their own line with horizontal scrolling and edge fades.
-- **Mobile friendly:** Popover adapts to the on-screen keyboard (`visualViewport`) and includes a quick LaTeX symbol bar on touch screens.
+- **Mobile friendly:** Tap an equation to focus the editor and open the on-screen keyboard. The popover adapts to the keyboard (`visualViewport`), includes a quick LaTeX symbol bar, and uses a compact `↵` button to save and dismiss the keyboard.
 - **Settings (`Equation: Settings`):** Toggle autocomplete docs/hints and define custom `\newcommand` macros, custom environments, page-scoped counters, and a global LaTeX preamble with drag-and-drop ordering.
 
 ## Install

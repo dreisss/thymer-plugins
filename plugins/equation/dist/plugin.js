@@ -3930,10 +3930,15 @@ var plugins = (() => {
   function makeEquationSegment(latex) {
     return {
       type: "linkobj",
-      text: { link: encodeEquationUrl(latex), title: EQ_ANCHOR_CHAR }
+      text: { link: encodeEquationUrl(latex), title: equationLinkTitle(latex) }
     };
   }
   __name(makeEquationSegment, "makeEquationSegment");
+  function equationLinkTitle(latex) {
+    if (!latex || latex === EQ_NEW_TOKEN) return EQ_ANCHOR_CHAR;
+    return latex.includes("\n") ? formatEquationMarkdown(latex) : `$${latex}$`;
+  }
+  __name(equationLinkTitle, "equationLinkTitle");
   function isEquationSegment(seg) {
     return Boolean(
       seg && seg.type === "linkobj" && seg.text && typeof seg.text.link === "string" && seg.text.link.startsWith(EQ_URL_PREFIX)
@@ -4018,7 +4023,7 @@ var plugins = (() => {
   function replaceEqLinksInPlain(text, fallbackLatexList = null) {
     if (!text || typeof text !== "string") return text;
     let out = text;
-    out = out.replace(/\[[^\]]*\]\((https:\/\/thymer\.eq\/#[^)\s]+)\)/g, (_, url) => {
+    out = out.replace(/\[((?:\\[\s\S]|[^\[\]\\]|\[[^\[\]]*\])*)\]\((https:\/\/thymer\.eq\/#[^)\s]+)\)/g, (_, _title, url) => {
       const dec = decodeEquationUrl(url);
       return dec !== null ? formatEquationMarkdown(dec) : _;
     });
@@ -4863,14 +4868,25 @@ var plugins = (() => {
 			.teq-hl-backdrop,
 			.teq-textarea {
 				font-size: 16px;
-				min-height: 36px;
+				min-height: 46px;
 				padding: 6px 10px;
 			}
 			.teq-done-btn {
-				height: 38px;
-				padding: 0 14px;
-				font-size: 14px;
+				align-self: flex-start;
+				width: 44px;
+				height: 48px;
+				padding: 0;
+				font-size: 20px;
 			}
+			.teq-done-label { display: none; }
+			.teq-textarea {
+				color: var(--input-fg-color, var(--text-default, CanvasText));
+				-webkit-text-fill-color: var(--input-fg-color, var(--text-default, CanvasText));
+				caret-color: var(--input-fg-color, var(--text-default, CanvasText)) !important;
+			}
+			.teq-caret-layer { display: none; }
+			/* Keep text, native selection and caret on the same wrapping layout. */
+			.teq-hl-backdrop { display: none; }
 			.teq-mobile-bar {
 				display: flex;
 				gap: 6px;
@@ -5056,7 +5072,8 @@ var plugins = (() => {
       const doneBtn = document.createElement("button");
       doneBtn.type = "button";
       doneBtn.className = "teq-done-btn";
-      doneBtn.innerHTML = "<span>Done</span><span>\u21B5</span>";
+      doneBtn.setAttribute("aria-label", "Done");
+      doneBtn.innerHTML = '<span class="teq-done-label">Done</span><span aria-hidden="true">\u21B5</span>';
       row.appendChild(wrap);
       row.appendChild(doneBtn);
       popover.appendChild(row);
@@ -5155,6 +5172,10 @@ var plugins = (() => {
           caretEl.style.display = "none";
           return;
         }
+        if (isMobileViewport()) {
+          caretEl.style.display = "none";
+          return;
+        }
         const focused = document.activeElement === textarea;
         const start = textarea.selectionStart ?? 0;
         const end = textarea.selectionEnd ?? 0;
@@ -5198,10 +5219,11 @@ var plugins = (() => {
       }, "syncCaret");
       const resize = /* @__PURE__ */ __name(() => {
         textarea.style.height = "auto";
-        const minH = isMobileViewport() ? 36 : 30;
+        const minH = isMobileViewport() ? 46 : 30;
         const h = Math.min(180, Math.max(minH, textarea.scrollHeight));
         textarea.style.height = `${h}px`;
         backdrop.style.height = `${h}px`;
+        if (textarea.clientWidth > 0) backdrop.style.width = `${textarea.clientWidth}px`;
         caretMirror.style.height = `${h}px`;
         backdrop.scrollTop = textarea.scrollTop;
         backdrop.scrollLeft = textarea.scrollLeft;
@@ -5484,7 +5506,7 @@ var plugins = (() => {
         e.preventDefault();
         e.stopPropagation();
         flushPreview();
-        if (this.activeSession?.isValid) this.closePopover(true, "after");
+        if (this.activeSession?.isValid) this.closePopover(true, isMobileViewport() ? "none" : "after");
       });
       syncPreview();
       this.positionPopover();
@@ -5519,9 +5541,13 @@ var plugins = (() => {
         syncCaret(true);
         this.positionPopover();
       }, "applyInitialSelection");
-      this.editorFrame(() => {
-        if (!userInteracted) applyInitialSelection();
-      });
+      if (isMobileViewport()) {
+        applyInitialSelection();
+      } else {
+        this.editorFrame(() => {
+          if (!userInteracted) applyInitialSelection();
+        });
+      }
       if (isNew) {
         this.host.setTrackedTimeout(() => {
           if (!userInteracted && this.activeSession?.textareaEl === textarea && !this.activeSession.closing && document.activeElement !== textarea) {
@@ -8284,14 +8310,16 @@ var plugins = (() => {
             links.push(el);
             continue;
           }
-          if ((el.textContent || "").trim() !== EQ_ANCHOR_CHAR) continue;
+          const title = (el.textContent || "").trim();
+          if (title !== EQ_ANCHOR_CHAR && !(title.startsWith("$") && title.endsWith("$"))) continue;
           const lineEl = this.findLineElement(el);
           const guid = this.extractGuid(lineEl);
-          const item = guid && this.lineItemsByGuid.get(guid) || eqItems[0];
+          const item = guid && this.lineItemsByGuid.get(guid) || (title === EQ_ANCHOR_CHAR ? eqItems[0] : null);
           const eqSegs = (item?.segments || []).filter(isEquationSegment);
           if (!eqSegs.length) continue;
           const existingInLine = lineEl ? lineEl.querySelectorAll(".teq-inline").length : 0;
-          const seg = eqSegs[existingInLine] || eqSegs[0];
+          const candidate = eqSegs[existingInLine] || eqSegs[0];
+          const seg = title === EQ_ANCHOR_CHAR ? candidate : eqSegs.find((s) => equationLinkTitle(decodeEquationUrl(s.text.link)) === title);
           if (seg?.text?.link) {
             el.dataset.teqHref = seg.text.link;
             links.push(el);

@@ -166,7 +166,8 @@ export class EquationEditor {
 		const doneBtn = document.createElement('button');
 		doneBtn.type = 'button';
 		doneBtn.className = 'teq-done-btn';
-		doneBtn.innerHTML = '<span>Done</span><span>↵</span>';
+		doneBtn.setAttribute('aria-label', 'Done');
+		doneBtn.innerHTML = '<span class="teq-done-label">Done</span><span aria-hidden="true">↵</span>';
 
 		row.appendChild(wrap);
 		row.appendChild(doneBtn);
@@ -276,6 +277,11 @@ export class EquationEditor {
 				caretEl.style.display = 'none';
 				return;
 			}
+			// The mobile textarea's native caret follows soft wraps, selection and IME.
+			if (isMobileViewport()) {
+				caretEl.style.display = 'none';
+				return;
+			}
 			const focused = document.activeElement === textarea;
 			const start = textarea.selectionStart ?? 0;
 			const end = textarea.selectionEnd ?? 0;
@@ -321,10 +327,11 @@ export class EquationEditor {
 
 		const resize = () => {
 			textarea.style.height = 'auto';
-			const minH = isMobileViewport() ? 36 : 30;
+			const minH = isMobileViewport() ? 46 : 30;
 			const h = Math.min(180, Math.max(minH, textarea.scrollHeight));
 			textarea.style.height = `${h}px`;
 			backdrop.style.height = `${h}px`;
+			if (textarea.clientWidth > 0) backdrop.style.width = `${textarea.clientWidth}px`;
 			caretMirror.style.height = `${h}px`;
 			backdrop.scrollTop = textarea.scrollTop;
 			backdrop.scrollLeft = textarea.scrollLeft;
@@ -618,7 +625,8 @@ export class EquationEditor {
 			e.preventDefault();
 			e.stopPropagation();
 			flushPreview();
-			if (this.activeSession?.isValid) this.closePopover(true, 'after');
+			// Do not focus Thymer's hidden input again after a mobile Done tap.
+			if (this.activeSession?.isValid) this.closePopover(true, isMobileViewport() ? 'none' : 'after');
 		});
 
 		syncPreview();
@@ -655,9 +663,14 @@ export class EquationEditor {
 			this.positionPopover();
 		};
 
-		this.editorFrame(() => {
-			if (!userInteracted) applyInitialSelection();
-		});
+		if (isMobileViewport()) {
+			// Keep focus inside the trusted pointerup gesture so mobile browsers can open the keyboard.
+			applyInitialSelection();
+		} else {
+			this.editorFrame(() => {
+				if (!userInteracted) applyInitialSelection();
+			});
+		}
 		if (isNew) {
 			this.host.setTrackedTimeout(() => {
 				if (!userInteracted && this.activeSession?.textareaEl === textarea && !this.activeSession.closing && document.activeElement !== textarea) {

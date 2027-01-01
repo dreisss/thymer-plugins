@@ -607,14 +607,25 @@ export function buildCSS() {
 			.teq-hl-backdrop,
 			.teq-textarea {
 				font-size: 16px;
-				min-height: 36px;
+				min-height: 46px;
 				padding: 6px 10px;
 			}
 			.teq-done-btn {
-				height: 38px;
-				padding: 0 14px;
-				font-size: 14px;
+				align-self: flex-start;
+				width: 44px;
+				height: 48px;
+				padding: 0;
+				font-size: 20px;
 			}
+			.teq-done-label { display: none; }
+			.teq-textarea {
+				color: var(--input-fg-color, var(--text-default, CanvasText));
+				-webkit-text-fill-color: var(--input-fg-color, var(--text-default, CanvasText));
+				caret-color: var(--input-fg-color, var(--text-default, CanvasText)) !important;
+			}
+			.teq-caret-layer { display: none; }
+			/* Keep text, native selection and caret on the same wrapping layout. */
+			.teq-hl-backdrop { display: none; }
 			.teq-mobile-bar {
 				display: flex;
 				gap: 6px;

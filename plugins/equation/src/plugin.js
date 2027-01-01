@@ -33,6 +33,7 @@ import {
 	encodeEquationUrl,
 	decodeEquationUrl,
 	makeEquationSegment,
+	equationLinkTitle,
 	isEquationSegment,
 	formatEquationMarkdown,
 	replaceEqLinksInPlain,
@@ -1859,14 +1860,17 @@ export class Plugin extends AppPlugin {
 			for (const node of container.querySelectorAll('a, [class*="link"], [data-type="linkobj"]')) {
 				const el = /** @type {HTMLElement} */ (node);
 				if (el.classList.contains('teq-inline')) { links.push(el); continue; }
-				if ((el.textContent || '').trim() !== EQ_ANCHOR_CHAR) continue;
+				const title = (el.textContent || '').trim();
+				if (title !== EQ_ANCHOR_CHAR && !(title.startsWith('$') && title.endsWith('$'))) continue;
 				const lineEl = this.findLineElement(el);
 				const guid = this.extractGuid(lineEl);
-				const item = (guid && this.lineItemsByGuid.get(guid)) || eqItems[0];
+				const item = (guid && this.lineItemsByGuid.get(guid)) || (title === EQ_ANCHOR_CHAR ? eqItems[0] : null);
 				const eqSegs = (item?.segments || []).filter(isEquationSegment);
 				if (!eqSegs.length) continue;
 				const existingInLine = lineEl ? lineEl.querySelectorAll('.teq-inline').length : 0;
-				const seg = eqSegs[existingInLine] || eqSegs[0];
+				const candidate = eqSegs[existingInLine] || eqSegs[0];
+				const seg = title === EQ_ANCHOR_CHAR ? candidate :
+					eqSegs.find(s => equationLinkTitle(decodeEquationUrl(s.text.link)) === title);
 				if (seg?.text?.link) {
 					el.dataset.teqHref = seg.text.link;
 					links.push(el);
