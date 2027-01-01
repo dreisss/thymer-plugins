@@ -748,6 +748,8 @@ describe('Plugin performance & behavior regression tests', () => {
 		assert.ok(css.includes('.tui-nav-list'));
 		assert.ok(css.includes('.teq-ac-container'));
 		assert.ok(css.includes('.teq-ac-doc'));
+		assert.match(css, /\.teq-hl-backdrop\s*\{\s*display:\s*block;/, 'mobile layout must keep the syntax-highlight layer visible');
+		assert.match(css, /\.teq-textarea\s*\{[^}]*-webkit-text-fill-color:\s*transparent;/s, 'mobile textarea text must reveal the highlighted backdrop');
 	});
 
 	it('focuses the mobile textarea during opening and dismisses it on Done without restoring editor focus', async () => {
@@ -778,6 +780,41 @@ describe('Plugin performance & behavior regression tests', () => {
 		assert.equal(plugin.editor.activeSession, null);
 		assert.equal(document.activeElement, env.body);
 		assert.equal(restored, false);
+	});
+
+	it('keeps popover pointer and click events from bubbling into the Thymer editor', async () => {
+		const lineEl = createMockElement('div', { classes: ['line-div'] });
+		const widgetEl = createMockElement('a', { classes: ['teq-inline'], dataset: { teqLatex: 'x' } });
+		lineEl.appendChild(widgetEl);
+		env.body.appendChild(lineEl);
+		await plugin.editor.openPopover({ widgetEl, latex: 'x', isNew: false, occIndex: 0, lineEl });
+		const popover = plugin.editor.activeSession.popoverEl;
+		for (const type of ['pointerdown', 'mousedown', 'click', 'dblclick']) {
+			let stopped = false;
+			popover.dispatchEvent({ type, stopPropagation() { stopped = true; } });
+			assert.equal(stopped, true, `${type} must stay inside the editor popover`);
+		}
+	});
+
+	it('undoes and redoes the most recently committed Equation line change', async () => {
+		const before = [{ type: 'text', text: 'before' }];
+		const after = [{ type: 'text', text: 'after' }];
+		const item = {
+			guid: 'line-undo-1',
+			segments: after,
+			async setSegments(next) { this.segments = next; return true; }
+		};
+		plugin.data = { getLineItem: async () => item };
+		plugin.refreshRecordItems = async () => {};
+		plugin.hydrateAll = () => {};
+		plugin.equationUndo.push({ lineGuid: item.guid, before, after });
+		assert.equal(await plugin.undoEquationEdit(false), true);
+		assert.deepEqual(item.segments, before);
+		assert.equal(plugin.equationUndo.length, 0);
+		assert.equal(plugin.equationRedo.length, 1);
+		assert.equal(await plugin.undoEquationEdit(true), true);
+		assert.deepEqual(item.segments, after);
+		assert.equal(plugin.equationUndo.length, 1);
 	});
 
 	it('debounces long KaTeX preview on rapid input and flushes synchronously on Enter', async () => {

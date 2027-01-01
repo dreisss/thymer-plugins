@@ -316,7 +316,7 @@ await buildCtx.watch();
 console.log(`🛠  Watching "${target.name}" (${path.relative(ROOT, target.dir)})...`);
 console.log(`✅ Edit files in plugins/${target.name}/src/ or plugin.json to push changes live`);
 
-async function push(jsCodeStr, jsonConfStr, cfgLabel = 'plugin.json') {
+async function pushOnce(jsCodeStr, jsonConfStr, cfgLabel = 'plugin.json') {
 	try {
 		const ping = await readDebugPing();
 		if (!checkHotReloadTarget(ping)) return;
@@ -337,31 +337,45 @@ async function push(jsCodeStr, jsonConfStr, cfgLabel = 'plugin.json') {
 
 	const codeWithName = `${jsCodeStr}\n//# sourceURL=thymer-plugin-${target.name}.js`;
 	const expr = `window.refreshPlugin(${JSON.stringify(codeWithName)}, ${JSON.stringify(jsonConfStr)})`;
-
-	tab.Runtime.evaluate({ expression: expr, awaitPromise: true })
-		.then((res) => {
-			if (res.exceptionDetails) {
-				const ex = res.exceptionDetails.exception;
-				throw new Error(ex?.description || ex?.value || res.exceptionDetails.text || 'Exception in refreshPlugin');
-			}
-			if (res.result.type === 'object' && res.result.objectId) {
-				return tab.Runtime.getProperties({ objectId: res.result.objectId });
-			}
-			throw new Error('Unexpected result type from refreshPlugin');
-		})
-		.then((props) => {
+	const readRefreshResult = async () => {
+		const res = await tab.Runtime.evaluate({ expression: expr, awaitPromise: true });
+		if (res.exceptionDetails) {
+			const ex = res.exceptionDetails.exception;
+			throw new Error(ex?.description || ex?.value || res.exceptionDetails.text || 'Exception in refreshPlugin');
+		}
+		if (res.result.type === 'object' && res.result.objectId) {
+			const props = await tab.Runtime.getProperties({ objectId: res.result.objectId });
 			const success = props.result.find((p) => p.name === 'success')?.value?.value;
 			const errProp = props.result.find((p) => p.name === 'error')?.value;
-			const errMsg = errProp?.value || errProp?.description;
-			if (success) {
-				console.log('✅ Thymer plugin reloaded successfully');
-			} else {
-				console.error('❌ Plugin reload failed:', errMsg || 'Unknown error');
-			}
-		})
-		.catch((err) => {
-			console.error('❌ Plugin reload failed:', err?.message || err);
-		});
+			return { success, error: errProp?.value || errProp?.description || null };
+		}
+		throw new Error('Unexpected result type from refreshPlugin');
+	};
+
+	let result = await readRefreshResult();
+	if (!result.success && /Please enable Hot Reload/i.test(String(result.error || ''))) {
+		await new Promise((resolve) => setTimeout(resolve, 250));
+		const ping = await readDebugPing();
+		if (checkHotReloadTarget(ping)) {
+			console.warn('⚠️  Thymer rejected the first reload during a Hot Reload state transition; retrying once...');
+			result = await readRefreshResult();
+		}
+	}
+	if (result.success) {
+		console.log('✅ Thymer plugin reloaded successfully');
+	} else {
+		console.error('❌ Plugin reload failed:', result.error || 'Unknown error');
+	}
+}
+
+// Serialize pushes so overlapping filesystem events cannot race Thymer's reload state.
+let pushQueue = Promise.resolve();
+function push(jsCodeStr, jsonConfStr, cfgLabel = 'plugin.json') {
+	pushQueue = pushQueue
+		.catch(() => {})
+		.then(() => pushOnce(jsCodeStr, jsonConfStr, cfgLabel))
+		.catch((err) => console.error('❌ Plugin reload failed:', err?.message || err));
+	return pushQueue;
 }
 
 function hasCustomConfig(configPath) {

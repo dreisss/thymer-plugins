@@ -4880,13 +4880,13 @@ var plugins = (() => {
 			}
 			.teq-done-label { display: none; }
 			.teq-textarea {
-				color: var(--input-fg-color, var(--text-default, CanvasText));
-				-webkit-text-fill-color: var(--input-fg-color, var(--text-default, CanvasText));
+				color: transparent;
+				-webkit-text-fill-color: transparent;
 				caret-color: var(--input-fg-color, var(--text-default, CanvasText)) !important;
 			}
 			.teq-caret-layer { display: none; }
-			/* Keep text, native selection and caret on the same wrapping layout. */
-			.teq-hl-backdrop { display: none; }
+			/* Keep highlighted text behind the native mobile caret and selection. */
+			.teq-hl-backdrop { display: block; }
 			.teq-mobile-bar {
 				display: flex;
 				gap: 6px;
@@ -5039,6 +5039,9 @@ var plugins = (() => {
       popover.className = "teq-popover";
       popover.setAttribute("role", "dialog");
       popover.setAttribute("aria-label", "Edit LaTeX equation");
+      for (const type of ["pointerdown", "mousedown", "click", "dblclick"]) {
+        popover.addEventListener(type, (event) => event.stopPropagation());
+      }
       const row = document.createElement("div");
       row.className = "teq-popover-row";
       const wrap = document.createElement("div");
@@ -6552,6 +6555,8 @@ var plugins = (() => {
       this.unloaded = false;
       this.isHydrating = false;
       this.editor = new EquationEditor(this);
+      this.equationUndo = [];
+      this.equationRedo = [];
       this.configStore = createThymerCustomConfigStore({
         plugin: this,
         customKey: null,
@@ -7394,6 +7399,18 @@ var plugins = (() => {
           e.target
         );
         if (target?.closest?.(".teq-popover, .teq-modal-backdrop")) return;
+        const modKey = e.ctrlKey || e.metaKey;
+        const key = String(e.key || "").toLowerCase();
+        if (modKey && key === "z" && this.editor.lastClosedEq && this.equationUndo.length) {
+          e.preventDefault();
+          e.stopPropagation();
+          this.undoEquationEdit(Boolean(e.shiftKey));
+          return;
+        }
+        if (!modKey && !e.altKey && (e.key.length === 1 || e.key === "Backspace" || e.key === "Delete")) {
+          this.equationUndo.length = 0;
+          this.equationRedo.length = 0;
+        }
         const curActive = (
           /** @type {HTMLElement|null} */
           document.activeElement
@@ -7470,6 +7487,16 @@ var plugins = (() => {
           e
         );
         if (pe.button !== 0) return;
+        const target = (
+          /** @type {HTMLElement|null} */
+          pe.target
+        );
+        if (target?.closest?.(".teq-popover, .teq-ac-container")) return;
+        const lastEditedWidget = this.editor.lastClosedEq?.widgetEl;
+        if (lastEditedWidget && !lastEditedWidget.contains(target)) {
+          this.equationUndo.length = 0;
+          this.equationRedo.length = 0;
+        }
         const eq = hitEquation(pe);
         if (eq) {
           swallow(pe);
@@ -7493,10 +7520,6 @@ var plugins = (() => {
           this.setEqClickPending(eq);
           return;
         }
-        const target = (
-          /** @type {HTMLElement|null} */
-          pe.target
-        );
         closePopoverOnOutsideEvent(pe, target);
         if (this.dollarEditingLineGuid || target?.closest?.(".listview-items, .line-div, .listitem, .line-item, .ed-line, [contenteditable]")) {
           requestAnimationFrame(() => {
@@ -8856,11 +8879,45 @@ var plugins = (() => {
         session.initialLatex === EQ_NEW_TOKEN
       );
       if (!changed) return;
+      const before = (item.segments || []).map((segment) => structuredClone(segment));
       try {
-        await item.setSegments(segments);
+        const persisted = await item.setSegments(segments);
+        if (!persisted) return;
         item.segments = segments;
+        const historyGuid = session?.lineGuid || item.guid;
+        if (historyGuid && Array.isArray(this.equationUndo)) {
+          this.equationUndo.push({ lineGuid: historyGuid, before, after: segments.map((segment) => structuredClone(segment)) });
+          if (this.equationUndo.length > 50) this.equationUndo.shift();
+          this.equationRedo.length = 0;
+        }
       } catch (err) {
         console.error("[Equation] Failed to persist equation:", err);
+      }
+    }
+    async undoEquationEdit(redo = false) {
+      if (this.equationHistoryBusy) return false;
+      const source = redo ? this.equationRedo : this.equationUndo;
+      const destination = redo ? this.equationUndo : this.equationRedo;
+      const entry = source?.at(-1);
+      if (!entry?.lineGuid) return false;
+      this.equationHistoryBusy = true;
+      try {
+        const item = await this.data.getLineItem(entry.lineGuid);
+        if (!item) return false;
+        const to = redo ? entry.after : entry.before;
+        const ok = await item.setSegments(to.map((segment) => structuredClone(segment)));
+        if (!ok) return false;
+        source.pop();
+        destination.push(entry);
+        this.lineItemsByGuid.set(entry.lineGuid, item);
+        await this.refreshRecordItems();
+        this.hydrateAll();
+        return true;
+      } catch (err) {
+        console.error(`[Equation] Failed to ${redo ? "redo" : "undo"} equation edit:`, err);
+        return false;
+      } finally {
+        this.equationHistoryBusy = false;
       }
     }
     openSettingsModal() {

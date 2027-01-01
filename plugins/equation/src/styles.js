@@ -619,13 +619,13 @@ export function buildCSS() {
 			}
 			.teq-done-label { display: none; }
 			.teq-textarea {
-				color: var(--input-fg-color, var(--text-default, CanvasText));
-				-webkit-text-fill-color: var(--input-fg-color, var(--text-default, CanvasText));
+				color: transparent;
+				-webkit-text-fill-color: transparent;
 				caret-color: var(--input-fg-color, var(--text-default, CanvasText)) !important;
 			}
 			.teq-caret-layer { display: none; }
-			/* Keep text, native selection and caret on the same wrapping layout. */
-			.teq-hl-backdrop { display: none; }
+			/* Keep highlighted text behind the native mobile caret and selection. */
+			.teq-hl-backdrop { display: block; }
 			.teq-mobile-bar {
 				display: flex;
 				gap: 6px;

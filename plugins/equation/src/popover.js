@@ -125,6 +125,11 @@ export class EquationEditor {
 		popover.className = 'teq-popover';
 		popover.setAttribute('role', 'dialog');
 		popover.setAttribute('aria-label', 'Edit LaTeX equation');
+		// Keep pointer and click events inside the editor from reaching Thymer's
+		// underlying contenteditable. The textarea still receives the original event.
+		for (const type of ['pointerdown', 'mousedown', 'click', 'dblclick']) {
+			popover.addEventListener(type, (event) => event.stopPropagation());
+		}
 
 		const row = document.createElement('div');
 		row.className = 'teq-popover-row';

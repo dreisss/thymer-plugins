@@ -96,6 +96,8 @@ export class Plugin extends AppPlugin {
 		this.unloaded = false;
 		this.isHydrating = false;
 		this.editor = new EquationEditor(this);
+		this.equationUndo = [];
+		this.equationRedo = [];
 
 		this.configStore = createThymerCustomConfigStore({
 			plugin: this,
@@ -936,6 +938,21 @@ export class Plugin extends AppPlugin {
 			const target = /** @type {HTMLElement|null} */ (e.target);
 			if (target?.closest?.('.teq-popover, .teq-modal-backdrop')) return;
 
+			// Plugin API mutations are not part of Thymer's editor undo stack. Keep the
+			// just-committed Equation edit reversible while the caret remains at it.
+			const modKey = e.ctrlKey || e.metaKey;
+			const key = String(e.key || '').toLowerCase();
+			if (modKey && key === 'z' && this.editor.lastClosedEq && this.equationUndo.length) {
+				e.preventDefault();
+				e.stopPropagation();
+				this.undoEquationEdit(Boolean(e.shiftKey));
+				return;
+			}
+			if (!modKey && !e.altKey && (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete')) {
+				this.equationUndo.length = 0;
+				this.equationRedo.length = 0;
+			}
+
 			// Registra o elemento real que detém o foco de edição no Thymer (contenteditable / textarea oculto)
 			const curActive = /** @type {HTMLElement|null} */ (document.activeElement);
 			if (curActive && curActive !== document.body && curActive !== document.documentElement && !curActive.closest?.('.teq-popover, .teq-modal-backdrop')) {
@@ -1020,6 +1037,13 @@ export class Plugin extends AppPlugin {
 			this.editor.cancelPlacement();
 			const pe = /** @type {PointerEvent} */ (e);
 			if (pe.button !== 0) return;
+			const target = /** @type {HTMLElement|null} */ (pe.target);
+			if (target?.closest?.('.teq-popover, .teq-ac-container')) return;
+			const lastEditedWidget = this.editor.lastClosedEq?.widgetEl;
+			if (lastEditedWidget && !lastEditedWidget.contains(target)) {
+				this.equationUndo.length = 0;
+				this.equationRedo.length = 0;
+			}
 
 			const eq = hitEquation(pe);
 			if (eq) {
@@ -1036,8 +1060,6 @@ export class Plugin extends AppPlugin {
 				this.setEqClickPending(eq);
 				return;
 			}
-
-			const target = /** @type {HTMLElement|null} */ (pe.target);
 
 			// Clique fora do popover: fecha síncronamente ANTES do Thymer processar o clique
 			closePopoverOnOutsideEvent(pe, target);
@@ -2475,12 +2497,47 @@ export class Plugin extends AppPlugin {
 			session.initialLatex === EQ_NEW_TOKEN
 		);
 		if (!changed) return;
+		const before = (item.segments || []).map((segment) => structuredClone(segment));
 
 		try {
-			await item.setSegments(segments);
+			const persisted = await item.setSegments(segments);
+			if (!persisted) return;
 			item.segments = segments;
+			const historyGuid = session?.lineGuid || item.guid;
+			if (historyGuid && Array.isArray(this.equationUndo)) {
+				this.equationUndo.push({ lineGuid: historyGuid, before, after: segments.map((segment) => structuredClone(segment)) });
+				if (this.equationUndo.length > 50) this.equationUndo.shift();
+				this.equationRedo.length = 0;
+			}
 		} catch (err) {
 			console.error('[Equation] Failed to persist equation:', err);
+		}
+	}
+
+	async undoEquationEdit(redo = false) {
+		if (this.equationHistoryBusy) return false;
+		const source = redo ? this.equationRedo : this.equationUndo;
+		const destination = redo ? this.equationUndo : this.equationRedo;
+		const entry = source?.at(-1);
+		if (!entry?.lineGuid) return false;
+		this.equationHistoryBusy = true;
+		try {
+			const item = await this.data.getLineItem(entry.lineGuid);
+			if (!item) return false;
+			const to = redo ? entry.after : entry.before;
+			const ok = await item.setSegments(to.map((segment) => structuredClone(segment)));
+			if (!ok) return false;
+			source.pop();
+			destination.push(entry);
+			this.lineItemsByGuid.set(entry.lineGuid, item);
+			await this.refreshRecordItems();
+			this.hydrateAll();
+			return true;
+		} catch (err) {
+			console.error(`[Equation] Failed to ${redo ? 'redo' : 'undo'} equation edit:`, err);
+			return false;
+		} finally {
+			this.equationHistoryBusy = false;
 		}
 	}
 
