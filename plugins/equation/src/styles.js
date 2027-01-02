@@ -263,11 +263,12 @@ export function buildCSS() {
 		}
 
 		/* Syntax highlighting adaptativo para temas claros e escuros usando variáveis do Thymer */
-		.teq-hl-cmd { color: var(--color-primary-500, var(--link-color)); font-weight: 500; }
+		/* Syntax colors must not change glyph widths; the textarea and caret mirror share this layout. */
+		.teq-hl-cmd { color: var(--color-primary-500, var(--link-color)); }
 		.teq-hl-brace { color: var(--enum-orange-fg, var(--enum-yellow-fg, color-mix(in srgb, var(--text-default) 72%, #d97706))); }
 		.teq-hl-op { color: var(--enum-cyan-fg, var(--enum-blue-fg, color-mix(in srgb, var(--text-default) 72%, #0891b2))); }
 		.teq-hl-num { color: var(--enum-green-fg, color-mix(in srgb, var(--text-default) 72%, #16a34a)); }
-		.teq-hl-comment { color: var(--text-muted); font-style: italic; }
+		.teq-hl-comment { color: var(--text-muted); }
 
 		.teq-textarea {
 			position: relative;

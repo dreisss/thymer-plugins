@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { EQ_NEW_TOKEN, EQ_ANCHOR_CHAR } from '../src/constants.js';
 import {
 	makeEquationSegment, encodeEquationUrl, decodeEquationUrl,
-	updateEquationLinkSegment, convertDollarTokensInSegments,
+	updateEquationLinkSegment, convertDollarTokensInSegments, flattenEquationSegments,
 	insertEquationAtOffset, replaceEqLinksInPlain, isEquationSegment
 } from '../src/segments.js';
 
@@ -19,6 +19,21 @@ describe('Equation link source titles', () => {
 
 	it('preserves the draft placeholder', () => {
 		assert.equal(makeEquationSegment(EQ_NEW_TOKEN).text.title, EQ_ANCHOR_CHAR);
+	});
+
+	it('converts saved equations to plain Markdown text when the plugin is disabled', () => {
+		const inline = makeEquationSegment('x^2');
+		const block = makeEquationSegment('a + b\n= c');
+		const source = [{ type: 'text', text: 'before ' }, inline, block, { type: 'text', text: ' after' }];
+		const result = flattenEquationSegments(source);
+		assert.equal(result.changed, true);
+		assert.deepEqual(result.segments, [
+			{ type: 'text', text: 'before ' },
+			{ type: 'text', text: '$x^2$' },
+			{ type: 'text', text: '$$a + b\n= c$$' },
+			{ type: 'text', text: ' after' }
+		]);
+		assert.equal(flattenEquationSegments(result.segments).changed, false);
 	});
 
 	it('updates legacy titles when saving an edited equation', () => {

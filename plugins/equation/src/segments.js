@@ -39,6 +39,20 @@ export function equationLinkTitle(latex) {
 	return latex.includes('\n') ? formatEquationMarkdown(latex) : `$${latex}$`;
 }
 
+/** Convert Equation links to ordinary source text for Thymer's disabled-plugin view. */
+export function flattenEquationSegments(segments) {
+	if (!Array.isArray(segments)) return { changed: false, segments: [] };
+	let changed = false;
+	const next = segments.map((segment) => {
+		if (!isEquationSegment(segment)) return segment;
+		const latex = decodeEquationUrl(segment.text.link);
+		if (!latex || latex === EQ_NEW_TOKEN) return segment;
+		changed = true;
+		return { type: 'text', text: equationLinkTitle(latex) };
+	});
+	return { changed, segments: next };
+}
+
 export function isEquationSegment(seg) {
 	return Boolean(
 		seg &&

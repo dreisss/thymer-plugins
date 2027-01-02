@@ -750,6 +750,8 @@ describe('Plugin performance & behavior regression tests', () => {
 		assert.ok(css.includes('.teq-ac-doc'));
 		assert.match(css, /\.teq-hl-backdrop\s*\{\s*display:\s*block;/, 'mobile layout must keep the syntax-highlight layer visible');
 		assert.match(css, /\.teq-textarea\s*\{[^}]*-webkit-text-fill-color:\s*transparent;/s, 'mobile textarea text must reveal the highlighted backdrop');
+		assert.doesNotMatch(css, /\.teq-hl-cmd\s*\{[^}]*font-weight:/, 'syntax highlighting must not change glyph widths');
+		assert.doesNotMatch(css, /\.teq-hl-comment\s*\{[^}]*font-style:/, 'syntax highlighting must preserve the textarea line geometry');
 	});
 
 	it('focuses the mobile textarea during opening and dismisses it on Done without restoring editor focus', async () => {
@@ -796,6 +798,34 @@ describe('Plugin performance & behavior regression tests', () => {
 		}
 	});
 
+	it('isolates pointerdown inside the equation popover without cancelling native caret placement', () => {
+		let prevented = false;
+		let stopped = false;
+		let immediateStopped = false;
+		let markedInteracted = false;
+		let syncedCaret = false;
+		const target = createMockElement('textarea', { classes: ['teq-textarea'] });
+		const event = {
+			type: 'pointerdown', button: 0, target,
+			preventDefault() { prevented = true; },
+			stopPropagation() { stopped = true; },
+			stopImmediatePropagation() { immediateStopped = true; }
+		};
+		target.closest = (selector) => selector === '.teq-popover' ? {} : null;
+		const previousSession = plugin.editor.activeSession;
+		plugin.editor.activeSession = {
+			markInteracted() { markedInteracted = true; },
+			syncCaretFromPointer() { syncedCaret = true; }
+		};
+		plugin.onPointerdown(event);
+		plugin.editor.activeSession = previousSession;
+		assert.equal(prevented, false, 'native textarea hit testing must remain enabled');
+		assert.equal(stopped, true);
+		assert.equal(immediateStopped, true);
+		assert.equal(markedInteracted, true);
+		assert.equal(syncedCaret, true, 'the overlay caret must resync after native pointer placement');
+	});
+
 	it('undoes and redoes the most recently committed Equation line change', async () => {
 		const before = [{ type: 'text', text: 'before' }];
 		const after = [{ type: 'text', text: 'after' }];
@@ -815,6 +845,30 @@ describe('Plugin performance & behavior regression tests', () => {
 		assert.equal(await plugin.undoEquationEdit(true), true);
 		assert.deepEqual(item.segments, after);
 		assert.equal(plugin.equationUndo.length, 1);
+	});
+
+	it('replaces equation link segments with plain Markdown text when disabling the plugin', async () => {
+		const equation = { type: 'linkobj', text: { link: 'https://thymer.eq/#x%5E2', title: '$x^2$' } };
+		const item = {
+			guid: 'line-disable-1',
+			segments: [{ type: 'text', text: 'before ' }, equation, { type: 'text', text: ' after' }],
+			async setSegments(next) { this.segments = next; return true; }
+		};
+		plugin.data = { getAllRecords: () => [{ guid: 'record-disable-1', getLineItems: async () => [item] }] };
+		assert.equal(await plugin.flattenEquationsForDisabledPlugin(), 1);
+		assert.deepEqual(item.segments, [
+			{ type: 'text', text: 'before ' },
+			{ type: 'text', text: '$x^2$' },
+			{ type: 'text', text: ' after' }
+		]);
+	});
+
+	it('does not flatten saved equations during hot reload or ordinary unload', () => {
+		let flattenCalls = 0;
+		plugin.flattenEquationsForDisabledPlugin = () => { flattenCalls++; return Promise.resolve(0); };
+		plugin.getConfiguration = () => ({ off: false });
+		plugin.onUnload();
+		assert.equal(flattenCalls, 0);
 	});
 
 	it('debounces long KaTeX preview on rapid input and flushes synchronously on Enter', async () => {

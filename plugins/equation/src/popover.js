@@ -584,6 +584,14 @@ export class EquationEditor {
 
 		let userInteracted = false;
 		const markInteracted = () => { userInteracted = true; };
+		this.activeSession.markInteracted = markInteracted;
+		this.activeSession.syncCaretFromPointer = () => {
+			this.editorFrame(() => {
+				if (this.activeSession?.textareaEl !== textarea) return;
+				updateAC();
+				syncCaret(true);
+			});
+		};
 		textarea.addEventListener('pointerdown', markInteracted, { passive: true });
 		textarea.addEventListener('input', () => { userInteracted = true; syncPreview(false); updateAC(); syncCaret(true); });
 		textarea.addEventListener('scroll', () => {

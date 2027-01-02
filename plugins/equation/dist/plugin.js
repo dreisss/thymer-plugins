@@ -3939,6 +3939,19 @@ var plugins = (() => {
     return latex.includes("\n") ? formatEquationMarkdown(latex) : `$${latex}$`;
   }
   __name(equationLinkTitle, "equationLinkTitle");
+  function flattenEquationSegments(segments) {
+    if (!Array.isArray(segments)) return { changed: false, segments: [] };
+    let changed = false;
+    const next = segments.map((segment) => {
+      if (!isEquationSegment(segment)) return segment;
+      const latex = decodeEquationUrl(segment.text.link);
+      if (!latex || latex === EQ_NEW_TOKEN) return segment;
+      changed = true;
+      return { type: "text", text: equationLinkTitle(latex) };
+    });
+    return { changed, segments: next };
+  }
+  __name(flattenEquationSegments, "flattenEquationSegments");
   function isEquationSegment(seg) {
     return Boolean(
       seg && seg.type === "linkobj" && seg.text && typeof seg.text.link === "string" && seg.text.link.startsWith(EQ_URL_PREFIX)
@@ -4524,11 +4537,12 @@ var plugins = (() => {
 		}
 
 		/* Syntax highlighting adaptativo para temas claros e escuros usando vari\xE1veis do Thymer */
-		.teq-hl-cmd { color: var(--color-primary-500, var(--link-color)); font-weight: 500; }
+		/* Syntax colors must not change glyph widths; the textarea and caret mirror share this layout. */
+		.teq-hl-cmd { color: var(--color-primary-500, var(--link-color)); }
 		.teq-hl-brace { color: var(--enum-orange-fg, var(--enum-yellow-fg, color-mix(in srgb, var(--text-default) 72%, #d97706))); }
 		.teq-hl-op { color: var(--enum-cyan-fg, var(--enum-blue-fg, color-mix(in srgb, var(--text-default) 72%, #0891b2))); }
 		.teq-hl-num { color: var(--enum-green-fg, color-mix(in srgb, var(--text-default) 72%, #16a34a)); }
-		.teq-hl-comment { color: var(--text-muted); font-style: italic; }
+		.teq-hl-comment { color: var(--text-muted); }
 
 		.teq-textarea {
 			position: relative;
@@ -5457,6 +5471,14 @@ var plugins = (() => {
       const markInteracted = /* @__PURE__ */ __name(() => {
         userInteracted = true;
       }, "markInteracted");
+      this.activeSession.markInteracted = markInteracted;
+      this.activeSession.syncCaretFromPointer = () => {
+        this.editorFrame(() => {
+          if (this.activeSession?.textareaEl !== textarea) return;
+          updateAC();
+          syncCaret(true);
+        });
+      };
       textarea.addEventListener("pointerdown", markInteracted, { passive: true });
       textarea.addEventListener("input", () => {
         userInteracted = true;
@@ -6672,6 +6694,16 @@ var plugins = (() => {
       }
     }
     onUnload() {
+      let pluginDisabled = false;
+      try {
+        pluginDisabled = this.getConfiguration?.()?.off === true;
+      } catch {
+      }
+      if (pluginDisabled) {
+        this.flattenEquationsForDisabledPlugin().catch((err) => {
+          console.error("[Equation] Failed to convert equations to plain text while disabling:", err);
+        });
+      }
       this.unloaded = true;
       this.editor?.dispose();
       if (typeof window !== "undefined" && window.__teqActiveInstance === this) {
@@ -6782,6 +6814,37 @@ var plugins = (() => {
       } catch (err) {
         console.error("[Equation] onUnload error:", err);
       }
+    }
+    async flattenEquationsForDisabledPlugin() {
+      const records = this.data?.getAllRecords?.() || [];
+      const visited = /* @__PURE__ */ new Set();
+      let flattened = 0;
+      const flattenItems = /* @__PURE__ */ __name(async (items) => {
+        for (const item of items || []) {
+          if (!item?.guid || visited.has(item.guid)) continue;
+          visited.add(item.guid);
+          const result = flattenEquationSegments(item.segments || []);
+          if (!result.changed) continue;
+          try {
+            if (await item.setSegments(result.segments)) flattened++;
+          } catch (err) {
+            console.error(`[Equation] Could not flatten equations in line ${item.guid}:`, err);
+          }
+        }
+      }, "flattenItems");
+      await flattenItems(this.lineItemsList);
+      for (const record of records) {
+        let items;
+        try {
+          items = await record.getLineItems();
+        } catch (err) {
+          console.error(`[Equation] Could not inspect record ${record.guid} while disabling:`, err);
+          continue;
+        }
+        await flattenItems(items);
+      }
+      if (flattened > 0) console.info(`[Equation] Converted equations to plain Markdown text in ${flattened} line(s).`);
+      return flattened;
     }
     // =========================================================================
     // 1. CONFIGURAÇÕES (plugin.json + localStorage + saveConfiguration)
@@ -7491,7 +7554,15 @@ var plugins = (() => {
           /** @type {HTMLElement|null} */
           pe.target
         );
-        if (target?.closest?.(".teq-popover, .teq-ac-container")) return;
+        if (target?.closest?.(".teq-popover")) {
+          const session = this.editor.activeSession;
+          session?.markInteracted?.();
+          session?.syncCaretFromPointer?.();
+          pe.stopPropagation();
+          pe.stopImmediatePropagation();
+          return;
+        }
+        if (target?.closest?.(".teq-ac-container")) return;
         const lastEditedWidget = this.editor.lastClosedEq?.widgetEl;
         if (lastEditedWidget && !lastEditedWidget.contains(target)) {
           this.equationUndo.length = 0;
@@ -7531,6 +7602,18 @@ var plugins = (() => {
       };
       this.onMousedown = (e) => {
         if (this.unloaded || this.editor.isSyntheticPlacement) return;
+        const target = (
+          /** @type {HTMLElement|null} */
+          e.target
+        );
+        if (target?.closest?.(".teq-popover")) {
+          const session = this.editor.activeSession;
+          session?.markInteracted?.();
+          session?.syncCaretFromPointer?.();
+          e.stopPropagation();
+          e.stopImmediatePropagation();
+          return;
+        }
         if (this.eqClickPending || e.button === 0 && hitEquation(e)) {
           swallow(e);
           try {
@@ -7539,10 +7622,6 @@ var plugins = (() => {
           }
           return;
         }
-        const target = (
-          /** @type {HTMLElement|null} */
-          e.target
-        );
         if (this.editor.lastClosedEq && target && !target.closest?.(".teq-popover, .teq-ac-container")) {
           this.editor.lastClosedEq = null;
         }

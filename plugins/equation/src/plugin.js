@@ -34,6 +34,7 @@ import {
 	decodeEquationUrl,
 	makeEquationSegment,
 	equationLinkTitle,
+	flattenEquationSegments,
 	isEquationSegment,
 	formatEquationMarkdown,
 	replaceEqLinksInPlain,
@@ -227,6 +228,13 @@ export class Plugin extends AppPlugin {
 	}
 
 	onUnload() {
+		let pluginDisabled = false;
+		try { pluginDisabled = this.getConfiguration?.()?.off === true; } catch {}
+		if (pluginDisabled) {
+			this.flattenEquationsForDisabledPlugin().catch((err) => {
+				console.error('[Equation] Failed to convert equations to plain text while disabling:', err);
+			});
+		}
 		this.unloaded = true;
 		this.editor?.dispose();
 		if (typeof window !== 'undefined' && window.__teqActiveInstance === this) {
@@ -298,6 +306,39 @@ export class Plugin extends AppPlugin {
 		} catch (err) {
 			console.error('[Equation] onUnload error:', err);
 		}
+	}
+
+	async flattenEquationsForDisabledPlugin() {
+		const records = this.data?.getAllRecords?.() || [];
+		const visited = new Set();
+		let flattened = 0;
+		const flattenItems = async (items) => {
+			for (const item of items || []) {
+				if (!item?.guid || visited.has(item.guid)) continue;
+				visited.add(item.guid);
+				const result = flattenEquationSegments(item.segments || []);
+				if (!result.changed) continue;
+				try {
+					if (await item.setSegments(result.segments)) flattened++;
+				} catch (err) {
+					console.error(`[Equation] Could not flatten equations in line ${item.guid}:`, err);
+				}
+			}
+		};
+		// Start with the currently visible record so its links become plain text first.
+		await flattenItems(this.lineItemsList);
+		for (const record of records) {
+			let items;
+			try {
+				items = await record.getLineItems();
+			} catch (err) {
+				console.error(`[Equation] Could not inspect record ${record.guid} while disabling:`, err);
+				continue;
+			}
+			await flattenItems(items);
+		}
+		if (flattened > 0) console.info(`[Equation] Converted equations to plain Markdown text in ${flattened} line(s).`);
+		return flattened;
 	}
 
 	// =========================================================================
@@ -1038,7 +1079,15 @@ export class Plugin extends AppPlugin {
 			const pe = /** @type {PointerEvent} */ (e);
 			if (pe.button !== 0) return;
 			const target = /** @type {HTMLElement|null} */ (pe.target);
-			if (target?.closest?.('.teq-popover, .teq-ac-container')) return;
+			if (target?.closest?.('.teq-popover')) {
+				const session = this.editor.activeSession;
+				session?.markInteracted?.();
+				session?.syncCaretFromPointer?.();
+				pe.stopPropagation();
+				pe.stopImmediatePropagation();
+				return;
+			}
+			if (target?.closest?.('.teq-ac-container')) return;
 			const lastEditedWidget = this.editor.lastClosedEq?.widgetEl;
 			if (lastEditedWidget && !lastEditedWidget.contains(target)) {
 				this.equationUndo.length = 0;
@@ -1075,12 +1124,20 @@ export class Plugin extends AppPlugin {
 
 		this.onMousedown = (e) => {
 			if (this.unloaded || this.editor.isSyntheticPlacement) return;
+			const target = /** @type {HTMLElement|null} */ (e.target);
+			if (target?.closest?.('.teq-popover')) {
+				const session = this.editor.activeSession;
+				session?.markInteracted?.();
+				session?.syncCaretFromPointer?.();
+				e.stopPropagation();
+				e.stopImmediatePropagation();
+				return;
+			}
 			if (this.eqClickPending || (e.button === 0 && hitEquation(e))) {
 				swallow(e);
 				try { window.getSelection()?.removeAllRanges(); } catch {}
 				return;
 			}
-			const target = /** @type {HTMLElement|null} */ (e.target);
 			if (this.editor.lastClosedEq && target && !target.closest?.('.teq-popover, .teq-ac-container')) {
 				this.editor.lastClosedEq = null;
 			}
