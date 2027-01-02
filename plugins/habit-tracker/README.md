@@ -57,6 +57,8 @@ Habit definitions and settings are stored in the plugin's workspace configuratio
 - **A renamed habit seems to have lost history:** Renaming keeps the habit's stable ID. Confirm the old item was renamed rather than permanently deleted; archived items can be restored in **Settings → Archived**.
 - **Update warning mentions edited JavaScript:** Save custom code in your own fork before updating. Your catalog and Journal records are separate from the generated JavaScript.
 
+If Habit Tracker is useful to you, consider starring the [repository on GitHub](https://github.com/dreisss/thymer-plugins). Feedback and contributions are welcome.
+
 ## Development
 
 From the repository root:

@@ -43,3 +43,5 @@ Choice options retain their existing IDs when renamed or reordered. Removed opti
 - **A property is missing from discovery:** Open Property Manager again to refresh the workspace scan, and check that the property is active in its collection.
 - **A collection shows drift:** Use **Pull** to bring the collection's current definition into the manager, or inspect the diff before syncing the managed definition back.
 - **Update warning mentions edited JavaScript:** The published bundle replaces local code edits. Keep custom code in your own fork; the manager's configuration is stored separately.
+
+If Property Manager is useful to you, consider starring the [repository on GitHub](https://github.com/dreisss/thymer-plugins). Feedback and contributions are welcome.

@@ -69,3 +69,5 @@ The plugin entry point handles Thymer lifecycle, storage, and equation rendering
 - **Equations do not render:** Check that Thymer can reach jsDelivr or unpkg, then reload the page.
 - **Autocomplete does not open:** Check that autocomplete is enabled in **Equation: Settings** and that the cursor is inside the equation editor.
 - **A local code edit warning appears during update:** The update replaces edited JavaScript or CSS. Export your custom code to your own fork before applying it; your Equation settings are separate.
+
+If Equation is useful to you, consider starring the [repository on GitHub](https://github.com/dreisss/thymer-plugins). Feedback and contributions are welcome.

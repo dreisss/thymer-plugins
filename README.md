@@ -37,6 +37,8 @@ These are documented for adaptation and manual installation; they are not part o
 
 Draft directory submission and English / Portuguese Discord announcements are in [docs/community/launch-copy.md](docs/community/launch-copy.md). Thymer currently asks authors to email the public plugin link to its team for directory listing.
 
+If these plugins are useful to you, consider starring the [repository on GitHub](https://github.com/dreisss/thymer-plugins). Stars help other Thymer users discover the project. Feedback and contributions are welcome.
+
 ## Contributing and development
 
 Requires Node.js 20+ or [Bun](https://bun.sh). From the repository root:
