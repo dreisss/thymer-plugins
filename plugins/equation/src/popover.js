@@ -1,6 +1,6 @@
 import { computeRightExitPoint, decidePopoverKey } from './cursor-core.js';
 import { escapeHtml } from '../../../shared/thymer-ui/index.js';
-import { highlightLatex } from './latex-catalog.js';
+import { createHighlightedTextarea } from './editor-input.js';
 import { EQ_NEW_TOKEN, EQ_SELECTOR } from './constants.js';
 import {
 	getEquationHref,
@@ -134,39 +134,8 @@ export class EquationEditor {
 		const row = document.createElement('div');
 		row.className = 'teq-popover-row';
 
-		const wrap = document.createElement('div');
-		wrap.className = 'teq-editor-wrap';
-
-		const backdrop = document.createElement('pre');
-		backdrop.className = 'teq-hl-backdrop';
-		backdrop.setAttribute('aria-hidden', 'true');
-
-		const caretMirror = document.createElement('pre');
-		caretMirror.className = 'teq-hl-backdrop teq-caret-mirror';
-		caretMirror.setAttribute('aria-hidden', 'true');
-
-		const caretEl = document.createElement('div');
-		caretEl.className = 'teq-caret listview-caret listview-caret-self caret-blink';
-		caretEl.setAttribute('aria-hidden', 'true');
-
-		const textarea = document.createElement('textarea');
-		textarea.className = 'teq-textarea tui-scroll';
-		textarea.rows = 1;
-		textarea.placeholder = 'E = mc^2';
-		textarea.setAttribute('aria-label', 'LaTeX equation');
-		textarea.spellcheck = false;
-		textarea.autocomplete = 'off';
-		textarea.setAttribute('autocapitalize', 'off');
-		textarea.setAttribute('autocorrect', 'off');
-		textarea.value = latex || '';
-
-		wrap.appendChild(backdrop);
-		wrap.appendChild(caretMirror);
-		wrap.appendChild(textarea);
-		const layer = document.createElement('div');
-		layer.className = 'teq-caret-layer';
-		layer.appendChild(caretEl);
-		wrap.appendChild(layer);
+		const { wrap: editorInput, textarea, sync: syncSource } = createHighlightedTextarea(latex);
+		editorInput.classList.add('teq-editor-wrap');
 
 		const doneBtn = document.createElement('button');
 		doneBtn.type = 'button';
@@ -174,7 +143,7 @@ export class EquationEditor {
 		doneBtn.setAttribute('aria-label', 'Done');
 		doneBtn.innerHTML = '<span class="teq-done-label">Done</span><span aria-hidden="true">↵</span>';
 
-		row.appendChild(wrap);
+		row.appendChild(editorInput);
 		row.appendChild(doneBtn);
 		popover.appendChild(row);
 
@@ -254,7 +223,6 @@ export class EquationEditor {
 			record,
 			widgetEl,
 			popoverEl: popover,
-			backdropEl: backdrop,
 			textareaEl: textarea,
 			doneBtnEl: doneBtn,
 			errorBoxEl: errorBox,
@@ -277,70 +245,11 @@ export class EquationEditor {
 		document.body.classList.add('teq-editing-active');
 		this.host.clearTallCaret();
 
-		const syncCaret = (restartBlink = false) => {
-			if (!this.activeSession || this.activeSession.textareaEl !== textarea || this.activeSession.closing) {
-				caretEl.style.display = 'none';
-				return;
-			}
-			// The mobile textarea's native caret follows soft wraps, selection and IME.
-			if (isMobileViewport()) {
-				caretEl.style.display = 'none';
-				return;
-			}
-			const focused = document.activeElement === textarea;
-			const start = textarea.selectionStart ?? 0;
-			const end = textarea.selectionEnd ?? 0;
-			if (!focused || start !== end) {
-				caretEl.style.display = 'none';
-				return;
-			}
-			if (textarea.clientWidth > 0) {
-				caretMirror.style.width = `${textarea.clientWidth}px`;
-			}
-			const val = textarea.value || '';
-			caretMirror.textContent = '';
-			caretMirror.appendChild(document.createTextNode(val.slice(0, start)));
-			const anchor = document.createElement('span');
-			anchor.className = 'teq-caret-anchor';
-			anchor.textContent = '\u200b';
-			caretMirror.appendChild(anchor);
-			caretMirror.appendChild(document.createTextNode(val.slice(start)));
-
-			const wasHidden = caretEl.style.display === 'none' || !caretEl.style.display;
-			const left = Math.max(0, (anchor.offsetLeft || 0) - (textarea.scrollLeft || 0));
-			const top = Math.max(0, (anchor.offsetTop || 0) - (textarea.scrollTop || 0));
-			const height = anchor.offsetHeight || 20;
-			if (wasHidden) caretEl.style.transition = 'none';
-			caretEl.style.left = `${left}px`;
-			caretEl.style.top = `${top}px`;
-			caretEl.style.height = `${height}px`;
-			caretEl.style.display = 'block';
-			if (wasHidden) {
-				this.editorFrame(() => {
-					if (this.activeSession?.textareaEl === textarea) caretEl.style.transition = '';
-				});
-			}
-			if (restartBlink) {
-				caretEl.classList.remove('caret-blink');
-				this.editorFrame(() => {
-					if (this.activeSession?.textareaEl === textarea && !this.activeSession.closing) {
-						caretEl.classList.add('caret-blink');
-					}
-				});
-			}
-		};
-
 		const resize = () => {
 			textarea.style.height = 'auto';
 			const minH = isMobileViewport() ? 46 : 30;
 			const h = Math.min(180, Math.max(minH, textarea.scrollHeight));
 			textarea.style.height = `${h}px`;
-			backdrop.style.height = `${h}px`;
-			if (textarea.clientWidth > 0) backdrop.style.width = `${textarea.clientWidth}px`;
-			caretMirror.style.height = `${h}px`;
-			backdrop.scrollTop = textarea.scrollTop;
-			backdrop.scrollLeft = textarea.scrollLeft;
-			syncCaret(false);
 		};
 
 		const closeAC = () => {
@@ -402,7 +311,6 @@ export class EquationEditor {
 			closeAC();
 			syncPreview();
 			textarea.focus({ preventScroll: true });
-			syncCaret(true);
 		};
 
 		const renderDocPanel = (docEl, item) => {
@@ -566,7 +474,7 @@ export class EquationEditor {
 
 		const syncPreview = (immediate = true) => {
 			if (!this.activeSession || this.activeSession.textareaEl !== textarea) return;
-			backdrop.innerHTML = highlightLatex(textarea.value);
+			syncSource();
 			resize();
 			// Equações curtas ou chamadas explícitas renderizam sincronamente;
 			// equações longas durante digitação rápida usam debounce leve (32ms) para manter 60fps no mobile
@@ -585,24 +493,15 @@ export class EquationEditor {
 		let userInteracted = false;
 		const markInteracted = () => { userInteracted = true; };
 		this.activeSession.markInteracted = markInteracted;
-		this.activeSession.syncCaretFromPointer = () => {
+		this.activeSession.syncSelectionFromPointer = () => {
 			this.editorFrame(() => {
 				if (this.activeSession?.textareaEl !== textarea) return;
 				updateAC();
-				syncCaret(true);
 			});
 		};
 		textarea.addEventListener('pointerdown', markInteracted, { passive: true });
-		textarea.addEventListener('input', () => { userInteracted = true; syncPreview(false); updateAC(); syncCaret(true); });
-		textarea.addEventListener('scroll', () => {
-			backdrop.scrollTop = textarea.scrollTop;
-			backdrop.scrollLeft = textarea.scrollLeft;
-			syncCaret(false);
-		}, { passive: true });
-		textarea.addEventListener('keyup', () => syncCaret(true));
-		textarea.addEventListener('click', () => syncCaret(true));
-		textarea.addEventListener('focus', () => syncCaret(true));
-		textarea.addEventListener('blur', () => { caretEl.style.display = 'none'; });
+		textarea.addEventListener('input', () => { userInteracted = true; syncPreview(false); updateAC(); });
+		textarea.addEventListener('click', updateAC);
 
 		textarea.addEventListener('keydown', (e) => {
 			e.stopPropagation();
@@ -615,7 +514,7 @@ export class EquationEditor {
 				start: textarea.selectionStart, end: textarea.selectionEnd
 			}, textarea.value, session.acItems?.length, session.isValid);
 			if (action.kind === 'native') {
-				this.editorFrame(() => syncCaret(true));
+				this.editorFrame(updateAC);
 				return;
 			}
 			e.preventDefault();
@@ -647,7 +546,7 @@ export class EquationEditor {
 
 		const onViewportChange = () => this.positionPopover();
 		const onDocSelectionChange = () => {
-			if (document.activeElement === textarea) syncCaret(false);
+			if (document.activeElement === textarea) updateAC();
 		};
 		document.addEventListener?.('selectionchange', onDocSelectionChange);
 		if (typeof window !== 'undefined' && window.visualViewport) {
@@ -672,7 +571,6 @@ export class EquationEditor {
 			} else {
 				textarea.setSelectionRange(textarea.value.length, textarea.value.length);
 			}
-			syncCaret(true);
 			this.positionPopover();
 		};
 

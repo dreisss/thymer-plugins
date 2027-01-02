@@ -748,10 +748,11 @@ describe('Plugin performance & behavior regression tests', () => {
 		assert.ok(css.includes('.tui-nav-list'));
 		assert.ok(css.includes('.teq-ac-container'));
 		assert.ok(css.includes('.teq-ac-doc'));
-		assert.match(css, /\.teq-hl-backdrop\s*\{\s*display:\s*block;/, 'mobile layout must keep the syntax-highlight layer visible');
-		assert.match(css, /\.teq-textarea\s*\{[^}]*-webkit-text-fill-color:\s*transparent;/s, 'mobile textarea text must reveal the highlighted backdrop');
-		assert.doesNotMatch(css, /\.teq-hl-cmd\s*\{[^}]*font-weight:/, 'syntax highlighting must not change glyph widths');
-		assert.doesNotMatch(css, /\.teq-hl-comment\s*\{[^}]*font-style:/, 'syntax highlighting must preserve the textarea line geometry');
+		assert.match(css, /\.teq-editor-source\s*,\s*\.teq-textarea\s*\{/, 'highlight source and textarea must share layout metrics');
+		assert.match(css, /\.teq-textarea\s*\{[^}]*color:\s*transparent/s, 'highlighted source must remain visible through the textarea');
+		assert.match(css, /\.teq-textarea\s*\{[^}]*caret-color:\s*var\(--color-primary-500/s, 'native caret must use the active theme accent');
+		assert.match(css, /\.teq-textarea::selection\s*\{[^}]*-webkit-text-fill-color:\s*var\(--selection-fg/s, 'selected source text must remain visible with the theme selection foreground');
+		assert.match(css, /\.teq-hl-cmd\s*\{\s*color:/, 'LaTeX command highlighting must be styled');
 	});
 
 	it('focuses the mobile textarea during opening and dismisses it on Done without restoring editor focus', async () => {
@@ -798,32 +799,38 @@ describe('Plugin performance & behavior regression tests', () => {
 		}
 	});
 
-	it('isolates pointerdown inside the equation popover without cancelling native caret placement', () => {
-		let prevented = false;
-		let stopped = false;
-		let immediateStopped = false;
+	it('isolates the full mouse sequence inside the popover without cancelling native caret placement', () => {
 		let markedInteracted = false;
-		let syncedCaret = false;
+		let syncedSelection = false;
 		const target = createMockElement('textarea', { classes: ['teq-textarea'] });
-		const event = {
-			type: 'pointerdown', button: 0, target,
-			preventDefault() { prevented = true; },
-			stopPropagation() { stopped = true; },
-			stopImmediatePropagation() { immediateStopped = true; }
-		};
 		target.closest = (selector) => selector === '.teq-popover' ? {} : null;
 		const previousSession = plugin.editor.activeSession;
 		plugin.editor.activeSession = {
 			markInteracted() { markedInteracted = true; },
-			syncCaretFromPointer() { syncedCaret = true; }
+			syncSelectionFromPointer() { syncedSelection = true; }
 		};
-		plugin.onPointerdown(event);
+		for (const [handler, type] of [
+			['onPointerdown', 'pointerdown'], ['onMousedown', 'mousedown'],
+			['onPointermove', 'pointermove'], ['onMousemove', 'mousemove'],
+			['onPointerup', 'pointerup'], ['onMouseup', 'mouseup'],
+			['onClick', 'click'], ['onSelectstart', 'selectstart']
+		]) {
+			let prevented = false;
+			let stopped = false;
+			let immediateStopped = false;
+			plugin[handler]({
+				type, button: 0, target,
+				preventDefault() { prevented = true; },
+				stopPropagation() { stopped = true; },
+				stopImmediatePropagation() { immediateStopped = true; }
+			});
+			assert.equal(prevented, false, `${type} must not cancel native textarea behavior`);
+			assert.equal(stopped, true, `${type} must not reach the Thymer editor`);
+			assert.equal(immediateStopped, true, `${type} must not reach later global handlers`);
+		}
 		plugin.editor.activeSession = previousSession;
-		assert.equal(prevented, false, 'native textarea hit testing must remain enabled');
-		assert.equal(stopped, true);
-		assert.equal(immediateStopped, true);
 		assert.equal(markedInteracted, true);
-		assert.equal(syncedCaret, true, 'the overlay caret must resync after native pointer placement');
+		assert.equal(syncedSelection, true, 'native pointer events must refresh selection-dependent autocomplete');
 	});
 
 	it('undoes and redoes the most recently committed Equation line change', async () => {
@@ -994,12 +1001,14 @@ describe('Plugin performance & behavior regression tests', () => {
 			assert.equal(ta.selectionStart, 0);
 			assert.equal(ta.selectionEnd, 'E = mc^2'.length);
 
-			// Check Thymer-native caret element & CSS scoping
-			const caretEl = plugin.editor.activeSession.popoverEl.querySelector('.teq-caret');
-			assert.ok(caretEl, 'popover editor must include .teq-caret');
-			assert.ok(caretEl.classList.contains('listview-caret-self'));
+			// Keep the native textarea caret over a separately painted source layer.
+			assert.equal(plugin.editor.activeSession.popoverEl.querySelector('.teq-caret'), null);
+			const source = plugin.editor.activeSession.popoverEl.querySelector('.teq-editor-source');
+			assert.ok(source, 'editor should include its syntax-highlight source layer');
+			assert.match(source.innerHTML, /teq-hl-num/, 'source layer should render syntax-highlighted LaTeX');
+			assert.equal(source.getAttribute('aria-hidden'), 'true');
 			const css = env.getInjectedCSS();
-			assert.ok(css.includes('body.teq-editing-active .listview-caret-self:not(.teq-caret)'));
+			assert.ok(css.includes('body.teq-editing-active .listview-caret-self'));
 
 			// Verify isSyntheticPlacement propagates to plugin during dispatchSingleSyntheticClick
 			let observedHostFlag = false;
@@ -1088,14 +1097,4 @@ describe('Plugin performance & behavior regression tests', () => {
 		assert.equal(globalThis.window.__teqActiveInstance, null);
 	});
 
-	it('ignores .teq-caret popover caret in getVisibleCaret and attachCaretObserver', () => {
-		const popCaret = createMockElement('div', {
-			classes: ['teq-caret', 'listview-caret', 'listview-caret-self'],
-			getBoundingClientRect: () => ({ left: 20, top: 20, right: 22, bottom: 40, width: 2, height: 20 })
-		});
-		env.body.appendChild(popCaret);
-		assert.equal(plugin.getVisibleCaret(null), null);
-		plugin.attachCaretObserver(popCaret);
-		assert.equal(plugin.caretObservers.has(popCaret), false);
-	});
 });

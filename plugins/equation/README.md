@@ -8,7 +8,7 @@ Inline and block LaTeX equations for [Thymer](https://thymer.com), rendered with
 
 - **Inline & block math:** Renders inline using your active Thymer font and theme. Equations placed alone on a line automatically use `\displaystyle`.
 - **Readable source:** When Equation is disabled, saved equations are converted from links to ordinary Markdown text such as `$x^2$` or `$$...$$`. After re-enabling, the plugin recognizes that source as records are loaded.
-- **Popover editor:** Click any equation or step into it with `←` / `→` to edit with live KaTeX preview and error messages. Desktop editing includes syntax highlighting. Mobile editing uses native text, selection, and caret positioning for consistent multiline wrapping. Exiting with the keyboard returns focus to the Thymer editor so you can continue typing.
+- **Popover editor:** Click any equation or step into it with `←` / `→` to edit with a syntax-highlighted multiline field, live KaTeX preview, and error messages. Mouse clicks, text selection, and the theme-colored caret use native textarea behavior on desktop and mobile. Exiting with the keyboard returns focus to the Thymer editor so you can continue typing.
 - **Autocomplete:** 200+ LaTeX/KaTeX commands with parameter hints (`{num}{den}`, `_{lower}^{upper}`) and an optional side panel with command docs and rendered previews.
 - **Markdown support:**
   - Typing `$...$` or `$$...$$` and moving the cursor outside converts it to a rendered equation.

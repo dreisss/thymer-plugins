@@ -972,6 +972,18 @@ export class Plugin extends AppPlugin {
 			e.stopImmediatePropagation();
 		};
 
+		const isolatePopoverEvent = (e, syncCaret = true) => {
+			const target = /** @type {HTMLElement|null} */ (e.target);
+			if (!target?.closest?.('.teq-popover')) return false;
+			const session = this.editor.activeSession;
+			session?.markInteracted?.();
+			if (syncCaret) session?.syncSelectionFromPointer?.();
+			// Preserve browser default behavior for input focus, caret placement and selection.
+			e.stopPropagation();
+			e.stopImmediatePropagation();
+			return true;
+		};
+
 		this.onKeydown = (e) => {
 			if (this.unloaded || this.editor.isSyntheticPlacement) return;
 			this.editor.flushPlacement();
@@ -1079,14 +1091,7 @@ export class Plugin extends AppPlugin {
 			const pe = /** @type {PointerEvent} */ (e);
 			if (pe.button !== 0) return;
 			const target = /** @type {HTMLElement|null} */ (pe.target);
-			if (target?.closest?.('.teq-popover')) {
-				const session = this.editor.activeSession;
-				session?.markInteracted?.();
-				session?.syncCaretFromPointer?.();
-				pe.stopPropagation();
-				pe.stopImmediatePropagation();
-				return;
-			}
+			if (isolatePopoverEvent(pe)) return;
 			if (target?.closest?.('.teq-ac-container')) return;
 			const lastEditedWidget = this.editor.lastClosedEq?.widgetEl;
 			if (lastEditedWidget && !lastEditedWidget.contains(target)) {
@@ -1124,15 +1129,8 @@ export class Plugin extends AppPlugin {
 
 		this.onMousedown = (e) => {
 			if (this.unloaded || this.editor.isSyntheticPlacement) return;
+			if (isolatePopoverEvent(e)) return;
 			const target = /** @type {HTMLElement|null} */ (e.target);
-			if (target?.closest?.('.teq-popover')) {
-				const session = this.editor.activeSession;
-				session?.markInteracted?.();
-				session?.syncCaretFromPointer?.();
-				e.stopPropagation();
-				e.stopImmediatePropagation();
-				return;
-			}
 			if (this.eqClickPending || (e.button === 0 && hitEquation(e))) {
 				swallow(e);
 				try { window.getSelection()?.removeAllRanges(); } catch {}
@@ -1145,7 +1143,9 @@ export class Plugin extends AppPlugin {
 		};
 
 		const swallowMoveIfPending = (e) => {
-			if (this.unloaded || !this.eqClickPending) return;
+			if (this.unloaded) return;
+			if (isolatePopoverEvent(e, false)) return;
+			if (!this.eqClickPending) return;
 			swallow(e);
 			try { window.getSelection()?.removeAllRanges(); } catch {}
 		};
@@ -1155,6 +1155,7 @@ export class Plugin extends AppPlugin {
 		// Abre o popover APÓS o botão do mouse ser solto (garantindo zero drag-selection residual!)
 		this.onPointerup = (e) => {
 			if (this.unloaded || this.editor.isSyntheticPlacement) return;
+			if (isolatePopoverEvent(e)) return;
 			const eq = this.eqClickPending;
 			if (!eq) return;
 			this.setEqClickPending(null);
@@ -1171,6 +1172,7 @@ export class Plugin extends AppPlugin {
 
 		this.onMouseup = (e) => {
 			if (this.unloaded || this.editor.isSyntheticPlacement) return;
+			if (isolatePopoverEvent(e)) return;
 			if (this.eqClickPending || hitEquation(e)) {
 				swallow(e);
 				try { window.getSelection()?.removeAllRanges(); } catch {}
@@ -1179,6 +1181,7 @@ export class Plugin extends AppPlugin {
 
 		this.onClick = (e) => {
 			if (this.unloaded || this.editor.isSyntheticPlacement) return;
+			if (isolatePopoverEvent(e)) return;
 			if (hitEquation(e)) {
 				swallow(e);
 				try { window.getSelection()?.removeAllRanges(); } catch {}
@@ -1187,6 +1190,7 @@ export class Plugin extends AppPlugin {
 
 		this.onSelectstart = (e) => {
 			if (this.unloaded) return;
+			if (isolatePopoverEvent(e)) return;
 			if (this.eqClickPending) {
 				swallow(e);
 				return;
@@ -1423,7 +1427,7 @@ export class Plugin extends AppPlugin {
 	}
 
 	attachCaretObserver(caretEl) {
-		if (!caretEl || caretEl.classList?.contains('teq-caret') || this.caretObservers.has(caretEl)) return;
+		if (!caretEl || this.caretObservers.has(caretEl)) return;
 		// Prune detached caret observers to prevent memory & observer leaks across panel navigations
 		for (const [el, obs] of this.caretObservers.entries()) {
 			if (!el.isConnected) {
@@ -2373,7 +2377,6 @@ export class Plugin extends AppPlugin {
 		const carets = (panelEl || document).querySelectorAll('.listview-caret-self');
 		for (const c of carets) {
 			const el = /** @type {HTMLElement} */ (c);
-			if (el.classList?.contains('teq-caret')) continue;
 			const r = el.getBoundingClientRect();
 			if (r.width === 0 && r.height === 0) continue;
 			const cs = window.getComputedStyle(el);

@@ -9,14 +9,14 @@ import { buildThymerUICSS } from '../../../shared/thymer-ui/index.js';
 
 export function buildCSS() {
 	return buildThymerUICSS() + /* css */ `
-		body.teq-editing-active .listview-caret-self:not(.teq-caret) {
+		body.teq-editing-active .listview-caret-self {
 			opacity: 0 !important;
 			visibility: hidden !important;
 			pointer-events: none !important;
 		}
 
 		/* Transição sincronizada de altura e deslocamento vertical do cursor nativo ao entrar/sair de blocos maiores */
-		div.listview-caret-self:not(.teq-caret) {
+		div.listview-caret-self {
 			transition: rotate 0.1s ease-in-out, height 90ms cubic-bezier(0.2, 0.9, 0.3, 1), margin-top 90ms cubic-bezier(0.2, 0.9, 0.3, 1) !important;
 		}
 
@@ -221,6 +221,9 @@ export function buildCSS() {
 		}
 
 		.teq-editor-wrap {
+			--teq-editor-min-height: 30px;
+			--teq-editor-padding: 4px 8px;
+			--teq-editor-font-size: var(--text-size-small, 14px);
 			position: relative;
 			flex: 1;
 			min-width: 0;
@@ -234,17 +237,17 @@ export function buildCSS() {
 			border: var(--input-border-focus, 1px solid var(--color-primary-500));
 		}
 
-		.teq-hl-backdrop,
+		.teq-editor-source,
 		.teq-textarea {
 			width: 100%;
-			min-height: 30px;
+			min-height: var(--teq-editor-min-height);
 			max-height: 180px;
-			padding: 4px 8px;
+			padding: var(--teq-editor-padding);
 			margin: 0;
 			border: none;
 			outline: none;
 			font-family: var(--font-mono, ui-monospace, monospace);
-			font-size: var(--text-size-small, 14px);
+			font-size: var(--teq-editor-font-size);
 			line-height: 1.48;
 			letter-spacing: normal;
 			tab-size: 2;
@@ -254,16 +257,18 @@ export function buildCSS() {
 			box-sizing: border-box;
 		}
 
-		.teq-hl-backdrop {
+		.teq-editor-source {
 			position: absolute;
 			inset: 0;
-			pointer-events: none;
+			margin: 0;
+			color: var(--input-fg-color, var(--text-default, CanvasText));
 			overflow: hidden;
-			color: var(--input-fg-color, var(--text-default));
+			pointer-events: none;
+			user-select: none;
+			-webkit-user-select: none;
 		}
 
-		/* Syntax highlighting adaptativo para temas claros e escuros usando variáveis do Thymer */
-		/* Syntax colors must not change glyph widths; the textarea and caret mirror share this layout. */
+		/* Syntax colors change only paint; source and textarea share identical glyph metrics. */
 		.teq-hl-cmd { color: var(--color-primary-500, var(--link-color)); }
 		.teq-hl-brace { color: var(--enum-orange-fg, var(--enum-yellow-fg, color-mix(in srgb, var(--text-default) 72%, #d97706))); }
 		.teq-hl-op { color: var(--enum-cyan-fg, var(--enum-blue-fg, color-mix(in srgb, var(--text-default) 72%, #0891b2))); }
@@ -271,6 +276,7 @@ export function buildCSS() {
 		.teq-hl-comment { color: var(--text-muted); }
 
 		.teq-textarea {
+			z-index: 1;
 			position: relative;
 			display: block;
 			resize: none;
@@ -278,45 +284,9 @@ export function buildCSS() {
 			background: transparent;
 			color: transparent;
 			-webkit-text-fill-color: transparent;
-			caret-color: transparent !important;
+			caret-color: var(--color-primary-500, var(--link-color, var(--input-fg-color, var(--text-default, CanvasText))));
 			user-select: text;
 			-webkit-user-select: text;
-		}
-
-		.teq-caret-mirror {
-			visibility: hidden !important;
-			pointer-events: none !important;
-			z-index: 0;
-		}
-
-		.teq-caret-anchor {
-			display: inline-block;
-			width: 0;
-		}
-
-		.teq-caret-layer {
-			position: absolute;
-			inset: 0;
-			pointer-events: none;
-			z-index: 3;
-			overflow: hidden;
-		}
-
-		.teq-caret {
-			position: absolute;
-			pointer-events: none;
-			z-index: 3;
-			margin: 0;
-			box-sizing: border-box;
-			display: none;
-			transition: left 55ms cubic-bezier(0.2, 0.9, 0.3, 1), top 55ms cubic-bezier(0.2, 0.9, 0.3, 1), height 55ms cubic-bezier(0.2, 0.9, 0.3, 1), rotate 0.1s ease-in-out;
-		}
-
-		@media (prefers-reduced-motion: reduce) {
-			.teq-caret {
-				transition: none !important;
-				animation: none !important;
-			}
 		}
 
 		/* Seleção 100% legível e sincronizada com o tema atual (--selection-bg / --selection-fg) */
@@ -605,11 +575,10 @@ export function buildCSS() {
 				max-width: calc(100vw - 16px);
 				padding: 8px;
 			}
-			.teq-hl-backdrop,
-			.teq-textarea {
-				font-size: 16px;
-				min-height: 46px;
-				padding: 6px 10px;
+			.teq-editor-wrap {
+				--teq-editor-font-size: 16px;
+				--teq-editor-min-height: 46px;
+				--teq-editor-padding: 6px 10px;
 			}
 			.teq-done-btn {
 				align-self: flex-start;
@@ -619,14 +588,6 @@ export function buildCSS() {
 				font-size: 20px;
 			}
 			.teq-done-label { display: none; }
-			.teq-textarea {
-				color: transparent;
-				-webkit-text-fill-color: transparent;
-				caret-color: var(--input-fg-color, var(--text-default, CanvasText)) !important;
-			}
-			.teq-caret-layer { display: none; }
-			/* Keep highlighted text behind the native mobile caret and selection. */
-			.teq-hl-backdrop { display: block; }
 			.teq-mobile-bar {
 				display: flex;
 				gap: 6px;
